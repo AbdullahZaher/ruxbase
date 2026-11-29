@@ -6,7 +6,7 @@ lint:
 test:
 	go test -p 4 ./... -v --cover
 
-# the whole suite with the parity check of the PocketBase v0.40.6 tests (run by the CI)
+# the whole suite with the parity check of the PocketBase v0.42.3 tests (run by the CI)
 test-accept:
 	./scripts/ci-test.sh
 

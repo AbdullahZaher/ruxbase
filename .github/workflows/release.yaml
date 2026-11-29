@@ -58,6 +58,17 @@ jobs:
       - name: Build and vet
         run: go build ./... && go vet -structtag=false ./...
 
+      - name: Version alignment release gate
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            python3 scripts/version_alignment_gate.py --release-tag "${GITHUB_REF_NAME}"
+          else
+            python3 scripts/version_alignment_gate.py
+          fi
+          manifest_json="upstream/pocketbase.json"
+          echo "RUXBASE_BASE_VERSION=$(python3 -c 'import json;print(json.load(open("upstream/pocketbase.json"))["ruxbase_base_version"])')" >> "$GITHUB_ENV"
+          echo "RUXBASE_UPSTREAM_VERSION=$(python3 -c 'import json;print(json.load(open("upstream/pocketbase.json"))["integrated_version"])')" >> "$GITHUB_ENV"
+
       - name: Release notes
         run: |
           notes="docs/releases/${GITHUB_REF_NAME}.md"

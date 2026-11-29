@@ -45,22 +45,49 @@ def inspect_archive(path):
     }
 
 
+def load_version_authority(manifest_path=None):
+    target = manifest_path or (Path(__file__).resolve().parent.parent / "upstream/pocketbase.json")
+    if not target.exists():
+        return None
+    data = json.loads(target.read_text(encoding="utf-8"))
+    return {
+        "version_policy": data.get("version_policy"),
+        "ruxbase_base_version": data.get("ruxbase_base_version"),
+        "ruxbase_maintenance_revision": data.get("ruxbase_maintenance_revision"),
+        "ruxbase_display_version": data.get("ruxbase_display_version"),
+        "published_ruxbase_version": data.get("published_ruxbase_version"),
+        "upstream_integrated_version": data.get("integrated_version"),
+        "upstream_integrated_commit": data.get("integrated_commit"),
+        "upstream_integrated_tree": data.get("integrated_tree"),
+        "release_qualification_status": data.get("release_qualification_status"),
+    }
+
+
 def git(ref):
     return subprocess.check_output(["git", "rev-parse", ref], text=True).strip()
+
+
+def build_inventory(directory, archives, manifest_path=None):
+    payload = {
+        "commit": git("HEAD"),
+        "tree": git("HEAD^{tree}"),
+        "archives": [inspect_archive(path) for path in archives],
+    }
+    authority = load_version_authority(manifest_path)
+    if authority is not None:
+        payload["version_authority"] = authority
+    return payload
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="GoReleaser snapshot output")
+    parser.add_argument("--manifest", type=Path, default=None, help="Path to upstream/pocketbase.json")
     args = parser.parse_args()
     archives = sorted(args.directory.glob("ruxbase*.zip"))
     if not archives:
         parser.error("no Ruxbase release archives found")
-    print(json.dumps({
-        "commit": git("HEAD"),
-        "tree": git("HEAD^{tree}"),
-        "archives": [inspect_archive(path) for path in archives],
-    }, indent=2))
+    print(json.dumps(build_inventory(args.directory, archives, args.manifest), indent=2))
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ import (
 
 var _ core.App = (*PocketBase)(nil)
 
-// Version of PocketBase
+// Version of Ruxbase (ruxbase: defaults to upstream/pocketbase.json candidate via version.go unless set via -ldflags)
 var Version = "(untracked)"
 
 // PocketBase defines a PocketBase app launcher.
@@ -102,6 +102,9 @@ func NewWithConfig(config Config) *PocketBase {
 		config.DefaultQueryTimeout = core.DefaultQueryTimeout
 	}
 
+	// ruxbase: keep apis.MCPVersion aligned with centralized/ldflags Version when not overridden.
+	cmd.SyncDefaultMCPVersion(Version)
+
 	executableName := filepath.Base(os.Args[0])
 
 	pb := &PocketBase{
@@ -172,6 +175,8 @@ func (pb *PocketBase) Start() error {
 	pb.RootCmd.AddCommand(cmd.NewCheckCommand(pb))
 	pb.RootCmd.AddCommand(cmd.NewDeployCommand(pb))
 	pb.RootCmd.AddCommand(cmd.NewInitCommand(pb))
+	// ruxbase: offline command reporting build version and upstream alignment metadata.
+	pb.RootCmd.AddCommand(cmd.NewVersionCommand(CurrentVersionInfo))
 	pb.RootCmd.AddCommand(newDevCommand(pb))
 
 	return pb.Execute()
@@ -386,7 +391,8 @@ func isOfflineCommand(root *cobra.Command) bool {
 		return false
 	}
 	for c := command; c != nil; c = c.Parent() {
-		if (c.Name() == "deploy" || c.Name() == "init") && c.Parent() == root {
+		// ruxbase: include version command alongside deploy/init offline commands.
+		if (c.Name() == "deploy" || c.Name() == "init" || c.Name() == "version") && c.Parent() == root {
 			return true
 		}
 	}

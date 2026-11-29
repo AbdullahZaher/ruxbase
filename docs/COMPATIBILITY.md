@@ -18,9 +18,7 @@ How the compatibility is checked:
 
 ## Versioning
 
-ruxbase follows semantic versioning from v1.0.0. The compatibility target is the
-PocketBase v0.42.3 REST API and the JS SDK 0.29.x; a change of that target or of
-the documented differences is a major version change.
+Ruxbase follows **upstream-aligned versioning** tied 1:1 to the qualified PocketBase release (`v0.42.3` for this baseline), with optional `-rN` maintenance revisions (`v0.42.3-r1`, `v0.42.3-r2`) for Ruxbase-specific fixes (see `docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md` and `docs/releases/RELEASE-PROCESS.md` in the repository). The compatibility target is the PocketBase v0.42.3 REST API and the JS SDK 0.29.x; Go library consumers targeting maintenance patches should pin exact tags (e.g. `@v0.42.3-r1`). Historical pre-policy Git tags (`v1.0.0`, `v1.1.0`) remain immutable archive releases anchored on PocketBase `v0.40.6`.
 
 ## Database
 

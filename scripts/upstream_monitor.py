@@ -31,6 +31,16 @@ CTRL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 TRACKING_MARKER_PREFIX = "<!-- ruxbase-upstream-sync:monitor"
 ISSUE_LABEL = "upstream-sync"
 DEFAULT_MAX_BODY_CHARS = 3500
+SECURITY_INDICATOR_RE = re.compile(
+    r"\b(?:cve-\d{4}-\d+|ghsa-[0-9a-z-]+|security|vulnerability|vulnerabilities|"
+    r"xss|csrf|sql injection|privilege escalation|auth bypass|rce|ssrf|directory traversal)\b",
+    re.IGNORECASE,
+)
+BREAKING_INDICATOR_RE = re.compile(
+    r"\b(?:breaking(?:\s+change)?s?|removed|deprecated|incompatible|"
+    r"migration\s+required|dropped\s+support)\b",
+    re.IGNORECASE,
+)
 
 
 class MonitorError(RuntimeError):
@@ -381,12 +391,86 @@ def cross_verify_git_tags(
     return remote_tags
 
 
+def extract_change_indicators(releases: list[ReleaseCandidate]) -> dict[str, list[str]]:
+    """Detect non-authoritative security and breaking-change keyword hits across release notes."""
+    security_hits: list[str] = []
+    breaking_hits: list[str] = []
+    seen_sec: set[str] = set()
+    seen_brk: set[str] = set()
+
+    for rel in releases:
+        text = rel.changelog or ""
+        for match in SECURITY_INDICATOR_RE.findall(text):
+            norm = match.lower()
+            if norm not in seen_sec:
+                seen_sec.add(norm)
+                security_hits.append(norm)
+        for match in BREAKING_INDICATOR_RE.findall(text):
+            norm = match.lower()
+            if norm not in seen_brk:
+                seen_brk.add(norm)
+                breaking_hits.append(norm)
+
+    return {
+        "security_indicators": security_hits,
+        "breaking_change_indicators": breaking_hits,
+    }
+
+
+def build_version_report(
+    state: dict[str, Any],
+    newer: list[ReleaseCandidate] | None = None,
+    latest: ReleaseCandidate | None = None,
+    in_progress_target: str | None = None,
+) -> dict[str, Any]:
+    """Assemble Section 4 / Section 8 separated release-state telemetry without mutating state."""
+    integrated = state["integrated_version"]
+    discovered = latest.tag if latest is not None else (state.get("latest_discovered_upstream_version") or integrated)
+    expected_ruxbase = discovered
+    published_ver = state.get("published_ruxbase_version") or "unreleased"
+    published_baseline = state.get("published_upstream_baseline") or integrated
+    reviewed = state.get("last_reviewed_upstream_version") or integrated
+    certified = state.get("last_certified_upstream_version") or integrated
+    merged = state.get("last_merged_upstream_version") or state.get("ancestry_baseline_version") or integrated
+
+    pending_tags = [r.tag for r in (newer or [])]
+    indicators = extract_change_indicators(newer or [])
+
+    return {
+        "version_policy": state.get("version_policy") or "upstream-aligned-pocketbase",
+        "latest_discovered_upstream_version": discovered,
+        "expected_ruxbase_version": expected_ruxbase,
+        "upstream_under_evaluation": state.get("upstream_under_evaluation"),
+        "in_progress_target": in_progress_target if in_progress_target is not None else state.get("in_progress_target"),
+        "current_synchronization_target": state.get("current_synchronization_target"),
+        "last_reviewed_upstream_version": reviewed,
+        "last_certified_upstream_version": certified,
+        "last_merged_upstream_version": merged,
+        "ruxbase_base_version": state.get("ruxbase_base_version") or integrated,
+        "ruxbase_maintenance_revision": state.get("ruxbase_maintenance_revision", 0),
+        "ruxbase_display_version": state.get("ruxbase_display_version") or integrated,
+        "published_ruxbase_version": published_ver,
+        "published_upstream_baseline": published_baseline,
+        "release_qualification_status": state.get("release_qualification_status") or "unspecified",
+        "sync_lag": {
+            "newer_upstream_releases_pending": len(pending_tags),
+            "pending_upstream_tags": pending_tags,
+            "integrated_vs_discovered": f"{integrated} -> {discovered}",
+            "published_baseline_vs_discovered": f"{published_ver} ({published_baseline}) -> {discovered}",
+        },
+        "security_indicators": indicators["security_indicators"],
+        "breaking_change_indicators": indicators["breaking_change_indicators"],
+    }
+
+
 def format_issue_body(
     state: dict[str, Any],
     newer: list[ReleaseCandidate],
     latest: ReleaseCandidate,
+    report: dict[str, Any] | None = None,
 ) -> str:
     """Build deterministic sanitized GitHub tracking issue markdown body."""
+    meta = report or build_version_report(state, newer=newer, latest=latest)
     intermediate_lines = "\n".join(
         f"- `{r.tag}` (`{r.git_commit or 'unverified'}`)" for r in newer
     )
@@ -395,25 +479,34 @@ def format_issue_body(
         if latest.changelog
         else "_(No changelog provided in upstream release metadata.)_"
     )
+    sec_hits = ", ".join(f"`{h}`" for h in meta["security_indicators"]) or "`none_detected`"
+    brk_hits = ", ".join(f"`{h}`" for h in meta["breaking_change_indicators"]) or "`none_detected`"
     return (
         f"{TRACKING_MARKER_PREFIX} tag={latest.tag} count={len(newer)} -->\n"
         f"<!-- ruxbase-upstream-sync:tag={latest.tag} -->\n\n"
-        f"## Upstream PocketBase Release Available: `{latest.tag}`\n\n"
-        f"- **Current Integrated Baseline:** `{state['integrated_version']}` (`{state['integrated_commit']}`)\n"
-        f"- **Latest Stable Upstream Release:** `{latest.tag}` (`{latest.git_commit or 'pending'}`)\n"
+        f"## Upstream Sync: PocketBase `{latest.tag}` → Ruxbase `{meta['expected_ruxbase_version']}`\n\n"
+        f"- **Latest Upstream Release Discovered:** `{latest.tag}` (`{latest.git_commit or 'pending'}`)\n"
+        f"- **Expected Corresponding Ruxbase Version:** `{meta['expected_ruxbase_version']}` (policy: `{meta['version_policy']}`)\n"
+        f"- **Currently Published Ruxbase Version:** `{meta['published_ruxbase_version']}` (upstream baseline: `{meta['published_upstream_baseline']}`)\n"
+        f"- **Last Integrated / Reviewed Upstream Baseline:** `{state['integrated_version']}` (`{state['integrated_commit']}`) / `{meta['last_reviewed_upstream_version']}`\n"
+        f"- **Last Certified / Merged Upstream Versions:** `{meta['last_certified_upstream_version']}` / `{meta['last_merged_upstream_version']}`\n"
+        f"- **Synchronization Lag:** `{meta['sync_lag']['newer_upstream_releases_pending']}` release(s) pending (`{meta['sync_lag']['integrated_vs_discovered']}`)\n"
+        f"- **Security Indicators (heuristic):** {sec_hits}\n"
+        f"- **Breaking-Change Indicators (heuristic):** {brk_hits}\n"
         f"- **Canonical Module:** `{state['upstream_module']}`\n"
         f"- **Canonical Git Endpoint:** {state['git_url']}\n"
         f"- **Release Page:** {html.escape(latest.release_url, quote=True)}\n"
         f"- **BugStage Checksums Present:** `{'yes' if latest.checksums_available else 'no'}`\n\n"
+        f"> Note: Ruxbase release versions are never auto-advanced prior to controlled synchronization, verification, A11 certification, and human release authorization.\n\n"
         f"### Newer Stable Releases Since `{state['integrated_version']}` ({len(newer)})\n\n"
         f"{intermediate_lines}\n\n"
         f"### Upstream Changelog Excerpt (`{latest.tag}`)\n\n"
         f"{changelog_block}\n\n"
-        f"### Required Next Steps (No Auto-Merge)\n\n"
-        f"1. Follow [UPSTREAM-MAINTAINER-RUNBOOK.md](docs/operations/UPSTREAM-MAINTAINER-RUNBOOK.md).\n"
+        f"### Required Next Steps (No Auto-Merge / No Auto-Version Bump)\n\n"
+        f"1. Follow [UPSTREAM-MAINTAINER-RUNBOOK.md](docs/operations/UPSTREAM-MAINTAINER-RUNBOOK.md) and [RELEASE-PROCESS.md](docs/releases/RELEASE-PROCESS.md).\n"
         f"2. Create an isolated sync branch (e.g. `upstream/pocketbase-{latest.tag}-sync`) from `main`.\n"
         f"3. Classify 100% of upstream commits in `upstream/ledger/{state['integrated_version']}-to-{latest.tag}.json`.\n"
-        f"4. Verify PostgreSQL 17 & 18, `RUXBASE_RLS_STRICT=true`, SDK tests, security scans, benchmark parity, and independent A11 certification.\n"
+        f"4. Verify PostgreSQL 17 & 18, `RUXBASE_RLS_STRICT=true`, SDK tests, `scripts/version_alignment_gate.py`, security scans, benchmark parity, and independent A11 certification.\n"
     )
 
 
@@ -498,10 +591,18 @@ def evaluate_and_sync(
     remote_tags = cross_verify_git_tags(newer, state, git_ls_remote_fn)
 
     if not newer:
+        version_report = build_version_report(state)
         return {
             "status": "NO_NEW_RELEASE",
             "integrated_version": state["integrated_version"],
             "latest_tag": state["integrated_version"],
+            "latest_discovered_upstream": version_report["latest_discovered_upstream_version"],
+            "expected_ruxbase_version": version_report["expected_ruxbase_version"],
+            "published_ruxbase_version": version_report["published_ruxbase_version"],
+            "sync_lag": version_report["sync_lag"],
+            "security_indicators": [],
+            "breaking_change_indicators": [],
+            "version_report": version_report,
             "newer_releases": [],
             "skipped": skipped,
             "verified_known_tags": len(state.get("known_tags") or {}),
@@ -525,19 +626,29 @@ def evaluate_and_sync(
             if isinstance(in_progress, dict)
             else str(in_progress or "")
         )
+        effective_target = in_prog_tag or active_sync_branch
+        version_report = build_version_report(state, newer=newer, latest=latest, in_progress_target=effective_target)
         return {
             "status": "INTEGRATION_IN_PROGRESS",
             "integrated_version": state["integrated_version"],
-            "in_progress_target": in_prog_tag or active_sync_branch,
+            "in_progress_target": effective_target,
             "latest_tag": latest.tag,
             "latest_commit": latest.git_commit,
+            "latest_discovered_upstream": latest.tag,
+            "expected_ruxbase_version": version_report["expected_ruxbase_version"],
+            "published_ruxbase_version": version_report["published_ruxbase_version"],
+            "sync_lag": version_report["sync_lag"],
+            "security_indicators": version_report["security_indicators"],
+            "breaking_change_indicators": version_report["breaking_change_indicators"],
+            "version_report": version_report,
             "newer_releases": [r.tag for r in newer],
             "skipped": skipped,
             "issue_action": "skipped_existing_in_progress",
         }
 
-    title = f"[Upstream Sync] PocketBase {latest.tag} available (baseline {state['integrated_version']})"
-    body = format_issue_body(state, newer, latest)
+    version_report = build_version_report(state, newer=newer, latest=latest)
+    title = f"Upstream Sync: PocketBase {latest.tag} → Ruxbase {version_report['expected_ruxbase_version']}"
+    body = format_issue_body(state, newer, latest, report=version_report)
 
     issue_action = "dry_run"
     issue_number = None
@@ -571,6 +682,13 @@ def evaluate_and_sync(
         "integrated_version": state["integrated_version"],
         "latest_tag": latest.tag,
         "latest_commit": latest.git_commit,
+        "latest_discovered_upstream": latest.tag,
+        "expected_ruxbase_version": version_report["expected_ruxbase_version"],
+        "published_ruxbase_version": version_report["published_ruxbase_version"],
+        "sync_lag": version_report["sync_lag"],
+        "security_indicators": version_report["security_indicators"],
+        "breaking_change_indicators": version_report["breaking_change_indicators"],
+        "version_report": version_report,
         "newer_releases": [r.tag for r in newer],
         "skipped": skipped,
         "remote_tag_count": len(remote_tags),

@@ -214,7 +214,8 @@ Compare pinned **official self-hosted releases**, with equal CPU/RAM limits, dat
 
 ## 7. PocketBase upstream and compatibility policy
 
-- **Baseline:** consult `UPSTREAM.lock.json` for the currently verified tag/commit. The original recorded reference is PocketBase `v0.40.6`, commit `9d281ccaba65f2686eb7b0b614ccda72d1116a1b`. Do not hard-code historical values as proof of current ancestry.
+- **Baseline:** consult `UPSTREAM.lock.json` and `upstream/pocketbase.json` for the currently verified tag/commit and seven-state release status. The original recorded reference is PocketBase `v0.40.6`, commit `9d281ccaba65f2686eb7b0b614ccda72d1116a1b`. Do not hard-code historical values as proof of current ancestry.
+- **Version alignment policy:** Ruxbase base release versions MUST match the qualified PocketBase upstream release 1:1 (e.g., PocketBase `v0.42.3` -> Ruxbase `v0.42.3`; `v1.0.0` -> `v1.0.0`), without implying functional equivalence. Independent Ruxbase hotfixes preserve the upstream base and use `-rN` maintenance revisions per [ADR-0002](docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md) and [RELEASE-PROCESS.md](docs/releases/RELEASE-PROCESS.md). Never artificially advance versions ahead of certification or publish unapproved tags; historical pre-policy tags (`v1.0.0`, `v1.1.0` on `v0.40.6`) remain immutable.
 - **Upstream:** official PocketBase only. **Popgres is excluded** from upstream tracking and integration.
 - **Classes:** `DIRECT_PORT`, `ADAPTED_PORT`, `RUXBASE_EQUIVALENT`, `NOT_APPLICABLE`, `DEFERRED`. Every change receives evidence and an owner; applicable security fixes receive priority.
 - **Merge rule:** selective review plus relevant Go, PostgreSQL 17/18, SDK, golden/parity and independent tests. No automatic merge.

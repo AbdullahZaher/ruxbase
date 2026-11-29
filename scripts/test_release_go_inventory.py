@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from release_go_inventory import inspect_archive
+from release_go_inventory import build_inventory, inspect_archive, load_version_authority
 
 
 class ReleaseGoInventoryTest(unittest.TestCase):
@@ -32,3 +32,21 @@ class ReleaseGoInventoryTest(unittest.TestCase):
                 archive.writestr("NOTICE.md", "fixture")
             with self.assertRaisesRegex(ValueError, "expected exactly one ruxbase"):
                 inspect_archive(path)
+
+    def test_load_version_authority_and_build_inventory(self):
+        repo_manifest = Path(__file__).resolve().parent.parent / "upstream/pocketbase.json"
+        authority = load_version_authority(repo_manifest)
+        self.assertIsNotNone(authority)
+        self.assertEqual(authority["version_policy"], "upstream-aligned-pocketbase")
+        self.assertEqual(authority["ruxbase_base_version"], "v0.42.3")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "ruxbase_v0.42.3_linux_amd64.zip"
+            with ZipFile(path, "w") as archive:
+                archive.writestr("ruxbase", b"binary fixture")
+            with patch("release_go_inventory.subprocess.check_output") as run, \
+                 patch("release_go_inventory.git", side_effect=["abc", "def"]):
+                run.return_value = "binary: go1.27.0\n\tpath\tgithub.com/AbdullahZaher/ruxbase/examples/base"
+                inv = build_inventory(Path(directory), [path], repo_manifest)
+            self.assertEqual(inv["commit"], "abc")
+            self.assertEqual(inv["tree"], "def")
+            self.assertEqual(inv["version_authority"]["ruxbase_display_version"], "v0.42.3")

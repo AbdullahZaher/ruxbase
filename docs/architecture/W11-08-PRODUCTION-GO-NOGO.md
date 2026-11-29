@@ -42,5 +42,5 @@ In accordance with `MASTER-ROADMAP.md`, `MASTER-CHECKLIST.md`, `AGENTS.md`, and 
 1. **Review & Merge Operational Gates PR:** Independent reviewer (`vibress`) reviews and submits an `APPROVED` GitHub review on the `release/operational-gates-20261122` pull request once all required status checks pass.
 2. **Execute External Pre-GA Staging Soak Gate (`W11-05`):**
    - Complete the 168-hour unattended staging soak per `docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md` and verify `GET /api/studio/overview` (`core.CheckReleaseBlockers`) returns `"ready": true` with `"releaseBlockers": []`.
-3. **Human Owner Signoff & Tag Creation (`W11-08`):**
-   - Repository owner `AbdullahZaher` records explicit written `PRODUCTION GO` authorization, marks `W11-05` and `W11-08` `[x]` in `MASTER-CHECKLIST.md`, and pushes a signed immutable release tag (`v1.0.0`).
+3. **Human Owner Signoff & Tag Creation (`W11-08` / `UPSYNC-42`):**
+   - Repository owner `AbdullahZaher` records explicit written `PRODUCTION GO` authorization, marks `W11-05` and `W11-08` `[x]` in `MASTER-CHECKLIST.md`, approves `ADR-UPSTREAM-VERSION-ALIGNMENT.md`, and pushes a signed immutable upstream-aligned release tag (`v0.42.3` matching the qualified PocketBase `v0.42.3` synchronization target per `docs/releases/RELEASE-PROCESS.md`; historical pre-policy tags `v1.0.0`/`v1.1.0` on `v0.40.6` remain immutable archive tags).

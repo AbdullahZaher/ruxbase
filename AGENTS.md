@@ -6,7 +6,9 @@ Repository-wide working instructions for coding agents and human contributors. R
 
 Ruxbase is an independent, lightweight, PostgreSQL-native, self-hosted backend platform. Preserve the Go modular monolith, external PostgreSQL in normal deployments, embedded admin dashboard and documented PocketBase collection/SDK compatibility. Do not turn optional services into mandatory dependencies or redesign established packages without approval.
 
-The official PocketBase repository is the sole ongoing upstream. The initial third-party snapshot is not an upstream synchronization source. Read [UPSTREAM.md](UPSTREAM.md) and [UPSTREAM.lock.json](UPSTREAM.lock.json) before inherited-code changes; use their current reference and ancestry status, not a remembered version. Do not automatically merge upstream or rewrite ancestry.
+The official PocketBase repository is the sole ongoing upstream. The initial third-party snapshot is not an upstream synchronization source. Read [UPSTREAM.md](UPSTREAM.md), [UPSTREAM.lock.json](UPSTREAM.lock.json), and [`upstream/pocketbase.json`](upstream/pocketbase.json) before inherited-code changes; use their current reference and ancestry status, not a remembered version. Do not automatically merge upstream or rewrite ancestry.
+
+Ruxbase follows **permanent upstream-aligned versioning** (`1` qualified PocketBase release = `1` canonical Ruxbase base release version; e.g. `v0.42.3` -> `v0.42.3`, with independent maintenance suffix `-rN` when authorized per [`ADR-UPSTREAM-VERSION-ALIGNMENT.md`](docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md) and [`RELEASE-PROCESS.md`](docs/releases/RELEASE-PROCESS.md)). Never artificially advance versions ahead of certified upstream synchronization or conflate discovered, integrating, certified, merged, and published states. Historical pre-policy tags (`v1.0.0`, `v1.1.0`) remain immutable archive markers anchored on `v0.40.6`.
 
 ## 2. Before starting
 

@@ -54,7 +54,13 @@ jobs:
         run: go build ./... && go vet -structtag=false ./...
 
       - name: Build the ruxbase binary
-        run: go build -o ruxbase ./examples/base && ./ruxbase --help
+        run: go build -o ruxbase ./examples/base && ./ruxbase --help && ./ruxbase --version
+
+      - name: Version alignment governance gate
+        run: python3 scripts/version_alignment_gate.py
+
+      - name: Run Python governance unit tests
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
 
       - name: No SQLite only SQL
         run: ./scripts/check-sql-patterns.sh

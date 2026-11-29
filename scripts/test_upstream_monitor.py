@@ -303,7 +303,48 @@ class UpstreamMonitorTests(unittest.TestCase):
     def test_manifest_file_valid(self):
         root = Path(__file__).resolve().parents[1]
         state = load_state(root / "upstream/pocketbase.json")
+        self.assertEqual(state["schema_version"], 2)
+        self.assertEqual(state["version_policy"], "upstream-aligned-pocketbase")
         self.assertEqual(state["integrated_version"], "v0.42.3")
+        self.assertEqual(state["ruxbase_base_version"], "v0.42.3")
+        self.assertEqual(state["published_ruxbase_version"], "v1.1.0")
+        self.assertEqual(state["last_merged_upstream_version"], "v0.40.6")
+
+    def test_16_version_alignment_title_indicators_and_no_auto_bump(self):
+        state = _base_state()
+        state["published_ruxbase_version"] = "v1.1.0"
+        state["published_upstream_baseline"] = "v0.40.6"
+        state["last_merged_upstream_version"] = "v0.40.6"
+        state["last_certified_upstream_version"] = "v0.42.3"
+        state["last_reviewed_upstream_version"] = "v0.42.3"
+        client = _FakeIssueClient()
+        res = evaluate_and_sync(
+            state,
+            _http_json([
+                _release(
+                    "v0.42.4",
+                    content="Security fix for CVE-2026-9999 auth bypass; Breaking change removed legacy field.",
+                )
+            ]),
+            lambda _g: {
+                "v0.40.6": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+                "v0.42.3": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+                "v0.42.4": "1111111111111111111111111111111111111111",
+            },
+            issue_client=client,
+            apply_issues=True,
+        )
+        self.assertEqual(res["issue_title"], "Upstream Sync: PocketBase v0.42.4 → Ruxbase v0.42.4")
+        self.assertEqual(res["latest_discovered_upstream"], "v0.42.4")
+        self.assertEqual(res["expected_ruxbase_version"], "v0.42.4")
+        self.assertEqual(res["published_ruxbase_version"], "v1.1.0")
+        self.assertEqual(state["published_ruxbase_version"], "v1.1.0")
+        self.assertIn("cve-2026-9999", res["security_indicators"])
+        self.assertIn("auth bypass", res["security_indicators"])
+        self.assertIn("breaking change", res["breaking_change_indicators"])
+        self.assertEqual(res["sync_lag"]["newer_upstream_releases_pending"], 1)
+        self.assertIn("Currently Published Ruxbase Version", res["issue_body"])
+        self.assertIn("Synchronization Lag", res["issue_body"])
 
     def test_non_https_urls_rejected(self):
         for bad_url in ("http://ganigeorgiev.com/test", "file:///etc/passwd", "/relative/path"):

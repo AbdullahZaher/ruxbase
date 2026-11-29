@@ -61,3 +61,11 @@ Selective Patch Porting (with // ruxbase: + Git trailers)   Baseline A vs Candid
    - `Upstream-Release: vX.Y.Z`
    - `Integration-Type: <classification>`
 5. No direct commits or merges bypass branch ruleset `#27761929` on `main`.
+
+## 5. Upstream-Aligned Versioning & Release Governance
+
+Ruxbase follows **1:1 upstream-aligned versioning** (`1` qualified PocketBase upstream release = `1` canonical Ruxbase base release version, e.g., `v0.42.3` -> `v0.42.3`, `v1.0.0` -> `v1.0.0`) without implying functional or architectural equivalence (`RELEASE-PROCESS.md`).
+
+- **Centralized Authority:** [`upstream/pocketbase.json`](../../upstream/pocketbase.json) (`schema_version: 2`) explicitly maintains all seven lifecycle states (`latest_discovered_upstream_version`, `upstream_under_evaluation`, `in_progress_target`/`current_synchronization_target`, `last_reviewed_upstream_version`, `last_certified_upstream_version`, `last_merged_upstream_version`, `published_ruxbase_version`).
+- **Maintenance Revisions (`vX.Y.Z-rN`):** Independent Ruxbase PostgreSQL/RLS/security/runtime hotfixes preserve `ruxbase_base_version` and increment `ruxbase_maintenance_revision` (`v0.42.3-r1`, `v0.42.3-r2`) per [`ADR-0002`](decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md), using separated JSON/OCI fields and tuple ordering in `plugins/update` and `plugins/ghupdate`.
+- **Automated Enforcement:** `scripts/version_alignment_gate.py` enforces manifest, runtime, UI, compatibility doc, and immutable release tag alignment in both `.github/workflows/ci.yml` and `.github/workflows/release.yaml`.

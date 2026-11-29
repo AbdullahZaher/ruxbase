@@ -1,6 +1,16 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "project": "Ruxbase",
+  "version_policy": "upstream-aligned-pocketbase",
+  "ruxbase_base_version": "v0.42.3",
+  "ruxbase_maintenance_revision": 0,
+  "ruxbase_display_version": "v0.42.3",
+  "published_ruxbase_version": "v1.1.0",
+  "published_upstream_baseline": "v0.40.6",
+  "historical_pre_policy_tags": [
+    "v1.0.0",
+    "v1.1.0"
+  ],
   "upstream_module": "ganigeorgiev.com/pocketbase/pocketbase",
   "repository_url": "https://ganigeorgiev.com/pocketbase/pocketbase",
   "git_url": "https://ganigeorgiev.com/git/pocketbase/pocketbase",
@@ -14,8 +24,28 @@
   "integrated_tree": "b703b2ae9aa9663291b424a99d9d68ef2bc4d802",
   "ancestry_baseline_version": "v0.40.6",
   "ancestry_baseline_commit": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+  "latest_discovered_upstream_version": "v0.42.3",
+  "upstream_under_evaluation": null,
   "integration_status": "idle",
   "in_progress_target": null,
+  "current_synchronization_target": "v0.42.3",
+  "last_reviewed_upstream_version": "v0.42.3",
+  "last_certified_upstream_version": "v0.42.3",
+  "last_merged_upstream_version": "v0.40.6",
+  "release_qualification_status": "candidate_pending_human_approval",
+  "maintenance_convention": {
+    "adr": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+    "adr_status": "proposed_pending_owner_authorization",
+    "format": "vX.Y.Z[-rN]",
+    "revision_prefix": "r",
+    "revision_start": 1,
+    "machine_fields": [
+      "ruxbase_base_version",
+      "ruxbase_maintenance_revision",
+      "ruxbase_display_version"
+    ],
+    "semver_prerelease_caveat": "Standard SemVer 2.0.0 and golang.org/x/mod/semver rank -rN before vX.Y.Z; tooling must sort by (major, minor, patch, maintenance_revision) rather than lexically or via raw SemVer prerelease precedence."
+  },
   "ledger_path": "upstream/ledger/v0.40.6-to-v0.42.3.json",
   "known_tags": {
     "v0.40.6": {
