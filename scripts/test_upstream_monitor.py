@@ -6,7 +6,9 @@ import unittest
 from pathlib import Path
 
 from upstream_monitor import (
+    GitHubIssueClient,
     MonitorError,
+    default_http_get,
     evaluate_and_sync,
     load_state,
     sanitize_text,
@@ -302,6 +304,16 @@ class UpstreamMonitorTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         state = load_state(root / "upstream/pocketbase.json")
         self.assertEqual(state["integrated_version"], "v0.42.3")
+
+    def test_non_https_urls_rejected(self):
+        for bad_url in ("http://ganigeorgiev.com/test", "file:///etc/passwd", "/relative/path"):
+            with self.assertRaises(MonitorError) as ctx:
+                default_http_get(bad_url)
+            self.assertEqual(ctx.exception.code, "invalid_url_scheme")
+        gh = GitHubIssueClient("AbdullahZaher/ruxbase", "tok", api_base="http://127.0.0.1:8080")
+        with self.assertRaises(MonitorError) as ctx:
+            gh.list_open_issues()
+        self.assertEqual(ctx.exception.code, "invalid_url_scheme")
 
 
 if __name__ == "__main__":

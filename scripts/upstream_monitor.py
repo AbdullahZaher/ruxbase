@@ -99,6 +99,14 @@ def _ssl_context() -> ssl.SSLContext:
     return ctx
 
 
+def _require_https_url(url: str) -> str:
+    """Validate that url is an HTTPS endpoint with a non-empty network location."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise MonitorError("invalid_url_scheme", f"Refusing non-HTTPS URL: {url!r}")
+    return url
+
+
 def default_http_get(
     url: str,
     headers: dict[str, str] | None = None,
@@ -106,6 +114,7 @@ def default_http_get(
     retries: int = 2,
 ) -> tuple[int, bytes]:
     """Perform bounded HTTPS GET request with retries; never falls back to insecure TLS."""
+    _require_https_url(url)
     req = urllib.request.Request(
         url,
         headers={"User-Agent": "ruxbase-upstream-monitor/1.0", **(headers or {})},
@@ -417,7 +426,7 @@ class GitHubIssueClient:
         self.api_base = api_base.rstrip("/")
 
     def _request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> Any:
-        url = f"{self.api_base}{path}"
+        url = _require_https_url(f"{self.api_base}{path}")
         data = json.dumps(payload).encode("utf-8") if payload is not None else None
         req = urllib.request.Request(
             url,
