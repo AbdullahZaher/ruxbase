@@ -23,7 +23,7 @@ All architectural invariants in `AGENTS.md` and the upstream integration contrac
 - Official PocketBase golden parity updated cleanly to `v0.42.3`: **`5,124` reference tests — `5,109` passed, `15` excluded/renamed/removed (documented in `tests/golden/parity-renamed.txt` and `docs/COMPATIBILITY.md`), `0` missing**.
 - Full verification suites passed on both **PostgreSQL 18.7** and **PostgreSQL 17.12**, including `RUXBASE_RLS_STRICT=true`, JS SDK `0.29.0` (`19/19`), starter builds (`react` & `nextjs`), `ruxbase serve --dev`, and baseline-to-candidate PG17 upgrade & `ruxbase restore` ZIP recovery rehearsal.
 
-Operational/human release gates **`UPSYNC-31`** (staging soak equivalent to `W11-05`) and **`UPSYNC-32`** (independent human PR review under Ruleset `#27761929`, owner release authorization, signed immutable release tag) remain **intentionally open** pending staging and maintainer action.
+**`UPSYNC-31`** (required owner/reviewer authorization) and **`UPSYNC-32`** (protected merge and post-merge verification) remain open. The real staging soak (`W11-05`), maintainer release authorization (`W11-08`), independent certification (`UPSYNC-41`) and immutable publication (`UPSYNC-40`/`UPSYNC-42`) are separate gates.
 
 ---
 
@@ -131,25 +131,9 @@ Both runs executed back-to-back on the same host (`Darwin 24.6.0 arm64`, Docker 
 
 ---
 
-## 6. Continuous Upstream Sync Governance (`UPSYNC-01`..`UPSYNC-32`)
+## 6. Continuous Upstream Sync Governance (`UPSYNC-01`..`UPSYNC-42`)
 
-| ID | Control / Deliverable | Status | Primary Evidence |
-| --- | --- | --- | --- |
-| `UPSYNC-01`..`04` | Baseline freeze, `v0.40.6` ancestry & official BugStage migration | **VERIFIED** | `upstream/pocketbase.json`, `docs/architecture/decisions/ADR-UPSTREAM-INTEGRATION.md` |
-| `UPSYNC-05`..`08` | 49-commit classification ledger & conflict resolution ADRs | **VERIFIED** | `upstream/ledger/v0.40.6-to-v0.42.3.json`, `docs/architecture/UPSTREAM-SYNCHRONIZATION.md` |
-| `UPSYNC-09`..`14` | Dependencies (`ganigeorgiev.com/*`), SQLite isolation & license updates | **VERIFIED** | `go.mod`, `THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/`, `go version -m` |
-| `UPSYNC-15`..`20` | Core, storage, mailer, API middlewares, realtime IP, Service Account guard | **VERIFIED** | Commits `842bebde`, `ca7c6e1b`, `bb507deb`, `TestRejectUnknownToken` |
-| `UPSYNC-21`..`24` | Admin UI, `shablon`, fonts, JS SDK `0.29.0`, golden parity `v0.42.3` | **VERIFIED** | Commits `502d2792`, `14a98297`, `parity` (`0` missing) |
-| `UPSYNC-25`..`27` | Automated BugStage monitor, GitHub Actions workflow & 17 unit tests | **VERIFIED** | `scripts/upstream_monitor.py`, `.github/workflows/upstream-pocketbase-monitor.yml`, `scripts/test_upstream_monitor.py` (`30` total Python tests in `scripts/test_*.py`) |
-| `UPSYNC-28`..`30` | PG 17 & PG 18 CI + Strict RLS + Upgrade/Restore + Security + Benchmark | **VERIFIED** | Executed against live PG 17.12 & 18.7 containers, security scanners, Docker bench |
-| `UPSYNC-31` | Staging soak (`168h`) / staging environment release rehearsal | **PENDING_STAGING_EVIDENCE** | Same external staging gate as `W11-05` (cannot be satisfied locally) |
-| `UPSYNC-32` | Independent A11 audit, human PR approval (`#27761929`), merge & post-merge check | **IN_PROGRESS / PENDING_OWNER_AUTHORIZATION** | A11 audit executed on frozen candidate `HEAD`; PR approval & merge remain owner-gated (`W11-08`) |
-| `UPSYNC-33`..`34` | Permanent 1:1 upstream-aligned versioning & 7-state manifest separation | **VERIFIED** | `upstream/pocketbase.json` (`schema_version: 2`), `AGENTS.md`, `MASTER-ROADMAP.md`, `docs/COMPATIBILITY.md`, `docs/releases/RELEASE-PROCESS.md` |
-| `UPSYNC-35` / `UPSYNC-36` | Centralized version authority / distribution version consistency | **IMPLEMENTED / PENDING EXACT RELEASE EVIDENCE** | `upstream/pocketbase.json`, runtime/OCI checks and release-snapshot CI; this report does not verify published artifacts |
-| `UPSYNC-37`..`38` | Upstream monitor version/security/lag reporting & fail-closed CI Version Alignment Gate | **VERIFIED** | `scripts/upstream_monitor.py`, `scripts/version_alignment_gate.py`, `.github/workflows/ci.yml`, `.github/workflows/release.yaml`, unit test suites |
-| `UPSYNC-39` | Maintenance revision ADR (`-rN`) 9-ecosystem verification & owner ADR signoff | **PROPOSED / PENDING_OWNER_AUTHORIZATION** | `docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md`; explicit owner signoff required before first `-rN` tag |
-| `UPSYNC-40` | Release immutability and provenance | **PENDING** | Official upstream identity and ledger are verifiable; immutable publication is not yet verified |
-| `UPSYNC-41`..`42` | Independent A11 version-alignment certification & authorized release publication (`v0.42.3`) | **PENDING** | The exact release commit requires independent certification and separate owner authorization; prior reports do not qualify it |
+The [machine-readable requirements registry](../../upstream/requirements-v0.42.3.json) is the per-ID record for PR #70. The measurements in this report are historical checkpoints, not a certification of the final candidate or evidence of release publication.
 
 ---
 
@@ -159,4 +143,4 @@ Both runs executed back-to-back on the same host (`Darwin 24.6.0 arm64`, Docker 
 2. **Maintenance Revision ADR Signoff (`UPSYNC-39`):** `-rN` tuple ordering and separated machine metadata are implemented and tested; formal owner approval of `ADR-0002` is pending prior to cutting any `-rN` tag.
 3. **Starters SDK Version (`0.28.1` preserved intentionally):** `starters/react` and `starters/nextjs` intentionally remain locked to `pocketbase` `0.28.1` as enforced by `scripts/check-starter-locks.mjs`.
 4. **Go Toolchain Patch (`1.27.0` vs `1.27.4`):** `.github/workflows/ci.yml` & local default toolchain use Go `1.27.0`; `govulncheck` reports 0 vulnerabilities under Go `1.27.4` (and 0 third-party dependency advisories under Go `1.27.0`). Upgrading CI/builder toolchain to `1.27.4+` is recommended prior to tagged release.
-5. **Staging & Production Authorization (`UPSYNC-31`, `UPSYNC-32`, `UPSYNC-42`):** Staging 168h soak and production authorization remain explicitly pending owner approval under Ruleset `#27761929`.
+5. **Staging & Production Authorization (`W11-05`, `W11-08`, `UPSYNC-42`):** Staging, stable publication and production authorization remain separate; none follows from PR approval or merge.

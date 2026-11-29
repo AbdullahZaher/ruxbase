@@ -115,7 +115,7 @@ jobs:
         run: |
           export RUXBASE_SNAPSHOT_VERSION=$(python3 scripts/version_alignment_gate.py --snapshot-version)
           test -n "$RUXBASE_SNAPSHOT_VERSION"
-          docker run --rm -v "$PWD:/src" -w /src -e GOTOOLCHAIN=auto -e GOFLAGS=-buildvcs=false -e RUXBASE_SNAPSHOT_VERSION \
+          docker run --rm -v "$PWD:/src" -w /src -e GOTOOLCHAIN="$(go env GOVERSION)" -e GOFLAGS=-buildvcs=false -e RUXBASE_SNAPSHOT_VERSION \
             goreleaser/goreleaser:v2.12.7@sha256:a2a47c0dda85f8d40eaaa5b9765bf76c69addb6060666f8a51441410d9b008e9 \
             release --snapshot --clean --skip=before,sbom,sign
           sudo chown -R "$(id -u):$(id -g)" .builds

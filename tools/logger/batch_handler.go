@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 
 	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
@@ -75,6 +76,9 @@ func NewBatchHandler(options BatchOptions) *BatchHandler {
 		h.options.BatchSize = 100
 	}
 
+	// ruxbase: SetLevel and Enabled can run concurrently across derived handlers.
+	h.level = new(atomic.Pointer[slog.Leveler])
+	h.level.Store(&options.Level)
 	h.logs = make([]*Log, 0, h.options.BatchSize)
 
 	return h
@@ -89,6 +93,7 @@ type BatchHandler struct {
 	mux     *sync.Mutex
 	parent  *BatchHandler
 	options *BatchOptions
+	level   *atomic.Pointer[slog.Leveler] // ruxbase: shared by the root and derived handlers
 	group   string
 	attrs   []slog.Attr
 	logs    []*Log
@@ -98,7 +103,8 @@ type BatchHandler struct {
 //
 // The handler ignores records whose level is lower.
 func (h *BatchHandler) Enabled(ctx context.Context, level slog.Level) bool {
-	return level >= h.options.Level.Level()
+	// ruxbase: do not take the log queue mutex on the hot path.
+	return level >= (*h.level.Load()).Level()
 }
 
 // WithGroup returns a new BatchHandler that starts a group.
@@ -113,6 +119,7 @@ func (h *BatchHandler) WithGroup(name string) slog.Handler {
 		parent:  h,
 		mux:     h.mux,
 		options: h.options,
+		level:   h.level, // ruxbase
 		group:   name,
 	}
 }
@@ -127,6 +134,7 @@ func (h *BatchHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
 		parent:  h,
 		mux:     h.mux,
 		options: h.options,
+		level:   h.level, // ruxbase
 		attrs:   attrs,
 	}
 }
@@ -198,11 +206,11 @@ func (h *BatchHandler) Handle(ctx context.Context, r slog.Record) error {
 	return nil
 }
 
-// SetLevel updates the handler options level to the specified one.
+// SetLevel updates the minimum level shared by the root and derived handlers.
 func (h *BatchHandler) SetLevel(level slog.Level) {
-	h.mux.Lock()
-	h.options.Level = level
-	h.mux.Unlock()
+	// ruxbase: atomically publish the replacement Leveler.
+	var source slog.Leveler = level
+	h.level.Store(&source)
 }
 
 // WriteAll writes all accumulated Log entries and resets the batch queue.

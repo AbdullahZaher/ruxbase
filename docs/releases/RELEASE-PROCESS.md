@@ -65,7 +65,7 @@ Every new stable PocketBase release executes this controlled pipeline:
 12. **Obtain Human Maintainer Approval** under branch ruleset `#27761929` (`required_approving_review_count: 1`, `bypass_actors: []`).
 13. **Merge** via protected pull request into `main`. No direct pushes or history rewrites.
 14. **Verify Post-Merge** CI on `main`, record `last_merged_upstream_version` = `vX.Y.Z`, and validate candidate provenance (`scripts/generate-rc-provenance.sh`).
-15. **Publish** only after separate human release authorization (`W11-08` / `UPSYNC-42`), staging gates (`W11-05` / `UPSYNC-31`) and passing CI checks. Follow the runbook below; a tag push never publishes.
+15. **Publish** only after separate human release authorization (`W11-08` / `UPSYNC-42`), the real staging soak (`W11-05`) and owner/reviewer authorization (`UPSYNC-31`) and passing CI checks. Follow the runbook below; a tag push never publishes.
 
 ### Publication preflight and immutable delivery
 

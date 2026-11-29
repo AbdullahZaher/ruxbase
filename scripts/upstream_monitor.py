@@ -119,6 +119,24 @@ def _require_https_url(url: str) -> str:
     return url
 
 
+class SameOriginRedirect(urllib.request.HTTPRedirectHandler):
+    """Do not forward metadata requests or GitHub credentials to another origin."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        origin = urllib.parse.urlsplit(req.full_url)
+        target = urllib.parse.urlsplit(newurl)
+        if (target.scheme != "https" or target.netloc.lower() != origin.netloc.lower()
+                or target.username is not None):
+            raise MonitorError("unsafe_redirect", "Refusing upstream or GitHub redirect outside its HTTPS origin")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def https_opener():
+    return urllib.request.build_opener(
+        urllib.request.HTTPSHandler(context=_ssl_context()), SameOriginRedirect(),
+    )
+
+
 def default_http_get(
     url: str,
     headers: dict[str, str] | None = None,
@@ -133,10 +151,10 @@ def default_http_get(
         method="GET",
     )
     last_err: Exception | None = None
-    ctx = _ssl_context()
+    opener = https_opener()
     for attempt in range(retries + 1):
         try:
-            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            with opener.open(req, timeout=timeout) as resp:
                 return resp.status, resp.read()
         except urllib.error.HTTPError as exc:
             body = exc.read()
@@ -168,9 +186,10 @@ def default_http_get(
 
 def default_git_ls_remote(git_url: str, timeout: float = 15.0) -> dict[str, str]:
     """Query remote Git tags (dereferenced to commit SHA when annotated) via git ls-remote."""
+    sanitize_url(git_url)
     try:
         out = subprocess.check_output(
-            ["git", "ls-remote", "--tags", git_url],
+            ["git", "-c", "http.followRedirects=false", "ls-remote", "--tags", git_url],
             timeout=timeout,
             stderr=subprocess.PIPE,
         ).decode("utf-8", errors="replace")
@@ -540,7 +559,7 @@ class GitHubIssueClient:
             method=method,
         )
         try:
-            with urllib.request.urlopen(req, timeout=15.0, context=_ssl_context()) as resp:
+            with https_opener().open(req, timeout=15.0) as resp:
                 raw = resp.read()
                 return json.loads(raw.decode("utf-8")) if raw else None
         except (OSError, ValueError) as exc:

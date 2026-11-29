@@ -3,11 +3,13 @@
 import json
 import tempfile
 import unittest
+from urllib.request import Request
 from pathlib import Path
 
 from upstream_monitor import (
     GitHubIssueClient,
     MonitorError,
+    SameOriginRedirect,
     default_http_get,
     evaluate_and_sync,
     load_state,
@@ -372,6 +374,16 @@ class UpstreamMonitorTests(unittest.TestCase):
         self.assertEqual(res["sync_lag"]["newer_upstream_releases_pending"], 1)
         self.assertIn("Currently Published Ruxbase Version", res["issue_body"])
         self.assertIn("Synchronization Lag", res["issue_body"])
+
+    def test_redirects_stay_on_https_origin(self):
+        handler = SameOriginRedirect()
+        request = Request("https://api.github.com/repos/example/project")
+        allowed = handler.redirect_request(request, None, 302, "", {}, "https://api.github.com/repositories/123")
+        self.assertEqual(allowed.full_url, "https://api.github.com/repositories/123")
+        for url in ("http://api.github.com/repositories/123", "https://example.invalid/", "https://api.github.com:8443/"):
+            with self.subTest(url=url), self.assertRaises(MonitorError) as ctx:
+                handler.redirect_request(request, None, 302, "", {}, url)
+            self.assertEqual(ctx.exception.code, "unsafe_redirect")
 
     def test_non_https_urls_rejected(self):
         for bad_url in ("http://ganigeorgiev.com/test", "file:///etc/passwd", "/relative/path"):

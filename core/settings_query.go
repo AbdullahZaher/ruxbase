@@ -53,7 +53,18 @@ func (app *BaseApp) ReloadSettings() error {
 	event.App = app
 
 	return app.OnSettingsReload().Trigger(event, func(e *SettingsReloadEvent) error {
-		return e.App.Settings().loadParam(e.App, param)
+		// ruxbase: another reload (eg. bootstrap resync) can overlap with
+		// a local save. Read and apply the latest committed row in order;
+		// do not apply an earlier query result after a newer reload.
+		// Keep user hooks and the missing-row Save outside this lock.
+		settings := e.App.Settings()
+		settings.reloadMu.Lock()
+		defer settings.reloadMu.Unlock()
+		param := &Param{}
+		if err := e.App.ModelQuery(param).Model(paramsKeySettings, param); err != nil {
+			return err
+		}
+		return settings.loadParam(e.App, param)
 	})
 }
 

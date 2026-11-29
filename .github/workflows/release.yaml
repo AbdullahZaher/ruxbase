@@ -51,6 +51,7 @@ jobs:
           CERTIFICATION: ${{ inputs.certification }}
           AUTHORIZATION: ${{ inputs.authorization }}
         run: |
+          set -euo pipefail
           python3 scripts/release_publication_gate.py --tag "$RELEASE_TAG" \
             --certification "$CERTIFICATION" --authorization "$AUTHORIZATION" | tee release-provenance.json
 
@@ -119,6 +120,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
+          set -euo pipefail
           python3 scripts/version_alignment_gate.py \
             --server .builds/build_noncgo_linux_amd64_v1/ruxbase \
             --importer .builds/build_import_linux_amd64_v1/ruxbase-import
@@ -127,17 +129,23 @@ jobs:
           test "$(jq -r .commit "$report")" = "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
           test -z "$(git status --porcelain --untracked-files=no)"
           test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = true
-          asset_names=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+          assets=(.builds/checksums.txt .builds/checksums.txt.sigstore.json)
           for archive in .builds/*.zip; do
             name=${archive##*/}
             [[ "$name" == *"_${RELEASE_TAG#v}_"* ]]
-            grep -Fxq "$name" <<< "$asset_names"
-            grep -Fxq "$name.sbom.json" <<< "$asset_names"
+            assets+=("$archive" "$archive.sbom.json")
           done
-          grep -Fxq checksums.txt <<< "$asset_names"
-          grep -Fxq checksums.txt.sigstore.json <<< "$asset_names"
           (cd .builds && sha256sum --strict --check checksums.txt)
+          identity="https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yaml@refs/heads/main"
+          issuer=https://token.actions.githubusercontent.com
+          cosign verify-blob --bundle .builds/checksums.txt.sigstore.json \
+            --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" .builds/checksums.txt
           cosign sign-blob --yes --bundle "$report.sigstore.json" "$report"
+          cosign verify-blob --bundle "$report.sigstore.json" \
+            --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" "$report"
           gh release upload "$RELEASE_TAG" "$report" "$report.sigstore.json"
+          release_id=$(gh release view "$RELEASE_TAG" --json databaseId --jq .databaseId)
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" |
+            python3 scripts/verify_release_assets.py "${assets[@]}" "$report" "$report.sigstore.json"
           gh release edit "$RELEASE_TAG" --draft=false --verify-tag
           gh release verify "$RELEASE_TAG"

@@ -57,7 +57,7 @@ def verify_official_range(manifest, commits):
         tags = [f"refs/tags/{tag}" for tag in {baseline, target}]
         # Include one generation beyond the claimed range. Reject a truncated
         # range rather than trusting an incomplete list from a shallow checkout.
-        git(tmp, "fetch", "--quiet", "--no-tags", f"--depth={len(commits) + 2}", UPSTREAM_GIT,
+        git(tmp, "-c", "http.followRedirects=false", "fetch", "--quiet", "--no-tags", f"--depth={len(commits) + 2}", UPSTREAM_GIT,
             *[f"{ref}:{ref}" for ref in tags])
         for tag in (baseline, target):
             ref = f"refs/tags/{tag}"

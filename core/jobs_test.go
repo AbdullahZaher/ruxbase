@@ -841,63 +841,82 @@ func TestJobsManager_Outbox_BatchLeaseExpirationGuard(t *testing.T) {
 
 	jm := app.Jobs()
 
-	// Case 1: 3 events claimed in one batch with 300ms lease; each takes 180ms (total 540ms > 300ms).
-	// Pre-publish lease refresh extends each subsequent event before starting, so all 3 succeed cleanly!
-	for i := 0; i < 3; i++ {
-		if _, err := jm.PublishOutbox("event.batch.refresh", "topic", map[string]any{"i": i}); err != nil {
-			t.Fatalf("PublishOutbox failed: %v", err)
+	// Set boundaries in PostgreSQL at the point of claim/dispatch rather than
+	// assuming a wall-clock sleep leaves a particular amount of lease time.
+	const lease = 5 * time.Minute
+	seed := func() {
+		t.Helper()
+		for range 3 {
+			if _, err := jm.PublishOutbox("event.batch", "topic", nil); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
-	n, err := jm.ProcessPendingOutboxWithLease(3, 300*time.Millisecond, func(e *core.OutboxEvent) error {
-		time.Sleep(180 * time.Millisecond)
-		return nil
-	})
-	if err != nil || n != 3 {
-		t.Fatalf("expected all 3 events in slow-but-valid batch to succeed via pre-publish lease refresh, got n=%d err=%v", n, err)
+	setDeadline := func(except string, seconds int) error {
+		_, err := app.DB().NewQuery(`
+			UPDATE {{_outbox_events}}
+			SET [[leased_until]] = statement_timestamp() + ({:seconds} * interval '1 second')
+			WHERE [[status]] = 'processing' AND [[id]] <> {:except}
+		`).Bind(map[string]any{"seconds": seconds, "except": except}).Execute()
+		return err
 	}
-
-	// Case 2: 3 events claimed in one batch with 200ms lease; event 1 stalls for 350ms (> 200ms lease).
-	// By the time event 1 finishes, events 2 and 3 have ALREADY expired.
-	// Worker 1 MUST skip publishing events 2 and 3 rather than blindly invoking publisher on expired leases.
-	for i := 0; i < 3; i++ {
-		if _, err := jm.PublishOutbox("event.batch.expired", "topic", map[string]any{"i": i}); err != nil {
-			t.Fatalf("PublishOutbox failed: %v", err)
+	verifyReclaimed := func(want int) {
+		t.Helper()
+		n, err := jm.ProcessPendingOutboxWithLease(3, lease, func(e *core.OutboxEvent) error {
+			if e.Attempts != 2 {
+				t.Errorf("reclaimed event %s has %d attempts; want 2", e.Id, e.Attempts)
+			}
+			return nil
+		})
+		if n != want || err != nil {
+			t.Fatalf("expected %d reclaimed events, got n=%d err=%v", want, n, err)
 		}
 	}
 
-	var worker1PublishedIds []string
-	var mu sync.Mutex
-	var firstEventDone atomic.Bool
-	n1, err1 := jm.ProcessPendingOutboxWithLease(3, 200*time.Millisecond, func(e *core.OutboxEvent) error {
-		mu.Lock()
-		worker1PublishedIds = append(worker1PublishedIds, e.Id)
-		mu.Unlock()
-		if firstEventDone.CompareAndSwap(false, true) {
-			time.Sleep(350 * time.Millisecond)
+	seed()
+	n, err := jm.ProcessPendingOutboxWithLease(3, lease, func(e *core.OutboxEvent) error {
+		var renewed bool
+		if err := app.DB().NewQuery(`
+			SELECT [[leased_until]] > statement_timestamp() + interval '4 minutes'
+			FROM {{_outbox_events}} WHERE [[id]] = {:id}
+		`).Bind(map[string]any{"id": e.Id}).Row(&renewed); err != nil {
+			return err
 		}
-		return nil
+		if !renewed {
+			t.Errorf("lease was not renewed before publishing %s", e.Id)
+		}
+		return setDeadline(e.Id, 60)
 	})
-	if err1 != nil {
-		t.Fatalf("unexpected error in overrun batch: %v", err1)
+	if n != 3 || err != nil {
+		t.Fatalf("expected all valid leases to publish: n=%d err=%v", n, err)
 	}
 
-	mu.Lock()
-	w1Calls := len(worker1PublishedIds)
-	mu.Unlock()
-	if w1Calls != 1 {
-		t.Fatalf("expected Worker 1 to publish ONLY event 1 and skip already-expired events 2 & 3, got %d publisher calls (n1=%d)", w1Calls, n1)
+	seed()
+	calls := 0
+	n, err = jm.ProcessPendingOutboxWithLease(3, lease, func(e *core.OutboxEvent) error {
+		calls++
+		return setDeadline(e.Id, 0)
+	})
+	if n != 1 || calls != 1 || err != nil {
+		t.Fatalf("expected one publish and no expired-tail dispatch: calls=%d n=%d err=%v", calls, n, err)
 	}
+	verifyReclaimed(2)
 
-	// Worker 2 cleanly claims and publishes the remaining 2 events (and event 1 if not published)
-	n2, err2 := jm.ProcessPendingOutboxWithLease(10, 5*time.Second, func(e *core.OutboxEvent) error {
+	// Also cover the first event. The returned lease still looks valid to the
+	// application's wall clock, but the database has already expired it.
+	seed()
+	core.SetOutboxFaultHooksForTest(jm, &core.OutboxFaultHooksForTest{
+		AfterClaim: func(_ []*core.OutboxEvent) error { return setDeadline("", 0) },
+	})
+	n, err = jm.ProcessPendingOutboxWithLease(3, lease, func(e *core.OutboxEvent) error {
+		t.Errorf("publisher invoked for already expired claim %s", e.Id)
 		return nil
 	})
-	if err2 != nil {
-		t.Fatalf("Worker 2 failed: %v", err2)
+	core.SetOutboxFaultHooksForTest(jm, nil)
+	if n != 0 || err != nil {
+		t.Fatalf("expected all pre-dispatch expirations to be skipped: n=%d err=%v", n, err)
 	}
-	if n1+n2 != 3 {
-		t.Fatalf("expected total 3 published events across Worker 1 and Worker 2, got n1=%d n2=%d", n1, n2)
-	}
+	verifyReclaimed(3)
 }
 
 // 10. Concurrent processing across separate Ruxbase application instances.
