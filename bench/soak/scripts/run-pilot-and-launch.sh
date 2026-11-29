@@ -89,9 +89,9 @@ fi
 wait "$PILOT_PID"
 cleanup_pilot_worker
 
-echo "[launch] Phase 6: Evaluating Pilot Exit Gate (reconcile + read-only A11 audit)..."
-"$SOAK_ROOT/soak" reconcile --evidence-dir="$EVIDENCE_ROOT/$PILOT_ID" --required-hours=0.98
-"$SOAK_ROOT/soak" audit --evidence-dir="$EVIDENCE_ROOT/$PILOT_ID" --required-hours=0.98
+echo "[launch] Phase 6: Evaluating Pilot Exit Gate (reconcile + read-only A11 audit, exact 3600s minimum)..."
+"$SOAK_ROOT/soak" reconcile --evidence-dir="$EVIDENCE_ROOT/$PILOT_ID" --mode=pilot --required-seconds=3600
+"$SOAK_ROOT/soak" audit --evidence-dir="$EVIDENCE_ROOT/$PILOT_ID" --mode=pilot --required-seconds=3600
 
 echo "[launch] Phase 7: Freezing candidate provenance for $OFFICIAL_ID (verifying pilot PASS & deployed binary)..."
 "$SOAK_ROOT/soak" freeze \

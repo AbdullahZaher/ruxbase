@@ -207,12 +207,23 @@ func cmdFreeze(args []string) error {
 	_ = fs.Parse(args)
 
 	if *pilotDir != "" {
-		pRep, err := verifier.Reconcile(*pilotDir, 0.98)
+		pilotOpts := verifier.ReconcileOptions{
+			RequiredSeconds: state.PilotRequiredSeconds,
+			ExpectedMode:    "pilot",
+		}
+		pRep, err := verifier.ReconcileWithOptions(*pilotDir, pilotOpts)
 		if err != nil {
 			return fmt.Errorf("evaluate prerequisite pilot %s: %w", *pilotDir, err)
 		}
 		if pRep.Verdict != "PASS" {
 			return fmt.Errorf("REFUSING FREEZE: prerequisite pilot %s verdict is %s (failures=%v missing=%v)", *pilotDir, pRep.Verdict, pRep.FailureReasons, pRep.MissingEvidence)
+		}
+		pAudit, err := verifier.AuditCampaignWithOptions(*pilotDir, pilotOpts)
+		if err != nil {
+			return fmt.Errorf("audit prerequisite pilot %s: %w", *pilotDir, err)
+		}
+		if !pAudit.ManifestVerified || pAudit.Verdict != "PILOT_VERIFIED" {
+			return fmt.Errorf("REFUSING FREEZE: prerequisite pilot %s audit verdict is %s (manifestVerified=%v mismatches=%v)", *pilotDir, pAudit.Verdict, pAudit.ManifestVerified, pAudit.ManifestMismatches)
 		}
 	}
 
@@ -385,16 +396,20 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	duration := fs.Duration("duration", defaultDur, "Target consecutive wall-clock campaign duration")
 	sampleInterval := fs.Duration("sample-interval", 60*time.Second, "Telemetry collection interval")
 	verifyInterval := fs.Duration("verify-interval", 15*time.Minute, "Periodic independent integrity verification interval")
+	drainTimeout := fs.Duration("drain-timeout", 30*time.Second, "Bounded drain timeout for in-flight mutations at termination")
+	devNonQualifying := fs.Bool("dev-non-qualifying", false, "Allow shortened non-qualifying duration for dev tests only (never certifies W11-05 or pilot)")
 	sseClients := fs.Int("sse-clients", 12, "Persistent multi-tenant SSE subscribers")
 	tenants := fs.Int("tenants", journeys.DefaultTenantCount, "Number of synthetic tenants")
 	metricsAddr := fs.String("metrics-addr", ":9108", "Soak engine Prometheus /metrics & /healthz address")
 	_ = fs.Parse(args)
 
-	if isPilot && *duration < 60*time.Minute {
-		return fmt.Errorf("pilot minimum duration is 60m per Phase 6 requirements (got %s)", *duration)
-	}
-	if !isPilot && *duration < 168*time.Hour {
-		return fmt.Errorf("official W11-05 soak minimum duration is 168h per Phase 7 requirements (got %s)", *duration)
+	if !*devNonQualifying {
+		if isPilot && *duration < time.Duration(state.PilotRequiredSeconds)*time.Second {
+			return fmt.Errorf("pilot minimum duration is %ds (60m) per Phase 6 requirements (got %s)", state.PilotRequiredSeconds, *duration)
+		}
+		if !isPilot && *duration < time.Duration(state.SoakRequiredSeconds)*time.Second {
+			return fmt.Errorf("official W11-05 soak minimum duration is %ds (168h) per Phase 7 requirements (got %s)", state.SoakRequiredSeconds, *duration)
+		}
 	}
 	if *superEmail == "" || *superPass == "" {
 		return errors.New("--superuser-email and --superuser-password are required")
@@ -408,6 +423,9 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 		if isPilot {
 			prefix = "W11-05-PILOT-"
 		}
+		if *devNonQualifying {
+			prefix = "W11-05-DEV-"
+		}
 		cid = prefix + time.Now().UTC().Format("20060102T150405Z")
 	}
 
@@ -416,8 +434,18 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 		return fmt.Errorf("invalid traffic schedule: %w", err)
 	}
 
+	storeMode := mode
+	if *devNonQualifying {
+		storeMode = "dev"
+	}
 	campDir := filepath.Join(*evidenceRoot, cid)
-	store, err := state.Open(campDir, cid, mode, *duration)
+	store, err := state.OpenWithOptions(campDir, state.OpenOptions{
+		CampaignID:           cid,
+		Mode:                 storeMode,
+		TargetDuration:       *duration,
+		DeferWorkloadStart:   true,
+		NonQualifyingDevMode: *devNonQualifying,
+	})
 	if err != nil {
 		return err
 	}
@@ -455,8 +483,12 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	if monDSN == "" {
 		monDSN = *dbURL
 	}
-	cp := store.Snapshot()
-	col, err := telemetry.NewCollector(ctx, client, *baseURL, fixtures.SuperToken(), monDSN, *dataDir, cp.OfficialStartUTC)
+	initCP := store.Snapshot()
+	refStart := initCP.OfficialStartUTC
+	if refStart.IsZero() {
+		refStart = initCP.InitializedAtUTC
+	}
+	col, err := telemetry.NewCollector(ctx, client, *baseURL, fixtures.SuperToken(), monDSN, *dataDir, refStart)
 	if err != nil {
 		return fmt.Errorf("initialize telemetry collector: %w", err)
 	}
@@ -470,36 +502,49 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	}
 	defer verifyPool.Close()
 
-	remaining := time.Until(cp.EarliestValidEndUTC)
-	if remaining <= 0 {
-		log.Printf("[soak] campaign %s already reached earliest valid end %s", cid, cp.EarliestValidEndUTC.Format(time.RFC3339))
-		return nil
+	// Transition from INFRASTRUCTURE_PREPARING to active workload execution and freeze OfficialStartUTC.
+	if err := store.StartActiveWorkload(*duration); err != nil {
+		return fmt.Errorf("start active workload phase: %w", err)
 	}
-	runCtx, runCancel := context.WithTimeout(ctx, remaining)
-	defer runCancel()
+	cp := store.Snapshot()
+
+	remaining := time.Until(cp.EarliestValidEndUTC)
+	if remaining < 0 {
+		remaining = 0
+	} else if !*devNonQualifying {
+		// Buffer 50ms past target boundary so sub-ms OS timer jitter never under-runs exact 3600s / 604800s.
+		remaining += 50 * time.Millisecond
+	}
+	workloadCtx, workloadCancel := context.WithTimeout(ctx, remaining)
+	defer workloadCancel()
+
+	sseCtx, sseCancel := context.WithCancel(context.Background())
+	defer sseCancel()
 
 	runner := journeys.NewRunner(client, *baseURL, fixtures, store)
 	ssePool := journeys.NewSSEPool(*baseURL, fixtures, *sseClients)
 
-	var wg sync.WaitGroup
-	wg.Add(1)
+	var sseWG sync.WaitGroup
+	sseWG.Add(1)
 	go func() {
-		defer wg.Done()
-		ssePool.Run(runCtx)
+		defer sseWG.Done()
+		ssePool.Run(sseCtx)
 	}()
 
 	var winAttempt, winOK, winHTTPAtt, winHTTPOK, winMutAtt, winMutCom, winNoOp, winLedgerErr, winAppErr, winGenErr, winTimeout, winCTChecks, winCTLeaks, winIntegErr atomic.Int64
 	var latMu sync.Mutex
 	var winLats []time.Duration
 
-	// Open-loop diurnal arrival-rate workload pacer
-	wg.Add(1)
+	// Open-loop diurnal arrival-rate workload pacer (exits on workloadCtx, waits for in-flight ops inside bounded drain)
+	var pacerWG sync.WaitGroup
+	var inFlightWG sync.WaitGroup
+	pacerWG.Add(1)
 	go func() {
-		defer wg.Done()
+		defer pacerWG.Done()
 		rng := rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), 42))
 		sem := make(chan struct{}, max(int(*capacityRPS*4), 64))
 
-		for runCtx.Err() == nil {
+		for workloadCtx.Err() == nil {
 			tgt := schedCfg.Evaluate(time.Now().UTC(), rng)
 			_ = store.Update(func(c *state.Checkpoint) {
 				c.CurrentTargetRPS = tgt.TargetRPS
@@ -509,11 +554,11 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			interval := time.Duration(float64(time.Second) / tgt.TargetRPS)
 			sliceEnd := time.Now().Add(30 * time.Second)
 			scheduled := time.Now()
-			for runCtx.Err() == nil && time.Now().Before(sliceEnd) {
+			for workloadCtx.Err() == nil && time.Now().Before(sliceEnd) {
 				scheduled = scheduled.Add(interval)
 				if wait := time.Until(scheduled); wait > 0 {
 					select {
-					case <-runCtx.Done():
+					case <-workloadCtx.Done():
 						return
 					case <-time.After(wait):
 					}
@@ -523,12 +568,12 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 					schedTime := scheduled
 					seed := rng.Uint64()
 					writeRatio := tgt.WriteRatio
-					wg.Add(1)
+					inFlightWG.Add(1)
 					go func() {
-						defer wg.Done()
+						defer inFlightWG.Done()
 						defer func() { <-sem }()
 						localRng := rand.New(rand.NewPCG(seed, 99))
-						out := runner.ExecuteMixed(runCtx, localRng, writeRatio)
+						out := runner.ExecuteMixed(workloadCtx, localRng, writeRatio)
 						coLatency := time.Since(schedTime)
 						winAttempt.Add(1)
 						winHTTPAtt.Add(int64(out.HTTPAttempted))
@@ -575,9 +620,10 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	}()
 
 	thresholds := safety.DefaultThresholds()
-	wg.Add(1)
+	var monitorWG sync.WaitGroup
+	monitorWG.Add(1)
 	go func() {
-		defer wg.Done()
+		defer monitorWG.Done()
 		tk := time.NewTicker(*sampleInterval)
 		refreshTk := time.NewTicker(4 * time.Hour)
 		verifyTk := time.NewTicker(*verifyInterval)
@@ -588,8 +634,148 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 		consecUnavail := 0
 		tickNum := 0
 
+		flushTelemetryWindow := func(collectCtx context.Context, recordWorkloadHeartbeat bool) bool {
+			tickNum++
+			att := winAttempt.Swap(0)
+			ok := winOK.Swap(0)
+			httpAtt := winHTTPAtt.Swap(0)
+			httpOK := winHTTPOK.Swap(0)
+			mutAtt := winMutAtt.Swap(0)
+			mutCom := winMutCom.Swap(0)
+			noOp := winNoOp.Swap(0)
+			lErr := winLedgerErr.Swap(0)
+			appErr := winAppErr.Swap(0)
+			genErr := winGenErr.Swap(0)
+			to := winTimeout.Swap(0)
+			ctChk := winCTChecks.Swap(0)
+			ctLk := winCTLeaks.Swap(0) + ssePool.Leaks.Swap(0)
+			intErr := winIntegErr.Swap(0)
+
+			latMu.Lock()
+			lats := winLats
+			winLats = nil
+			latMu.Unlock()
+
+			p50 := journeys.PercentileMs(lats, 50)
+			p95 := journeys.PercentileMs(lats, 95)
+			p99 := journeys.PercentileMs(lats, 99)
+			achievedRPS := float64(ok) / sampleInterval.Seconds()
+
+			sample := col.Collect(collectCtx)
+			if err := store.AppendJSONL("metrics.jsonl", sample); err != nil {
+				triggerEmergencyStop(store, workloadCancel, fmt.Sprintf("metrics_write_error: %v", err))
+				return false
+			}
+			if err := store.AppendJSONL("workload.jsonl", map[string]any{
+				"timestampUtc":          sample.TimestampUTC,
+				"attempted":             att,
+				"success":               ok,
+				"httpRequestsAttempted": httpAtt,
+				"httpRequestsSuccess":   httpOK,
+				"mutationsAttempted":    mutAtt,
+				"mutationsCommitted":    mutCom,
+				"noOpSkipped":           noOp,
+				"ledgerPersistErrors":   lErr,
+				"failedApp":             appErr,
+				"failedGen":             genErr,
+				"timeouts":              to,
+				"achievedRps":           achievedRPS,
+				"p50Ms":                 p50,
+				"p95Ms":                 p95,
+				"p99Ms":                 p99,
+				"activeSseClients":      ssePool.ActiveClients.Load(),
+				"sseEventsRecv":         ssePool.EventsRecv.Load(),
+				"sseReconnects":         ssePool.Reconnects.Load(),
+				"crossTenantLeaks":      ctLk,
+			}); err != nil {
+				triggerEmergencyStop(store, workloadCancel, fmt.Sprintf("workload_write_error: %v", err))
+				return false
+			}
+
+			if !sample.HealthReadyOK {
+				consecUnavail++
+			} else {
+				consecUnavail = 0
+			}
+
+			bStatus, bTS := state.LatestBackupStatus(campDir, cid)
+			applyCounters := func(c *state.Checkpoint) {
+				c.AttemptedOps += att
+				c.SuccessfulOps += ok
+				c.HTTPRequestsAttempted += httpAtt
+				c.HTTPRequestsSucceeded += httpOK
+				c.MutationsAttempted += mutAtt
+				c.MutationsCommitted += mutCom
+				c.JourneysCompleted += ok
+				c.NoOpSkipped += noOp
+				c.FailedAppOps += appErr
+				c.FailedGenOps += genErr
+				c.TimedOutOps += to
+				c.CrossTenantChecks += ctChk
+				c.CrossTenantLeaks += ctLk
+				c.IntegrityViolations += intErr
+				c.CurrentAchievedRPS = achievedRPS
+				c.LastP50Ms = p50
+				c.LastP95Ms = p95
+				c.LastP99Ms = p99
+				c.ActiveSSEClients = int(ssePool.ActiveClients.Load())
+				if bStatus != "" {
+					c.LastBackupStatus = bStatus
+					c.LastBackupUTC = bTS
+				}
+			}
+			var updErr error
+			if recordWorkloadHeartbeat {
+				updErr = store.RecordWorkloadTick(applyCounters)
+			} else {
+				updErr = store.Update(applyCounters)
+			}
+			if updErr != nil {
+				triggerEmergencyStop(store, workloadCancel, fmt.Sprintf("state_checkpoint_write_error: %v", updErr))
+				return false
+			}
+
+			if lErr > 0 {
+				triggerEmergencyStop(store, workloadCancel, fmt.Sprintf("durable_ledger_persistence_failure: %d write error(s)", lErr))
+				return false
+			}
+
+			errRate := 0.0
+			if att > 0 {
+				errRate = float64(appErr) * 100.0 / float64(att)
+			}
+			var walRetained int64
+			if sample.Postgres != nil {
+				walRetained = sample.Postgres.MaxRetainedWALBytes
+			}
+			dec := safety.Evaluate(thresholds, safety.Observation{
+				CrossTenantLeaks:       ctLk,
+				StorageChecksumErrors:  intErr,
+				DiskFreePct:            sample.Host.DiskFreePct,
+				RetainedWALBytes:       walRetained,
+				ConsecutiveUnavailTick: consecUnavail,
+				WindowErrorRatePct:     errRate,
+				WindowTotalOps:         att,
+			})
+			if dec.Stop {
+				_ = store.AppendAlert(state.AlertEvent{
+					TimestampUTC: sample.TimestampUTC,
+					Severity:     dec.Severity,
+					Code:         dec.Code,
+					Component:    "safety_controller",
+					Message:      dec.Reason,
+				})
+				triggerEmergencyStop(store, workloadCancel, dec.Reason)
+				return false
+			}
+
+			log.Printf("[%s] tick=%d rps=%.1f http=%d/%d mut=%d/%d p95=%.1fms p99=%.1fms appErr=%d genErr=%d sse=%d ready=%v diskFree=%.1f%%",
+				mode, tickNum, achievedRPS, httpOK, httpAtt, mutCom, mutAtt, p95, p99, appErr, genErr, ssePool.ActiveClients.Load(), sample.HealthReadyOK, sample.Host.DiskFreePct)
+			return true
+		}
+
 		runAndRecordIntegrity := func(full bool) bool {
-			rep := verifier.RunIntegrityCheck(runCtx, verifier.CheckOptions{
+			rep := verifier.RunIntegrityCheck(workloadCtx, verifier.CheckOptions{
 				Client:        client,
 				BaseURL:       *baseURL,
 				SuperToken:    fixtures.SuperToken(),
@@ -600,7 +786,7 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				FullReconcile: full,
 			})
 			if appendErr := store.AppendJSONL("integrity.jsonl", rep); appendErr != nil {
-				triggerEmergencyStop(store, runCancel, fmt.Sprintf("integrity_ledger_write_error: %v", appendErr))
+				triggerEmergencyStop(store, workloadCancel, fmt.Sprintf("integrity_ledger_write_error: %v", appendErr))
 				return false
 			}
 			if !rep.Passed {
@@ -614,10 +800,10 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				_ = store.Update(func(c *state.Checkpoint) {
 					c.IntegrityViolations += int64(len(rep.Failures))
 				})
-				triggerEmergencyStop(store, runCancel, "integrity_verification_failed: "+strings.Join(rep.Failures, "; "))
+				triggerEmergencyStop(store, workloadCancel, "integrity_verification_failed: "+strings.Join(rep.Failures, "; "))
 				return false
 			}
-			if plan, err := journeys.RunExplainProbe(runCtx, verifyPool, "soak_tenant_00"); err == nil && len(plan) > 0 {
+			if plan, err := journeys.RunExplainProbe(workloadCtx, verifyPool, "soak_tenant_00"); err == nil && len(plan) > 0 {
 				_ = store.AppendJSONL("explain.jsonl", map[string]any{
 					"timestampUtc": time.Now().UTC().Format(time.RFC3339),
 					"plan":         plan,
@@ -628,31 +814,16 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 
 		for {
 			select {
-			case <-runCtx.Done():
-				// Perform a final pre-shutdown integrity check if campaign exited cleanly
-				if !store.Snapshot().EmergencyStopped {
-					finCtx, finCancel := context.WithTimeout(context.Background(), 30*time.Second)
-					rep := verifier.RunIntegrityCheck(finCtx, verifier.CheckOptions{
-						Client:        client,
-						BaseURL:       *baseURL,
-						SuperToken:    fixtures.SuperToken(),
-						Fixtures:      fixtures,
-						Pool:          verifyPool,
-						EvidenceDir:   campDir,
-						CampaignID:    cid,
-						FullReconcile: true,
-					})
-					finCancel()
-					_ = store.AppendJSONL("integrity.jsonl", rep)
-					if !rep.Passed {
-						_ = store.Update(func(c *state.Checkpoint) {
-							c.IntegrityViolations += int64(len(rep.Failures))
-						})
-					}
+			case <-workloadCtx.Done():
+				// Record final active workload window cleanly before draining if terminated by reaching target duration.
+				if ctx.Err() == nil && !store.Snapshot().EmergencyStopped {
+					finTickCtx, finTickCancel := context.WithTimeout(context.Background(), 15*time.Second)
+					flushTelemetryWindow(finTickCtx, true)
+					finTickCancel()
 				}
 				return
 			case <-refreshTk.C:
-				if rErr := fixtures.RefreshTokens(runCtx, client, *baseURL); rErr != nil {
+				if rErr := fixtures.RefreshTokens(workloadCtx, client, *baseURL); rErr != nil {
 					log.Printf("[%s] token refresh warning: %v", mode, rErr)
 				} else {
 					col.SetSuperuserToken(fixtures.SuperToken())
@@ -663,154 +834,130 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 					return
 				}
 			case <-tk.C:
-				tickNum++
-				att := winAttempt.Swap(0)
-				ok := winOK.Swap(0)
-				httpAtt := winHTTPAtt.Swap(0)
-				httpOK := winHTTPOK.Swap(0)
-				mutAtt := winMutAtt.Swap(0)
-				mutCom := winMutCom.Swap(0)
-				noOp := winNoOp.Swap(0)
-				lErr := winLedgerErr.Swap(0)
-				appErr := winAppErr.Swap(0)
-				genErr := winGenErr.Swap(0)
-				to := winTimeout.Swap(0)
-				ctChk := winCTChecks.Swap(0)
-				ctLk := winCTLeaks.Swap(0) + ssePool.Leaks.Swap(0)
-				intErr := winIntegErr.Swap(0)
-
-				latMu.Lock()
-				lats := winLats
-				winLats = nil
-				latMu.Unlock()
-
-				p50 := journeys.PercentileMs(lats, 50)
-				p95 := journeys.PercentileMs(lats, 95)
-				p99 := journeys.PercentileMs(lats, 99)
-				achievedRPS := float64(ok) / sampleInterval.Seconds()
-
-				sample := col.Collect(runCtx)
-				if err := store.AppendJSONL("metrics.jsonl", sample); err != nil {
-					triggerEmergencyStop(store, runCancel, fmt.Sprintf("metrics_write_error: %v", err))
+				if !flushTelemetryWindow(workloadCtx, true) {
 					return
 				}
-				if err := store.AppendJSONL("workload.jsonl", map[string]any{
-					"timestampUtc":          sample.TimestampUTC,
-					"attempted":             att,
-					"success":               ok,
-					"httpRequestsAttempted": httpAtt,
-					"httpRequestsSuccess":   httpOK,
-					"mutationsAttempted":    mutAtt,
-					"mutationsCommitted":    mutCom,
-					"noOpSkipped":           noOp,
-					"ledgerPersistErrors":   lErr,
-					"failedApp":             appErr,
-					"failedGen":             genErr,
-					"timeouts":              to,
-					"achievedRps":           achievedRPS,
-					"p50Ms":                 p50,
-					"p95Ms":                 p95,
-					"p99Ms":                 p99,
-					"activeSseClients":      ssePool.ActiveClients.Load(),
-					"sseEventsRecv":         ssePool.EventsRecv.Load(),
-					"sseReconnects":         ssePool.Reconnects.Load(),
-					"crossTenantLeaks":      ctLk,
-				}); err != nil {
-					triggerEmergencyStop(store, runCancel, fmt.Sprintf("workload_write_error: %v", err))
-					return
-				}
-
-				if !sample.HealthReadyOK {
-					consecUnavail++
-				} else {
-					consecUnavail = 0
-				}
-
-				bStatus, bTS := state.LatestBackupStatus(campDir, cid)
-				if err := store.Update(func(c *state.Checkpoint) {
-					c.AttemptedOps += att
-					c.SuccessfulOps += ok
-					c.HTTPRequestsAttempted += httpAtt
-					c.HTTPRequestsSucceeded += httpOK
-					c.MutationsAttempted += mutAtt
-					c.MutationsCommitted += mutCom
-					c.JourneysCompleted += ok
-					c.NoOpSkipped += noOp
-					c.FailedAppOps += appErr
-					c.FailedGenOps += genErr
-					c.TimedOutOps += to
-					c.CrossTenantChecks += ctChk
-					c.CrossTenantLeaks += ctLk
-					c.IntegrityViolations += intErr
-					c.CurrentAchievedRPS = achievedRPS
-					c.LastP50Ms = p50
-					c.LastP95Ms = p95
-					c.LastP99Ms = p99
-					c.ActiveSSEClients = int(ssePool.ActiveClients.Load())
-					if bStatus != "" {
-						c.LastBackupStatus = bStatus
-						c.LastBackupUTC = bTS
-					}
-				}); err != nil {
-					triggerEmergencyStop(store, runCancel, fmt.Sprintf("state_checkpoint_write_error: %v", err))
-					return
-				}
-
-				if lErr > 0 {
-					triggerEmergencyStop(store, runCancel, fmt.Sprintf("durable_ledger_persistence_failure: %d write error(s)", lErr))
-					return
-				}
-
-				errRate := 0.0
-				if att > 0 {
-					errRate = float64(appErr) * 100.0 / float64(att)
-				}
-				var walRetained int64
-				if sample.Postgres != nil {
-					walRetained = sample.Postgres.MaxRetainedWALBytes
-				}
-				dec := safety.Evaluate(thresholds, safety.Observation{
-					CrossTenantLeaks:       ctLk,
-					StorageChecksumErrors:  intErr,
-					DiskFreePct:            sample.Host.DiskFreePct,
-					RetainedWALBytes:       walRetained,
-					ConsecutiveUnavailTick: consecUnavail,
-					WindowErrorRatePct:     errRate,
-					WindowTotalOps:         att,
-				})
-				if dec.Stop {
-					_ = store.AppendAlert(state.AlertEvent{
-						TimestampUTC: sample.TimestampUTC,
-						Severity:     dec.Severity,
-						Code:         dec.Code,
-						Component:    "safety_controller",
-						Message:      dec.Reason,
-					})
-					triggerEmergencyStop(store, runCancel, dec.Reason)
-					return
-				}
-
-				log.Printf("[%s] tick=%d rps=%.1f http=%d/%d mut=%d/%d p95=%.1fms p99=%.1fms appErr=%d genErr=%d sse=%d ready=%v diskFree=%.1f%%",
-					mode, tickNum, achievedRPS, httpOK, httpAtt, mutCom, mutAtt, p95, p99, appErr, genErr, ssePool.ActiveClients.Load(), sample.HealthReadyOK, sample.Host.DiskFreePct)
 			}
 		}
 	}()
 
-	wg.Wait()
+	// 1. Wait for active workload pacer to stop accepting new operations.
+	pacerWG.Wait()
+	monitorWG.Wait()
 
+	// 2. Transition to DRAINING (freezes FinalWorkloadHeartbeatUTC) and wait up to drainTimeout for in-flight mutations.
+	if err := store.TransitionToDraining(); err != nil {
+		return fmt.Errorf("transition to DRAINING: %w", err)
+	}
+	drainCh := make(chan struct{})
+	go func() {
+		inFlightWG.Wait()
+		close(drainCh)
+	}()
+	drainTimedOut := false
+	select {
+	case <-drainCh:
+	case <-time.After(*drainTimeout):
+		drainTimedOut = true
+		_ = store.AppendInterruption(state.InterruptionEvent{
+			TimestampUTC:  time.Now().UTC().Format(time.RFC3339),
+			Kind:          "drain_timeout",
+			GapSeconds:    drainTimeout.Seconds(),
+			Detail:        "in-flight workload operations did not finish within bounded drain interval",
+			Controlled:    false,
+			Disqualifying: true,
+		})
+	}
+	sseCancel()
+	sseWG.Wait()
+
+	// Flush any operations that finished while draining (never advances FinalWorkloadHeartbeatUTC).
+	if remAtt, remOK, remHTTPOK, remMutCom := winAttempt.Swap(0), winOK.Swap(0), winHTTPOK.Swap(0), winMutCom.Swap(0); remAtt > 0 {
+		remHTTPAtt := winHTTPAtt.Swap(0)
+		remMutAtt := winMutAtt.Swap(0)
+		remNoOp := winNoOp.Swap(0)
+		remLErr := winLedgerErr.Swap(0)
+		remAppErr := winAppErr.Swap(0)
+		remGenErr := winGenErr.Swap(0)
+		remTO := winTimeout.Swap(0)
+		remCTChk := winCTChecks.Swap(0)
+		remCTLk := winCTLeaks.Swap(0) + ssePool.Leaks.Swap(0)
+		remIntErr := winIntegErr.Swap(0)
+		_ = store.Update(func(c *state.Checkpoint) {
+			c.AttemptedOps += remAtt
+			c.SuccessfulOps += remOK
+			c.HTTPRequestsAttempted += remHTTPAtt
+			c.HTTPRequestsSucceeded += remHTTPOK
+			c.MutationsAttempted += remMutAtt
+			c.MutationsCommitted += remMutCom
+			c.JourneysCompleted += remOK
+			c.NoOpSkipped += remNoOp
+			c.LedgerPersistErrors += remLErr
+			c.FailedAppOps += remAppErr
+			c.FailedGenOps += remGenErr
+			c.TimedOutOps += remTO
+			c.CrossTenantChecks += remCTChk
+			c.CrossTenantLeaks += remCTLk
+			c.IntegrityViolations += remIntErr
+		})
+	}
+
+	// 3. Execute final complete reconciliation after drain (timeout scaled for 7-day ledger size).
 	finalCP := store.Snapshot()
 	if !finalCP.EmergencyStopped {
-		if time.Now().UTC().After(finalCP.EarliestValidEndUTC) || time.Now().UTC().Equal(finalCP.EarliestValidEndUTC) {
-			nextStatus := state.StatusSoakCompletedPendingAudit
-			if isPilot {
-				nextStatus = state.StatusPilotPassed
-			}
+		finTimeout := verifier.ReconciliationTimeoutForCount(store.LatestSeq())
+		finCtx, finCancel := context.WithTimeout(context.Background(), finTimeout)
+		finRep := verifier.RunIntegrityCheck(finCtx, verifier.CheckOptions{
+			Client:        client,
+			BaseURL:       *baseURL,
+			SuperToken:    fixtures.SuperToken(),
+			Fixtures:      fixtures,
+			Pool:          verifyPool,
+			EvidenceDir:   campDir,
+			CampaignID:    cid,
+			FullReconcile: true,
+		})
+		finCancel()
+		if appendErr := store.AppendJSONL("integrity.jsonl", finRep); appendErr != nil {
+			triggerEmergencyStop(store, func() {}, fmt.Sprintf("final_integrity_persist_error: %v", appendErr))
+			return fmt.Errorf("persist final integrity check: %w", appendErr)
+		}
+		if !finRep.Passed || finRep.VerificationIncomplete || drainTimedOut {
 			_ = store.Update(func(c *state.Checkpoint) {
-				c.Status = nextStatus
+				c.IntegrityViolations += int64(len(finRep.Failures))
 			})
+			reason := fmt.Sprintf("final_integrity_failed (status=%s incomplete=%v drainTimedOut=%v): %s",
+				finRep.StatusLabel, finRep.VerificationIncomplete, drainTimedOut, strings.Join(finRep.Failures, "; "))
+			triggerEmergencyStop(store, func() {}, reason)
+			return errors.New(reason)
 		}
 	}
-	return nil
+
+	// 4. Finalize terminal state strictly based on exact verified workload duration & clean signal/emergency status.
+	finalCP = store.Snapshot()
+	if finalCP.EmergencyStopped {
+		return fmt.Errorf("campaign %s aborted by emergency stop: %s", cid, finalCP.EmergencyStopReason)
+	}
+	if ctx.Err() != nil {
+		// Interrupted by SIGINT/SIGTERM before target completion: preserve non-terminal interrupted state.
+		_ = store.Update(func(c *state.Checkpoint) {
+			c.Status = state.StatusSoakInterrupted
+		})
+		return fmt.Errorf("campaign %s interrupted by signal: %w", cid, ctx.Err())
+	}
+	elapsed := finalCP.FinalWorkloadHeartbeatUTC.Sub(finalCP.OfficialStartUTC)
+	if !*devNonQualifying && elapsed < *duration {
+		reason := fmt.Sprintf("actual qualifying workload elapsed %.3fs < target %s", elapsed.Seconds(), *duration)
+		triggerEmergencyStop(store, func() {}, reason)
+		return errors.New(reason)
+	}
+	nextStatus := state.StatusSoakCompletedPendingAudit
+	if *devNonQualifying {
+		nextStatus = state.StatusDevCompleted
+	} else if isPilot {
+		nextStatus = state.StatusPilotPassed
+	}
+	return store.FinalizeTerminal(nextStatus)
 }
 
 func syncPromTokenFile(path, token string) {
@@ -855,7 +1002,15 @@ func cmdVerify(args []string) error {
 	full := fs.Bool("full", false, "Reconcile 100% of ledger entries")
 	_ = fs.Parse(args)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	var timeout = 2 * time.Minute
+	if *full && *evidenceDir != "" {
+		if entries, rErr := state.ReadLedger(*evidenceDir); rErr == nil {
+			timeout = verifier.ReconciliationTimeoutForCount(int64(len(entries)))
+		} else {
+			timeout = 15 * time.Minute
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	client := journeys.NewHTTPClient(15 * time.Second)
 	token := ""
@@ -896,12 +1051,18 @@ func cmdReconcile(args []string) error {
 	fs := flag.NewFlagSet("reconcile", flag.ExitOnError)
 	evidenceDir := fs.String("evidence-dir", "", "Campaign evidence directory")
 	requiredHours := fs.Float64("required-hours", 168.0, "Required consecutive wall-clock hours")
+	requiredSeconds := fs.Int64("required-seconds", 0, "Optional exact required consecutive seconds (overrides --required-hours)")
+	expectedMode := fs.String("mode", "", "Optional expected campaign mode (pilot or soak)")
 	_ = fs.Parse(args)
 	if *evidenceDir == "" {
 		return errors.New("--evidence-dir is required")
 	}
 
-	rep, err := verifier.Reconcile(*evidenceDir, *requiredHours)
+	rep, err := verifier.ReconcileWithOptions(*evidenceDir, verifier.ReconcileOptions{
+		RequiredHours:   *requiredHours,
+		RequiredSeconds: *requiredSeconds,
+		ExpectedMode:    *expectedMode,
+	})
 	if err != nil {
 		return err
 	}
@@ -937,19 +1098,31 @@ func cmdAudit(args []string) error {
 	fs := flag.NewFlagSet("audit", flag.ExitOnError)
 	evidenceDir := fs.String("evidence-dir", "", "Frozen campaign evidence directory (read-only)")
 	requiredHours := fs.Float64("required-hours", 168.0, "Required consecutive wall-clock hours")
+	requiredSeconds := fs.Int64("required-seconds", 0, "Optional exact required consecutive seconds (overrides --required-hours)")
+	expectedMode := fs.String("mode", "", "Optional expected campaign mode (pilot or soak)")
 	_ = fs.Parse(args)
 	if *evidenceDir == "" {
 		return errors.New("--evidence-dir is required")
 	}
 
-	verdict, err := verifier.AuditCampaign(*evidenceDir, *requiredHours)
+	verdict, err := verifier.AuditCampaignWithOptions(*evidenceDir, verifier.ReconcileOptions{
+		RequiredHours:   *requiredHours,
+		RequiredSeconds: *requiredSeconds,
+		ExpectedMode:    *expectedMode,
+	})
 	if err != nil {
 		return err
 	}
 	b, _ := json.MarshalIndent(verdict, "", "  ")
 	fmt.Println(string(b))
-	if verdict.Verdict != "W11-05_VERIFIED" {
-		return fmt.Errorf("A11 independent certification verdict: %s", verdict.Verdict)
+	wantVerdict := "W11-05_VERIFIED"
+	if *expectedMode == "pilot" || verdict.CampaignMode == "pilot" {
+		if *expectedMode != "soak" {
+			wantVerdict = "PILOT_VERIFIED"
+		}
+	}
+	if verdict.Verdict != wantVerdict {
+		return fmt.Errorf("A11 independent certification verdict: %s (expected %s)", verdict.Verdict, wantVerdict)
 	}
 	return nil
 }

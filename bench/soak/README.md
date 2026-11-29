@@ -67,18 +67,23 @@ After **168 consecutive wall-clock hours** have elapsed:
 # 4. A01 Final Reconciliation & Cryptographic Evidence Manifest
 /srv/ruxbase-soak/soak reconcile \
   --evidence-dir "/srv/ruxbase-soak/evidence/<CAMPAIGN_ID>" \
-  --required-hours 168
+  --mode=soak \
+  --required-seconds=604800
 
 # 5. Strictly Read-Only Independent A11 Operational Certification
 /srv/ruxbase-soak/soak audit \
   --evidence-dir "/srv/ruxbase-soak/evidence/<CAMPAIGN_ID>" \
-  --required-hours 168
+  --mode=soak \
+  --required-seconds=604800
 ```
+
+For short non-qualifying engineering smoke runs, pass `--dev-non-qualifying` on `soak run` / `soak pilot` (recorded as `DEV_NON_QUALIFYING` / `DEV_COMPLETED`, never accepted by formal pilot or W11-05 qualification gates).
 
 ## 4. Non-Negotiable Qualification Rules
 
-- Pilot time **never** counts toward the 168-hour qualification clock.
+- Pilot time **never** counts toward the 168-hour qualification clock, and `PILOT_VERIFIED` never produces `W11-05_VERIFIED`.
+- Exact duration gates (`3600s` active workload for pilot, `604800s` active workload for 168h soak; no initialization or drain padding and no floating-point rounding).
 - Restarting `soak run` **never** resets `officialStartUtc` or `earliestValidEndUtc`; every restart or gap is logged to `interruptions.jsonl`.
-- Any cross-tenant exposure, storage checksum corruption, or committed data loss immediately triggers emergency stop and disqualifies the campaign (`W11-05_FAILED`).
-- Any missing mandatory evidence is marked `INCOMPLETE` / `W11-05_INCOMPLETE_EVIDENCE`, never silently passed.
+- Any historical or final integrity failure, `INTEGRITY_VERIFICATION_INCOMPLETE`, cross-tenant exposure, storage checksum corruption, or committed data loss fails reconciliation (`W11-05_FAILED` / `PILOT_FAILED`).
+- Any missing mandatory evidence or unverified/mismatched `SHA256SUMS.txt` is rejected (`INCOMPLETE` / `W11-05_INCOMPLETE_EVIDENCE` / `W11-05_FAILED`), never silently passed.
 - Production remains **`PRODUCTION NO-GO`** until both `W11-05` (`W11-05_VERIFIED`) and independent human owner authorization (`W11-08`) are complete.

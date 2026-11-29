@@ -2,12 +2,15 @@ package verifier
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math/rand/v2"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -222,4 +225,709 @@ func TestPostgreSQL_SoakRLSVerifierLifecycleAndFailures(t *testing.T) {
 	if repConn.Passed || !repConn.VerificationIncomplete || (repConn.ConnectionErrors == 0 && repConn.QueryErrors == 0) {
 		t.Fatalf("expected closed-pool connection/query error classification, got %+v", repConn)
 	}
+}
+
+// TestPostgreSQL_ConcurrentLedgerConsistencyAndDrainMatrix exercises all 14 deterministic
+// real-PostgreSQL scenarios for W11-05-FINAL-P1-02 across standard and Strict-RLS runs.
+func TestPostgreSQL_ConcurrentLedgerConsistencyAndDrainMatrix(t *testing.T) {
+	if os.Getenv(tests.TestDatabaseURLEnv) == "" {
+		t.Skip("RUXBASE_TEST_URL not configured")
+	}
+	app, err := tests.NewEmptyTestApp()
+	if err != nil {
+		t.Fatalf("failed creating disposable test app: %v", err)
+	}
+	defer app.Cleanup()
+
+	suCol, err := app.FindCollectionByNameOrId(core.CollectionNameSuperusers)
+	if err != nil {
+		t.Fatalf("find _superusers: %v", err)
+	}
+	su := core.NewRecord(suCol)
+	su.SetEmail("soak-pg-matrix@staging.invalid")
+	su.SetPassword("SoakSuperMatrixPass!2026")
+	if err := app.Save(su); err != nil {
+		t.Fatalf("save superuser: %v", err)
+	}
+
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatalf("NewRouter: %v", err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatalf("BuildMux: %v", err)
+	}
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	ctx := context.Background()
+	client := journeys.NewHTTPClient(15 * time.Second)
+	fx, err := journeys.EnsureFixtures(ctx, client, srv.URL, "soak-pg-matrix@staging.invalid", "SoakSuperMatrixPass!2026", 3)
+	if err != nil {
+		t.Fatalf("EnsureFixtures: %v", err)
+	}
+
+	pool, err := pgxpool.New(ctx, app.DatabaseURL())
+	if err != nil {
+		t.Fatalf("open pgxpool: %v", err)
+	}
+	defer pool.Close()
+
+	newCamp := func(t *testing.T, name string) (string, *state.Store) {
+		t.Helper()
+		dir := t.TempDir()
+		st, err := state.Open(dir, name, "pilot", time.Hour)
+		if err != nil {
+			t.Fatalf("state.Open(%s): %v", name, err)
+		}
+		if err := state.WriteJSON(filepath.Join(dir, "worker-heartbeat.json"), state.WorkerHeartbeat{
+			CampaignID:       name,
+			PID:              1,
+			StartedAtUTC:     time.Now().UTC().Format(time.RFC3339),
+			LastHeartbeatUTC: time.Now().UTC().Format(time.RFC3339),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return dir, st
+	}
+
+	owner := fx.Users[0]
+	httpCreate := func(t *testing.T, opID, title string) string {
+		t.Helper()
+		st, raw, err := journeys.DoJSON(ctx, client, http.MethodPost,
+			srv.URL+"/api/collections/"+journeys.SoakItemsCollection+"/records",
+			owner.Token, map[string]any{
+				"tenant_id": owner.TenantID,
+				"owner":     owner.UserID,
+				"op_id":     opID,
+				"category":  "matrix",
+				"seq":       1,
+				"amount":    42.5,
+				"title":     title,
+				"body":      "matrix body",
+				"checksum":  journeys.CanonicalRecordChecksum(opID, title),
+			})
+		if err != nil || st != http.StatusOK {
+			t.Fatalf("httpCreate(%s): status=%d err=%v body=%s", opID, st, err, string(raw))
+		}
+		var out struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(raw, &out); err != nil || out.ID == "" {
+			t.Fatalf("decode create id: %v (%s)", err, string(raw))
+		}
+		return out.ID
+	}
+
+	httpUpdate := func(t *testing.T, id, opID, title string) {
+		t.Helper()
+		st, raw, err := journeys.DoJSON(ctx, client, http.MethodPatch,
+			srv.URL+"/api/collections/"+journeys.SoakItemsCollection+"/records/"+id,
+			owner.Token, map[string]any{
+				"op_id":    opID,
+				"title":    title,
+				"checksum": journeys.CanonicalRecordChecksum(opID, title),
+			})
+		if err != nil || st != http.StatusOK {
+			t.Fatalf("httpUpdate(%s): status=%d err=%v body=%s", id, st, err, string(raw))
+		}
+	}
+
+	httpDelete := func(t *testing.T, id string) {
+		t.Helper()
+		st, raw, err := journeys.DoJSON(ctx, client, http.MethodDelete,
+			srv.URL+"/api/collections/"+journeys.SoakItemsCollection+"/records/"+id,
+			owner.Token, nil)
+		if err != nil || (st != http.StatusNoContent && st != http.StatusOK) {
+			t.Fatalf("httpDelete(%s): status=%d err=%v body=%s", id, st, err, string(raw))
+		}
+	}
+
+	recordCreateAck := func(t *testing.T, st *state.Store, opID, title string, commitHTTP bool) string {
+		t.Helper()
+		chk := journeys.CanonicalRecordChecksum(opID, title)
+		if _, err := st.AppendLedger(state.LedgerEntry{
+			OpID:         opID,
+			Phase:        "intent",
+			Kind:         "record_create",
+			TenantID:     owner.TenantID,
+			ExpectedText: title,
+			ExpectedHash: chk,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		ok := commitHTTP
+		var id string
+		if commitHTTP {
+			id = httpCreate(t, opID, title)
+		}
+		if _, err := st.AppendLedger(state.LedgerEntry{
+			OpID:         opID,
+			Phase:        "ack",
+			Kind:         "record_create",
+			TenantID:     owner.TenantID,
+			EntityID:     id,
+			ExpectedText: title,
+			ExpectedHash: chk,
+			Committed:    &ok,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+
+	baseOpts := func(dir, cid string) CheckOptions {
+		return CheckOptions{
+			Client:                  client,
+			BaseURL:                 srv.URL,
+			SuperToken:              fx.SuperToken(),
+			Fixtures:                fx,
+			Pool:                    pool,
+			EvidenceDir:             dir,
+			CampaignID:              cid,
+			FullReconcile:           true,
+			MaxRevalidationAttempts: 3,
+			RevalidationDelay:       5 * time.Millisecond,
+		}
+	}
+
+	t.Run("01_committed_create", func(t *testing.T) {
+		dir, st := newCamp(t, "M01")
+		recordCreateAck(t, st, "op-m01-c", "Title M01", true)
+		rep := RunIntegrityCheck(ctx, baseOpts(dir, "M01"))
+		if !rep.Passed || rep.StatusLabel != "PASSED" || rep.PhysicallyPresent != 1 || rep.ConfirmedMissingRows != 0 {
+			t.Fatalf("01 failed: %+v", rep)
+		}
+	})
+
+	t.Run("02_inflight_create_commits_after_round0", func(t *testing.T) {
+		dir, st := newCamp(t, "M02")
+		chk := journeys.CanonicalRecordChecksum("op-m02-c", "Title M02")
+		if _, err := st.AppendLedger(state.LedgerEntry{
+			OpID:         "op-m02-c",
+			Phase:        "intent",
+			Kind:         "record_create",
+			TenantID:     owner.TenantID,
+			ExpectedText: "Title M02",
+			ExpectedHash: chk,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		opts := baseOpts(dir, "M02")
+		opts.BeforeSQLVerifyHook = func(round int) {
+			if round == 1 {
+				id := httpCreate(t, "op-m02-c", "Title M02")
+				ok := true
+				_, _ = st.AppendLedger(state.LedgerEntry{
+					OpID:         "op-m02-c",
+					Phase:        "ack",
+					Kind:         "record_create",
+					TenantID:     owner.TenantID,
+					EntityID:     id,
+					ExpectedText: "Title M02",
+					ExpectedHash: chk,
+					Committed:    &ok,
+				})
+			}
+		}
+		rep := RunIntegrityCheck(ctx, opts)
+		if !rep.Passed || rep.StatusLabel != "PASSED" || rep.PhysicallyPresent != 1 || rep.ConcurrentTransitions == 0 {
+			t.Fatalf("02 failed: %+v", rep)
+		}
+	})
+
+	t.Run("03_inflight_create_rejected_after_round0", func(t *testing.T) {
+		dir, st := newCamp(t, "M03")
+		if _, err := st.AppendLedger(state.LedgerEntry{
+			OpID:         "op-m03-c",
+			Phase:        "intent",
+			Kind:         "record_create",
+			TenantID:     owner.TenantID,
+			ExpectedText: "Title M03",
+			ExpectedHash: journeys.CanonicalRecordChecksum("op-m03-c", "Title M03"),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		opts := baseOpts(dir, "M03")
+		opts.BeforeSQLVerifyHook = func(round int) {
+			if round == 1 {
+				ok := false
+				_, _ = st.AppendLedger(state.LedgerEntry{
+					OpID:      "op-m03-c",
+					Phase:     "ack",
+					Kind:      "record_create",
+					TenantID:  owner.TenantID,
+					Committed: &ok,
+				})
+			}
+		}
+		rep := RunIntegrityCheck(ctx, opts)
+		if !rep.Passed || rep.StatusLabel != "PASSED" || rep.UnresolvedInFlightRows != 0 {
+			t.Fatalf("03 failed: %+v", rep)
+		}
+	})
+
+	t.Run("04_inflight_create_unacked_exhausts_budget", func(t *testing.T) {
+		dir, st := newCamp(t, "M04")
+		if _, err := st.AppendLedger(state.LedgerEntry{
+			OpID:         "op-m04-stuck",
+			Phase:        "intent",
+			Kind:         "record_create",
+			TenantID:     owner.TenantID,
+			ExpectedText: "Stuck M04",
+			ExpectedHash: journeys.CanonicalRecordChecksum("op-m04-stuck", "Stuck M04"),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		opts := baseOpts(dir, "M04")
+		opts.MaxRevalidationAttempts = 2
+		rep := RunIntegrityCheck(ctx, opts)
+		if rep.Passed || !rep.VerificationIncomplete || rep.StatusLabel != "INTEGRITY_VERIFICATION_INCOMPLETE" || !rep.RevalidationBudgetExhausted || rep.UnresolvedInFlightRows != 1 || rep.ConfirmedMissingRows != 0 {
+			t.Fatalf("04 failed: %+v", rep)
+		}
+	})
+
+	t.Run("05_concurrent_committed_update_during_sql", func(t *testing.T) {
+		dir, st := newCamp(t, "M05")
+		id := recordCreateAck(t, st, "op-m05-c", "Title M05 V1", true)
+		opts := baseOpts(dir, "M05")
+		opts.BeforeSQLVerifyHook = func(round int) {
+			if round == 0 {
+				chk2 := journeys.CanonicalRecordChecksum("op-m05-u", "Title M05 V2")
+				_, _ = st.AppendLedger(state.LedgerEntry{
+					OpID:         "op-m05-u",
+					Phase:        "intent",
+					Kind:         "record_update",
+					TenantID:     owner.TenantID,
+					EntityID:     id,
+					ExpectedText: "Title M05 V2",
+					ExpectedHash: chk2,
+				})
+				httpUpdate(t, id, "op-m05-u", "Title M05 V2")
+				ok := true
+				_, _ = st.AppendLedger(state.LedgerEntry{
+					OpID:         "op-m05-u",
+					Phase:        "ack",
+					Kind:         "record_update",
+					TenantID:     owner.TenantID,
+					EntityID:     id,
+					ExpectedText: "Title M05 V2",
+					ExpectedHash: chk2,
+					Committed:    &ok,
+				})
+			}
+		}
+		rep := RunIntegrityCheck(ctx, opts)
+		if !rep.Passed || rep.StatusLabel != "PASSED" || rep.ConcurrentTransitions == 0 || rep.CorruptedChecksumRows != 0 {
+			t.Fatalf("05 failed: %+v", rep)
+		}
+	})
+
+	t.Run("06_concurrent_unacked_update_stays_incomplete", func(t *testing.T) {
+		dir, st := newCamp(t, "M06")
+		id := recordCreateAck(t, st, "op-m06-c", "Title M06 V1", true)
+		chk2 := journeys.CanonicalRecordChecksum("op-m06-u", "Title M06 V2")
+		opts := baseOpts(dir, "M06")
+		opts.MaxRevalidationAttempts = 2
+		opts.BeforeSQLVerifyHook = func(round int) {
+			if round == 0 {
+				_, _ = st.AppendLedger(state.LedgerEntry{
+					OpID:         "op-m06-u",
+					Phase:        "intent",
+					Kind:         "record_update",
+					TenantID:     owner.TenantID,
+					EntityID:     id,
+					ExpectedText: "Title M06 V2",
+					ExpectedHash: chk2,
+				})
+				httpUpdate(t, id, "op-m06-u", "Title M06 V2")
+			}
+		}
+		rep := RunIntegrityCheck(ctx, opts)
+		if rep.Passed || !rep.VerificationIncomplete || rep.StatusLabel != "INTEGRITY_VERIFICATION_INCOMPLETE" || !rep.RevalidationBudgetExhausted || rep.UnresolvedInFlightRows != 1 || rep.CorruptedChecksumRows != 0 {
+			t.Fatalf("06 failed: %+v", rep)
+		}
+	})
+
+	t.Run("07_concurrent_committed_delete_during_sql", func(t *testing.T) {
+		dir, st := newCamp(t, "M07")
+		id := recordCreateAck(t, st, "op-m07-c", "Title M07", true)
+		opts := baseOpts(dir, "M07")
+		opts.BeforeSQLVerifyHook = func(round int) {
+			if round == 0 {
+				_, _ = st.AppendLedger(state.LedgerEntry{
+					OpID:     "op-m07-d",
+					Phase:    "intent",
+					Kind:     "record_delete",
+					TenantID: owner.TenantID,
+					EntityID: id,
+					Deleted:  true,
+				})
+				httpDelete(t, id)
+				ok := true
+				_, _ = st.AppendLedger(state.LedgerEntry{
+					OpID:      "op-m07-d",
+					Phase:     "ack",
+					Kind:      "record_delete",
+					TenantID:  owner.TenantID,
+					EntityID:  id,
+					Deleted:   true,
+					Committed: &ok,
+				})
+			}
+		}
+		rep := RunIntegrityCheck(ctx, opts)
+		if !rep.Passed || rep.StatusLabel != "PASSED" || rep.IntentionallyDeleted != 1 || rep.ConfirmedMissingRows != 0 || rep.ConcurrentTransitions == 0 {
+			t.Fatalf("07 failed: %+v", rep)
+		}
+	})
+
+	t.Run("08_concurrent_update_during_http_verify", func(t *testing.T) {
+		dir, st := newCamp(t, "M08")
+		id := recordCreateAck(t, st, "op-m08-c", "Title M08 V1", true)
+		var once sync.Once
+		opts := baseOpts(dir, "M08")
+		opts.BeforeHTTPVerifyHook = func(entityID string) {
+			if entityID == id {
+				once.Do(func() {
+					chk2 := journeys.CanonicalRecordChecksum("op-m08-u", "Title M08 V2")
+					_, _ = st.AppendLedger(state.LedgerEntry{
+						OpID:         "op-m08-u",
+						Phase:        "intent",
+						Kind:         "record_update",
+						TenantID:     owner.TenantID,
+						EntityID:     id,
+						ExpectedText: "Title M08 V2",
+						ExpectedHash: chk2,
+					})
+					httpUpdate(t, id, "op-m08-u", "Title M08 V2")
+					ok := true
+					_, _ = st.AppendLedger(state.LedgerEntry{
+						OpID:         "op-m08-u",
+						Phase:        "ack",
+						Kind:         "record_update",
+						TenantID:     owner.TenantID,
+						EntityID:     id,
+						ExpectedText: "Title M08 V2",
+						ExpectedHash: chk2,
+						Committed:    &ok,
+					})
+				})
+			}
+		}
+		rep := RunIntegrityCheck(ctx, opts)
+		if !rep.Passed || rep.StatusLabel != "PASSED" || rep.ConcurrentTransitions == 0 || rep.HTTPFailures != 0 {
+			t.Fatalf("08 failed: %+v", rep)
+		}
+
+		// Sub-case 08b: unacked HTTP mutation marks INTEGRITY_VERIFICATION_INCOMPLETE
+		dirB, stB := newCamp(t, "M08B")
+		idB := recordCreateAck(t, stB, "op-m08b-c", "Title M08B V1", true)
+		var onceB sync.Once
+		optsB := baseOpts(dirB, "M08B")
+		optsB.BeforeHTTPVerifyHook = func(entityID string) {
+			if entityID == idB {
+				onceB.Do(func() {
+					chk2 := journeys.CanonicalRecordChecksum("op-m08b-u", "Title M08B V2")
+					_, _ = stB.AppendLedger(state.LedgerEntry{
+						OpID:         "op-m08b-u",
+						Phase:        "intent",
+						Kind:         "record_update",
+						TenantID:     owner.TenantID,
+						EntityID:     idB,
+						ExpectedText: "Title M08B V2",
+						ExpectedHash: chk2,
+					})
+					httpUpdate(t, idB, "op-m08b-u", "Title M08B V2")
+				})
+			}
+		}
+		repB := RunIntegrityCheck(ctx, optsB)
+		if repB.Passed || !repB.VerificationIncomplete || repB.StatusLabel != "INTEGRITY_VERIFICATION_INCOMPLETE" || repB.UnresolvedInFlightRows == 0 {
+			t.Fatalf("08b failed: %+v", repB)
+		}
+	})
+
+	t.Run("09_rejected_update_preserves_prior_state", func(t *testing.T) {
+		dir, st := newCamp(t, "M09")
+		id := recordCreateAck(t, st, "op-m09-c", "Title M09 Kept", true)
+		if _, err := st.AppendLedger(state.LedgerEntry{
+			OpID:         "op-m09-bad-u",
+			Phase:        "intent",
+			Kind:         "record_update",
+			TenantID:     owner.TenantID,
+			EntityID:     id,
+			ExpectedText: "Title M09 Never",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		okFalse := false
+		if _, err := st.AppendLedger(state.LedgerEntry{
+			OpID:         "op-m09-bad-u",
+			Phase:        "ack",
+			Kind:         "record_update",
+			TenantID:     owner.TenantID,
+			EntityID:     id,
+			ExpectedText: "Title M09 Never",
+			Committed:    &okFalse,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		rep := RunIntegrityCheck(ctx, baseOpts(dir, "M09"))
+		if !rep.Passed || rep.StatusLabel != "PASSED" || rep.CorruptedChecksumRows != 0 {
+			t.Fatalf("09 failed: %+v", rep)
+		}
+	})
+
+	t.Run("10_deleted_row_resurrected_in_pg", func(t *testing.T) {
+		dir, st := newCamp(t, "M10")
+		id := recordCreateAck(t, st, "op-m10-c", "Title M10", true)
+		okTrue := true
+		_, _ = st.AppendLedger(state.LedgerEntry{
+			OpID:     "op-m10-d",
+			Phase:    "intent",
+			Kind:     "record_delete",
+			TenantID: owner.TenantID,
+			EntityID: id,
+			Deleted:  true,
+		})
+		// Acknowledge deletion WITHOUT actually removing the row in PostgreSQL -> resurrection!
+		_, _ = st.AppendLedger(state.LedgerEntry{
+			OpID:      "op-m10-d",
+			Phase:     "ack",
+			Kind:      "record_delete",
+			TenantID:  owner.TenantID,
+			EntityID:  id,
+			Deleted:   true,
+			Committed: &okTrue,
+		})
+		rep := RunIntegrityCheck(ctx, baseOpts(dir, "M10"))
+		if rep.Passed || rep.StatusLabel != "FAILED" || rep.ConfirmedResurrected != 1 {
+			t.Fatalf("10 failed: %+v", rep)
+		}
+	})
+
+	t.Run("11_committed_row_missing_in_pg", func(t *testing.T) {
+		dir, st := newCamp(t, "M11")
+		id := recordCreateAck(t, st, "op-m11-c", "Title M11", true)
+		if _, err := pool.Exec(ctx, "DELETE FROM soak_items WHERE id = $1", id); err != nil {
+			t.Fatalf("direct SQL delete: %v", err)
+		}
+		rep := RunIntegrityCheck(ctx, baseOpts(dir, "M11"))
+		if rep.Passed || rep.StatusLabel != "FAILED" || rep.ConfirmedMissingRows != 1 {
+			t.Fatalf("11 failed: %+v", rep)
+		}
+	})
+
+	t.Run("12_corrupted_checksum_and_rogue_op_in_pg", func(t *testing.T) {
+		dir, st := newCamp(t, "M12")
+		idA := recordCreateAck(t, st, "op-m12-a", "Title M12A", true)
+		idB := recordCreateAck(t, st, "op-m12-b", "Title M12B", true)
+		if _, err := pool.Exec(ctx, "UPDATE soak_items SET checksum = 'badbadbad' WHERE id = $1", idA); err != nil {
+			t.Fatalf("corrupt idA: %v", err)
+		}
+		if _, err := pool.Exec(ctx, "UPDATE soak_items SET op_id = 'op-rogue', title = 'Tampered', checksum = 'badrogue' WHERE id = $1", idB); err != nil {
+			t.Fatalf("corrupt idB: %v", err)
+		}
+		rep := RunIntegrityCheck(ctx, baseOpts(dir, "M12"))
+		if rep.Passed || rep.StatusLabel != "FAILED" || rep.CorruptedChecksumRows != 2 {
+			t.Fatalf("12 failed: %+v", rep)
+		}
+	})
+
+	t.Run("13_large_ledger_3000_rows_batched", func(t *testing.T) {
+		dir, _ := newCamp(t, "M13")
+		const totalEntities = 3000
+		const activeCount = 2850
+		const deletedCount = 150
+
+		ids := make([]string, 0, activeCount)
+		tenants := make([]string, 0, activeCount)
+		ops := make([]string, 0, activeCount)
+		titles := make([]string, 0, activeCount)
+		chks := make([]string, 0, activeCount)
+
+		ledgerFile, err := os.Create(filepath.Join(dir, "ledger.jsonl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		seq := int64(0)
+		okTrue := true
+		writeL := func(e state.LedgerEntry) {
+			seq++
+			e.Seq = seq
+			e.TimestampUTC = "2026-11-29T00:00:00Z"
+			if err := appendTestLine(ledgerFile, e); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		for i := range totalEntities {
+			id := fmt.Sprintf("m13item%08d", i)
+			createOp := fmt.Sprintf("op-m13-c-%05d", i)
+			title := fmt.Sprintf("Batch Item %05d", i)
+			chk := journeys.CanonicalRecordChecksum(createOp, title)
+			writeL(state.LedgerEntry{OpID: createOp, Phase: "intent", Kind: "record_create", TenantID: owner.TenantID, ExpectedText: title, ExpectedHash: chk})
+			writeL(state.LedgerEntry{OpID: createOp, Phase: "ack", Kind: "record_create", TenantID: owner.TenantID, EntityID: id, ExpectedText: title, ExpectedHash: chk, Committed: &okTrue})
+
+			finalOp := createOp
+			finalTitle := title
+			finalChk := chk
+			if i < 150 {
+				updOp := fmt.Sprintf("op-m13-u-%05d", i)
+				updTitle := fmt.Sprintf("Batch Updated %05d", i)
+				updChk := journeys.CanonicalRecordChecksum(updOp, updTitle)
+				writeL(state.LedgerEntry{OpID: updOp, Phase: "intent", Kind: "record_update", TenantID: owner.TenantID, EntityID: id, ExpectedText: updTitle, ExpectedHash: updChk})
+				writeL(state.LedgerEntry{OpID: updOp, Phase: "ack", Kind: "record_update", TenantID: owner.TenantID, EntityID: id, ExpectedText: updTitle, ExpectedHash: updChk, Committed: &okTrue})
+				finalOp = updOp
+				finalTitle = updTitle
+				finalChk = updChk
+			}
+			if i >= totalEntities-deletedCount {
+				delOp := fmt.Sprintf("op-m13-d-%05d", i)
+				writeL(state.LedgerEntry{OpID: delOp, Phase: "intent", Kind: "record_delete", TenantID: owner.TenantID, EntityID: id, Deleted: true})
+				writeL(state.LedgerEntry{OpID: delOp, Phase: "ack", Kind: "record_delete", TenantID: owner.TenantID, EntityID: id, Deleted: true, Committed: &okTrue})
+				continue
+			}
+			ids = append(ids, id)
+			tenants = append(tenants, owner.TenantID)
+			ops = append(ops, finalOp)
+			titles = append(titles, finalTitle)
+			chks = append(chks, finalChk)
+		}
+		_ = ledgerFile.Close()
+		if seq < 6000 {
+			t.Fatalf("expected >= 6000 ledger entries, got %d", seq)
+		}
+
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO soak_items (id, tenant_id, owner, op_id, category, seq, amount, title, body, checksum, attachment)
+			SELECT u.id, u.tenant_id, $6, u.op_id, 'batch', 1, 1.0, u.title, 'batch', u.checksum, ''
+			FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[]) AS u(id, tenant_id, op_id, title, checksum)
+		`, ids, tenants, ops, titles, chks, owner.UserID); err != nil {
+			t.Fatalf("batch seed 2850 active rows: %v", err)
+		}
+		defer func() {
+			_, _ = pool.Exec(ctx, "DELETE FROM soak_items WHERE category = 'batch'")
+		}()
+
+		scaledTimeout := ReconciliationTimeoutForCount(seq)
+		if scaledTimeout < 30*time.Second {
+			t.Fatalf("unexpected small scaled timeout: %s", scaledTimeout)
+		}
+		rCtx, rCancel := context.WithTimeout(ctx, scaledTimeout)
+		defer rCancel()
+
+		opts := baseOpts(dir, "M13")
+		opts.QueryBatchSize = 1000
+		rep := RunIntegrityCheck(rCtx, opts)
+		if !rep.Passed || rep.StatusLabel != "PASSED" || rep.BatchCount < 3 || rep.LedgerChecked != totalEntities || rep.PhysicallyPresent != activeCount || rep.IntentionallyDeleted != deletedCount {
+			t.Fatalf("13 batched large-ledger verification failed: %+v", rep)
+		}
+	})
+
+	t.Run("14_graceful_drain_and_persisted_final_check", func(t *testing.T) {
+		dir := t.TempDir()
+		clk := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+		var clkMu sync.Mutex
+		nowFn := func() time.Time {
+			clkMu.Lock()
+			defer clkMu.Unlock()
+			return clk
+		}
+		advance := func(d time.Duration) {
+			clkMu.Lock()
+			clk = clk.Add(d)
+			clkMu.Unlock()
+		}
+
+		st, err := state.OpenWithOptions(dir, state.OpenOptions{
+			CampaignID:         "M14",
+			Mode:               "pilot",
+			TargetDuration:     time.Hour,
+			DeferWorkloadStart: true,
+			Now:                nowFn,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := state.WriteJSON(filepath.Join(dir, "worker-heartbeat.json"), state.WorkerHeartbeat{
+			CampaignID:       "M14",
+			PID:              1,
+			StartedAtUTC:     nowFn().Format(time.RFC3339),
+			LastHeartbeatUTC: nowFn().Format(time.RFC3339),
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		advance(5 * time.Second)
+		if err := st.StartActiveWorkload(time.Hour); err != nil {
+			t.Fatal(err)
+		}
+
+		runner := journeys.NewRunner(client, srv.URL, fx, st)
+		var inFlightWG sync.WaitGroup
+		var stop atomic.Bool
+		for w := range 3 {
+			inFlightWG.Add(1)
+			go func(id int) {
+				defer inFlightWG.Done()
+				rng := rand.New(rand.NewPCG(uint64(id+100), 99))
+				for range 6 {
+					if stop.Load() {
+						return
+					}
+					out := runner.ExecuteMixed(ctx, rng, 0.5)
+					_ = st.RecordWorkloadTick(func(cp *state.Checkpoint) {
+						cp.AttemptedOps++
+						if out.MutationsCommitted > 0 {
+							cp.MutationsAttempted += int64(out.MutationsAttempted)
+							cp.MutationsCommitted += int64(out.MutationsCommitted)
+						}
+					})
+				}
+			}(w)
+		}
+		time.Sleep(15 * time.Millisecond)
+		advance(3600 * time.Second)
+		_ = st.RecordWorkloadTick(func(cp *state.Checkpoint) {
+			cp.SuccessfulOps++
+		})
+		stop.Store(true)
+		if err := st.TransitionToDraining(); err != nil {
+			t.Fatal(err)
+		}
+		advance(10 * time.Second)
+		inFlightWG.Wait()
+
+		cpDrained := st.Snapshot()
+		if cpDrained.FinalWorkloadHeartbeatUTC.After(cpDrained.DrainingStartedAtUTC) {
+			t.Fatalf("drain polluted FinalWorkloadHeartbeatUTC: hb=%s drain=%s", cpDrained.FinalWorkloadHeartbeatUTC, cpDrained.DrainingStartedAtUTC)
+		}
+
+		rep := RunIntegrityCheck(ctx, baseOpts(dir, "M14"))
+		if !rep.Passed || rep.StatusLabel != "PASSED" || rep.InFlightIntents != 0 || rep.UnresolvedInFlightRows != 0 {
+			t.Fatalf("14 drained full check failed: %+v", rep)
+		}
+
+		// Persist terminal failure when integrity.jsonl contains failure even after clean drain
+		if err := st.AppendJSONL("integrity.jsonl", IntegrityCheckReport{
+			TimestampUTC:  nowFn().Format(time.RFC3339),
+			CampaignID:    "M14",
+			FullReconcile: true,
+			Passed:        false,
+			StatusLabel:   "FAILED",
+			Failures:      []string{"injected final persistence test failure"},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.FinalizeTerminal(state.StatusPilotFailed); err != nil {
+			t.Fatal(err)
+		}
+		recRep, err := ReconcileWithOptions(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+		if err != nil || recRep.Verdict != "FAIL" {
+			t.Fatalf("expected Reconcile FAIL on failed terminal + failed integrity check, got err=%v rep=%+v", err, recRep)
+		}
+	})
 }

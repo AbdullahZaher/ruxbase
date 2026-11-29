@@ -30,10 +30,16 @@ const (
 	StatusPilotFailed               CampaignStatus = "PILOT_FAILED"
 	StatusPilotPassed               CampaignStatus = "PILOT_PASSED"
 	StatusSoakRunning               CampaignStatus = "SOAK_RUNNING"
+	StatusDraining                  CampaignStatus = "DRAINING"
 	StatusSoakInterrupted           CampaignStatus = "SOAK_INTERRUPTED"
 	StatusSoakCompletedPendingAudit CampaignStatus = "SOAK_COMPLETED_PENDING_AUDIT"
 	StatusVerified                  CampaignStatus = "W11-05_VERIFIED"
 	StatusFailed                    CampaignStatus = "W11-05_FAILED"
+	StatusDevCompleted              CampaignStatus = "DEV_NON_QUALIFYING_COMPLETED"
+
+	// Canonical exact wall-clock qualification minimums (never rounded upward).
+	PilotRequiredSeconds int64 = 3600
+	SoakRequiredSeconds  int64 = 604800
 )
 
 // CandidateManifest freezes all build, image, schema, and configuration provenance
@@ -61,42 +67,47 @@ type CandidateManifest struct {
 
 // Checkpoint persists durable campaign clock and cumulative operation counters.
 type Checkpoint struct {
-	CampaignID            string         `json:"campaignId"`
-	Mode                  string         `json:"mode"` // "pilot" or "soak"
-	Status                CampaignStatus `json:"status"`
-	OfficialStartUTC      time.Time      `json:"officialStartUtc"`
-	EarliestValidEndUTC   time.Time      `json:"earliestValidEndUtc"`
-	TargetDurationSec     float64        `json:"targetDurationSec"`
-	LastHeartbeatUTC      time.Time      `json:"lastHeartbeatUtc"`
-	LastBootID            string         `json:"lastBootId,omitempty"`
-	ProcessStarts         int            `json:"processStarts"`
-	AttemptedOps          int64          `json:"attemptedOps"`
-	SuccessfulOps         int64          `json:"successfulOps"`
-	HTTPRequestsAttempted int64          `json:"httpRequestsAttempted"`
-	HTTPRequestsSucceeded int64          `json:"httpRequestsSucceeded"`
-	MutationsAttempted    int64          `json:"mutationsAttempted"`
-	MutationsCommitted    int64          `json:"mutationsCommitted"`
-	JourneysCompleted     int64          `json:"journeysCompleted"`
-	NoOpSkipped           int64          `json:"noOpSkipped"`
-	LedgerPersistErrors   int64          `json:"ledgerPersistErrors"`
-	FailedAppOps          int64          `json:"failedAppOps"`
-	FailedGenOps          int64          `json:"failedGenOps"`
-	TimedOutOps           int64          `json:"timedOutOps"`
-	CrossTenantChecks     int64          `json:"crossTenantChecks"`
-	CrossTenantLeaks      int64          `json:"crossTenantLeaks"`
-	IntegrityViolations   int64          `json:"integrityViolations"`
-	CriticalAlerts        int64          `json:"criticalAlerts"`
-	EmergencyStopped      bool           `json:"emergencyStopped"`
-	EmergencyStopReason   string         `json:"emergencyStopReason,omitempty"`
-	CurrentTargetRPS      float64        `json:"currentTargetRps"`
-	CurrentAchievedRPS    float64        `json:"currentAchievedRps"`
-	CurrentWindow         string         `json:"currentWindow,omitempty"`
-	LastP50Ms             float64        `json:"lastP50Ms"`
-	LastP95Ms             float64        `json:"lastP95Ms"`
-	LastP99Ms             float64        `json:"lastP99Ms"`
-	ActiveSSEClients      int            `json:"activeSseClients"`
-	LastBackupStatus      string         `json:"lastBackupStatus,omitempty"`
-	LastBackupUTC         string         `json:"lastBackupUtc,omitempty"`
+	CampaignID                string         `json:"campaignId"`
+	Mode                      string         `json:"mode"` // "pilot", "soak", or "dev"
+	Status                    CampaignStatus `json:"status"`
+	NonQualifyingDevMode      bool           `json:"nonQualifyingDevMode,omitempty"`
+	InitializedAtUTC          time.Time      `json:"initializedAtUtc,omitempty"`
+	OfficialStartUTC          time.Time      `json:"officialStartUtc"`
+	EarliestValidEndUTC       time.Time      `json:"earliestValidEndUtc"`
+	TargetDurationSec         float64        `json:"targetDurationSec"`
+	FinalWorkloadHeartbeatUTC time.Time      `json:"finalWorkloadHeartbeatUtc,omitempty"`
+	DrainingStartedAtUTC      time.Time      `json:"drainingStartedAtUtc,omitempty"`
+	CompletedAtUTC            time.Time      `json:"completedAtUtc,omitempty"`
+	LastHeartbeatUTC          time.Time      `json:"lastHeartbeatUtc"`
+	LastBootID                string         `json:"lastBootId,omitempty"`
+	ProcessStarts             int            `json:"processStarts"`
+	AttemptedOps              int64          `json:"attemptedOps"`
+	SuccessfulOps             int64          `json:"successfulOps"`
+	HTTPRequestsAttempted     int64          `json:"httpRequestsAttempted"`
+	HTTPRequestsSucceeded     int64          `json:"httpRequestsSucceeded"`
+	MutationsAttempted        int64          `json:"mutationsAttempted"`
+	MutationsCommitted        int64          `json:"mutationsCommitted"`
+	JourneysCompleted         int64          `json:"journeysCompleted"`
+	NoOpSkipped               int64          `json:"noOpSkipped"`
+	LedgerPersistErrors       int64          `json:"ledgerPersistErrors"`
+	FailedAppOps              int64          `json:"failedAppOps"`
+	FailedGenOps              int64          `json:"failedGenOps"`
+	TimedOutOps               int64          `json:"timedOutOps"`
+	CrossTenantChecks         int64          `json:"crossTenantChecks"`
+	CrossTenantLeaks          int64          `json:"crossTenantLeaks"`
+	IntegrityViolations       int64          `json:"integrityViolations"`
+	CriticalAlerts            int64          `json:"criticalAlerts"`
+	EmergencyStopped          bool           `json:"emergencyStopped"`
+	EmergencyStopReason       string         `json:"emergencyStopReason,omitempty"`
+	CurrentTargetRPS          float64        `json:"currentTargetRps"`
+	CurrentAchievedRPS        float64        `json:"currentAchievedRps"`
+	CurrentWindow             string         `json:"currentWindow,omitempty"`
+	LastP50Ms                 float64        `json:"lastP50Ms"`
+	LastP95Ms                 float64        `json:"lastP95Ms"`
+	LastP99Ms                 float64        `json:"lastP99Ms"`
+	ActiveSSEClients          int            `json:"activeSseClients"`
+	LastBackupStatus          string         `json:"lastBackupStatus,omitempty"`
+	LastBackupUTC             string         `json:"lastBackupUtc,omitempty"`
 }
 
 // LedgerEntry records a synthetic mutation intent or acknowledgment for PostgreSQL reconciliation.
@@ -165,39 +176,75 @@ type Store struct {
 	checkpoint   Checkpoint
 	bootTimeMono time.Time
 	ledgerSeq    int64
+	nowFn        func() time.Time
+}
+
+// OpenOptions configures campaign store initialization and optional deterministic clock injection.
+type OpenOptions struct {
+	CampaignID           string
+	Mode                 string // "pilot", "soak", or "dev"
+	TargetDuration       time.Duration
+	DeferWorkloadStart   bool // when true, starts in INFRASTRUCTURE_PREPARING until StartActiveWorkload
+	NonQualifyingDevMode bool
+	Now                  func() time.Time
 }
 
 // IsTerminalStatus reports whether a campaign state may never be resumed or reused.
 func IsTerminalStatus(st CampaignStatus) bool {
 	switch st {
-	case StatusPilotFailed, StatusPilotPassed, StatusSoakCompletedPendingAudit, StatusVerified, StatusFailed:
+	case StatusPilotFailed, StatusPilotPassed, StatusSoakCompletedPendingAudit, StatusVerified, StatusFailed, StatusDevCompleted:
 		return true
 	default:
 		return false
 	}
 }
 
-// Open initializes or resumes an active campaign store under dir.
+// Open initializes or resumes an active campaign store under dir using the system UTC clock.
+func Open(dir, campaignID, mode string, targetDuration time.Duration) (*Store, error) {
+	return OpenWithOptions(dir, OpenOptions{
+		CampaignID:     campaignID,
+		Mode:           mode,
+		TargetDuration: targetDuration,
+	})
+}
+
+// OpenWithClock initializes or resumes a campaign store using an injectable clock.
+func OpenWithClock(dir, campaignID, mode string, targetDuration time.Duration, nowFn func() time.Time) (*Store, error) {
+	return OpenWithOptions(dir, OpenOptions{
+		CampaignID:     campaignID,
+		Mode:           mode,
+		TargetDuration: targetDuration,
+		Now:            nowFn,
+	})
+}
+
+// OpenWithOptions initializes or resumes an active campaign store under dir.
 // If state.json already exists:
 //   - refuses if CampaignID differs or if the campaign is in a terminal state (failed/completed)
 //   - preserves OfficialStartUTC and EarliestValidEndUTC immutably
 //   - appends a process_restart or host_reboot interruption event
-func Open(dir, campaignID, mode string, targetDuration time.Duration) (*Store, error) {
-	if campaignID == "" {
+func OpenWithOptions(dir string, opts OpenOptions) (*Store, error) {
+	if opts.CampaignID == "" {
 		return nil, fmt.Errorf("campaignID is required")
 	}
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, fmt.Errorf("create campaign evidence dir %s: %w", dir, err)
 	}
 
+	nowFn := opts.Now
+	if nowFn == nil {
+		nowFn = time.Now
+	}
+
 	s := &Store{
 		dir:          dir,
-		bootTimeMono: time.Now(),
+		bootTimeMono: nowFn().UTC(),
+		nowFn:        nowFn,
 	}
 
 	statePath := filepath.Join(dir, "state.json")
 	raw, err := os.ReadFile(statePath)
-	now := time.Now().UTC()
+	now := s.now()
 	bootID := readHostBootID()
 
 	if err == nil {
@@ -205,14 +252,14 @@ func Open(dir, campaignID, mode string, targetDuration time.Duration) (*Store, e
 		if uErr := json.Unmarshal(raw, &existing); uErr != nil {
 			return nil, fmt.Errorf("corrupt checkpoint %s: %w", statePath, uErr)
 		}
-		if existing.CampaignID != campaignID {
-			return nil, fmt.Errorf("campaign ID mismatch in %s: existing=%q requested=%q (refusing to overwrite)", statePath, existing.CampaignID, campaignID)
+		if existing.CampaignID != opts.CampaignID {
+			return nil, fmt.Errorf("campaign ID mismatch in %s: existing=%q requested=%q (refusing to overwrite)", statePath, existing.CampaignID, opts.CampaignID)
 		}
 		if IsTerminalStatus(existing.Status) || existing.EmergencyStopped {
 			return nil, fmt.Errorf("refusing to reuse terminal/stopped campaign %q (status=%s emergencyStopped=%v); generate a new campaign ID", existing.CampaignID, existing.Status, existing.EmergencyStopped)
 		}
-		if existing.Mode != "" && mode != "" && existing.Mode != mode {
-			return nil, fmt.Errorf("campaign mode mismatch for %q: existing=%q requested=%q", campaignID, existing.Mode, mode)
+		if existing.Mode != "" && opts.Mode != "" && existing.Mode != opts.Mode {
+			return nil, fmt.Errorf("campaign mode mismatch for %q: existing=%q requested=%q", opts.CampaignID, existing.Mode, opts.Mode)
 		}
 
 		// Preserve monotonic ledger sequence across process restarts
@@ -225,6 +272,8 @@ func Open(dir, campaignID, mode string, targetDuration time.Duration) (*Store, e
 			if int64(len(prevEntries)) > s.ledgerSeq {
 				s.ledgerSeq = int64(len(prevEntries))
 			}
+		} else {
+			return nil, fmt.Errorf("read existing ledger on resume: %w", rErr)
 		}
 
 		gapSec := 0.0
@@ -267,24 +316,119 @@ func Open(dir, campaignID, mode string, targetDuration time.Duration) (*Store, e
 	}
 
 	status := StatusSoakRunning
-	if mode == "pilot" {
+	if opts.Mode == "pilot" {
 		status = StatusPilotRunning
 	}
-	s.checkpoint = Checkpoint{
-		CampaignID:          campaignID,
-		Mode:                mode,
-		Status:              status,
-		OfficialStartUTC:    now,
-		EarliestValidEndUTC: now.Add(targetDuration),
-		TargetDurationSec:   targetDuration.Seconds(),
-		LastHeartbeatUTC:    now,
-		LastBootID:          bootID,
-		ProcessStarts:       1,
+	cp := Checkpoint{
+		CampaignID:           opts.CampaignID,
+		Mode:                 opts.Mode,
+		Status:               status,
+		NonQualifyingDevMode: opts.NonQualifyingDevMode,
+		InitializedAtUTC:     now,
+		TargetDurationSec:    opts.TargetDuration.Seconds(),
+		LastHeartbeatUTC:     now,
+		LastBootID:           bootID,
+		ProcessStarts:        1,
 	}
+	if opts.DeferWorkloadStart {
+		cp.Status = StatusInfrastructurePreparing
+	} else {
+		cp.OfficialStartUTC = now
+		cp.EarliestValidEndUTC = now.Add(opts.TargetDuration)
+	}
+	s.checkpoint = cp
 	if err := s.saveLocked(); err != nil {
 		return nil, err
 	}
 	return s, nil
+}
+
+func (s *Store) now() time.Time {
+	if s.nowFn == nil {
+		return time.Now().UTC()
+	}
+	return s.nowFn().UTC()
+}
+
+// StartActiveWorkload transitions from INFRASTRUCTURE_PREPARING into active workload execution
+// and records the immutable OfficialStartUTC if it has not yet been set.
+func (s *Store) StartActiveWorkload(targetDuration time.Duration) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.checkpoint.EmergencyStopped || IsTerminalStatus(s.checkpoint.Status) {
+		return fmt.Errorf("cannot start active workload in status %s (emergencyStopped=%v)", s.checkpoint.Status, s.checkpoint.EmergencyStopped)
+	}
+	now := s.now()
+	if s.checkpoint.OfficialStartUTC.IsZero() {
+		if !s.checkpoint.InitializedAtUTC.IsZero() && now.Before(s.checkpoint.InitializedAtUTC) {
+			return fmt.Errorf("clock regression: active workload start %s precedes init %s", now.Format(time.RFC3339Nano), s.checkpoint.InitializedAtUTC.Format(time.RFC3339Nano))
+		}
+		s.checkpoint.OfficialStartUTC = now
+		s.checkpoint.EarliestValidEndUTC = now.Add(targetDuration)
+		s.checkpoint.TargetDurationSec = targetDuration.Seconds()
+	}
+	if s.checkpoint.Mode == "pilot" {
+		s.checkpoint.Status = StatusPilotRunning
+	} else {
+		s.checkpoint.Status = StatusSoakRunning
+	}
+	s.checkpoint.LastHeartbeatUTC = now
+	return s.saveLocked()
+}
+
+// RecordWorkloadTick mutates checkpoint counters and advances FinalWorkloadHeartbeatUTC
+// strictly during active workload execution (never during init, draining, or emergency stop).
+func (s *Store) RecordWorkloadTick(fn func(cp *Checkpoint)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.checkpoint.EmergencyStopped || (s.checkpoint.Status != StatusPilotRunning && s.checkpoint.Status != StatusSoakRunning) {
+		return fmt.Errorf("cannot record workload heartbeat in status %s (emergencyStopped=%v)", s.checkpoint.Status, s.checkpoint.EmergencyStopped)
+	}
+	now := s.now()
+	if !s.checkpoint.OfficialStartUTC.IsZero() && now.Before(s.checkpoint.OfficialStartUTC) {
+		return fmt.Errorf("clock regression: workload heartbeat %s precedes start %s", now.Format(time.RFC3339Nano), s.checkpoint.OfficialStartUTC.Format(time.RFC3339Nano))
+	}
+	if !s.checkpoint.FinalWorkloadHeartbeatUTC.IsZero() && now.Before(s.checkpoint.FinalWorkloadHeartbeatUTC) {
+		return fmt.Errorf("clock regression: workload heartbeat %s precedes prior heartbeat %s", now.Format(time.RFC3339Nano), s.checkpoint.FinalWorkloadHeartbeatUTC.Format(time.RFC3339Nano))
+	}
+	if fn != nil {
+		fn(&s.checkpoint)
+	}
+	s.checkpoint.LastHeartbeatUTC = now
+	s.checkpoint.FinalWorkloadHeartbeatUTC = now
+	return s.saveLocked()
+}
+
+// TransitionToDraining moves the campaign into DRAINING while freezing FinalWorkloadHeartbeatUTC.
+func (s *Store) TransitionToDraining() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.checkpoint.EmergencyStopped || IsTerminalStatus(s.checkpoint.Status) {
+		return nil
+	}
+	now := s.now()
+	s.checkpoint.Status = StatusDraining
+	s.checkpoint.DrainingStartedAtUTC = now
+	s.checkpoint.LastHeartbeatUTC = now
+	return s.saveLocked()
+}
+
+// FinalizeTerminal transitions a campaign to a terminal state without advancing FinalWorkloadHeartbeatUTC.
+func (s *Store) FinalizeTerminal(nextStatus CampaignStatus) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	s.checkpoint.Status = nextStatus
+	s.checkpoint.CompletedAtUTC = now
+	s.checkpoint.LastHeartbeatUTC = now
+	return s.saveLocked()
+}
+
+// LatestSeq returns the highest persisted monotonic ledger sequence number.
+func (s *Store) LatestSeq() int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.ledgerSeq
 }
 
 // Dir returns the evidence directory path.
@@ -304,7 +448,7 @@ func (s *Store) Update(fn func(cp *Checkpoint)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	fn(&s.checkpoint)
-	s.checkpoint.LastHeartbeatUTC = time.Now().UTC()
+	s.checkpoint.LastHeartbeatUTC = s.now()
 	return s.saveLocked()
 }
 
@@ -358,7 +502,7 @@ func (s *Store) AppendLedger(entry LedgerEntry) (int64, error) {
 	s.ledgerSeq++
 	entry.Seq = s.ledgerSeq
 	if entry.TimestampUTC == "" {
-		entry.TimestampUTC = time.Now().UTC().Format(time.RFC3339Nano)
+		entry.TimestampUTC = s.now().Format(time.RFC3339Nano)
 	}
 	raw, err := json.Marshal(entry)
 	if err != nil {
@@ -472,12 +616,14 @@ func WriteSHA256Manifest(dir string) (string, int, error) {
 	return manifestPath, len(names), nil
 }
 
-// VerifySHA256Manifest validates every entry in SHA256SUMS.txt against actual files in dir.
+// VerifySHA256Manifest validates every entry in SHA256SUMS.txt against actual files in dir,
+// and detects any unmanifested regular files written after finalization.
 func VerifySHA256Manifest(dir string) (verified bool, mismatches []string, checked int, err error) {
 	mRaw, err := os.ReadFile(filepath.Join(dir, "SHA256SUMS.txt"))
 	if err != nil {
 		return false, nil, 0, err
 	}
+	manifested := make(map[string]struct{})
 	for _, line := range strings.Split(string(mRaw), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -489,6 +635,11 @@ func VerifySHA256Manifest(dir string) (verified bool, mismatches []string, check
 			continue
 		}
 		wantSum, name := parts[0], parts[1]
+		if _, dup := manifested[name]; dup {
+			mismatches = append(mismatches, fmt.Sprintf("duplicate manifest entry: %s", name))
+			continue
+		}
+		manifested[name] = struct{}{}
 		checked++
 		gotSum, hErr := FileSHA256(filepath.Join(dir, name))
 		if hErr != nil || gotSum != wantSum {
@@ -497,6 +648,18 @@ func VerifySHA256Manifest(dir string) (verified bool, mismatches []string, check
 	}
 	if checked == 0 {
 		mismatches = append(mismatches, "SHA256SUMS.txt contains zero entries")
+	}
+	if entries, rErr := os.ReadDir(dir); rErr != nil {
+		mismatches = append(mismatches, fmt.Sprintf("read evidence dir: %v", rErr))
+	} else {
+		for _, de := range entries {
+			if de.IsDir() || de.Name() == "SHA256SUMS.txt" {
+				continue
+			}
+			if _, ok := manifested[de.Name()]; !ok {
+				mismatches = append(mismatches, fmt.Sprintf("unmanifested post-finalization artifact: %s", de.Name()))
+			}
+		}
 	}
 	return len(mismatches) == 0, mismatches, checked, nil
 }
@@ -530,7 +693,10 @@ func (s *Store) MetricsHandler() http.Handler {
 	})
 	mux.HandleFunc("/metrics", func(w http.ResponseWriter, _ *http.Request) {
 		cp := s.Snapshot()
-		elapsedSec := time.Since(cp.OfficialStartUTC).Seconds()
+		elapsedSec := 0.0
+		if !cp.OfficialStartUTC.IsZero() {
+			elapsedSec = s.now().Sub(cp.OfficialStartUTC).Seconds()
+		}
 		if elapsedSec < 0 {
 			elapsedSec = 0
 		}

@@ -29,18 +29,38 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const VerifierVersion = "w11-05-verifier-v2.0.0"
+const VerifierVersion = "w11-05-verifier-v2.1.0"
+
+// ReconciliationTimeoutForCount computes a justified, bounded final reconciliation timeout
+// based on durable ledger entry count (scaling above the fixed 30s limit for 7-day ledgers).
+func ReconciliationTimeoutForCount(ledgerEntries int64) time.Duration {
+	if ledgerEntries <= 0 {
+		return 2 * time.Minute
+	}
+	budget := 2*time.Minute + time.Duration(ledgerEntries)*2*time.Millisecond
+	if budget > 30*time.Minute {
+		return 30 * time.Minute
+	}
+	return budget
+}
 
 // CheckOptions configures an independent integrity check pass.
 type CheckOptions struct {
-	Client        *http.Client
-	BaseURL       string
-	SuperToken    string
-	Fixtures      *journeys.Fixtures // optional: enables live HTTP & strict-RLS SQL tenant verification
-	Pool          *pgxpool.Pool
-	EvidenceDir   string
-	CampaignID    string
-	FullReconcile bool // when true, checks 100% of ledger entities instead of bounded recent window
+	Client                  *http.Client
+	BaseURL                 string
+	SuperToken              string
+	Fixtures                *journeys.Fixtures // optional: enables live HTTP & strict-RLS SQL tenant verification
+	Pool                    *pgxpool.Pool
+	EvidenceDir             string
+	CampaignID              string
+	FullReconcile           bool          // when true, checks 100% of ledger entities instead of bounded recent window
+	MaxRevalidationAttempts int           // bounded revalidation rounds for concurrent mutations/in-flight ops (default 5)
+	RevalidationDelay       time.Duration // delay between revalidation rounds (default 150ms when hook is nil)
+	QueryBatchSize          int           // SQL WHERE id = ANY($1) batch size (default 1000)
+
+	// Deterministic synchronization hooks for integration testing (nil in production).
+	BeforeSQLVerifyHook  func(round int)
+	BeforeHTTPVerifyHook func(entityID string)
 }
 
 // ReconstructedEntity represents the reconstructed lifecycle of one synthetic record from ledger.jsonl.
@@ -48,6 +68,7 @@ type ReconstructedEntity struct {
 	EntityID        string `json:"entityId"`
 	TenantID        string `json:"tenantId"`
 	OpID            string `json:"opId"`
+	LastSeq         int64  `json:"lastSeq,omitempty"`
 	ExpectedPresent bool   `json:"expectedPresent"`
 	Deleted         bool   `json:"deleted"`
 	ExpectedText    string `json:"expectedText,omitempty"`
@@ -59,7 +80,10 @@ type ReconstructedEntity struct {
 // LedgerReconstruction summarizes reconstructed committed, deleted, and in-flight operations.
 type LedgerReconstruction struct {
 	TotalEntries      int
+	MaxSeq            int64
 	OrderedEntities   []*ReconstructedEntity
+	ByEntity          map[string]*ReconstructedEntity
+	ByOpID            map[string]*ReconstructedEntity
 	InFlightCreateOps []state.LedgerEntry
 	Malformations     []string
 	UnackedIntents    int
@@ -72,42 +96,50 @@ type LedgerReconstruction struct {
 // IntegrityCheckReport captures one independent reconciliation pass with explicit
 // failure attribution (never conflating RLS visibility/permissions/errors with missing data).
 type IntegrityCheckReport struct {
-	TimestampUTC           string   `json:"timestampUtc"`
-	CampaignID             string   `json:"campaignId,omitempty"`
-	Passed                 bool     `json:"passed"`
-	VerificationIncomplete bool     `json:"verificationIncomplete"`
-	DatabaseName           string   `json:"databaseName,omitempty"`
-	SQLRole                string   `json:"sqlRole,omitempty"`
-	RoleSuperuser          bool     `json:"roleSuperuser"`
-	RoleBypassRLS          bool     `json:"roleBypassRls"`
-	TableOwner             string   `json:"tableOwner,omitempty"`
-	RLSEnabled             bool     `json:"rlsEnabled"`
-	DirectSQLVisibility    string   `json:"directSqlVisibility"` // OWNER_VISIBLE, HIDDEN_BY_RLS, NO_SELECT_PRIVILEGE, UNAVAILABLE
-	RuntimeRoleRestricted  bool     `json:"runtimeRoleRestricted"`
-	ReleaseBlockersPassed  bool     `json:"releaseBlockersPassed"`
-	WorkerCampaignMatch    bool     `json:"workerCampaignMatch"`
-	LedgerChecked          int      `json:"ledgerChecked"`
-	PhysicallyPresent      int      `json:"physicallyPresent"`
-	IntentionallyDeleted   int      `json:"intentionallyDeleted"`
-	ConfirmedMissingRows   int      `json:"confirmedMissingRows"`
-	ConfirmedResurrected   int      `json:"confirmedResurrectedRows"`
-	CorruptedChecksumRows  int      `json:"corruptedChecksumRows"`
-	HiddenByRLS            int      `json:"hiddenByRls"`
-	PermissionErrors       int      `json:"permissionErrors"`
-	ConnectionErrors       int      `json:"connectionErrors"`
-	QueryErrors            int      `json:"queryErrors"`
-	LedgerInconsistencies  int      `json:"ledgerInconsistencies"`
-	InFlightIntents        int      `json:"inFlightIntents"`
-	HTTPVerifiedRows       int      `json:"httpVerifiedRows"`
-	HTTPCrossTenantDenied  int      `json:"httpCrossTenantDenied"`
-	HTTPFailures           int      `json:"httpFailures"`
-	RLSSQLVerifiedRows     int      `json:"rlsSqlVerifiedRows"`
-	RLSSQLDeniedChecks     int      `json:"rlsSqlDeniedChecks"`
-	NullTenantRows         int64    `json:"nullTenantRows"`
-	TamperedRows           int64    `json:"tamperedRows"`
-	DeadJobs               int64    `json:"deadJobs"`
-	FailedOutbox           int64    `json:"failedOutbox"`
-	Failures               []string `json:"failures,omitempty"`
+	TimestampUTC                string   `json:"timestampUtc"`
+	CampaignID                  string   `json:"campaignId,omitempty"`
+	FullReconcile               bool     `json:"fullReconcile,omitempty"`
+	StatusLabel                 string   `json:"statusLabel,omitempty"` // PASSED, FAILED, INTEGRITY_VERIFICATION_INCOMPLETE
+	Passed                      bool     `json:"passed"`
+	VerificationIncomplete      bool     `json:"verificationIncomplete"`
+	DatabaseName                string   `json:"databaseName,omitempty"`
+	SQLRole                     string   `json:"sqlRole,omitempty"`
+	RoleSuperuser               bool     `json:"roleSuperuser"`
+	RoleBypassRLS               bool     `json:"roleBypassRls"`
+	TableOwner                  string   `json:"tableOwner,omitempty"`
+	RLSEnabled                  bool     `json:"rlsEnabled"`
+	DirectSQLVisibility         string   `json:"directSqlVisibility"` // OWNER_VISIBLE, HIDDEN_BY_RLS, NO_SELECT_PRIVILEGE, UNAVAILABLE
+	RuntimeRoleRestricted       bool     `json:"runtimeRoleRestricted"`
+	ReleaseBlockersPassed       bool     `json:"releaseBlockersPassed"`
+	WorkerCampaignMatch         bool     `json:"workerCampaignMatch"`
+	LedgerSnapshotSeq           int64    `json:"ledgerSnapshotSeq,omitempty"`
+	BatchCount                  int      `json:"batchCount,omitempty"`
+	LedgerChecked               int      `json:"ledgerChecked"`
+	PhysicallyPresent           int      `json:"physicallyPresent"`
+	IntentionallyDeleted        int      `json:"intentionallyDeleted"`
+	ConcurrentTransitions       int      `json:"concurrentTransitionsResolved,omitempty"`
+	UnresolvedInFlightRows      int      `json:"unresolvedInFlightRows,omitempty"`
+	RevalidationAttemptsUsed    int      `json:"revalidationAttemptsUsed,omitempty"`
+	RevalidationBudgetExhausted bool     `json:"revalidationBudgetExhausted,omitempty"`
+	ConfirmedMissingRows        int      `json:"confirmedMissingRows"`
+	ConfirmedResurrected        int      `json:"confirmedResurrectedRows"`
+	CorruptedChecksumRows       int      `json:"corruptedChecksumRows"`
+	HiddenByRLS                 int      `json:"hiddenByRls"`
+	PermissionErrors            int      `json:"permissionErrors"`
+	ConnectionErrors            int      `json:"connectionErrors"`
+	QueryErrors                 int      `json:"queryErrors"`
+	LedgerInconsistencies       int      `json:"ledgerInconsistencies"`
+	InFlightIntents             int      `json:"inFlightIntents"`
+	HTTPVerifiedRows            int      `json:"httpVerifiedRows"`
+	HTTPCrossTenantDenied       int      `json:"httpCrossTenantDenied"`
+	HTTPFailures                int      `json:"httpFailures"`
+	RLSSQLVerifiedRows          int      `json:"rlsSqlVerifiedRows"`
+	RLSSQLDeniedChecks          int      `json:"rlsSqlDeniedChecks"`
+	NullTenantRows              int64    `json:"nullTenantRows"`
+	TamperedRows                int64    `json:"tamperedRows"`
+	DeadJobs                    int64    `json:"deadJobs"`
+	FailedOutbox                int64    `json:"failedOutbox"`
+	Failures                    []string `json:"failures,omitempty"`
 }
 
 // ReconstructExpectedLedger replays intent, ack, and legacy ledger entries into canonical
@@ -117,6 +149,7 @@ func ReconstructExpectedLedger(entries []state.LedgerEntry) LedgerReconstruction
 	out.TotalEntries = len(entries)
 
 	byEntity := make(map[string]*ReconstructedEntity)
+	byOpID := make(map[string]*ReconstructedEntity)
 	var order []string
 	pendingIntents := make(map[string]state.LedgerEntry) // opId -> intent
 
@@ -131,6 +164,9 @@ func ReconstructExpectedLedger(entries []state.LedgerEntry) LedgerReconstruction
 	}
 
 	for idx, e := range entries {
+		if e.Seq > out.MaxSeq {
+			out.MaxSeq = e.Seq
+		}
 		if e.OpID == "" || e.Kind == "" || e.TenantID == "" {
 			out.Malformations = append(out.Malformations, fmt.Sprintf("ledger entry %d missing opId/kind/tenantId", idx+1))
 			continue
@@ -143,6 +179,7 @@ func ReconstructExpectedLedger(entries []state.LedgerEntry) LedgerReconstruction
 				ent := ensureEntity(e.EntityID)
 				ent.InFlight = true
 				ent.InFlightKind = e.Kind
+				ent.LastSeq = e.Seq
 			}
 		case "ack":
 			delete(pendingIntents, e.OpID)
@@ -153,6 +190,7 @@ func ReconstructExpectedLedger(entries []state.LedgerEntry) LedgerReconstruction
 					if ent, ok := byEntity[e.EntityID]; ok {
 						ent.InFlight = false
 						ent.InFlightKind = ""
+						ent.LastSeq = e.Seq
 					}
 				}
 				continue
@@ -166,6 +204,8 @@ func ReconstructExpectedLedger(entries []state.LedgerEntry) LedgerReconstruction
 			ent.InFlightKind = ""
 			ent.TenantID = e.TenantID
 			ent.OpID = e.OpID
+			ent.LastSeq = e.Seq
+			byOpID[e.OpID] = ent
 			switch e.Kind {
 			case "record_create":
 				out.CommittedCreates++
@@ -195,6 +235,8 @@ func ReconstructExpectedLedger(entries []state.LedgerEntry) LedgerReconstruction
 			ent := ensureEntity(e.EntityID)
 			ent.TenantID = e.TenantID
 			ent.OpID = e.OpID
+			ent.LastSeq = e.Seq
+			byOpID[e.OpID] = ent
 			if e.Kind == "record_delete" || e.Deleted {
 				out.CommittedDeletes++
 				ent.ExpectedPresent = false
@@ -222,6 +264,8 @@ func ReconstructExpectedLedger(entries []state.LedgerEntry) LedgerReconstruction
 		}
 	}
 
+	out.ByEntity = byEntity
+	out.ByOpID = byOpID
 	out.OrderedEntities = make([]*ReconstructedEntity, 0, len(order))
 	for _, id := range order {
 		out.OrderedEntities = append(out.OrderedEntities, byEntity[id])
@@ -358,6 +402,7 @@ func RunIntegrityCheck(ctx context.Context, opts CheckOptions) IntegrityCheckRep
 			failIncomplete(fmt.Sprintf("failed reading ledger.jsonl: %v", err))
 		} else if len(entries) > 0 {
 			rec := ReconstructExpectedLedger(entries)
+			rep.LedgerSnapshotSeq = rec.MaxSeq
 			if len(rec.Malformations) > 0 {
 				rep.LedgerInconsistencies += len(rec.Malformations)
 				failCritical(fmt.Sprintf("ledger contains %d malformed entry/entries (first: %s)", len(rec.Malformations), rec.Malformations[0]))
@@ -369,77 +414,26 @@ func RunIntegrityCheck(ctx context.Context, opts CheckOptions) IntegrityCheckRep
 				targets = targets[len(targets)-250:]
 			}
 
-			var activeSamples []*ReconstructedEntity
-			for _, ent := range targets {
-				if ent.InFlight {
-					continue
-				}
-				rep.LedgerChecked++
-
-				if !hasDirectVisibility {
+			if !hasDirectVisibility {
+				for _, ent := range targets {
+					if ent.InFlight {
+						rep.UnresolvedInFlightRows++
+						continue
+					}
+					rep.LedgerChecked++
 					if rep.DirectSQLVisibility == "NO_SELECT_PRIVILEGE" {
 						rep.PermissionErrors++
 					} else {
 						rep.HiddenByRLS++
 					}
-					continue
 				}
+			} else {
+				activeSamples := reconcileWithConsistency(ctx, opts, &rep, targets, rec, failCritical, failIncomplete)
 
-				var dbTenant, dbOpID, dbTitle, dbChecksum string
-				qErr := opts.Pool.QueryRow(ctx,
-					"SELECT tenant_id, op_id, title, checksum FROM soak_items WHERE id = $1",
-					ent.EntityID,
-				).Scan(&dbTenant, &dbOpID, &dbTitle, &dbChecksum)
-
-				if !ent.ExpectedPresent || ent.Deleted {
-					if qErr == nil {
-						rep.ConfirmedResurrected++
-						failCritical(fmt.Sprintf("committed deleted row %s still exists in PostgreSQL", ent.EntityID))
-					} else if errors.Is(qErr, pgx.ErrNoRows) {
-						rep.IntentionallyDeleted++
-					} else {
-						classifySQLError(&rep, fmt.Sprintf("check deleted row %s", ent.EntityID), qErr)
-					}
-					continue
+				// 6. Independent RLS-aware tenant verification (HTTP REST + Strict-RLS SQL role)
+				if opts.Fixtures != nil && opts.Client != nil && opts.BaseURL != "" {
+					verifyRLSAccessSamples(ctx, opts, activeSamples, canSetRLSRole, &rep, failCritical, failIncomplete)
 				}
-
-				if qErr != nil {
-					if errors.Is(qErr, pgx.ErrNoRows) {
-						rep.ConfirmedMissingRows++
-					} else {
-						classifySQLError(&rep, fmt.Sprintf("reconcile row %s", ent.EntityID), qErr)
-					}
-					continue
-				}
-
-				// Verify tenant ownership AND canonical expected checksum/title
-				expectedSum := ent.ExpectedHash
-				if expectedSum == "" && ent.ExpectedText != "" && ent.OpID != "" {
-					expectedSum = journeys.CanonicalRecordChecksum(ent.OpID, ent.ExpectedText)
-				}
-				actualComputed := expectedChecksumForRow(dbOpID, ent.EntityID, dbTitle)
-				if dbTenant != ent.TenantID ||
-					(ent.ExpectedText != "" && dbTitle != ent.ExpectedText) ||
-					(expectedSum != "" && dbChecksum != expectedSum) ||
-					(dbChecksum != "" && dbChecksum != actualComputed && dbChecksum != sha256Hex(ent.EntityID+"|"+dbTitle)) {
-					rep.CorruptedChecksumRows++
-					failCritical(fmt.Sprintf("content/checksum/tenant mismatch on %s: db=(tenant=%s,title=%q,chk=%s) expected=(tenant=%s,title=%q,chk=%s)",
-						ent.EntityID, dbTenant, dbTitle, dbChecksum, ent.TenantID, ent.ExpectedText, expectedSum))
-					continue
-				}
-				rep.PhysicallyPresent++
-				if len(activeSamples) < 10 {
-					activeSamples = append(activeSamples, ent)
-				}
-			}
-
-			if rep.ConfirmedMissingRows > 0 {
-				failCritical(fmt.Sprintf("%d committed ledger row(s) confirmed missing from PostgreSQL", rep.ConfirmedMissingRows))
-			}
-
-			// 6. Independent RLS-aware tenant verification (HTTP REST + Strict-RLS SQL role)
-			if opts.Fixtures != nil && opts.Client != nil && opts.BaseURL != "" {
-				verifyRLSAccessSamples(ctx, opts, activeSamples, canSetRLSRole, &rep, failCritical)
 			}
 		}
 	}
@@ -475,12 +469,323 @@ func RunIntegrityCheck(ctx context.Context, opts CheckOptions) IntegrityCheckRep
 		}
 	}
 
-	if rep.PermissionErrors > 0 || rep.ConnectionErrors > 0 || rep.QueryErrors > 0 || rep.HiddenByRLS > 0 {
+	if rep.PermissionErrors > 0 || rep.ConnectionErrors > 0 || rep.QueryErrors > 0 || rep.HiddenByRLS > 0 || rep.UnresolvedInFlightRows > 0 {
 		rep.VerificationIncomplete = true
 		rep.Passed = false
 	}
 
+	rep.FullReconcile = opts.FullReconcile
+	switch {
+	case rep.Passed && !rep.VerificationIncomplete:
+		rep.StatusLabel = "PASSED"
+	case rep.VerificationIncomplete && rep.ConfirmedMissingRows == 0 && rep.CorruptedChecksumRows == 0 && rep.ConfirmedResurrected == 0 && rep.TamperedRows == 0 && rep.NullTenantRows == 0 && rep.FailedOutbox == 0 && rep.HTTPFailures == 0 && rep.LedgerInconsistencies == 0:
+		rep.StatusLabel = "INTEGRITY_VERIFICATION_INCOMPLETE"
+	default:
+		rep.StatusLabel = "FAILED"
+	}
+
 	return rep
+}
+
+type soakDBRow struct {
+	ID       string
+	TenantID string
+	OpID     string
+	Title    string
+	Checksum string
+}
+
+func querySoakItemsBatch(ctx context.Context, pool *pgxpool.Pool, ids []string, batchSize int, rep *IntegrityCheckReport) (map[string]soakDBRow, error) {
+	res := make(map[string]soakDBRow, len(ids))
+	if len(ids) == 0 {
+		return res, nil
+	}
+	if batchSize <= 0 {
+		batchSize = 1000
+	}
+	for start := 0; start < len(ids); start += batchSize {
+		end := min(start+batchSize, len(ids))
+		chunk := ids[start:end]
+		rep.BatchCount++
+		rows, err := pool.Query(ctx, "SELECT id, tenant_id, op_id, title, checksum FROM soak_items WHERE id = ANY($1::text[])", chunk)
+		if err != nil {
+			classifySQLError(rep, fmt.Sprintf("batch query soak_items (%d ids)", len(chunk)), err)
+			return res, err
+		}
+		for rows.Next() {
+			var r soakDBRow
+			if sErr := rows.Scan(&r.ID, &r.TenantID, &r.OpID, &r.Title, &r.Checksum); sErr != nil {
+				rows.Close()
+				classifySQLError(rep, "scan soak_items batch row", sErr)
+				return res, sErr
+			}
+			res[r.ID] = r
+		}
+		if rErr := rows.Err(); rErr != nil {
+			rows.Close()
+			classifySQLError(rep, "iterate soak_items batch", rErr)
+			return res, rErr
+		}
+		rows.Close()
+	}
+	return res, nil
+}
+
+func checkEntityAgainstDB(ent *ReconstructedEntity, row soakDBRow, exists bool) (matched bool, sameOpCorruption bool, conflict string) {
+	if !ent.ExpectedPresent || ent.Deleted {
+		if !exists {
+			return true, false, ""
+		}
+		return false, false, "resurrected"
+	}
+	if !exists {
+		return false, false, "missing"
+	}
+	expectedSum := ent.ExpectedHash
+	if expectedSum == "" && ent.ExpectedText != "" && ent.OpID != "" {
+		expectedSum = journeys.CanonicalRecordChecksum(ent.OpID, ent.ExpectedText)
+	}
+	actualComputed := expectedChecksumForRow(row.OpID, ent.EntityID, row.Title)
+	valid := row.TenantID == ent.TenantID &&
+		(ent.ExpectedText == "" || row.Title == ent.ExpectedText) &&
+		(expectedSum == "" || row.Checksum == expectedSum) &&
+		(row.Checksum == "" || row.Checksum == actualComputed || row.Checksum == sha256Hex(ent.EntityID+"|"+row.Title))
+	if valid {
+		return true, false, ""
+	}
+	if row.OpID == ent.OpID {
+		return false, true, "same_op_corruption"
+	}
+	return false, false, "op_mismatch"
+}
+
+func reconcileWithConsistency(
+	ctx context.Context,
+	opts CheckOptions,
+	rep *IntegrityCheckReport,
+	targets []*ReconstructedEntity,
+	rec LedgerReconstruction,
+	failCritical func(string),
+	failIncomplete func(string),
+) []*ReconstructedEntity {
+	if opts.BeforeSQLVerifyHook != nil {
+		opts.BeforeSQLVerifyHook(0)
+	}
+
+	batchSize := opts.QueryBatchSize
+	if batchSize <= 0 {
+		batchSize = 1000
+	}
+
+	resolvedPresent := make(map[string]*ReconstructedEntity, len(targets))
+	resolvedDeleted := make(map[string]bool)
+	settledOrder := make([]string, 0, len(targets))
+	suspectSet := make(map[string]bool)
+	var suspects []string
+	round0Seq := make(map[string]int64, len(targets))
+
+	queryIDs := make([]string, 0, len(targets))
+	for _, ent := range targets {
+		settledOrder = append(settledOrder, ent.EntityID)
+		round0Seq[ent.EntityID] = ent.LastSeq
+		if ent.InFlight {
+			if !suspectSet[ent.EntityID] {
+				suspectSet[ent.EntityID] = true
+				suspects = append(suspects, ent.EntityID)
+			}
+			continue
+		}
+		queryIDs = append(queryIDs, ent.EntityID)
+	}
+
+	dbRows, qErr := querySoakItemsBatch(ctx, opts.Pool, queryIDs, batchSize, rep)
+	if qErr != nil {
+		return nil
+	}
+
+	recordLossOrCorruption := func(ent *ReconstructedEntity, row soakDBRow, exists bool, conflict string) {
+		switch conflict {
+		case "resurrected":
+			rep.ConfirmedResurrected++
+			failCritical(fmt.Sprintf("committed deleted row %s still exists in PostgreSQL", ent.EntityID))
+		case "missing":
+			rep.ConfirmedMissingRows++
+		case "same_op_corruption", "op_mismatch":
+			rep.CorruptedChecksumRows++
+			expectedSum := ent.ExpectedHash
+			if expectedSum == "" && ent.ExpectedText != "" && ent.OpID != "" {
+				expectedSum = journeys.CanonicalRecordChecksum(ent.OpID, ent.ExpectedText)
+			}
+			failCritical(fmt.Sprintf("content/checksum/tenant mismatch on %s: db=(tenant=%s,op=%s,title=%q,chk=%s) expected=(tenant=%s,op=%s,title=%q,chk=%s)",
+				ent.EntityID, row.TenantID, row.OpID, row.Title, row.Checksum, ent.TenantID, ent.OpID, ent.ExpectedText, expectedSum))
+		}
+	}
+
+	for _, ent := range targets {
+		if ent.InFlight {
+			continue
+		}
+		row, exists := dbRows[ent.EntityID]
+		matched, sameOpCorruption, conflict := checkEntityAgainstDB(ent, row, exists)
+		if matched {
+			if !ent.ExpectedPresent || ent.Deleted {
+				resolvedDeleted[ent.EntityID] = true
+			} else {
+				resolvedPresent[ent.EntityID] = ent
+			}
+			continue
+		}
+		if sameOpCorruption {
+			recordLossOrCorruption(ent, row, exists, conflict)
+			continue
+		}
+		if !suspectSet[ent.EntityID] {
+			suspectSet[ent.EntityID] = true
+			suspects = append(suspects, ent.EntityID)
+		}
+	}
+
+	pendingCreates := make([]state.LedgerEntry, len(rec.InFlightCreateOps))
+	copy(pendingCreates, rec.InFlightCreateOps)
+	latestRec := rec
+
+	if len(suspects) > 0 || len(pendingCreates) > 0 {
+		maxRounds := opts.MaxRevalidationAttempts
+		if maxRounds <= 0 {
+			maxRounds = 5
+		}
+		delay := opts.RevalidationDelay
+		if delay == 0 && opts.BeforeSQLVerifyHook == nil {
+			delay = 150 * time.Millisecond
+		}
+
+		for round := 1; round <= maxRounds && (len(suspects) > 0 || len(pendingCreates) > 0); round++ {
+			rep.RevalidationAttemptsUsed = round
+			if delay > 0 {
+				select {
+				case <-ctx.Done():
+					classifySQLError(rep, "revalidation delay", ctx.Err())
+					return nil
+				case <-time.After(delay):
+				}
+			}
+			if opts.BeforeSQLVerifyHook != nil {
+				opts.BeforeSQLVerifyHook(round)
+			}
+
+			entries2, rErr := state.ReadLedger(opts.EvidenceDir)
+			if rErr != nil {
+				rep.LedgerInconsistencies++
+				failIncomplete(fmt.Sprintf("failed re-reading ledger.jsonl during revalidation: %v", rErr))
+				break
+			}
+			rec2 := ReconstructExpectedLedger(entries2)
+			latestRec = rec2
+			rep.LedgerSnapshotSeq = rec2.MaxSeq
+			if len(rec2.Malformations) > 0 {
+				rep.LedgerInconsistencies += len(rec2.Malformations)
+				failCritical(fmt.Sprintf("ledger contains %d malformed entry/entries during revalidation", len(rec2.Malformations)))
+				break
+			}
+
+			for _, ic := range pendingCreates {
+				if ent2, ok := rec2.ByOpID[ic.OpID]; ok {
+					if !suspectSet[ent2.EntityID] {
+						suspectSet[ent2.EntityID] = true
+						suspects = append(suspects, ent2.EntityID)
+						settledOrder = append(settledOrder, ent2.EntityID)
+					}
+				}
+			}
+			pendingCreates = rec2.InFlightCreateOps
+
+			// Re-query only non-in-flight suspects
+			reQueryIDs := make([]string, 0, len(suspects))
+			for _, id := range suspects {
+				if ent2 := rec2.ByEntity[id]; ent2 != nil && !ent2.InFlight {
+					reQueryIDs = append(reQueryIDs, id)
+				}
+			}
+			dbRows2, rQErr := querySoakItemsBatch(ctx, opts.Pool, reQueryIDs, batchSize, rep)
+			if rQErr != nil {
+				return nil
+			}
+
+			nextSuspects := make([]string, 0, len(suspects))
+			nextSuspectSet := make(map[string]bool)
+			for _, id := range suspects {
+				ent2 := rec2.ByEntity[id]
+				if ent2 == nil || ent2.InFlight {
+					nextSuspects = append(nextSuspects, id)
+					nextSuspectSet[id] = true
+					continue
+				}
+				row2, exists2 := dbRows2[id]
+				matched, sameOpCorruption, conflict := checkEntityAgainstDB(ent2, row2, exists2)
+				if matched {
+					if !ent2.ExpectedPresent || ent2.Deleted {
+						resolvedDeleted[id] = true
+					} else {
+						resolvedPresent[id] = ent2
+					}
+					rep.ConcurrentTransitions++
+					continue
+				}
+				if sameOpCorruption {
+					recordLossOrCorruption(ent2, row2, exists2, conflict)
+					continue
+				}
+				if ent2.LastSeq != round0Seq[id] {
+					// A newer concurrent mutation landed while querying; keep revalidating within budget
+					round0Seq[id] = ent2.LastSeq
+					nextSuspects = append(nextSuspects, id)
+					nextSuspectSet[id] = true
+					continue
+				}
+				// Ledger for this entity remained completely unchanged across refresh, yet DB disagrees.
+				recordLossOrCorruption(ent2, row2, exists2, conflict)
+			}
+			suspects = nextSuspects
+			suspectSet = nextSuspectSet
+		}
+
+		// Evaluate any remaining suspects/in-flight creates after revalidation budget is exhausted
+		if len(suspects) > 0 || len(pendingCreates) > 0 {
+			for _, id := range suspects {
+				ent := latestRec.ByEntity[id]
+				if ent != nil && !ent.InFlight {
+					// Concurrent churn consumed all rounds without settling; mark unresolved incomplete
+					rep.UnresolvedInFlightRows++
+					continue
+				}
+				rep.UnresolvedInFlightRows++
+			}
+			rep.UnresolvedInFlightRows += len(pendingCreates)
+			if rep.UnresolvedInFlightRows > 0 {
+				rep.RevalidationBudgetExhausted = true
+				failIncomplete(fmt.Sprintf("INTEGRITY_VERIFICATION_INCOMPLETE: %d unresolved or concurrent in-flight operation(s) after revalidation budget", rep.UnresolvedInFlightRows))
+			}
+		}
+	}
+
+	if rep.ConfirmedMissingRows > 0 {
+		failCritical(fmt.Sprintf("%d committed ledger row(s) confirmed missing from PostgreSQL", rep.ConfirmedMissingRows))
+	}
+
+	rep.PhysicallyPresent = len(resolvedPresent)
+	rep.IntentionallyDeleted = len(resolvedDeleted)
+	rep.LedgerChecked = rep.PhysicallyPresent + rep.IntentionallyDeleted + rep.ConfirmedMissingRows + rep.ConfirmedResurrected + rep.CorruptedChecksumRows + rep.UnresolvedInFlightRows
+
+	activeSamples := make([]*ReconstructedEntity, 0, 10)
+	for _, id := range settledOrder {
+		if ent, ok := resolvedPresent[id]; ok {
+			activeSamples = append(activeSamples, ent)
+			if len(activeSamples) >= 10 {
+				break
+			}
+		}
+	}
+	return activeSamples
 }
 
 func verifyRLSAccessSamples(
@@ -490,6 +795,7 @@ func verifyRLSAccessSamples(
 	canSetRLSRole bool,
 	rep *IntegrityCheckReport,
 	failCritical func(string),
+	failIncomplete func(string),
 ) {
 	baseURL := strings.TrimRight(opts.BaseURL, "/")
 	for _, ent := range samples {
@@ -497,9 +803,12 @@ func verifyRLSAccessSamples(
 		if !ok {
 			continue
 		}
-		// 6a. Authorized tenant HTTP GET must succeed and match checksum
+		if opts.BeforeHTTPVerifyHook != nil {
+			opts.BeforeHTTPVerifyHook(ent.EntityID)
+		}
+		// 6a. Authorized tenant HTTP GET must succeed and match checksum (with bounded ledger re-check on concurrent write)
 		st, raw, err := journeys.DoJSON(ctx, opts.Client, http.MethodGet, baseURL+"/api/collections/"+journeys.SoakItemsCollection+"/records/"+ent.EntityID, owner.Token, nil)
-		if err != nil || st != http.StatusOK {
+		if err != nil || (st != http.StatusOK && st != http.StatusNotFound) {
 			rep.HTTPFailures++
 			failCritical(fmt.Sprintf("authorized tenant HTTP GET %s failed: status=%d err=%v", ent.EntityID, st, err))
 			continue
@@ -507,11 +816,47 @@ func verifyRLSAccessSamples(
 		var rec struct {
 			ID       string `json:"id"`
 			TenantID string `json:"tenant_id"`
+			OpID     string `json:"op_id"`
 			Checksum string `json:"checksum"`
 		}
-		if json.Unmarshal(raw, &rec) != nil || rec.TenantID != ent.TenantID || (ent.ExpectedHash != "" && rec.Checksum != ent.ExpectedHash) {
+		if st == http.StatusOK {
+			_ = json.Unmarshal(raw, &rec)
+		}
+		mismatch := st == http.StatusNotFound || rec.ID == "" || rec.TenantID != ent.TenantID || (ent.ExpectedHash != "" && rec.Checksum != ent.ExpectedHash)
+		if mismatch && opts.EvidenceDir != "" {
+			if entries2, rErr := state.ReadLedger(opts.EvidenceDir); rErr == nil {
+				rec2 := ReconstructExpectedLedger(entries2)
+				if ent2, exists := rec2.ByEntity[ent.EntityID]; exists {
+					if ent2.InFlight {
+						rep.UnresolvedInFlightRows++
+						failIncomplete(fmt.Sprintf("INTEGRITY_VERIFICATION_INCOMPLETE: entity %s mutated in-flight during HTTP verification", ent.EntityID))
+						continue
+					}
+					if ent2.Deleted || !ent2.ExpectedPresent {
+						if st == http.StatusNotFound {
+							rep.ConcurrentTransitions++
+							continue
+						}
+					} else if ent2.OpID != ent.OpID {
+						ent = ent2
+						mismatch = st != http.StatusOK || rec.TenantID != ent.TenantID || (ent.ExpectedHash != "" && rec.Checksum != ent.ExpectedHash)
+						if mismatch {
+							// Re-fetch once in case HTTP saw pre-ack or post-ack transition
+							st2, raw2, err2 := journeys.DoJSON(ctx, opts.Client, http.MethodGet, baseURL+"/api/collections/"+journeys.SoakItemsCollection+"/records/"+ent.EntityID, owner.Token, nil)
+							if err2 == nil && st2 == http.StatusOK && json.Unmarshal(raw2, &rec) == nil {
+								mismatch = rec.TenantID != ent.TenantID || (ent.ExpectedHash != "" && rec.Checksum != ent.ExpectedHash)
+							}
+						}
+						if !mismatch {
+							rep.ConcurrentTransitions++
+						}
+					}
+				}
+			}
+		}
+		if mismatch {
 			rep.HTTPFailures++
-			failCritical(fmt.Sprintf("HTTP record checksum/tenant mismatch on %s", ent.EntityID))
+			failCritical(fmt.Sprintf("HTTP record checksum/tenant mismatch on %s (status=%d op=%q chk=%q wantOp=%q wantChk=%q)", ent.EntityID, st, rec.OpID, rec.Checksum, ent.OpID, ent.ExpectedHash))
 			continue
 		}
 		rep.HTTPVerifiedRows++
@@ -617,6 +962,7 @@ type TrendMetrics struct {
 	ExpectedSamples        int     `json:"expectedSamples"`
 	TelemetryCoveragePct   float64 `json:"telemetryCoveragePct"`
 	MaxSampleGapSec        float64 `json:"maxSampleGapSec"`
+	ClockRegressions       int     `json:"clockRegressions,omitempty"`
 	WorkloadWindows        int     `json:"workloadWindows"`
 	ActiveWorkloadWindows  int     `json:"activeWorkloadWindows"`
 	WorkloadCoveragePct    float64 `json:"workloadCoveragePct"`
@@ -639,14 +985,26 @@ type TrendMetrics struct {
 	StandbyStatus          string  `json:"standbyStatus"`
 }
 
+// ReconcileOptions parameterizes reconciliation and audit duration/mode validation.
+type ReconcileOptions struct {
+	RequiredHours   float64
+	RequiredSeconds int64
+	ExpectedMode    string // optional: "pilot" or "soak"
+}
+
 // ReconciliationReport is the Phase 11 formal qualification evaluation.
 type ReconciliationReport struct {
 	CampaignID              string       `json:"campaignId"`
+	Mode                    string       `json:"mode,omitempty"`
+	LifecycleStatus         string       `json:"lifecycleStatus,omitempty"`
+	NonQualifyingDevMode    bool         `json:"nonQualifyingDevMode,omitempty"`
 	GeneratedAtUTC          string       `json:"generatedAtUtc"`
 	VerifierVersion         string       `json:"verifierVersion"`
 	Verdict                 string       `json:"verdict"` // PASS, FAIL, INCOMPLETE
 	OfficialStartUTC        string       `json:"officialStartUtc"`
 	FinalTimestampUTC       string       `json:"finalTimestampUtc"`
+	ElapsedSeconds          float64      `json:"elapsedSeconds"`
+	RequiredSeconds         int64        `json:"requiredSeconds"`
 	ElapsedHours            float64      `json:"elapsedHours"`
 	RequiredHours           float64      `json:"requiredHours"`
 	CandidateFrozen         bool         `json:"candidateFrozen"`
@@ -667,16 +1025,34 @@ type ReconciliationReport struct {
 	FailureReasons          []string     `json:"failureReasons,omitempty"`
 }
 
-// Reconcile evaluates a completed campaign directory against the formal W11-05 acceptance criteria.
-// Any missing mandatory evidence produces INCOMPLETE; any critical integrity defect produces FAIL.
+// Reconcile evaluates a completed campaign directory using requiredHours converted to exact seconds.
 func Reconcile(dir string, requiredHours float64) (*ReconciliationReport, error) {
-	if requiredHours <= 0 {
-		requiredHours = 168.0
+	return ReconcileWithOptions(dir, ReconcileOptions{RequiredHours: requiredHours})
+}
+
+// ReconcileWithOptions evaluates a completed campaign directory against exact qualification rules.
+// Any missing mandatory evidence produces INCOMPLETE; any critical integrity defect, clock regression,
+// or non-qualifying state produces FAIL.
+func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationReport, error) {
+	reqSec := opts.RequiredSeconds
+	if reqSec <= 0 {
+		hours := opts.RequiredHours
+		if hours <= 0 {
+			if opts.ExpectedMode == "pilot" {
+				reqSec = state.PilotRequiredSeconds
+			} else {
+				reqSec = state.SoakRequiredSeconds
+			}
+		} else {
+			reqSec = int64(math.Round(hours * 3600.0))
+		}
 	}
+
 	rep := &ReconciliationReport{
 		GeneratedAtUTC:  time.Now().UTC().Format(time.RFC3339),
 		VerifierVersion: VerifierVersion,
-		RequiredHours:   requiredHours,
+		RequiredSeconds: reqSec,
+		RequiredHours:   math.Round((float64(reqSec)/3600.0)*1000) / 1000,
 		Verdict:         "PASS",
 	}
 
@@ -692,12 +1068,80 @@ func Reconcile(dir string, requiredHours float64) (*ReconciliationReport, error)
 		return nil, fmt.Errorf("parse state.json: %w", err)
 	}
 	rep.CampaignID = cp.CampaignID
-	rep.OfficialStartUTC = cp.OfficialStartUTC.Format(time.RFC3339)
-	rep.FinalTimestampUTC = cp.LastHeartbeatUTC.Format(time.RFC3339)
-	rep.ElapsedHours = math.Round(cp.LastHeartbeatUTC.Sub(cp.OfficialStartUTC).Hours()*1000) / 1000
+	rep.Mode = cp.Mode
+	rep.LifecycleStatus = string(cp.Status)
+	rep.NonQualifyingDevMode = cp.NonQualifyingDevMode
 	rep.CrossTenantLeaks = cp.CrossTenantLeaks
 	rep.IntegrityViolations = cp.IntegrityViolations
 	rep.LedgerPersistErrors = cp.LedgerPersistErrors
+
+	// Enforce minimum canonical wall-clock seconds per formal mode
+	if cp.Mode == "pilot" || opts.ExpectedMode == "pilot" {
+		if reqSec < state.PilotRequiredSeconds {
+			reqSec = state.PilotRequiredSeconds
+		}
+	} else {
+		if reqSec < state.SoakRequiredSeconds {
+			reqSec = state.SoakRequiredSeconds
+		}
+	}
+	rep.RequiredSeconds = reqSec
+	rep.RequiredHours = math.Round((float64(reqSec)/3600.0)*1000) / 1000
+
+	if opts.ExpectedMode != "" && cp.Mode != "" && cp.Mode != opts.ExpectedMode {
+		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("campaign mode mismatch: state=%q expected=%q", cp.Mode, opts.ExpectedMode))
+	}
+	if cp.NonQualifyingDevMode || cp.Mode == "dev" || (cp.TargetDurationSec > 0 && cp.TargetDurationSec < float64(state.PilotRequiredSeconds)) {
+		rep.FailureReasons = append(rep.FailureReasons, "shortened/development duration cannot earn formal pilot or W11-05 certification")
+	}
+
+	if cp.OfficialStartUTC.IsZero() {
+		rep.MissingEvidence = append(rep.MissingEvidence, "officialStartUtc")
+	} else {
+		rep.OfficialStartUTC = cp.OfficialStartUTC.Format(time.RFC3339)
+		if !cp.InitializedAtUTC.IsZero() && cp.OfficialStartUTC.Before(cp.InitializedAtUTC) {
+			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("clock regression: officialStartUtc (%s) precedes initializedAtUtc (%s)", cp.OfficialStartUTC.Format(time.RFC3339Nano), cp.InitializedAtUTC.Format(time.RFC3339Nano)))
+		}
+	}
+
+	if cp.FinalWorkloadHeartbeatUTC.IsZero() {
+		rep.MissingEvidence = append(rep.MissingEvidence, "finalWorkloadHeartbeatUtc (active workload completion heartbeat required)")
+	} else {
+		rep.FinalTimestampUTC = cp.FinalWorkloadHeartbeatUTC.Format(time.RFC3339)
+		if !cp.OfficialStartUTC.IsZero() {
+			elapsed := cp.FinalWorkloadHeartbeatUTC.Sub(cp.OfficialStartUTC)
+			if elapsed < 0 {
+				rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("clock regression: finalWorkloadHeartbeatUtc (%s) precedes officialStartUtc (%s)", cp.FinalWorkloadHeartbeatUTC.Format(time.RFC3339Nano), cp.OfficialStartUTC.Format(time.RFC3339Nano)))
+			} else {
+				rep.ElapsedSeconds = elapsed.Seconds()
+				// Floor for display only; qualification compares exact Duration below.
+				rep.ElapsedHours = math.Floor(elapsed.Hours()*1000) / 1000
+				if elapsed < time.Duration(reqSec)*time.Second {
+					rep.MissingEvidence = append(rep.MissingEvidence, fmt.Sprintf("exact qualifying workload duration %.3fs (%dh) < required %ds", elapsed.Seconds(), int64(elapsed/time.Hour), reqSec))
+				}
+			}
+		}
+	}
+
+	switch cp.Status {
+	case state.StatusPilotFailed, state.StatusFailed:
+		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("terminal campaign status is %s", cp.Status))
+	case state.StatusPilotPassed:
+		if cp.Mode != "pilot" {
+			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("terminal status PILOT_PASSED invalid for mode %q", cp.Mode))
+		}
+		if opts.ExpectedMode == "soak" || reqSec >= state.SoakRequiredSeconds {
+			rep.FailureReasons = append(rep.FailureReasons, "pilot completion (PILOT_PASSED) cannot satisfy official 168-hour W11-05 qualification")
+		}
+	case state.StatusSoakCompletedPendingAudit, state.StatusVerified:
+		if cp.Mode == "pilot" || opts.ExpectedMode == "pilot" {
+			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("soak terminal status %s invalid for pilot verification", cp.Status))
+		}
+	case state.StatusDevCompleted:
+		rep.FailureReasons = append(rep.FailureReasons, "development-duration campaign status cannot qualify for formal certification")
+	default:
+		rep.MissingEvidence = append(rep.MissingEvidence, fmt.Sprintf("early termination or non-terminal campaign state: %s", cp.Status))
+	}
 
 	// 2. Verify candidate provenance manifest & deployed executable digest
 	manPath := filepath.Join(dir, "candidate-manifest.json")
@@ -706,6 +1150,9 @@ func Reconcile(dir string, requiredHours float64) (*ReconciliationReport, error)
 		if uErr := json.Unmarshal(manRaw, &man); uErr != nil {
 			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("corrupt candidate-manifest.json: %v", uErr))
 		} else {
+			if man.CampaignID != "" && cp.CampaignID != "" && man.CampaignID != cp.CampaignID {
+				rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("candidate-manifest campaign ID mismatch: %q != %q", man.CampaignID, cp.CampaignID))
+			}
 			rep.CandidateFrozen = man.GitCommitSHA != "" && man.LinuxBinarySHA256 != "" && man.PostgresVersion != "" && man.AppliedMigrationsCount > 0
 			rep.DeployedBinaryVerified = man.DeployedBinaryVerified && man.DeployedBinarySHA256 != "" && man.DeployedBinarySHA256 == man.LinuxBinarySHA256
 			rep.IsolationPassed = man.IsolationPassed
@@ -751,7 +1198,14 @@ func Reconcile(dir string, requiredHours float64) (*ReconciliationReport, error)
 	} else if len(samples) == 0 {
 		rep.MissingEvidence = append(rep.MissingEvidence, "metrics.jsonl")
 	} else {
-		rep.Trends = computeTrends(samples, rep.ElapsedHours)
+		trendHours := rep.ElapsedHours
+		if trendHours <= 0 {
+			trendHours = float64(reqSec) / 3600.0
+		}
+		rep.Trends = computeTrends(samples, trendHours)
+		if rep.Trends.ClockRegressions > 0 {
+			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("clock regression detected in metrics.jsonl (%d out-of-order timestamp(s))", rep.Trends.ClockRegressions))
+		}
 	}
 	if wErr := loadWorkloadContinuity(filepath.Join(dir, "workload.jsonl"), &rep.Trends); wErr != nil {
 		if os.IsNotExist(wErr) {
@@ -763,23 +1217,40 @@ func Reconcile(dir string, requiredHours float64) (*ReconciliationReport, error)
 		rep.MissingEvidence = append(rep.MissingEvidence, "workload.jsonl (zero workload windows)")
 	}
 
-	// 5. Inspect integrity verification ledger (must have >= 1 verified check, 0 failed/incomplete checks)
+	// 5. Inspect integrity verification ledger: EVERY mandatory check must belong to this campaign/interval
+	// and pass cleanly; an earlier failed/incomplete check MUST NOT be erased by a later pass.
 	intChecks, intErr := loadIntegrityChecks(filepath.Join(dir, "integrity.jsonl"))
 	if intErr != nil {
 		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("unreadable integrity.jsonl: %v", intErr))
 	} else if len(intChecks) == 0 {
 		rep.MissingEvidence = append(rep.MissingEvidence, "integrity.jsonl (at least 1 verified integrity check required)")
 	} else {
-		for _, ic := range intChecks {
+		for idx, ic := range intChecks {
+			if cp.CampaignID != "" && ic.CampaignID != cp.CampaignID {
+				rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("integrity check #%d campaign ID mismatch: got %q want %q", idx+1, ic.CampaignID, cp.CampaignID))
+			}
+			if !cp.OfficialStartUTC.IsZero() && ic.TimestampUTC != "" {
+				if icTS, tErr := time.Parse(time.RFC3339, ic.TimestampUTC); tErr != nil {
+					rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("integrity check #%d invalid timestamp %q: %v", idx+1, ic.TimestampUTC, tErr))
+				} else if icTS.Before(cp.OfficialStartUTC.Truncate(time.Second)) {
+					rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("integrity check #%d timestamp %s precedes campaign start %s", idx+1, ic.TimestampUTC, cp.OfficialStartUTC.Format(time.RFC3339)))
+				}
+			}
 			if ic.Passed && !ic.VerificationIncomplete {
 				rep.IntegrityChecksPassed++
 			} else {
 				rep.IntegrityChecksFailed++
 			}
 		}
+		if rep.IntegrityChecksFailed > 0 {
+			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("%d mandatory integrity check(s) failed or incomplete (unresolved historical check cannot be erased by later pass)", rep.IntegrityChecksFailed))
+		}
 		lastIC := intChecks[len(intChecks)-1]
 		if !lastIC.Passed || lastIC.VerificationIncomplete {
 			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("final integrity check failed/incomplete: %v", lastIC.Failures))
+		}
+		if cp.MutationsCommitted > 0 && !lastIC.FullReconcile {
+			rep.MissingEvidence = append(rep.MissingEvidence, "final integrity check did not execute FullReconcile over full ledger")
 		}
 	}
 
@@ -820,7 +1291,7 @@ func Reconcile(dir string, requiredHours float64) (*ReconciliationReport, error)
 			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("fault drill %s failed: %s", f.Drill, f.Detail))
 		}
 	}
-	if requiredHours >= 168.0 {
+	if reqSec >= state.SoakRequiredSeconds {
 		for _, needed := range []string{"hour24_worker_kill", "hour72_pg_disconnect", "hour120_backup_restore"} {
 			if !contains(rep.FaultDrillsCompleted, needed) {
 				rep.MissingEvidence = append(rep.MissingEvidence, "fault drill "+needed)
@@ -829,9 +1300,6 @@ func Reconcile(dir string, requiredHours float64) (*ReconciliationReport, error)
 	}
 
 	// 9. Evaluate formal acceptance thresholds
-	if rep.ElapsedHours < requiredHours {
-		rep.MissingEvidence = append(rep.MissingEvidence, fmt.Sprintf("elapsed wall-clock hours %.3fh < required %.1fh", rep.ElapsedHours, requiredHours))
-	}
 	if cp.AttemptedOps == 0 || cp.SuccessfulOps == 0 || cp.HTTPRequestsSucceeded == 0 {
 		rep.FailureReasons = append(rep.FailureReasons, "zero successful HTTP workload operations recorded")
 	}
@@ -885,7 +1353,8 @@ type AuditVerdict struct {
 	AuditedAtUTC       string                `json:"auditedAtUtc"`
 	AuditorRole        string                `json:"auditorRole"`
 	EvidenceDir        string                `json:"evidenceDir"`
-	Verdict            string                `json:"verdict"` // W11-05_VERIFIED, W11-05_CONDITIONALLY_ACCEPTABLE, W11-05_FAILED, W11-05_INCOMPLETE_EVIDENCE
+	CampaignMode       string                `json:"campaignMode,omitempty"`
+	Verdict            string                `json:"verdict"` // W11-05_VERIFIED, PILOT_VERIFIED, PILOT_FAILED, PILOT_INCOMPLETE_EVIDENCE, W11-05_FAILED, W11-05_INCOMPLETE_EVIDENCE, DEV_NON_QUALIFYING
 	ManifestVerified   bool                  `json:"manifestVerified"`
 	ManifestMismatches []string              `json:"manifestMismatches,omitempty"`
 	Dimensions         map[string]string     `json:"dimensions"` // VERIFIED, FAILED, NOT_VERIFIED
@@ -894,6 +1363,12 @@ type AuditVerdict struct {
 
 // AuditCampaign performs strictly read-only A11 independent examination of a frozen evidence directory.
 func AuditCampaign(dir string, requiredHours float64) (*AuditVerdict, error) {
+	return AuditCampaignWithOptions(dir, ReconcileOptions{RequiredHours: requiredHours})
+}
+
+// AuditCampaignWithOptions performs strictly read-only A11 independent examination with explicit
+// campaign mode and exact duration bounds. Pilots NEVER emit W11-05_VERIFIED.
+func AuditCampaignWithOptions(dir string, opts ReconcileOptions) (*AuditVerdict, error) {
 	av := &AuditVerdict{
 		AuditedAtUTC: time.Now().UTC().Format(time.RFC3339),
 		AuditorRole:  "A11_INDEPENDENT_READ_ONLY_AUDITOR",
@@ -914,11 +1389,12 @@ func AuditCampaign(dir string, requiredHours float64) (*AuditVerdict, error) {
 		}
 	}
 
-	rec, err := Reconcile(dir, requiredHours)
+	rec, err := ReconcileWithOptions(dir, opts)
 	if err != nil {
 		return nil, err
 	}
 	av.Reconciliation = rec
+	av.CampaignMode = rec.Mode
 
 	if rec.CandidateFrozen && rec.DeployedBinaryVerified {
 		av.Dimensions["candidate_provenance"] = "VERIFIED"
@@ -930,9 +1406,9 @@ func AuditCampaign(dir string, requiredHours float64) (*AuditVerdict, error) {
 	} else {
 		av.Dimensions["staging_isolation"] = "FAILED"
 	}
-	if rec.ElapsedHours >= requiredHours && rec.DisqualifyingInterrupts == 0 && rec.Trends.WorkloadCoveragePct >= 95.0 {
+	if rec.ElapsedSeconds >= float64(rec.RequiredSeconds) && rec.RequiredSeconds > 0 && rec.DisqualifyingInterrupts == 0 && rec.Trends.ClockRegressions == 0 && rec.Trends.WorkloadCoveragePct >= 95.0 {
 		av.Dimensions["timeline_and_workload"] = "VERIFIED"
-	} else if rec.DisqualifyingInterrupts > 0 {
+	} else if rec.DisqualifyingInterrupts > 0 || rec.Trends.ClockRegressions > 0 {
 		av.Dimensions["timeline_and_workload"] = "FAILED"
 	} else {
 		av.Dimensions["timeline_and_workload"] = "NOT_VERIFIED"
@@ -953,12 +1429,26 @@ func AuditCampaign(dir string, requiredHours float64) (*AuditVerdict, error) {
 	}
 
 	switch {
-	case len(av.ManifestMismatches) > 0 || rec.Verdict == "FAIL":
-		av.Verdict = "W11-05_FAILED"
-	case rec.Verdict == "INCOMPLETE" || !av.ManifestVerified:
-		av.Verdict = "W11-05_INCOMPLETE_EVIDENCE"
+	case rec.NonQualifyingDevMode || rec.Mode == "dev":
+		av.Verdict = "DEV_NON_QUALIFYING"
+	case rec.Mode == "pilot":
+		switch {
+		case len(av.ManifestMismatches) > 0 || rec.Verdict == "FAIL":
+			av.Verdict = "PILOT_FAILED"
+		case rec.Verdict == "INCOMPLETE" || !av.ManifestVerified:
+			av.Verdict = "PILOT_INCOMPLETE_EVIDENCE"
+		default:
+			av.Verdict = "PILOT_VERIFIED"
+		}
 	default:
-		av.Verdict = "W11-05_VERIFIED"
+		switch {
+		case len(av.ManifestMismatches) > 0 || rec.Verdict == "FAIL":
+			av.Verdict = "W11-05_FAILED"
+		case rec.Verdict == "INCOMPLETE" || !av.ManifestVerified || rec.RequiredSeconds < state.SoakRequiredSeconds || rec.ElapsedSeconds < float64(state.SoakRequiredSeconds):
+			av.Verdict = "W11-05_INCOMPLETE_EVIDENCE"
+		default:
+			av.Verdict = "W11-05_VERIFIED"
+		}
 	}
 
 	return av, nil
@@ -1063,7 +1553,9 @@ func computeTrends(samples []telemetry.Sample, elapsedHours float64) TrendMetric
 		if ts, err := time.Parse(time.RFC3339, s.TimestampUTC); err == nil {
 			if !prevTS.IsZero() {
 				gap := ts.Sub(prevTS).Seconds()
-				if gap > tm.MaxSampleGapSec {
+				if gap < 0 {
+					tm.ClockRegressions++
+				} else if gap > tm.MaxSampleGapSec {
 					tm.MaxSampleGapSec = round2(gap)
 				}
 			}

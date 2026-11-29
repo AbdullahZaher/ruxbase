@@ -156,3 +156,72 @@ func TestLatestBackupStatusMatchesCampaign(t *testing.T) {
 		t.Fatalf("unexpected backup status: st=%q ts=%q", st, ts)
 	}
 }
+
+func TestLifecycleClockTransitionsAndManifestPostFinalization(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+
+	// 1. Initialization phase must not count toward qualifying workload duration
+	s, err := OpenWithOptions(dir, OpenOptions{
+		CampaignID:         "W11-05-PILOT-CLOCK",
+		Mode:               "pilot",
+		TargetDuration:     time.Hour,
+		DeferWorkloadStart: true,
+		Now:                clock,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Snapshot().Status != StatusInfrastructurePreparing || !s.Snapshot().OfficialStartUTC.IsZero() {
+		t.Fatalf("expected INFRASTRUCTURE_PREPARING with zero OfficialStartUTC, got %+v", s.Snapshot())
+	}
+
+	// Simulate 120s infrastructure warmup, then start active workload
+	now = now.Add(120 * time.Second)
+	if err := s.StartActiveWorkload(time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	cp := s.Snapshot()
+	if cp.Status != StatusPilotRunning || !cp.OfficialStartUTC.Equal(now) {
+		t.Fatalf("expected PILOT_RUNNING at %v, got status=%s start=%v", now, cp.Status, cp.OfficialStartUTC)
+	}
+
+	// Simulate 3600s of active workload heartbeats
+	now = now.Add(3600 * time.Second)
+	if err := s.RecordWorkloadTick(func(c *Checkpoint) { c.AttemptedOps = 10 }); err != nil {
+		t.Fatal(err)
+	}
+	// Draining and terminal transitions must NOT advance FinalWorkloadHeartbeatUTC
+	workloadEnd := now
+	now = now.Add(15 * time.Second)
+	if err := s.TransitionToDraining(); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(5 * time.Second)
+	if err := s.FinalizeTerminal(StatusPilotPassed); err != nil {
+		t.Fatal(err)
+	}
+	finalCP := s.Snapshot()
+	if finalCP.Status != StatusPilotPassed || !finalCP.FinalWorkloadHeartbeatUTC.Equal(workloadEnd) {
+		t.Fatalf("draining/finalization illegally modified FinalWorkloadHeartbeatUTC: got %v want %v", finalCP.FinalWorkloadHeartbeatUTC, workloadEnd)
+	}
+	if err := s.RecordWorkloadTick(nil); err == nil {
+		t.Fatal("expected RecordWorkloadTick to fail after terminal status")
+	}
+
+	// 2. Post-finalization extra file detection in VerifySHA256Manifest
+	if _, _, err := WriteSHA256Manifest(dir); err != nil {
+		t.Fatal(err)
+	}
+	if ok, mm, _, err := VerifySHA256Manifest(dir); err != nil || !ok || len(mm) != 0 {
+		t.Fatalf("expected clean manifest verify, got ok=%v mm=%v err=%v", ok, mm, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "rogue_post_final.jsonl"), []byte("{}"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	ok, mm, _, err := VerifySHA256Manifest(dir)
+	if err != nil || ok || !strings.Contains(strings.Join(mm, ";"), "unmanifested post-finalization artifact: rogue_post_final.jsonl") {
+		t.Fatalf("expected post-finalization artifact detection, got ok=%v mm=%v err=%v", ok, mm, err)
+	}
+}
