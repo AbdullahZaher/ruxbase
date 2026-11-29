@@ -158,7 +158,13 @@ func seedCampaignDirWithOpts(t *testing.T, o campaignSeedOpts) string {
 			ElapsedSec:    (time.Duration(i) * sampleStep).Seconds(),
 			HealthReadyOK: true,
 			RuxbaseOps:    ops,
-			Host:          telemetry.HostMetrics{DiskFreePct: 50.0},
+			Postgres: &telemetry.PostgresMetrics{
+				ServerVersion:          "18.7",
+				ReplicationSlotsStatus: "CONFIGURED",
+				LogicalWALStatus:       "CONFIGURED",
+				StandbyStatus:          telemetry.StatusNotConfigured,
+			},
+			Host: telemetry.HostMetrics{DiskFreePct: 50.0},
 		})
 		_ = appendTestLine(fWork, map[string]any{
 			"timestampUtc": ts,
@@ -181,7 +187,7 @@ func seedCampaignDirWithOpts(t *testing.T, o campaignSeedOpts) string {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeTestLineFile(filepath.Join(dir, "backups.jsonl"), map[string]any{"campaignId": cid, "passed": true}); err != nil {
+	if err := writeTestLineFile(filepath.Join(dir, "backups.jsonl"), validTestBackupRecord(cid, end)); err != nil {
 		t.Fatal(err)
 	}
 	if o.IncludeFaults {
@@ -206,6 +212,30 @@ func seedCampaignDirWithOpts(t *testing.T, o campaignSeedOpts) string {
 		}
 	}
 	return dir
+}
+
+func validTestBackupRecord(cid string, ts time.Time) state.BackupRecord {
+	return state.BackupRecord{
+		CampaignID:                  cid,
+		TimestampUTC:                ts.Format(time.RFC3339),
+		RestoreExitCode:             0,
+		RecoveryScope:               "DATABASE_AND_STORAGE_METADATA_ONLY_EXCLUDES_OBJECT_PAYLOADS",
+		DatabaseRestored:            true,
+		StoragePayloadsRestored:     false,
+		MigrationsCount:             15,
+		PrimaryMigrationsCount:      15,
+		RestoredItemsCount:          100,
+		RestoredStorageMetadataRows: 10,
+		RLSEnabled:                  true,
+		RolesVerified:               true,
+		OwnershipVerified:           true,
+		GrantsVerified:              true,
+		PoliciesVerified:            true,
+		TenantIsolationVerified:     true,
+		DataIntegrityVerified:       true,
+		StorageMetadataVerified:     true,
+		Passed:                      true,
+	}
 }
 
 func appendTestLine(f *os.File, v any) error {
@@ -875,4 +905,105 @@ func assertDirUnchanged(t *testing.T, before, after map[string]fileSnapshot) {
 			t.Fatalf("read-only audit modified %s: before=%+v after=%+v", k, b, a)
 		}
 	}
+}
+
+func TestFailedBackupsMissingMetricsAndIncompleteRestoreCannotPass(t *testing.T) {
+	ts := time.Date(2026, 11, 29, 1, 0, 0, 0, time.UTC)
+
+	t.Run("explicit_failed_backup_disqualifies", func(t *testing.T) {
+		dir := seedCampaignDirWithOpts(t, campaignSeedOpts{Mode: "pilot", Elapsed: 3600 * time.Second})
+		bad := validTestBackupRecord("W11-05-PILOT-UNIT", ts)
+		bad.Passed = false
+		bad.Error = "pg_restore exited with code 1"
+		_ = writeTestLineFile(filepath.Join(dir, "backups.jsonl"), bad)
+
+		rep, _ := ReconcileWithOptions(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+		if rep.Verdict != "FAIL" || rep.BackupVerificationsFail != 1 {
+			t.Fatalf("failed backup must FAIL reconcile, got %+v", rep)
+		}
+		_, _, _ = state.WriteSHA256Manifest(dir)
+		av, _ := AuditCampaignWithOptions(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+		if av.Verdict != "PILOT_FAILED" || av.Dimensions["backup_and_restore"] != "FAILED" {
+			t.Fatalf("expected PILOT_FAILED + backup_and_restore=FAILED, got %+v", av)
+		}
+	})
+
+	t.Run("incomplete_restoration_proof_variants_cannot_pass", func(t *testing.T) {
+		mutateCases := []struct {
+			name   string
+			mutate func(*state.BackupRecord)
+		}{
+			{"naked_passed_true", func(r *state.BackupRecord) {
+				*r = state.BackupRecord{CampaignID: r.CampaignID, TimestampUTC: r.TimestampUTC, Passed: true}
+			}},
+			{"roles_not_verified", func(r *state.BackupRecord) { r.RolesVerified = false }},
+			{"ownership_not_verified", func(r *state.BackupRecord) { r.OwnershipVerified = false }},
+			{"grants_not_verified", func(r *state.BackupRecord) { r.GrantsVerified = false }},
+			{"policies_not_verified", func(r *state.BackupRecord) { r.PoliciesVerified = false }},
+			{"tenant_isolation_not_verified", func(r *state.BackupRecord) { r.TenantIsolationVerified = false }},
+			{"data_integrity_not_verified", func(r *state.BackupRecord) { r.DataIntegrityVerified = false }},
+			{"storage_metadata_not_verified", func(r *state.BackupRecord) { r.StorageMetadataVerified = false }},
+			{"rls_disabled", func(r *state.BackupRecord) { r.RLSEnabled = false }},
+			{"database_not_restored", func(r *state.BackupRecord) { r.DatabaseRestored = false }},
+			{"zero_migrations", func(r *state.BackupRecord) { r.MigrationsCount = 0 }},
+			{"zero_restored_items", func(r *state.BackupRecord) { r.RestoredItemsCount = 0 }},
+			{"corrupt_checksums", func(r *state.BackupRecord) { r.CorruptChecksums = 1 }},
+		}
+
+		for _, mc := range mutateCases {
+			t.Run(mc.name, func(t *testing.T) {
+				dir := seedCampaignDirWithOpts(t, campaignSeedOpts{Mode: "pilot", Elapsed: 3600 * time.Second})
+				rec := validTestBackupRecord("W11-05-PILOT-UNIT", ts)
+				mc.mutate(&rec)
+				_ = writeTestLineFile(filepath.Join(dir, "backups.jsonl"), rec)
+
+				rep, err := ReconcileWithOptions(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if rep.Verdict != "FAIL" || rep.BackupVerificationsOK != 0 || rep.BackupVerificationsFail != 1 {
+					t.Fatalf("%s: expected FAIL + ok=0 fail=1, got %+v", mc.name, rep)
+				}
+			})
+		}
+	})
+
+	t.Run("missing_postgres_or_runtime_metrics_cannot_pass", func(t *testing.T) {
+		dir := seedCampaignDirWithOpts(t, campaignSeedOpts{Mode: "pilot", Elapsed: 3600 * time.Second})
+		ops := &telemetry.RuxbaseOpsSnapshot{}
+		ops.Runtime.LiveHeapBytes = 8 * 1024 * 1024
+		ops.Runtime.Goroutines = 20
+		// Write complete count of samples WITHOUT Postgres metrics -> must FAIL
+		fMet, err := os.Create(filepath.Join(dir, "metrics.jsonl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC)
+		for i := range 60 {
+			_ = appendTestLine(fMet, telemetry.Sample{
+				TimestampUTC:  start.Add(time.Duration(i) * time.Minute).Format(time.RFC3339),
+				ElapsedSec:    float64(i * 60),
+				HealthReadyOK: true,
+				RuxbaseOps:    ops,
+				Host:          telemetry.HostMetrics{DiskFreePct: 50.0},
+			})
+		}
+		_ = fMet.Close()
+
+		rep, _ := ReconcileWithOptions(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+		if rep.Verdict != "FAIL" || !strings.Contains(strings.Join(rep.FailureReasons, ";"), "missing PostgreSQL metrics") {
+			t.Fatalf("expected FAIL when PostgreSQL metrics missing, got %+v", rep)
+		}
+	})
+
+	t.Run("database_vs_storage_payload_scope_preserved", func(t *testing.T) {
+		dir := seedCampaignDirWithOpts(t, campaignSeedOpts{Mode: "pilot", Elapsed: 3600 * time.Second})
+		rep, err := ReconcileWithOptions(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+		if err != nil || rep.Verdict != "PASS" {
+			t.Fatalf("expected clean PASS with explicit DB-only scope, got err=%v rep=%+v", err, rep)
+		}
+		if rep.BackupRecoveryScope != "DATABASE_AND_STORAGE_METADATA_ONLY_EXCLUDES_OBJECT_PAYLOADS" {
+			t.Fatalf("unexpected BackupRecoveryScope: %q", rep.BackupRecoveryScope)
+		}
+	})
 }

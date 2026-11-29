@@ -63,7 +63,7 @@ SOAK_CAMPAIGN_ID="$PILOT_ID" docker compose --env-file "$ENV_FILE" -f "$COMPOSE_
 
 echo "[launch] Phase 6: Executing genuine 60-minute continuous pilot ($PILOT_ID)..."
 SOAK_CAMPAIGN_ID="$PILOT_ID" docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" --profile soak run \
-  --name "ruxbase-soak-pilot-${PILOT_ID}" --rm -p "127.0.0.1:${SOAK_METRICS_HOST_PORT:-19108}:9108" soak-engine \
+  --name "ruxbase-soak-pilot-${PILOT_ID}" --rm --use-aliases -p "127.0.0.1:${SOAK_METRICS_HOST_PORT:-19108}:9108" soak-engine \
   pilot \
   --campaign-id="$PILOT_ID" \
   --base-url=http://ruxbase:8090 \

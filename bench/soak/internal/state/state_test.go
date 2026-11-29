@@ -145,15 +145,26 @@ func TestMetricsHandlerAndSHA256ManifestVerification(t *testing.T) {
 
 func TestLatestBackupStatusMatchesCampaign(t *testing.T) {
 	dir := t.TempDir()
-	content := "{\"campaignId\":\"OTHER\",\"timestampUtc\":\"2026-11-27T01:00:00Z\",\"passed\":true}\n" +
-		"{\"campaignId\":\"C1\",\"timestampUtc\":\"2026-11-27T02:00:00Z\",\"passed\":false}\n" +
-		"{\"campaignId\":\"C1\",\"timestampUtc\":\"2026-11-27T03:00:00Z\",\"passed\":true}\n"
+	validProof := `"restoreExitCode":0,"databaseRestored":true,"storagePayloadsRestored":false,"migrationsCount":15,"restoredItemsCount":100,"rlsEnabled":true,"rolesVerified":true,"ownershipVerified":true,"grantsVerified":true,"policiesVerified":true,"tenantIsolationVerified":true,"dataIntegrityVerified":true,"storageMetadataVerified":true`
+	content := "{\"campaignId\":\"OTHER\",\"timestampUtc\":\"2026-11-27T01:00:00Z\"," + validProof + ",\"passed\":true}\n" +
+		"{\"campaignId\":\"C1\",\"timestampUtc\":\"2026-11-27T02:00:00Z\"," + validProof + ",\"passed\":false}\n" +
+		"{\"campaignId\":\"C1\",\"timestampUtc\":\"2026-11-27T03:00:00Z\"," + validProof + ",\"passed\":true}\n"
 	if err := os.WriteFile(filepath.Join(dir, "backups.jsonl"), []byte(content), 0o640); err != nil {
 		t.Fatal(err)
 	}
 	st, ts := LatestBackupStatus(dir, "C1")
 	if st != "passed" || ts != "2026-11-27T03:00:00Z" {
 		t.Fatalf("unexpected backup status: st=%q ts=%q", st, ts)
+	}
+
+	// Incomplete restoration proof with passed=true MUST fail closed.
+	incomplete := "{\"campaignId\":\"C1\",\"timestampUtc\":\"2026-11-27T04:00:00Z\",\"passed\":true}\n"
+	if err := os.WriteFile(filepath.Join(dir, "backups.jsonl"), []byte(content+incomplete), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	st, ts = LatestBackupStatus(dir, "C1")
+	if st != "failed" || ts != "2026-11-27T04:00:00Z" {
+		t.Fatalf("incomplete restoration proof must return failed, got st=%q ts=%q", st, ts)
 	}
 }
 
