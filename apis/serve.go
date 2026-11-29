@@ -218,8 +218,14 @@ func Serve(app core.App, config ServeConfig) error {
 	serveEvent.CertManager = certManager
 	serveEvent.InstallerFunc = DefaultInstallerFunc
 
+	if config.ShowStartBanner {
+		serveEvent.StartBannerFunc = defaultStartBannerFunc
+	}
+
 	// trigger the OnServe hook and start the tcp listener
 	serveHookErr := app.OnServe().Trigger(serveEvent, func(e *core.ServeEvent) error {
+		serveEvent = e
+
 		handler, err := e.Router.BuildMux()
 		if err != nil {
 			return err
@@ -278,24 +284,8 @@ func Serve(app core.App, config ServeConfig) error {
 		return errors.New("The OnServe listener was not initialized. Did you forget to call the ServeEvent.Next() method?")
 	}
 
-	if config.ShowStartBanner {
-		date := new(strings.Builder)
-		log.New(date, "", log.LstdFlags).Print()
-
-		bold := color.New(color.Bold).Add(color.FgGreen)
-		bold.Printf(
-			"%s Server started at %s\n",
-			strings.TrimSpace(date.String()),
-			color.CyanString("%s", baseURL),
-		)
-
-		regular := color.New()
-		if ui.DistDirFS == nil {
-			regular.Printf("└─ REST API:  %s\n", color.CyanString("%s/api/", baseURL))
-		} else {
-			regular.Printf("├─ REST API:  %s\n", color.CyanString("%s/api/", baseURL))
-			regular.Printf("└─ Dashboard: %s\n", color.CyanString("%s/_/", baseURL))
-		}
+	if serveEvent.StartBannerFunc != nil {
+		serveEvent.StartBannerFunc(baseURL)
 	}
 
 	var serveErr error
@@ -316,6 +306,26 @@ func Serve(app core.App, config ServeConfig) error {
 	}
 
 	return nil
+}
+
+func defaultStartBannerFunc(baseURL string) {
+	date := new(strings.Builder)
+	log.New(date, "", log.LstdFlags).Print()
+
+	bold := color.New(color.Bold).Add(color.FgGreen)
+	bold.Printf(
+		"%s Server started at %s\n",
+		strings.TrimSpace(date.String()),
+		color.CyanString("%s", baseURL),
+	)
+
+	regular := color.New()
+	if ui.DistDirFS == nil {
+		regular.Printf("> REST API:  %s\n", color.CyanString("%s/api/", baseURL))
+	} else {
+		regular.Printf("> Dashboard: %s\n", color.CyanString("%s/_/", baseURL))
+		regular.Printf("> REST API:  %s\n", color.CyanString("%s/api/", baseURL))
+	}
 }
 
 // serverAddrToHost loosely converts http.Server.Addr string into a host to print.

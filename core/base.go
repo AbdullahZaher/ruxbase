@@ -1897,7 +1897,7 @@ func (app *BaseApp) initLogger() error {
 			})
 			_, err = e.App.AuxNonconcurrentDB().Delete((&Log{}).TableName(), expr).Execute()
 			if err != nil {
-				e.App.Logger().Debug("Failed to cleanup old logs", "error", err)
+				e.App.Logger().Warn("Failed to cleanup old logs", "error", err)
 			}
 
 			// ruxbase: no VACUUM of the logs database
