@@ -978,6 +978,7 @@ type TrendMetrics struct {
 	GoroutinesFinal        float64 `json:"goroutinesFinal"`
 	GoroutinesDriftPct     float64 `json:"goroutinesDriftPct"`
 	MaxPoolWaitCount       int64   `json:"maxPoolWaitCount"`
+	PGMetricSamples        int     `json:"pgMetricSamples"`
 	MaxRetainedWALBytes    int64   `json:"maxRetainedWalBytes"`
 	MinDiskFreePct         float64 `json:"minDiskFreePct"`
 	ReplicationSlotsStatus string  `json:"replicationSlotsStatus"`
@@ -1020,6 +1021,7 @@ type ReconciliationReport struct {
 	DisqualifyingInterrupts int          `json:"disqualifyingInterruptions"`
 	BackupVerificationsOK   int          `json:"backupVerificationsOk"`
 	BackupVerificationsFail int          `json:"backupVerificationsFail"`
+	BackupRecoveryScope     string       `json:"backupRecoveryScope,omitempty"`
 	FaultDrillsCompleted    []string     `json:"faultDrillsCompleted"`
 	MissingEvidence         []string     `json:"missingEvidence,omitempty"`
 	FailureReasons          []string     `json:"failureReasons,omitempty"`
@@ -1266,17 +1268,18 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 		}
 	}
 
-	// 7. Inspect backup/restore verification logs (must match campaignId when present)
-	bOK, bFail, bErr := countBackupResults(filepath.Join(dir, "backups.jsonl"), cp.CampaignID)
+	// 7. Inspect backup/restore verification logs (must match campaignId & complete restoration proof)
+	bOK, bFail, bScope, bDetails, bErr := countBackupResults(filepath.Join(dir, "backups.jsonl"), cp.CampaignID)
 	rep.BackupVerificationsOK = bOK
 	rep.BackupVerificationsFail = bFail
+	rep.BackupRecoveryScope = bScope
 	if bErr != nil {
 		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("backups.jsonl validation error: %v", bErr))
 	} else if bOK == 0 {
-		rep.MissingEvidence = append(rep.MissingEvidence, "backups.jsonl (at least 1 verified online backup + isolated restore required)")
+		rep.MissingEvidence = append(rep.MissingEvidence, "backups.jsonl (at least 1 verified online backup + complete isolated restore required)")
 	}
 	if bFail > 0 {
-		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("%d backup/restore verification failure(s)", bFail))
+		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("%d backup/restore verification failure(s) (%s)", bFail, strings.Join(bDetails, "; ")))
 	}
 
 	// 8. Inspect scheduled fault drills (H24, H72, H120) for 168h campaigns
@@ -1318,6 +1321,9 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 	if rep.Trends.SampleCount > 0 {
 		if rep.Trends.HeapBaselineMiB <= 0 {
 			rep.FailureReasons = append(rep.FailureReasons, "missing /api/ops/metrics runtime heap telemetry across collected samples")
+		}
+		if rep.Trends.PGMetricSamples == 0 {
+			rep.FailureReasons = append(rep.FailureReasons, "missing PostgreSQL metrics telemetry across collected samples")
 		}
 		if rep.Trends.TelemetryCoveragePct < 95.0 {
 			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("telemetry coverage %.2f%% < 95.0%%", rep.Trends.TelemetryCoveragePct))
@@ -1579,6 +1585,7 @@ func computeTrends(samples []telemetry.Sample, elapsedHours float64) TrendMetric
 			}
 		}
 		if s.Postgres != nil {
+			tm.PGMetricSamples++
 			if s.Postgres.MaxRetainedWALBytes > tm.MaxRetainedWALBytes {
 				tm.MaxRetainedWALBytes = s.Postgres.MaxRetainedWALBytes
 			}
@@ -1683,39 +1690,46 @@ func loadInterruptions(path string) ([]state.InterruptionEvent, error) {
 	return out, sc.Err()
 }
 
-func countBackupResults(path, expectedCampaignID string) (int, int, error) {
+func countBackupResults(path, expectedCampaignID string) (int, int, string, []string, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return 0, 0, nil
+			return 0, 0, "", nil, nil
 		}
-		return 0, 0, err
+		return 0, 0, "", nil, err
 	}
 	defer f.Close()
 	var okCnt, failCnt int
+	var lastScope string
+	var details []string
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" {
 			continue
 		}
-		var rec struct {
-			CampaignID string `json:"campaignId"`
-			Passed     bool   `json:"passed"`
-		}
+		var rec state.BackupRecord
 		if err := json.Unmarshal([]byte(line), &rec); err != nil {
-			return okCnt, failCnt, fmt.Errorf("parse backups.jsonl: %w", err)
+			return okCnt, failCnt, lastScope, details, fmt.Errorf("parse backups.jsonl: %w", err)
 		}
 		if expectedCampaignID != "" && rec.CampaignID != "" && rec.CampaignID != expectedCampaignID {
-			return okCnt, failCnt, fmt.Errorf("backup campaign ID mismatch: got %q want %q", rec.CampaignID, expectedCampaignID)
+			return okCnt, failCnt, lastScope, details, fmt.Errorf("backup campaign ID mismatch: got %q want %q", rec.CampaignID, expectedCampaignID)
 		}
-		if rec.Passed {
+		if rec.RecoveryScope != "" {
+			lastScope = rec.RecoveryScope
+		} else if rec.DatabaseRestored && !rec.StoragePayloadsRestored {
+			lastScope = "DATABASE_AND_STORAGE_METADATA_ONLY_EXCLUDES_OBJECT_PAYLOADS"
+		}
+		if vErr := rec.ValidateComplete(); vErr == nil {
 			okCnt++
 		} else {
 			failCnt++
+			if len(details) < 5 {
+				details = append(details, vErr.Error())
+			}
 		}
 	}
-	return okCnt, failCnt, sc.Err()
+	return okCnt, failCnt, lastScope, details, sc.Err()
 }
 
 type faultResult struct {

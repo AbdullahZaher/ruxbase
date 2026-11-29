@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -760,8 +761,102 @@ func readHostBootID() string {
 	return strings.TrimSpace(string(raw))
 }
 
+// BackupRecord represents a structured online backup and isolated restore proof entry
+// recorded in <dir>/backups.jsonl, explicitly distinguishing database + metadata restoration
+// from binary storage-object payload restoration.
+type BackupRecord struct {
+	CampaignID                  string `json:"campaignId"`
+	TimestampUTC                string `json:"timestampUtc"`
+	DumpFile                    string `json:"dumpFile,omitempty"`
+	SHA256                      string `json:"sha256,omitempty"`
+	SizeBytes                   int64  `json:"sizeBytes,omitempty"`
+	RestoreExitCode             int    `json:"restoreExitCode"`
+	RecoveryScope               string `json:"recoveryScope,omitempty"`
+	DatabaseRestored            bool   `json:"databaseRestored"`
+	StoragePayloadsRestored     bool   `json:"storagePayloadsRestored"`
+	MigrationsCount             int    `json:"migrationsCount"`
+	PrimaryMigrationsCount      int    `json:"primaryMigrationsCount,omitempty"`
+	RestoredItemsCount          int    `json:"restoredItemsCount"`
+	NullTenantRows              int    `json:"nullTenantRows"`
+	MissingChecksums            int    `json:"missingChecksums"`
+	CorruptChecksums            int    `json:"corruptChecksums"`
+	RestoredStorageMetadataRows int    `json:"restoredStorageMetadataRows,omitempty"`
+	StorageMetadataErrors       int    `json:"storageMetadataErrors"`
+	RLSEnabled                  bool   `json:"rlsEnabled"`
+	RolesVerified               bool   `json:"rolesVerified"`
+	OwnershipVerified           bool   `json:"ownershipVerified"`
+	GrantsVerified              bool   `json:"grantsVerified"`
+	PoliciesVerified            bool   `json:"policiesVerified"`
+	TenantIsolationVerified     bool   `json:"tenantIsolationVerified"`
+	DataIntegrityVerified       bool   `json:"dataIntegrityVerified"`
+	StorageMetadataVerified     bool   `json:"storageMetadataVerified"`
+	Passed                      bool   `json:"passed"`
+	Error                       string `json:"error,omitempty"`
+}
+
+// ValidateComplete fails closed if the backup record failed or omits any mandatory
+// isolated restore verification dimension.
+func (r BackupRecord) ValidateComplete() error {
+	if !r.Passed {
+		if r.Error != "" {
+			return errors.New(r.Error)
+		}
+		return errors.New("backup/restore check reported passed=false")
+	}
+	var missing []string
+	if r.RestoreExitCode != 0 {
+		missing = append(missing, fmt.Sprintf("restoreExitCode=%d", r.RestoreExitCode))
+	}
+	if !r.DatabaseRestored {
+		missing = append(missing, "databaseRestored=false")
+	}
+	if r.MigrationsCount <= 0 {
+		missing = append(missing, "migrationsCount=0")
+	}
+	if r.RestoredItemsCount <= 0 {
+		missing = append(missing, "restoredItemsCount=0")
+	}
+	if r.NullTenantRows > 0 {
+		missing = append(missing, fmt.Sprintf("nullTenantRows=%d", r.NullTenantRows))
+	}
+	if r.MissingChecksums > 0 {
+		missing = append(missing, fmt.Sprintf("missingChecksums=%d", r.MissingChecksums))
+	}
+	if r.CorruptChecksums > 0 {
+		missing = append(missing, fmt.Sprintf("corruptChecksums=%d", r.CorruptChecksums))
+	}
+	if !r.RLSEnabled {
+		missing = append(missing, "rlsEnabled=false")
+	}
+	if !r.RolesVerified {
+		missing = append(missing, "rolesVerified=false")
+	}
+	if !r.OwnershipVerified {
+		missing = append(missing, "ownershipVerified=false")
+	}
+	if !r.GrantsVerified {
+		missing = append(missing, "grantsVerified=false")
+	}
+	if !r.PoliciesVerified {
+		missing = append(missing, "policiesVerified=false")
+	}
+	if !r.TenantIsolationVerified {
+		missing = append(missing, "tenantIsolationVerified=false")
+	}
+	if !r.DataIntegrityVerified {
+		missing = append(missing, "dataIntegrityVerified=false")
+	}
+	if !r.StorageMetadataVerified || r.StorageMetadataErrors > 0 {
+		missing = append(missing, fmt.Sprintf("storageMetadataVerified=%v(errors=%d)", r.StorageMetadataVerified, r.StorageMetadataErrors))
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("incomplete restoration proof: %s", strings.Join(missing, ", "))
+	}
+	return nil
+}
+
 // LatestBackupStatus returns the most recent verified/failed backup status and timestamp
-// recorded in <dir>/backups.jsonl for expectedCampaignID.
+// recorded in <dir>/backups.jsonl for expectedCampaignID. Incomplete proof records report "failed".
 func LatestBackupStatus(dir, expectedCampaignID string) (string, string) {
 	raw, err := os.ReadFile(filepath.Join(dir, "backups.jsonl"))
 	if err != nil {
@@ -773,18 +868,14 @@ func LatestBackupStatus(dir, expectedCampaignID string) (string, string) {
 		if line == "" {
 			continue
 		}
-		var rec struct {
-			CampaignID   string `json:"campaignId"`
-			TimestampUTC string `json:"timestampUtc"`
-			Passed       bool   `json:"passed"`
-		}
+		var rec BackupRecord
 		if json.Unmarshal([]byte(line), &rec) != nil {
 			continue
 		}
 		if expectedCampaignID != "" && rec.CampaignID != "" && rec.CampaignID != expectedCampaignID {
 			continue
 		}
-		if rec.Passed {
+		if rec.ValidateComplete() == nil {
 			lastStatus = "passed"
 		} else {
 			lastStatus = "failed"

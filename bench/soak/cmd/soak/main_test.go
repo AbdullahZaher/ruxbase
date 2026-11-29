@@ -10,6 +10,10 @@ import (
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/verifier"
 )
 
+func validBackupProofLine(cid string) string {
+	return `{"campaignId":"` + cid + `","timestampUtc":"2026-11-23T00:00:00Z","restoreExitCode":0,"recoveryScope":"DATABASE_AND_STORAGE_METADATA_ONLY_EXCLUDES_OBJECT_PAYLOADS","databaseRestored":true,"storagePayloadsRestored":false,"migrationsCount":15,"restoredItemsCount":100,"rlsEnabled":true,"rolesVerified":true,"ownershipVerified":true,"grantsVerified":true,"policiesVerified":true,"tenantIsolationVerified":true,"dataIntegrityVerified":true,"storageMetadataVerified":true,"passed":true}` + "\n"
+}
+
 func TestCmdReconcileManifestMatchesAllWrittenFiles(t *testing.T) {
 	dir := t.TempDir()
 	start := time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC)
@@ -60,14 +64,14 @@ func TestCmdReconcileManifestMatchesAllWrittenFiles(t *testing.T) {
 	fWork, _ := os.Create(filepath.Join(dir, "workload.jsonl"))
 	for i := range int(168*60) + 1 {
 		ts := start.Add(time.Duration(i) * time.Minute).Format(time.RFC3339)
-		_, _ = fMet.WriteString(`{"timestampUtc":"` + ts + `","elapsedSec":60,"healthReadyOk":true,"ruxbaseOps":{"runtime":{"goroutines":20,"heapAllocBytes":8388608,"liveHeapBytes":8388608}},"host":{"diskFreePct":50}}` + "\n")
+		_, _ = fMet.WriteString(`{"timestampUtc":"` + ts + `","elapsedSec":60,"healthReadyOk":true,"ruxbaseOps":{"runtime":{"goroutines":20,"heapAllocBytes":8388608,"liveHeapBytes":8388608}},"postgres":{"serverVersion":"18.7"},"host":{"diskFreePct":50}}` + "\n")
 		_, _ = fWork.WriteString(`{"timestampUtc":"` + ts + `","success":100}` + "\n")
 	}
 	_ = fMet.Close()
 	_ = fWork.Close()
 
 	_ = os.WriteFile(filepath.Join(dir, "integrity.jsonl"), []byte(`{"timestampUtc":"`+end.Format(time.RFC3339)+`","campaignId":"`+cid+`","fullReconcile":true,"passed":true}`+"\n"), 0o640)
-	_ = os.WriteFile(filepath.Join(dir, "backups.jsonl"), []byte(`{"campaignId":"`+cid+`","passed":true}`+"\n"), 0o640)
+	_ = os.WriteFile(filepath.Join(dir, "backups.jsonl"), []byte(validBackupProofLine(cid)), 0o640)
 	_ = os.WriteFile(filepath.Join(dir, "faults.jsonl"), []byte("{\"drill\":\"hour24_worker_kill\",\"passed\":true}\n{\"drill\":\"hour72_pg_disconnect\",\"passed\":true}\n{\"drill\":\"hour120_backup_restore\",\"passed\":true}\n"), 0o640)
 
 	if err := cmdReconcile([]string{"--evidence-dir", dir, "--required-hours", "168"}); err != nil {
@@ -134,13 +138,13 @@ func seedPilotCLIArtifacts(t *testing.T, dir, cid string, start, end time.Time, 
 	fWork, _ := os.Create(filepath.Join(dir, "workload.jsonl"))
 	for i := range 61 {
 		ts := start.Add(time.Duration(i) * time.Minute).Format(time.RFC3339)
-		_, _ = fMet.WriteString(`{"timestampUtc":"` + ts + `","elapsedSec":60,"healthReadyOk":true,"ruxbaseOps":{"runtime":{"goroutines":20,"heapAllocBytes":8388608,"liveHeapBytes":8388608}},"host":{"diskFreePct":50}}` + "\n")
+		_, _ = fMet.WriteString(`{"timestampUtc":"` + ts + `","elapsedSec":60,"healthReadyOk":true,"ruxbaseOps":{"runtime":{"goroutines":20,"heapAllocBytes":8388608,"liveHeapBytes":8388608}},"postgres":{"serverVersion":"18.7"},"host":{"diskFreePct":50}}` + "\n")
 		_, _ = fWork.WriteString(`{"timestampUtc":"` + ts + `","success":100}` + "\n")
 	}
 	_ = fMet.Close()
 	_ = fWork.Close()
 	_ = os.WriteFile(filepath.Join(dir, "integrity.jsonl"), []byte(`{"timestampUtc":"`+end.Format(time.RFC3339)+`","campaignId":"`+cid+`","fullReconcile":true,"passed":true}`+"\n"), 0o640)
-	_ = os.WriteFile(filepath.Join(dir, "backups.jsonl"), []byte(`{"campaignId":"`+cid+`","passed":true}`+"\n"), 0o640)
+	_ = os.WriteFile(filepath.Join(dir, "backups.jsonl"), []byte(validBackupProofLine(cid)), 0o640)
 }
 
 func TestPilotExitGateExact3600sAndFreezeConsistency(t *testing.T) {

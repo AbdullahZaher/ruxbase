@@ -39,7 +39,7 @@ Unlike `bench/stress/` (which runs disposable short-duration stress suites with 
 | `internal/safety/` | Fail-closed emergency stop guardrails & shared-production isolation check |
 | `internal/verifier/` | Periodic integrity verifier, Phase 11 168-hour reconciler (5% memory drift gate), and strictly read-only A11 auditor |
 | `scripts/deploy-staging.sh` | Isolation-checked persistent staging deployer |
-| `scripts/backup-verify.sh` | Online `pg_dump` under active writes -> isolated `pg_restore` -> schema/RLS/row verification |
+| `scripts/backup-verify.sh` | Online `pg_dump` under active writes -> idempotent cluster RLS role provisioning + isolated `pg_restore` -> ownership/grants/policies/tenant-isolation/checksum verification |
 | `scripts/fault-inject.sh` | Scheduled Hour 24 (worker `SIGKILL`), Hour 72 (bounded staging `LISTEN`/WAL `pg_terminate_backend`), and Hour 120 (online backup/restore + `CheckReleaseBlockers`) drills |
 | `scripts/run-pilot-and-launch.sh` | End-to-end gated operator launcher (Preflight -> 60m Pilot -> Exit Gate -> Candidate Freeze -> 168h systemd launch) |
 
@@ -87,3 +87,10 @@ For short non-qualifying engineering smoke runs, pass `--dev-non-qualifying` on 
 - Any historical or final integrity failure, `INTEGRITY_VERIFICATION_INCOMPLETE`, cross-tenant exposure, storage checksum corruption, or committed data loss fails reconciliation (`W11-05_FAILED` / `PILOT_FAILED`).
 - Any missing mandatory evidence or unverified/mismatched `SHA256SUMS.txt` is rejected (`INCOMPLETE` / `W11-05_INCOMPLETE_EVIDENCE` / `W11-05_FAILED`), never silently passed.
 - Production remains **`PRODUCTION NO-GO`** until both `W11-05` (`W11-05_VERIFIED`) and independent human owner authorization (`W11-08`) are complete.
+
+## 5. Verified Backup & Restore Scope Boundary
+
+- **`scripts/backup-verify.sh` scope (`DATABASE_AND_STORAGE_METADATA_ONLY_EXCLUDES_OBJECT_PAYLOADS`):** Executes online custom-format `pg_dump` against PostgreSQL under active writes, automatically provisions least-privilege cluster-global RLS roles (`ruxbase_anon`, `ruxbase_authenticated`, `ruxbase_api` as `NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT` and non-superuser `ruxbase_app` with `WITH INHERIT FALSE, SET TRUE`) on fresh restore targets, restores into an isolated database, transfers ownership of all restored schemas/tables/sequences/functions (including `SECURITY DEFINER` `ruxbase_rls.*` functions) to `ruxbase_app`, restores least-privilege grants, and fails closed unless role attributes, ownership, grants, RLS policies, multi-tenant SQL isolation (`SET LOCAL ROLE ruxbase_api`), row checksums, and `_storage_objects` SQL metadata rows all pass.
+- **Storage-object payloads:** `pg_dump`/`pg_restore` restores `_storage_objects` SQL metadata rows (`storagePayloadsRestored: false`), **not** the binary file bytes residing on the Ruxbase storage volume (`/app/ruxbase_data/storage`). Full payload recovery requires `ruxbase backup create` / `ruxbase restore` (which packages both `data.dump` and storage files) or consistent filesystem/S3 volume snapshots.
+- **Incomplete restoration proof:** Both `state.BackupRecord.ValidateComplete()` and `verifier` reject `passed: true` backup entries that omit mandatory restoration verification booleans (`rolesVerified`, `ownershipVerified`, `grantsVerified`, `policiesVerified`, `tenantIsolationVerified`, `dataIntegrityVerified`, `storageMetadataVerified`, `rlsEnabled`, `databaseRestored`) or PostgreSQL/runtime telemetry metrics.
+- **Ephemeral `soak-engine` service discovery:** `docker-compose.staging.yml` configures `monitoring_internal.aliases: [soak-engine]`, and `run-pilot-and-launch.sh` launches ephemeral `soak-engine` runs with `--use-aliases` so Prometheus scrapes `soak-engine:9108` reliably in both pilot/dev runs and 168-hour supervised runs.
