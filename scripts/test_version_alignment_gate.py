@@ -1,119 +1,118 @@
-"""Tests for scripts/version_alignment_gate.py (UPSYNC-38)."""
+"""Regression coverage for the offline and release-candidate alignment checks."""
 
 import json
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from version_alignment_gate import VersionAlignmentError, compare_versions, validate_repo_alignment
+from version_alignment_gate import VersionAlignmentError, expected_candidate_version, validate_repo_alignment
 
-
-REPO_ROOT = Path(__file__).resolve().parent.parent
-
-
-def _copy_minimal_repo(tmp: Path) -> None:
-    files = [
-        "upstream/pocketbase.json",
-        "upstream/ledger/v0.40.6-to-v0.42.3.json",
-        "UPSTREAM.lock.json",
-        "tests/golden/pocketbase-v0.42.3-tests.txt",
-        "docs/COMPATIBILITY.md",
-        "version.go",
-        "cmd/ruxbase-import/main.go",
-        "Dockerfile",
-        "ui/.env",
-        "ui/vite.config.js",
-    ]
-    for rel in files:
-        src = REPO_ROOT / rel
-        dst = tmp / rel
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, dst)
-
-    dist_assets = tmp / "ui/dist/assets"
-    dist_assets.mkdir(parents=True, exist_ok=True)
-    (dist_assets / "index-test.js").write_text('console.log("ruxbase v0.42.3-dev");', encoding="utf-8")
+ROOT = Path(__file__).resolve().parent.parent
 
 
 class VersionAlignmentGateTests(unittest.TestCase):
-    def test_current_repo_passes(self):
-        report = validate_repo_alignment(REPO_ROOT, skip_git_tag_check=True)
-        self.assertEqual(report["status"], "PASS")
-        self.assertEqual(report["ruxbase_base_version"], "v0.42.3")
-        self.assertEqual(report["expected_candidate_version"], "v0.42.3-dev")
-        self.assertEqual(report["published_ruxbase_version"], "v1.1.0")
-        self.assertEqual(report["last_merged_upstream_version"], "v0.40.6")
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.manifest_path = self.root / "upstream/pocketbase.json"
+        for rel in (
+            "upstream/pocketbase.json", "upstream/ledger/v0.40.6-to-v0.42.3.json", "UPSTREAM.lock.json",
+            "tests/golden/pocketbase-v0.42.3-tests.txt", "docs/COMPATIBILITY.md",
+        ):
+            dst = self.root / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / rel, dst)
+        self.manifest = json.loads(self.manifest_path.read_text())
+        assets = self.root / "ui/dist/assets"
+        assets.mkdir(parents=True)
+        self.bundle = assets / "index-test.js"
+        self.bundle.write_text('const nav={label:`ruxbase v0.42.3-dev`};')
 
-    def test_candidate_blocked_from_release_tag_publication(self):
-        with self.assertRaises(VersionAlignmentError) as ctx:
-            validate_repo_alignment(REPO_ROOT, release_tag="v0.42.3", skip_git_tag_check=True)
-        msg = " | ".join(ctx.exception.errors)
-        self.assertIn("candidate_pending_human_approval", msg)
-        self.assertIn("published_ruxbase_version", msg)
+    def update_manifest(self, **values):
+        self.manifest.update(values)
+        self.manifest_path.write_text(json.dumps(self.manifest))
+
+    def prepare(self, tag="v0.42.3", revision=0):
+        self.update_manifest(release_qualification_status="qualified_for_release", last_certified_upstream_version="v0.42.3",
+                             last_merged_upstream_version="v0.42.3", ruxbase_display_version=tag, ruxbase_maintenance_revision=revision,
+                             integration_status="idle", in_progress_target=None)
+        self.bundle.write_text(f'const nav={{label:`ruxbase {tag}`}};')
+        notes = self.root / f"docs/releases/{tag}.md"
+        notes.parent.mkdir(parents=True, exist_ok=True)
+        notes.write_text(f"""# Ruxbase {tag}
+- **Ruxbase Release Version:** `{tag}`
+- **Ruxbase Base Version:** `v0.42.3`
+- **Ruxbase Maintenance Revision:** `{revision}`
+- **Qualified PocketBase Upstream Baseline:** `v0.42.3` ({self.manifest['integrated_commit']}, {self.manifest['integrated_tree']})
+- {self.manifest['ledger_path']}
+## Inherited Upstream Improvements & Fixes
+## Adapted PostgreSQL, RLS & Architecture Changes
+## Ruxbase-Specific Fixes (Runtime, Security, Maintenance)
+## Schema, Migration & Compatibility Notes
+## Verification & Certification Evidence
+## Known Limitations & Non-Goals
+""")
+
+    def test_current_checkout_passes(self):
+        self.assertEqual(expected_candidate_version(validate_repo_alignment(ROOT)), "v0.42.3-dev")
+
+    def test_candidate_cannot_prepare_release(self):
+        with self.assertRaisesRegex(VersionAlignmentError, "candidate_pending_human_approval"):
+            validate_repo_alignment(self.root, release_tag="v0.42.3")
+
+    def test_prepared_candidate_does_not_require_faking_publication(self):
+        self.prepare()
+        manifest = validate_repo_alignment(self.root, release_tag="v0.42.3")
+        self.assertIsNone(manifest["published_ruxbase_version"])
+        self.assertEqual(expected_candidate_version(manifest), "v0.42.3")
 
     def test_artificial_version_bump_rejected(self):
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            _copy_minimal_repo(root)
-            manifest_path = root / "upstream/pocketbase.json"
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            manifest["ruxbase_base_version"] = "v1.2.0"
-            manifest["ruxbase_display_version"] = "v1.2.0"
-            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-            with self.assertRaises(VersionAlignmentError) as ctx:
-                validate_repo_alignment(root, skip_git_tag_check=True)
-            self.assertIn("never advance ahead of qualified upstream", str(ctx.exception))
+        self.update_manifest(ruxbase_base_version="v1.2.0", ruxbase_display_version="v1.2.0")
+        with self.assertRaisesRegex(VersionAlignmentError, "must match integrated_version"):
+            validate_repo_alignment(self.root)
 
-    def test_stale_ui_version_rejected(self):
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            _copy_minimal_repo(root)
-            (root / "ui/.env").write_text('PB_VERSION = "v0.1.0-dev"\n', encoding="utf-8")
-            (root / "ui/dist/assets/index-test.js").write_text('console.log("v0.1.0-dev");', encoding="utf-8")
-            with self.assertRaises(VersionAlignmentError) as ctx:
-                validate_repo_alignment(root, skip_git_tag_check=True)
-            self.assertIn("v0.1.0-dev", str(ctx.exception))
+    def test_stale_dev_suffix_not_a_match_for_stable_release(self):
+        self.prepare()
+        self.bundle.write_text('const nav={label:`ruxbase v0.42.3-dev`};')
+        with self.assertRaisesRegex(VersionAlignmentError, "dashboard version mismatch"):
+            validate_repo_alignment(self.root, release_tag="v0.42.3")
 
-    def test_authorized_maintenance_release_tag_passes_and_unapproved_adr_fails(self):
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            _copy_minimal_repo(root)
-            manifest_path = root / "upstream/pocketbase.json"
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            manifest["ruxbase_maintenance_revision"] = 1
-            manifest["ruxbase_display_version"] = "v0.42.3-r1"
-            manifest["published_ruxbase_version"] = "v0.42.3-r1"
-            manifest["last_merged_upstream_version"] = "v0.42.3"
-            manifest["release_qualification_status"] = "published"
-            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    def test_release_ledger_cannot_contain_unresolved_classification(self):
+        path = self.root / self.manifest["ledger_path"]
+        ledger = json.loads(path.read_text())
+        ledger["commits"][0]["classification"] = "UNRESOLVED"
+        path.write_text(json.dumps(ledger))
+        with self.assertRaisesRegex(VersionAlignmentError, "unresolved ledger classification"):
+            validate_repo_alignment(self.root)
 
-            df = root / "Dockerfile"
-            df.write_text(
-                df.read_text(encoding="utf-8")
-                .replace("ARG RUXBASE_MAINTENANCE_REVISION=0", "ARG RUXBASE_MAINTENANCE_REVISION=1")
-                .replace("ARG VERSION=v0.42.3-dev", "ARG VERSION=v0.42.3-r1"),
-                encoding="utf-8",
-            )
-            (root / "ui/dist/assets/index-test.js").write_text('console.log("ruxbase v0.42.3-r1");', encoding="utf-8")
-            notes = root / "docs/releases/v0.42.3-r1.md"
-            notes.parent.mkdir(parents=True, exist_ok=True)
-            notes.write_text("# Ruxbase v0.42.3-r1\nRuxbase Base Version: v0.42.3\nQualified PocketBase Upstream Baseline: v0.42.3\n", encoding="utf-8")
+    def test_release_checks_complete_official_git_range_not_only_counts(self):
+        sha = self.manifest["integrated_commit"]
+        tree = self.manifest["integrated_tree"]
+        baseline = self.manifest["known_tags"]["v0.40.6"]
 
-            # Must fail while ADR status is still proposed_pending_owner_authorization
-            with self.assertRaises(VersionAlignmentError) as ctx:
-                validate_repo_alignment(root, release_tag="v0.42.3-r1", skip_git_tag_check=True)
-            self.assertIn("adr_status='accepted'", str(ctx.exception))
+        def git_response(_, command, *args):
+            if command == "rev-parse":
+                identity = baseline if "v0.40.6" in args[0] else {"commit": sha, "tree": tree}
+                return identity["commit" if args[0].endswith("{commit}") else "tree"]
+            if command == "rev-list":
+                return sha
+            return ""
 
-            # Once ADR is owner-accepted, passes cleanly!
-            manifest["maintenance_convention"]["adr_status"] = "accepted"
-            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-            rep = validate_repo_alignment(root, release_tag="v0.42.3-r1", skip_git_tag_check=True)
-            self.assertEqual(rep["release_tag_checked"], "v0.42.3-r1")
+        with patch("version_alignment_gate.git", side_effect=git_response):
+            with self.assertRaisesRegex(VersionAlignmentError, "complete official upstream range"):
+                validate_repo_alignment(self.root, verify_upstream=True)
 
-    def test_maintenance_tuple_ordering(self):
-        self.assertEqual(compare_versions("v0.42.3-rc.1", "v0.42.3"), 1)
-        self.assertEqual(compare_versions("v0.42.3", "v0.42.3-r1"), 1)
-        self.assertEqual(compare_versions("v0.42.3-r1", "v0.42.3"), -1)
-        self.assertEqual(compare_versions("v0.42.3-r2", "v0.42.3-r10"), 1)
-        self.assertEqual(compare_versions("v0.42.3-r10", "v0.42.4"), 1)
+    def test_maintenance_requires_approved_convention_and_previous_release(self):
+        self.prepare("v0.42.3-r1", 1)
+        self.update_manifest(published_ruxbase_version="v0.42.3", published_upstream_baseline="v0.42.3")
+        with self.assertRaisesRegex(VersionAlignmentError, "ADR-0002 acceptance"):
+            validate_repo_alignment(self.root, release_tag="v0.42.3-r1")
+        self.manifest["maintenance_convention"]["adr_status"] = "accepted"
+        self.update_manifest()
+        validate_repo_alignment(self.root, release_tag="v0.42.3-r1")
+        self.update_manifest(published_ruxbase_version=None, published_upstream_baseline=None)
+        with self.assertRaisesRegex(VersionAlignmentError, "must follow the last published revision"):
+            validate_repo_alignment(self.root, release_tag="v0.42.3-r1")

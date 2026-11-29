@@ -37,7 +37,9 @@ jobs:
           node-version: '>=25.2.1'
 
       - name: Build admin dashboard UI
-        run: npm --prefix=./ui ci && npm --prefix=./ui run build
+        run: |
+          npm --prefix=./ui ci && npm --prefix=./ui run build
+          python3 scripts/version_alignment_gate.py
 
   build:
     runs-on: ubuntu-latest
@@ -57,7 +59,12 @@ jobs:
         run: go build -o ruxbase ./examples/base && ./ruxbase --help && ./ruxbase --version
 
       - name: Version alignment governance gate
-        run: python3 scripts/version_alignment_gate.py
+        run: |
+          go build -o ruxbase-import ./cmd/ruxbase-import
+          python3 scripts/version_alignment_gate.py --verify-upstream --server ruxbase --importer ruxbase-import
+
+      - name: Verify manifest-derived OCI metadata
+        run: python3 scripts/check_oci_version.py ruxbase:ci-version
 
       - name: Run Python governance unit tests
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
@@ -106,13 +113,18 @@ jobs:
 
       - name: GoReleaser snapshot
         run: |
-          docker run --rm -v "$PWD:/src" -w /src -e GOTOOLCHAIN=auto -e GOFLAGS=-buildvcs=false \
+          export RUXBASE_SNAPSHOT_VERSION=$(python3 scripts/version_alignment_gate.py --snapshot-version)
+          test -n "$RUXBASE_SNAPSHOT_VERSION"
+          docker run --rm -v "$PWD:/src" -w /src -e GOTOOLCHAIN=auto -e GOFLAGS=-buildvcs=false -e RUXBASE_SNAPSHOT_VERSION \
             goreleaser/goreleaser:v2.12.7@sha256:a2a47c0dda85f8d40eaaa5b9765bf76c69addb6060666f8a51441410d9b008e9 \
             release --snapshot --clean --skip=before,sbom,sign
           sudo chown -R "$(id -u):$(id -g)" .builds
 
       - name: Check the binaries
         run: |
+          python3 scripts/version_alignment_gate.py \
+            --server .builds/build_noncgo_linux_amd64_v1/ruxbase \
+            --importer .builds/build_import_linux_amd64_v1/ruxbase-import
           importer_version=$(go version -m .builds/build_import_linux_amd64_v1/ruxbase-import |
             awk '$1 == "dep" && $2 == "modernc.org/sqlite" { print $3 }')
           sqlite_notices="THIRD-PARTY-LICENSES/modernc-sqlite/$importer_version"

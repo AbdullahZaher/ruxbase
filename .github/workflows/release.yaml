@@ -1,86 +1,143 @@
 name: release
 
-# Publishes a GitHub release with the ruxbase and ruxbase-import archives
-# when a version tag (eg. v1.0.0) is pushed. The tests run in the ci workflow:
-# the release fails if the tagged commit has no successful ci run.
-#
-# The archives have an SPDX SBOM (syft) and the checksums file is signed
-# with cosign keyless (Sigstore, with the GitHub OIDC identity of this workflow).
+# Tags alone never publish. The owner dispatches on protected main after the
+# read-only pre-tag check, signed tag creation and exact-candidate authorization.
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Signed release tag for the current main commit
+        required: true
+        type: string
+      certification:
+        description: Exact-candidate A11 certification comment ID
+        required: true
+        type: string
+      authorization:
+        description: Exact-candidate owner publication authorization comment ID
+        required: true
+        type: string
 
 permissions:
-  contents: write # the GitHub release
-  id-token: write # the cosign keyless signature
-  actions: read   # the ci runs of the tagged commit
+  contents: read
+
+concurrency:
+  group: ruxbase-publication
+  cancel-in-progress: false
 
 jobs:
-  goreleaser:
+  preflight:
+    if: >-
+      github.repository == 'AbdullahZaher/ruxbase' && github.ref == 'refs/heads/main' &&
+      github.actor == 'AbdullahZaher' && github.triggering_actor == 'AbdullahZaher'
     runs-on: ubuntu-latest
-    env:
-      flags: ""
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+      pull-requests: read
     steps:
-      # a manual run (not a tag) builds a snapshot only
-      - if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        run: echo "flags=--snapshot" >> "$GITHUB_ENV"
-
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Require a successful ci run of the tagged commit
-        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+      - name: Verify publication authorization and upstream alignment
         env:
           GH_TOKEN: ${{ github.token }}
+          RUXBASE_RELEASE_SETTINGS_TOKEN: ${{ secrets.RUXBASE_RELEASE_SETTINGS_TOKEN }}
+          RUXBASE_A11_USER_ID: ${{ vars.RUXBASE_A11_USER_ID }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          CERTIFICATION: ${{ inputs.certification }}
+          AUTHORIZATION: ${{ inputs.authorization }}
         run: |
-          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq 'length')
-          if [ "$runs" = "0" ]; then
-            echo "::error::the commit $GITHUB_SHA has no successful ci run (wait for it or fix it before tagging)"
-            exit 1
-          fi
+          python3 scripts/release_publication_gate.py --tag "$RELEASE_TAG" \
+            --certification "$CERTIFICATION" --authorization "$AUTHORIZATION" | tee release-provenance.json
 
-      - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-preflight
+          path: release-provenance.json
+          if-no-files-found: error
+
+  publish:
+    needs: preflight
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: release-preflight
+          path: ${{ runner.temp }}/release-preflight
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: '1.27.x'
 
-      - name: Install cosign
-        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
 
-      - name: Install syft
-        uses: anchore/sbom-action/download-syft@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+      - uses: anchore/sbom-action/download-syft@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
 
-      # the admin UI (ui/dist) is built and committed with the sources
+      - name: Check frozen tag and prepare release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GORELEASER_CURRENT_TAG: ${{ inputs.tag }}
+        run: |
+          report="$RUNNER_TEMP/release-preflight/release-provenance.json"
+          test "$(jq -r .tag "$report")" = "$GORELEASER_CURRENT_TAG"
+          test "$(jq -r .commit "$report")" = "$(git rev-parse HEAD)"
+          test "$(jq -r .tag_object "$report")" = "$(git rev-parse "refs/tags/$GORELEASER_CURRENT_TAG")"
+          test "$(jq -r .tag_object "$report")" = "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GORELEASER_CURRENT_TAG" --jq .object.sha)"
+          cp "docs/releases/$GORELEASER_CURRENT_TAG.md" "$RUNNER_TEMP/release-notes.md"
+          {
+            printf '\n### Publication evidence\n\n'
+            jq -r '"- Release commit: `\(.commit)`\n- Release tree: `\(.tree)`\n- Exact-candidate CI: \(.ci_run)\n- Independent certification: \(.certification)\n- Publication authorization: \(.publication_authorization)"' "$report"
+          } >> "$RUNNER_TEMP/release-notes.md"
+
       - name: Build and vet
         run: go build ./... && go vet -structtag=false ./...
 
-      - name: Version alignment release gate
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            python3 scripts/version_alignment_gate.py --release-tag "${GITHUB_REF_NAME}"
-          else
-            python3 scripts/version_alignment_gate.py
-          fi
-          manifest_json="upstream/pocketbase.json"
-          echo "RUXBASE_BASE_VERSION=$(python3 -c 'import json;print(json.load(open("upstream/pocketbase.json"))["ruxbase_base_version"])')" >> "$GITHUB_ENV"
-          echo "RUXBASE_UPSTREAM_VERSION=$(python3 -c 'import json;print(json.load(open("upstream/pocketbase.json"))["integrated_version"])')" >> "$GITHUB_ENV"
-
-      - name: Release notes
-        run: |
-          notes="docs/releases/${GITHUB_REF_NAME}.md"
-          if [ -f "$notes" ]; then
-            echo "flags=${flags} --release-notes=$notes" >> "$GITHUB_ENV"
-          fi
-
-      - name: Run GoReleaser
+      - name: Build signed release archives and upload to draft
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
           version: 'v2.12.7'
-          args: release --clean ${{ env.flags }}
+          args: release --clean --release-notes=${{ runner.temp }}/release-notes.md
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GORELEASER_CURRENT_TAG: ${{ inputs.tag }}
+
+      - name: Verify draft and publish without replacing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          python3 scripts/version_alignment_gate.py \
+            --server .builds/build_noncgo_linux_amd64_v1/ruxbase \
+            --importer .builds/build_import_linux_amd64_v1/ruxbase-import
+          report="$RUNNER_TEMP/release-preflight/release-provenance.json"
+          test "$(jq -r .tag_object "$report")" = "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq .object.sha)"
+          test "$(jq -r .commit "$report")" = "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = true
+          asset_names=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+          for archive in .builds/*.zip; do
+            name=${archive##*/}
+            [[ "$name" == *"_${RELEASE_TAG#v}_"* ]]
+            grep -Fxq "$name" <<< "$asset_names"
+            grep -Fxq "$name.sbom.json" <<< "$asset_names"
+          done
+          grep -Fxq checksums.txt <<< "$asset_names"
+          grep -Fxq checksums.txt.sigstore.json <<< "$asset_names"
+          (cd .builds && sha256sum --strict --check checksums.txt)
+          cosign sign-blob --yes --bundle "$report.sigstore.json" "$report"
+          gh release upload "$RELEASE_TAG" "$report" "$report.sigstore.json"
+          gh release edit "$RELEASE_TAG" --draft=false --verify-tag
+          gh release verify "$RELEASE_TAG"

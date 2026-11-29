@@ -8,6 +8,7 @@ import (
 
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/cmd"
+	internalversion "github.com/AbdullahZaher/ruxbase/internal/version"
 )
 
 func TestManifestVersionMatchesCentralAuthority(t *testing.T) {
@@ -15,13 +16,17 @@ func TestManifestVersionMatchesCentralAuthority(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read upstream/pocketbase.json: %v", err)
 	}
-	if !bytes.Equal(bytes.TrimSpace(diskBytes), bytes.TrimSpace(embeddedUpstreamManifest)) {
-		t.Fatal("embedded upstream/pocketbase.json diverges from workspace file")
+	disk, err := internalversion.ParseManifest(diskBytes)
+	if err != nil {
+		t.Fatalf("parse upstream/pocketbase.json: %v", err)
 	}
 
 	m, err := ManifestVersion()
 	if err != nil {
 		t.Fatalf("ManifestVersion() error: %v", err)
+	}
+	if m.RuxbaseDisplayVersion != disk.RuxbaseDisplayVersion || m.IntegratedTree != disk.IntegratedTree {
+		t.Fatal("embedded upstream/pocketbase.json diverges from workspace file")
 	}
 	if m.VersionPolicy != "upstream-aligned-pocketbase" {
 		t.Fatalf("VersionPolicy = %q, want upstream-aligned-pocketbase", m.VersionPolicy)

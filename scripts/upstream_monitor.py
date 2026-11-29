@@ -24,6 +24,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from version_alignment_gate import ARCHIVE_TAGS, DISPLAY_TAG_RE, release_order
+
 SEMVER_RE = re.compile(r"^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
@@ -428,10 +430,10 @@ def build_version_report(
     discovered = latest.tag if latest is not None else (state.get("latest_discovered_upstream_version") or integrated)
     expected_ruxbase = discovered
     published_ver = state.get("published_ruxbase_version") or "unreleased"
-    published_baseline = state.get("published_upstream_baseline") or integrated
-    reviewed = state.get("last_reviewed_upstream_version") or integrated
-    certified = state.get("last_certified_upstream_version") or integrated
-    merged = state.get("last_merged_upstream_version") or state.get("ancestry_baseline_version") or integrated
+    published_baseline = state.get("published_upstream_baseline")
+    reviewed = state.get("last_reviewed_upstream_version")
+    certified = state.get("last_certified_upstream_version")
+    merged = state.get("last_merged_upstream_version")
 
     pending_tags = [r.tag for r in (newer or [])]
     indicators = extract_change_indicators(newer or [])
@@ -451,12 +453,15 @@ def build_version_report(
         "ruxbase_display_version": state.get("ruxbase_display_version") or integrated,
         "published_ruxbase_version": published_ver,
         "published_upstream_baseline": published_baseline,
+        "recorded_published_ruxbase_version": state.get("recorded_published_ruxbase_version", state.get("published_ruxbase_version")),
+        "publication_observation": state.get("publication_observation", "manifest"),
+        "integration_status": state.get("integration_status") or "unknown",
         "release_qualification_status": state.get("release_qualification_status") or "unspecified",
         "sync_lag": {
             "newer_upstream_releases_pending": len(pending_tags),
             "pending_upstream_tags": pending_tags,
             "integrated_vs_discovered": f"{integrated} -> {discovered}",
-            "published_baseline_vs_discovered": f"{published_ver} ({published_baseline}) -> {discovered}",
+            "published_baseline_vs_discovered": f"{published_ver} ({published_baseline or 'no baseline recorded'}) -> {discovered}",
         },
         "security_indicators": indicators["security_indicators"],
         "breaking_change_indicators": indicators["breaking_change_indicators"],
@@ -487,9 +492,10 @@ def format_issue_body(
         f"## Upstream Sync: PocketBase `{latest.tag}` → Ruxbase `{meta['expected_ruxbase_version']}`\n\n"
         f"- **Latest Upstream Release Discovered:** `{latest.tag}` (`{latest.git_commit or 'pending'}`)\n"
         f"- **Expected Corresponding Ruxbase Version:** `{meta['expected_ruxbase_version']}` (policy: `{meta['version_policy']}`)\n"
-        f"- **Currently Published Ruxbase Version:** `{meta['published_ruxbase_version']}` (upstream baseline: `{meta['published_upstream_baseline']}`)\n"
+        f"- **Currently Published Ruxbase Version:** `{meta['published_ruxbase_version']}` (upstream baseline: `{meta['published_upstream_baseline'] or 'none'}`)\n"
         f"- **Last Integrated / Reviewed Upstream Baseline:** `{state['integrated_version']}` (`{state['integrated_commit']}`) / `{meta['last_reviewed_upstream_version']}`\n"
-        f"- **Last Certified / Merged Upstream Versions:** `{meta['last_certified_upstream_version']}` / `{meta['last_merged_upstream_version']}`\n"
+        f"- **Last Certified / Merged Upstream Versions:** `{meta['last_certified_upstream_version'] or 'not recorded'}` / `{meta['last_merged_upstream_version'] or 'not recorded'}`\n"
+        f"- **Integration Status:** `{meta['integration_status']}`; existing integration PR: {meta.get('pull_request') or 'none found'}\n"
         f"- **Synchronization Lag:** `{meta['sync_lag']['newer_upstream_releases_pending']}` release(s) pending (`{meta['sync_lag']['integrated_vs_discovered']}`)\n"
         f"- **Security Indicators (heuristic):** {sec_hits}\n"
         f"- **Breaking-Change Indicators (heuristic):** {brk_hits}\n"
@@ -504,7 +510,7 @@ def format_issue_body(
         f"{changelog_block}\n\n"
         f"### Required Next Steps (No Auto-Merge / No Auto-Version Bump)\n\n"
         f"1. Follow [UPSTREAM-MAINTAINER-RUNBOOK.md](docs/operations/UPSTREAM-MAINTAINER-RUNBOOK.md) and [RELEASE-PROCESS.md](docs/releases/RELEASE-PROCESS.md).\n"
-        f"2. Create an isolated sync branch (e.g. `upstream/pocketbase-{latest.tag}-sync`) from `main`.\n"
+        f"2. If no sync is already open, create an isolated branch (e.g. `upstream/pocketbase-{latest.tag}-sync`) from `main`.\n"
         f"3. Classify 100% of upstream commits in `upstream/ledger/{state['integrated_version']}-to-{latest.tag}.json`.\n"
         f"4. Verify PostgreSQL 17 & 18, `RUXBASE_RLS_STRICT=true`, SDK tests, `scripts/version_alignment_gate.py`, security scans, benchmark parity, and independent A11 certification.\n"
     )
@@ -533,31 +539,49 @@ class GitHubIssueClient:
             },
             method=method,
         )
-        with urllib.request.urlopen(req, timeout=15.0, context=_ssl_context()) as resp:
-            raw = resp.read()
-            return json.loads(raw.decode("utf-8")) if raw else None
+        try:
+            with urllib.request.urlopen(req, timeout=15.0, context=_ssl_context()) as resp:
+                raw = resp.read()
+                return json.loads(raw.decode("utf-8")) if raw else None
+        except (OSError, ValueError) as exc:
+            raise MonitorError("github_unavailable", f"GitHub {method} request failed: {exc}") from exc
 
-    def list_open_issues(self) -> list[dict[str, Any]]:
-        issues: list[dict[str, Any]] = []
-        res = self._request("GET", f"/repos/{self.repo}/issues?state=open&per_page=100")
-        if isinstance(res, list):
-            for it in res:
-                if "pull_request" not in it:
-                    issues.append(it)
-        return issues
+    def _list(self, path: str, state: str | None = None) -> list[dict[str, Any]]:
+        result = []
+        for page in range(1, 101):
+            params = {"per_page": 100, "page": page}
+            if state is not None:
+                params["state"] = state
+            entries = self._request("GET", f"/repos/{self.repo}/{path}?{urllib.parse.urlencode(params)}")
+            if not isinstance(entries, list):
+                raise MonitorError("github_bad_response", f"unexpected GitHub {path} response")
+            result.extend(entries)
+            if len(entries) < 100:
+                return result
+        raise MonitorError("github_pagination_limit", f"cannot safely deduplicate {path}")
+
+    def list_tracking_issues(self) -> list[dict[str, Any]]:
+        # Closed issues also reserve an upstream target; never silently reopen them.
+        return [it for it in self._list("issues", "all") if "pull_request" not in it
+                and (it.get("author_association") in {"OWNER", "MEMBER", "COLLABORATOR"}
+                     or (it.get("user") or {}).get("login") == "github-actions[bot]")]
+
+    def list_open_pull_requests(self) -> list[dict[str, Any]]:
+        # A same-named branch in an arbitrary fork is not an active sync branch.
+        return [pr for pr in self._list("pulls", "open")
+                if ((pr["head"].get("repo") or {}).get("full_name", "")).casefold() == self.repo.casefold()]
+
+    def latest_aligned_release(self) -> str | None:
+        tags = [release["tag_name"] for release in self._list("releases")
+                if not release["draft"] and not release["prerelease"]
+                and DISPLAY_TAG_RE.fullmatch(release["tag_name"]) and release["tag_name"] not in ARCHIVE_TAGS]
+        return max(tags, key=release_order, default=None)
 
     def create_issue(self, title: str, body: str, labels: list[str] | None = None) -> dict[str, Any]:
         payload: dict[str, Any] = {"title": title, "body": body}
         if labels:
             payload["labels"] = labels
         return self._request("POST", f"/repos/{self.repo}/issues", payload)
-
-    def update_issue(self, issue_number: int, title: str, body: str) -> dict[str, Any]:
-        return self._request(
-            "PATCH",
-            f"/repos/{self.repo}/issues/{issue_number}",
-            {"title": title, "body": body},
-        )
 
 
 def evaluate_and_sync(
@@ -569,26 +593,44 @@ def evaluate_and_sync(
     apply_issues: bool = False,
 ) -> dict[str, Any]:
     """Run full upstream check, verification, in-progress lock handling, and optional issue sync."""
-    qs = urllib.parse.urlencode(
-        {
-            "perPage": "30",
-            "sort": "-semver",
+    items = []
+    for page in range(1, 101):
+        qs = urllib.parse.urlencode({
+            "page": page, "perPage": 100, "sort": "-semver",
             "filter": (
                 f'channel.name="{state["release_channel"]}" && '
-                f'channel.repository.name="pocketbase" && '
-                f'channel.repository.project.name="pocketbase"'
+                'channel.repository.name="pocketbase" && '
+                'channel.repository.project.name="pocketbase"'
             ),
-        }
-    )
-    query_url = f"{state['release_api_url']}?{qs}"
-    status_code, raw_bytes = http_get_fn(query_url)
-    if status_code >= 400:
-        raise MonitorError("metadata_unavailable", f"BugStage API status {status_code}")
+        })
+        status, raw = http_get_fn(f"{state['release_api_url']}?{qs}")
+        if status >= 400:
+            raise MonitorError("metadata_unavailable", f"BugStage API status {status}")
+        try:
+            payload = json.loads(raw)
+            entries = payload["items"]
+            pages = payload.get("totalPages", 1)
+            if not isinstance(entries, list) or type(pages) is not int or not 0 <= pages <= 100:
+                raise ValueError("invalid items or pagination metadata")
+        except (ValueError, TypeError, KeyError) as exc:
+            raise MonitorError("malformed_metadata", f"invalid BugStage release page {page}: {exc}") from exc
+        items.extend(entries)
+        if page >= pages:
+            break
 
-    newer, skipped = validate_and_select_releases(raw_bytes, state)
+    newer, skipped = validate_and_select_releases(json.dumps({"items": items}).encode(), state)
 
     # Always verify immutable known tags even when there are no newer releases!
     remote_tags = cross_verify_git_tags(newer, state, git_ls_remote_fn)
+
+    if issue_client is not None:
+        observed = issue_client.latest_aligned_release()
+        # Report distribution reality even if the post-publication PR has not
+        # yet updated the checkout. Neither source is changed by discovery.
+        state = {**state, "publication_observation": "github",
+                 "recorded_published_ruxbase_version": state.get("published_ruxbase_version"),
+                 "published_ruxbase_version": observed,
+                 "published_upstream_baseline": observed.split("-", 1)[0] if observed else None}
 
     if not newer:
         version_report = build_version_report(state)
@@ -611,71 +653,40 @@ def evaluate_and_sync(
 
     latest = newer[-1]
 
-    # Check Scenario 15: integration already in progress via state manifest or active sync branch
     in_progress = state.get("in_progress_target")
-    active_sync_branch = None
-    if open_branches:
-        for br in open_branches:
-            if br.startswith("upstream/pocketbase-") and br.endswith("-sync"):
-                active_sync_branch = br
-                break
+    active_tag = in_progress.get("version") if isinstance(in_progress, dict) else in_progress
+    issues = issue_client.list_tracking_issues() if issue_client is not None else []
+    pulls = issue_client.list_open_pull_requests() if issue_client is not None else []
+    branches = set(open_branches or [])
+    targets = []
+    for candidate in newer:
+        tag = candidate.tag
+        branch_names = {f"upstream/pocketbase-{tag}-sync", f"integration/pocketbase-{tag}"}
+        pr = next((p for p in pulls if p["head"]["ref"] in branch_names and p["base"]["ref"] == "main"), None)
+        meta = build_version_report(state, newer=[candidate], latest=candidate)
+        meta["integration_status"] = "in_progress" if pr or tag == active_tag or branches & branch_names else "awaiting_triage"
+        meta["pull_request"] = pr["html_url"] if pr else None
+        meta["remaining_qualification"] = [
+            "Verify immutable upstream commit/tree and classify the complete range",
+            "Resolve mandatory findings and pass the PG 17/18, strict RLS, SDK, security and performance gates",
+            "Obtain independent exact-candidate certification, protected merge, post-merge verification and publication authorization",
+        ]
+        title = f"Upstream Sync: PocketBase {tag} → Ruxbase {tag}"
+        body = format_issue_body(state, [candidate], candidate, report=meta)
+        marker = f"<!-- ruxbase-upstream-sync:tag={tag} -->"
+        existing = next((i for i in issues if marker in (i.get("body") or "").splitlines() or i.get("title") == title), None)
+        action = "dry_run"
+        if existing:
+            action = "unchanged_existing_issue"
+        elif apply_issues and issue_client is not None:
+            existing = issue_client.create_issue(title, body)
+            action = "created_issue"
+        targets.append({**meta, "upstream_commit": candidate.git_commit, "issue_number": existing["number"] if existing else None,
+                        "issue_url": existing.get("html_url") if existing else None, "issue_action": action,
+                        "issue_title": title, "issue_body": body})
 
-    if state.get("integration_status") == "in_progress" or in_progress or active_sync_branch:
-        in_prog_tag = (
-            in_progress.get("version")
-            if isinstance(in_progress, dict)
-            else str(in_progress or "")
-        )
-        effective_target = in_prog_tag or active_sync_branch
-        version_report = build_version_report(state, newer=newer, latest=latest, in_progress_target=effective_target)
-        return {
-            "status": "INTEGRATION_IN_PROGRESS",
-            "integrated_version": state["integrated_version"],
-            "in_progress_target": effective_target,
-            "latest_tag": latest.tag,
-            "latest_commit": latest.git_commit,
-            "latest_discovered_upstream": latest.tag,
-            "expected_ruxbase_version": version_report["expected_ruxbase_version"],
-            "published_ruxbase_version": version_report["published_ruxbase_version"],
-            "sync_lag": version_report["sync_lag"],
-            "security_indicators": version_report["security_indicators"],
-            "breaking_change_indicators": version_report["breaking_change_indicators"],
-            "version_report": version_report,
-            "newer_releases": [r.tag for r in newer],
-            "skipped": skipped,
-            "issue_action": "skipped_existing_in_progress",
-        }
-
-    version_report = build_version_report(state, newer=newer, latest=latest)
-    title = f"Upstream Sync: PocketBase {latest.tag} → Ruxbase {version_report['expected_ruxbase_version']}"
-    body = format_issue_body(state, newer, latest, report=version_report)
-
-    issue_action = "dry_run"
-    issue_number = None
-
-    if apply_issues and issue_client is not None:
-        open_issues = issue_client.list_open_issues()
-        exact_marker = f"<!-- ruxbase-upstream-sync:tag={latest.tag} -->"
-        monitor_issue = None
-        for iss in open_issues:
-            iss_body = iss.get("body") or ""
-            if exact_marker in iss_body:
-                # Scenario 8: duplicate tracking issue prevented
-                issue_action = "unchanged_existing_issue"
-                issue_number = iss.get("number")
-                break
-            if TRACKING_MARKER_PREFIX in iss_body:
-                monitor_issue = iss
-
-        if issue_action != "unchanged_existing_issue":
-            if monitor_issue is not None:
-                updated = issue_client.update_issue(monitor_issue["number"], title, body)
-                issue_action = "updated_existing_issue"
-                issue_number = updated.get("number", monitor_issue["number"])
-            else:
-                created = issue_client.create_issue(title, body, labels=None)
-                issue_action = "created_issue"
-                issue_number = created.get("number")
+    version_report = build_version_report(state, newer=newer, latest=latest, in_progress_target=active_tag)
+    latest_target = targets[-1]
 
     return {
         "status": "NEW_RELEASE_AVAILABLE",
@@ -692,10 +703,8 @@ def evaluate_and_sync(
         "newer_releases": [r.tag for r in newer],
         "skipped": skipped,
         "remote_tag_count": len(remote_tags),
-        "issue_action": issue_action,
-        "issue_number": issue_number,
-        "issue_title": title,
-        "issue_body": body,
+        "targets": targets,
+        **{key: latest_target[key] for key in ("issue_action", "issue_number", "issue_title", "issue_body")},
     }
 
 
@@ -729,10 +738,10 @@ def main() -> int:
     try:
         state = load_state(manifest_path)
         issue_client = None
-        if args.apply_issues:
-            token = os.environ.get("GITHUB_TOKEN", "")
-            if not args.repo or not token:
-                raise MonitorError("missing_github_auth", "--apply-issues requires --repo / GITHUB_REPOSITORY and GITHUB_TOKEN")
+        token = os.environ.get("GITHUB_TOKEN", "")
+        if args.apply_issues and (not args.repo or not token):
+            raise MonitorError("missing_github_auth", "--apply-issues requires --repo / GITHUB_REPOSITORY and GITHUB_TOKEN")
+        if args.repo and token:
             issue_client = GitHubIssueClient(args.repo, token)
 
         branches = _list_remote_sync_branches(repo_root)

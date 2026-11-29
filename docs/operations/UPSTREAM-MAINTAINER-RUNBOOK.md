@@ -8,7 +8,7 @@ Standard Operating Procedure (SOP) for integrating future PocketBase releases di
    - Whether `upstream/pocketbase.json` already has an active `in_progress_target` (`in_progress` lock prevents overlapping sync branches).
    - Commit log from current `upstream/pocketbase.json` `integrated_version` (`vA.B.C`) to candidate `vX.Y.Z`, security/breaking-change flags, and sync lag against `published_ruxbase_version`.
    - Whether a changed-tag-identity alert fired — **stop immediately and investigate** if an existing immutable tag SHA moved.
-2. Never artificially advance `ruxbase_base_version` or `published_ruxbase_version` prior to qualification and human authorization. Record `latest_discovered_upstream_version` and `upstream_under_evaluation` separately (`docs/releases/RELEASE-PROCESS.md`).
+2. The monitor reports observed GitHub releases separately from the recorded manifest version and does not update either. Never artificially advance `ruxbase_base_version` or `published_ruxbase_version` prior to qualification and human authorization. Record `latest_discovered_upstream_version` and `upstream_under_evaluation` separately (`docs/releases/RELEASE-PROCESS.md`).
 3. Check upstream changelog and compare external dependency diffs (`fexpr`, `dbx`, `ozzo-validation/v4`, `tygoja`, `modernc.org/sqlite`, `golang.org/x/*`, JS SDK `pocketbase`).
 
 ## 2. Prepare Integration Branch & Ledger
@@ -45,7 +45,7 @@ Run on disposable PostgreSQL 17 **and** PostgreSQL 18 instances initialized with
 - `./scripts/ci-test.sh` (runs `make test-accept` and PocketBase parity validator)
 - `RUXBASE_RLS_STRICT=true go test -count=1 ./apis/... ./tests/...`
 - `go test -count=1 ./tests/e2e/...` and `./scripts/sdk-test.sh`
-- `python3 scripts/version_alignment_gate.py`
+- `python3 scripts/version_alignment_gate.py --verify-upstream` (temporary official-tag fetch and exact ledger comparison)
 - `python3 -m unittest discover -s scripts -p 'test_*.py'`
 - Clean-install & pre-sync upgrade + backup/restore rehearsal on disposable DBs
 - Security scans (`go mod verify`, `govulncheck`, `gitleaks`, `semgrep`, `trivy`)
@@ -56,4 +56,5 @@ Run on disposable PostgreSQL 17 **and** PostgreSQL 18 instances initialized with
 1. Freeze the exact candidate SHA/tree and hand over evidence to independent auditor **A11** (read-only verification, zero implementation involvement).
 2. Remediate any findings on branch, re-run verification, and obtain A11 recertification.
 3. Push `upstream/pocketbase-vX.Y.Z-sync` and open a PR into `main` targeting all required CI checks (`version_alignment_gate.py` included) and human reviewer approval under ruleset `#27761929`.
-4. After protected merge and post-merge verification, update `last_merged_upstream_version`. Only publish tag `vX.Y.Z` (or independent maintenance revision `vX.Y.Z-rN` with unchanged `integrated_version`) via `.github/workflows/release.yaml` after separate owner release authorization (`docs/releases/RELEASE-PROCESS.md`).
+4. After protected merge and post-merge verification, record `last_merged_upstream_version` via a reviewed release-preparation PR. The monitor may open a tracking issue for a newer queued target; it never starts a competing branch or changes the manifest.
+5. Follow the [publication runbook](../releases/RELEASE-PROCESS.md#publication-preflight-and-immutable-delivery) for the exact release-preparation merge SHA. An active synchronization PR, approval on another SHA, or a tag push alone cannot publish.

@@ -70,6 +70,12 @@ func TestParseManifestAndDefaultCandidateVersion(t *testing.T) {
 		t.Fatalf("DefaultCandidateVersion() = %q, want %q", got, "v0.42.3-dev")
 	}
 
+	m.ReleaseQualificationStatus = "qualified_for_release"
+	m.PublishedRuxbaseVersion = ""
+	if got := m.DefaultCandidateVersion(); got != "v0.42.3" {
+		t.Fatalf("DefaultCandidateVersion(prepared) = %q, want v0.42.3", got)
+	}
+
 	m.ReleaseQualificationStatus = "published"
 	m.PublishedRuxbaseVersion = "v0.42.3-r1"
 	m.RuxbaseDisplayVersion = "v0.42.3-r1"

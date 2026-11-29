@@ -19,38 +19,23 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-ARG VERSION=""
-ARG RUXBASE_BASE_VERSION=v0.42.3
-ARG RUXBASE_UPSTREAM_VERSION=v0.42.3
-RUN set -eu; \
-    RESOLVED_VERSION="${VERSION}"; \
-    if [ -z "${RESOLVED_VERSION}" ] || [ "${RESOLVED_VERSION}" = "dev" ]; then \
-        DISPLAY_VER="$(sed -n 's/.*"ruxbase_display_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' upstream/pocketbase.json)"; \
-        QUAL_STATUS="$(sed -n 's/.*"release_qualification_status"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' upstream/pocketbase.json)"; \
-        PUB_VER="$(sed -n 's/.*"published_ruxbase_version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' upstream/pocketbase.json)"; \
-        if [ "${QUAL_STATUS}" = "published" ] && [ "${PUB_VER}" = "${DISPLAY_VER}" ]; then \
-            RESOLVED_VERSION="${DISPLAY_VER}"; \
-        else \
-            RESOLVED_VERSION="${DISPLAY_VER}-dev"; \
-        fi; \
-    fi; \
-    CGO_ENABLED=0 go build -trimpath -buildvcs=false \
-        -ldflags "-s -w -X github.com/AbdullahZaher/ruxbase.Version=${RESOLVED_VERSION} -X github.com/AbdullahZaher/ruxbase/apis.MCPVersion=${RESOLVED_VERSION}" \
-        -o /out/ruxbase ./examples/base; \
-    CGO_ENABLED=0 go build -trimpath -buildvcs=false \
-        -ldflags "-s -w -X main.version=${RESOLVED_VERSION} -X main.baseVersion=${RUXBASE_BASE_VERSION} -X main.upstreamBaseline=${RUXBASE_UPSTREAM_VERSION}" \
-        -o /out/ruxbase-import ./cmd/ruxbase-import
+RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags "-s -w" -o /out/ruxbase ./examples/base \
+    && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags "-s -w" -o /out/ruxbase-import ./cmd/ruxbase-import
 
 FROM debian:trixie-slim@sha256:89c1ea91e897f0fe0a3731595330bc45b8bdef4047464a07116f891a94054b31
 
-ARG VERSION=v0.42.3-dev
-ARG RUXBASE_BASE_VERSION=v0.42.3
-ARG RUXBASE_MAINTENANCE_REVISION=0
-ARG RUXBASE_UPSTREAM_VERSION=v0.42.3
+# Distribution builds pass manifest-derived labels (see the release process).
+# Local builds need no arguments; both binaries read the embedded manifest.
+ARG VERSION
+ARG RUXBASE_BASE_VERSION
+ARG RUXBASE_MAINTENANCE_REVISION
+ARG RUXBASE_UPSTREAM_VERSION
+ARG RUXBASE_SOURCE_REVISION
 
 LABEL org.opencontainers.image.title="Ruxbase" \
       org.opencontainers.image.source="https://github.com/AbdullahZaher/ruxbase" \
       org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${RUXBASE_SOURCE_REVISION}" \
       io.ruxbase.base-version="${RUXBASE_BASE_VERSION}" \
       io.ruxbase.maintenance-revision="${RUXBASE_MAINTENANCE_REVISION}" \
       io.ruxbase.upstream.pocketbase.version="${RUXBASE_UPSTREAM_VERSION}"

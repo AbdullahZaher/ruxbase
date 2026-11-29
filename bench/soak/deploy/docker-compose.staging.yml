@@ -97,7 +97,7 @@ services:
       context: ../../..
       dockerfile: Dockerfile
       args:
-        VERSION: ${RUXBASE_CANDIDATE_VERSION:-w11-05-staging}
+        RUXBASE_SOURCE_REVISION: ${RUXBASE_CANDIDATE_VERSION:-w11-05-staging}
     image: ${RUXBASE_STAGING_IMAGE:-ruxbase:w11-05-staging}
     container_name: ruxbase-soak-app
     environment:

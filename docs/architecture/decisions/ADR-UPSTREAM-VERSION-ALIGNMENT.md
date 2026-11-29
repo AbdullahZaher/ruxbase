@@ -1,6 +1,6 @@
 # ADR-0002: Upstream-Aligned Versioning & Independent Maintenance Revision Convention
 
-- **Status:** Proposed — Pending Owner Authorization (Policy framework implemented by owner directive; adoption of the `-rN` maintenance tag convention requires explicit maintainer authorization prior to first tagged maintenance release)
+- **Status:** Permanent base alignment is owner-directed. The `-rN` maintenance distribution convention is **proposed** pending explicit owner authorization; it is not a prerequisite for an unmodified base release.
 - **Date:** 2026-11-29
 - **Deciders:** A01 Principal Architect, A02–A10 Engineering Leads; Independent Certification: A11; Final Approval: Repository Owner (`AbdullahZaher`)
 - **Authority Baseline:** Supersedes ad-hoc `v1.0.0` placeholder target in forward release planning (`W11-08-PRODUCTION-GO-NOGO.md`, `COMPATIBILITY.md`) while preserving historical pre-policy Git tags (`v1.0.0`, `v1.1.0`) immutably.
@@ -29,7 +29,7 @@ Prior to this ADR, historical pre-policy tags `v1.0.0` and `v1.1.0` were created
 4. `last_reviewed_upstream_version` — newest upstream release whose commit range has complete classification ledger review.
 5. `last_certified_upstream_version` — newest upstream release with completed verification and independent A11 certification.
 6. `last_merged_upstream_version` — newest upstream synchronization merged into protected `main` (`v0.40.6` until PR #70 merges).
-7. `published_ruxbase_version` — currently published immutable Ruxbase release tag (`v1.1.0` pre-policy on `v0.40.6` until `v0.42.3` is explicitly authorized and tagged).
+7. `published_ruxbase_version` — last verified published aligned Ruxbase release tag (`null` if none is recorded); history is tracked separately under `historical_pre_policy_tags`.
 
 ### 2.2 Maintenance Revision Format & Machine-Readable Separation
 
@@ -41,7 +41,7 @@ Independent Ruxbase maintenance releases on a fixed upstream baseline use:
 | `ruxbase_base_version` | `v0.42.3` | `v0.42.3` | `v0.42.3` |
 | `ruxbase_maintenance_revision` | `0` | `1` | `2` |
 | `ruxbase_display_version` | `v0.42.3` | `v0.42.3-r1` | `v0.42.3-r2` |
-| Unreleased Candidate Default (`Version` without `-ldflags`) | `v0.42.3-dev` | `v0.42.3-r1-dev` | `v0.42.3-r2-dev` |
+| Development Default (before release preparation) | `v0.42.3-dev` | `v0.42.3-r1-dev` | `v0.42.3-r2-dev` |
 
 Alternatives rejected:
 
@@ -58,13 +58,13 @@ Alternatives rejected:
 | **3. Git Tags** | **Full Compatibility** | Standard annotated Git tags accept `v0.42.3`, `v0.42.3-r1`, `v0.42.3-r10` cleanly. | Release gate enforces immutable tags, rejects overwriting/moving existing tags, preserves pre-policy `v1.0.0`/`v1.1.0`, and matches tag == `ruxbase_display_version`. |
 | **4. GitHub Releases** | **Full Compatibility** | GitHub Releases supports arbitrary tag strings and allows `prerelease: false` for maintenance revisions. | Document explicit `base_version` + `maintenance_revision` + upstream commit provenance in `.goreleaser.yaml` / mandatory Release Notes Template; mark authorized `vX.Y.Z-rN` releases as production releases (`draft: false`, `prerelease: false`). |
 | **5. OCI Container Registries & Docker Tags** | **Full Compatibility** | OCI tag regex allows `[.-_]` and rejects `+`, so `v0.42.3` and `v0.42.3-r1` are valid OCI tags without escaping. | Embed structured OCI labels (`org.opencontainers.image.version`, `io.ruxbase.base-version`, `io.ruxbase.maintenance-revision`, `io.ruxbase.upstream.pocketbase.version`) in `Dockerfile`. Tag images strictly with the immutable release tag (`v0.42.3`, `v0.42.3-r1`), updating mutable aliases only on authorized publication. |
-| **6. Package Managers (`Homebrew`, `DEB`, `RPM`, `Nix`, `Scoop`)** | **Full Compatibility** (with separated fields) | `dpkg` interprets `-` as upstream/Debian separator unless escaped or mapped; RPM requires numeric `Version:` (`0.42.3`) + `Release: r1`; Homebrew parses `-r1` in `version` or uses `revision 1`. | Supply separated `base_version` (`0.42.3`) and `maintenance_revision` (`0`, `1`, ...) in GoReleaser/provenance metadata so package manifests map cleanly (`Version=0.42.3, Release=r1`). |
+| **6. Package Managers (`Homebrew`, `DEB`, `RPM`, `Nix`, `Scoop`)** | **Not qualified** (no distribution channel configured) | `dpkg` interprets `-` as upstream/Debian separator unless escaped or mapped; RPM requires numeric `Version:` (`0.42.3`) + `Release: r1`; Homebrew parses `-r1` in `version` or uses `revision 1`. | Supply separated `base_version` (`0.42.3`) and `maintenance_revision` (`0`, `1`, ...) in GoReleaser/provenance metadata so package manifests map cleanly (`Version=0.42.3, Release=r1`). |
 | **7. Automated Update Mechanisms (`plugins/update`, `plugins/ghupdate`)** | **Fixed — Tuple Ordering Required** | Legacy `compareVersions(a, b)` ran `strconv.Atoi("3-r1") == 0`, evaluating `0.42.3-r1` as `0.42.0 < 0.42.3` and skipping security hotfixes. | Updated `compareVersions` in `plugins/update/update.go` and `plugins/ghupdate/ghupdate.go` (annotated `// ruxbase:`) to compare `(major, minor, patch, maintenance_revision)` so `v0.42.3-rc.1 < v0.42.3 < v0.42.3-r1 < v0.42.3-r2 < v0.42.3-r10 < v0.42.4`. Covered by unit tests. |
-| **8. Existing Deployment & Rollback Tooling** | **Full Compatibility** | Compose (`compose.yaml`), `scripts/install-selfhosted.sh`, `cmd/check`, `cmd/deploy`, and `scripts/generate-rc-provenance.sh` operate cleanly on explicit immutable tags (`v0.42.3` <-> `v0.42.3-r1`). | `generate-rc-provenance.sh` and `ruxbase --version` / `ruxbase-import --version` surface both display version and upstream baseline for unambiguous rollback verification. |
+| **8. Existing Deployment & Rollback Tooling** | **Conditional; rehearse against actual artifacts** | The installer provisions infrastructure; the source quickstart uses a locally built image. Neither resolves a release tag. Rollback must pin a verified binary archive or immutable image digest where supplied. | `generate-rc-provenance.sh`, `ruxbase version --json` and `ruxbase-import --version` distinguish the runtime version and upstream baseline. |
 
 ## 4. Historical Pre-Policy Tags
 
-Tags `v1.0.0` and `v1.1.0` were published prior to adoption of upstream-aligned versioning and remain permanently anchored to PocketBase `v0.40.6`. In accordance with immutable release history rules:
+Historical archive tags `v1.0.0` and `v1.1.0` predate upstream-aligned versioning and remain permanently anchored to PocketBase `v0.40.6`. Archive tags are not proof of public GitHub releases. In accordance with immutable release history rules:
 
 - `v1.0.0` and `v1.1.0` MUST NOT be deleted, rewritten, or reassigned.
 - Transitioning from pre-policy `v1.1.0` (`v0.40.6` baseline) to the first upstream-aligned release `v0.42.3` (`v0.42.3` baseline) requires explicit migration notes explaining why tag numbers reset from pre-policy `v1.x` to upstream-aligned `v0.42.3`.

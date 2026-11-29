@@ -16,14 +16,8 @@ import (
 
 	"github.com/AbdullahZaher/ruxbase/cmd/ruxbase-import/internal/importer"
 	"github.com/AbdullahZaher/ruxbase/core"
-
 	_ "github.com/AbdullahZaher/ruxbase/migrations"
-)
-
-var (
-	version          = "v0.42.3-dev"
-	baseVersion      = "v0.42.3"
-	upstreamBaseline = "v0.42.3"
+	"github.com/AbdullahZaher/ruxbase/upstream"
 )
 
 func main() {
@@ -51,7 +45,11 @@ func main() {
 	flag.Parse()
 
 	if showVersion {
-		fmt.Printf("ruxbase-import %s (base=%s, upstream=%s)\n", version, baseVersion, upstreamBaseline)
+		m, err := upstream.Manifest()
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("ruxbase-import %s (base=%s, upstream=%s)\n", m.DefaultCandidateVersion(), m.RuxbaseBaseVersion, m.IntegratedVersion)
 		return
 	}
 

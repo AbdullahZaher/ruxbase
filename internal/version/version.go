@@ -55,14 +55,15 @@ func ParseManifest(data []byte) (Manifest, error) {
 }
 
 // DefaultCandidateVersion returns the build version used when not overridden via -ldflags.
-// Unreleased candidates always include a "-dev" suffix so unreleased builds cannot be mistaken
-// for a published immutable release tag.
+// A release-prepared tree builds the exact artifact identity for verification.
+// Publication is a separate decision; other development builds use "-dev".
 func (m Manifest) DefaultCandidateVersion() string {
 	display := strings.TrimSpace(m.RuxbaseDisplayVersion)
 	if display == "" {
 		return "(untracked)"
 	}
-	if m.ReleaseQualificationStatus == "published" && m.PublishedRuxbaseVersion == display {
+	if m.ReleaseQualificationStatus == "qualified_for_release" ||
+		(m.ReleaseQualificationStatus == "published" && m.PublishedRuxbaseVersion == display) {
 		return display
 	}
 	if strings.HasSuffix(display, "-dev") {

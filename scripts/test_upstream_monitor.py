@@ -50,28 +50,26 @@ def _release(tag, channel="default", draft=False, prerelease=False, content="Rel
 
 
 class _FakeIssueClient:
-    def __init__(self, initial=None):
+    def __init__(self, initial=None, pulls=None, published=None):
         self.issues = list(initial or [])
+        self.pulls = list(pulls or [])
+        self.published = published
         self.created = []
-        self.updated = []
 
-    def list_open_issues(self):
+    def latest_aligned_release(self):
+        return self.published
+
+    def list_tracking_issues(self):
         return list(self.issues)
+
+    def list_open_pull_requests(self):
+        return self.pulls
 
     def create_issue(self, title, body, labels=None):
         issue = {"number": len(self.issues) + 100, "title": title, "body": body}
         self.issues.append(issue)
         self.created.append(issue)
         return issue
-
-    def update_issue(self, number, title, body):
-        for iss in self.issues:
-            if iss["number"] == number:
-                iss["title"] = title
-                iss["body"] = body
-                self.updated.append(iss)
-                return iss
-        raise AssertionError(f"missing issue {number}")
 
 
 def _http_json(items):
@@ -111,7 +109,8 @@ class UpstreamMonitorTests(unittest.TestCase):
         self.assertEqual(len(client.created), 1)
 
     def test_03_multiple_newer_releases(self):
-        client = _FakeIssueClient()
+        archived = {"number": 42, "state": "closed", "body": "<!-- ruxbase-upstream-sync:tag=v0.42.4 -->"}
+        client = _FakeIssueClient([archived])
         res = evaluate_and_sync(
             _base_state(),
             _http_json([_release("v0.43.0"), _release("v0.42.5"), _release("v0.42.4"), _release("v0.42.3")]),
@@ -127,6 +126,26 @@ class UpstreamMonitorTests(unittest.TestCase):
         )
         self.assertEqual(res["latest_tag"], "v0.43.0")
         self.assertEqual(res["newer_releases"], ["v0.42.4", "v0.42.5", "v0.43.0"])
+        self.assertEqual([r["expected_ruxbase_version"] for r in res["targets"]], res["newer_releases"])
+        self.assertEqual([r["issue_action"] for r in res["targets"]], ["unchanged_existing_issue", "created_issue", "created_issue"])
+        self.assertEqual(res["targets"][0]["issue_number"], 42)
+        self.assertEqual(len(client.created), 2)
+
+    def test_discovers_targets_from_all_official_pages(self):
+        seen = []
+
+        def get(url):
+            from urllib.parse import parse_qs, urlsplit
+            page = int(parse_qs(urlsplit(url).query)["page"][0])
+            seen.append(page)
+            tags = ["v0.42.5", "v0.42.4"] if page == 1 else ["v0.42.3"]
+            return 200, json.dumps({"items": [_release(tag) for tag in tags], "totalPages": 2}).encode()
+
+        state = _base_state()
+        identities = {tag: value["commit"] for tag, value in state["known_tags"].items()}
+        res = evaluate_and_sync(state, get, lambda _git: {**identities, "v0.42.4": "4" * 40, "v0.42.5": "5" * 40})
+        self.assertEqual(seen, [1, 2])
+        self.assertEqual(res["newer_releases"], ["v0.42.4", "v0.42.5"])
 
     def test_04_prerelease_and_draft_exclusion(self):
         res = evaluate_and_sync(
@@ -203,7 +222,6 @@ class UpstreamMonitorTests(unittest.TestCase):
         self.assertEqual(res["issue_action"], "unchanged_existing_issue")
         self.assertEqual(res["issue_number"], 77)
         self.assertEqual(len(client.created), 0)
-        self.assertEqual(len(client.updated), 0)
 
     def test_09_upstream_timeout(self):
         def timeout_fetch(_url):
@@ -284,7 +302,12 @@ class UpstreamMonitorTests(unittest.TestCase):
         state = _base_state()
         state["integration_status"] = "in_progress"
         state["in_progress_target"] = {"version": "v0.42.4", "branch": "upstream/pocketbase-v0.42.4-sync"}
-        client = _FakeIssueClient()
+        pr_url = "https://github.com/AbdullahZaher/ruxbase/pull/70"
+        client = _FakeIssueClient(pulls=[{
+            "head": {"ref": "upstream/pocketbase-v0.42.4-sync"},
+            "base": {"ref": "main"},
+            "html_url": pr_url,
+        }])
         res = evaluate_and_sync(
             state,
             _http_json([_release("v0.42.4")]),
@@ -296,9 +319,10 @@ class UpstreamMonitorTests(unittest.TestCase):
             issue_client=client,
             apply_issues=True,
         )
-        self.assertEqual(res["status"], "INTEGRATION_IN_PROGRESS")
-        self.assertEqual(res["issue_action"], "skipped_existing_in_progress")
-        self.assertEqual(len(client.created), 0)
+        self.assertEqual(res["status"], "NEW_RELEASE_AVAILABLE")
+        self.assertEqual(res["targets"][0]["integration_status"], "in_progress")
+        self.assertEqual(res["targets"][0]["pull_request"], pr_url)
+        self.assertEqual(res["issue_action"], "created_issue")
 
     def test_manifest_file_valid(self):
         root = Path(__file__).resolve().parents[1]
@@ -307,17 +331,18 @@ class UpstreamMonitorTests(unittest.TestCase):
         self.assertEqual(state["version_policy"], "upstream-aligned-pocketbase")
         self.assertEqual(state["integrated_version"], "v0.42.3")
         self.assertEqual(state["ruxbase_base_version"], "v0.42.3")
-        self.assertEqual(state["published_ruxbase_version"], "v1.1.0")
+        self.assertIsNone(state["published_ruxbase_version"])
+        self.assertIsNone(state["last_certified_upstream_version"])
         self.assertEqual(state["last_merged_upstream_version"], "v0.40.6")
 
     def test_16_version_alignment_title_indicators_and_no_auto_bump(self):
         state = _base_state()
-        state["published_ruxbase_version"] = "v1.1.0"
-        state["published_upstream_baseline"] = "v0.40.6"
+        state["published_ruxbase_version"] = None
+        state["published_upstream_baseline"] = None
         state["last_merged_upstream_version"] = "v0.40.6"
         state["last_certified_upstream_version"] = "v0.42.3"
         state["last_reviewed_upstream_version"] = "v0.42.3"
-        client = _FakeIssueClient()
+        client = _FakeIssueClient(published="v0.42.3")
         res = evaluate_and_sync(
             state,
             _http_json([
@@ -337,8 +362,10 @@ class UpstreamMonitorTests(unittest.TestCase):
         self.assertEqual(res["issue_title"], "Upstream Sync: PocketBase v0.42.4 → Ruxbase v0.42.4")
         self.assertEqual(res["latest_discovered_upstream"], "v0.42.4")
         self.assertEqual(res["expected_ruxbase_version"], "v0.42.4")
-        self.assertEqual(res["published_ruxbase_version"], "v1.1.0")
-        self.assertEqual(state["published_ruxbase_version"], "v1.1.0")
+        self.assertEqual(res["published_ruxbase_version"], "v0.42.3")
+        self.assertEqual(res["version_report"]["publication_observation"], "github")
+        self.assertIsNone(res["version_report"]["recorded_published_ruxbase_version"])
+        self.assertIsNone(state["published_ruxbase_version"])
         self.assertIn("cve-2026-9999", res["security_indicators"])
         self.assertIn("auth bypass", res["security_indicators"])
         self.assertIn("breaking change", res["breaking_change_indicators"])
@@ -353,7 +380,7 @@ class UpstreamMonitorTests(unittest.TestCase):
             self.assertEqual(ctx.exception.code, "invalid_url_scheme")
         gh = GitHubIssueClient("AbdullahZaher/ruxbase", "tok", api_base="http://127.0.0.1:8080")
         with self.assertRaises(MonitorError) as ctx:
-            gh.list_open_issues()
+            gh.list_tracking_issues()
         self.assertEqual(ctx.exception.code, "invalid_url_scheme")
 
 

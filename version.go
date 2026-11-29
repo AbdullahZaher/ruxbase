@@ -1,21 +1,10 @@
 package ruxbase
 
 import (
-	_ "embed"
-	"sync"
-
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/cmd"
 	internalversion "github.com/AbdullahZaher/ruxbase/internal/version"
-)
-
-//go:embed upstream/pocketbase.json
-var embeddedUpstreamManifest []byte
-
-var (
-	versionManifestOnce sync.Once
-	versionManifestData internalversion.Manifest
-	versionManifestErr  error
+	"github.com/AbdullahZaher/ruxbase/upstream"
 )
 
 func init() {
@@ -29,10 +18,7 @@ func init() {
 // ManifestVersion returns the centralized upstream-aligned version manifest
 // embedded from upstream/pocketbase.json.
 func ManifestVersion() (internalversion.Manifest, error) {
-	versionManifestOnce.Do(func() {
-		versionManifestData, versionManifestErr = internalversion.ParseManifest(embeddedUpstreamManifest)
-	})
-	return versionManifestData, versionManifestErr
+	return upstream.Manifest()
 }
 
 // CurrentVersionInfo returns the combined runtime build version and upstream

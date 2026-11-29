@@ -13,7 +13,7 @@ builds:
     main: ./examples/base
     binary: ruxbase
     ldflags:
-      - -s -w -X github.com/AbdullahZaher/ruxbase.Version=v{{ .Version }} -X github.com/AbdullahZaher/ruxbase/apis.MCPVersion=v{{ .Version }}
+      - -s -w
     env:
       - CGO_ENABLED=0
     goos:
@@ -47,7 +47,7 @@ builds:
     main: ./cmd/ruxbase-import
     binary: ruxbase-import
     ldflags:
-      - -s -w -X main.version=v{{ .Version }} -X main.baseVersion={{ default "v0.42.3" .Env.RUXBASE_BASE_VERSION }} -X main.upstreamBaseline={{ default "v0.42.3" .Env.RUXBASE_UPSTREAM_VERSION }}
+      - -s -w
     env:
       - CGO_ENABLED=0
     goos:
@@ -60,7 +60,7 @@ builds:
 
 release:
   name_template: "ruxbase {{ .Tag }}"
-  draft: false
+  draft: true
   prerelease: false
 
 archives:
@@ -94,7 +94,7 @@ sboms:
 
 # a Sigstore bundle of the checksums file (requires cosign and the GitHub OIDC token), verify with cosign v3+:
 #   cosign verify-blob --bundle checksums.txt.sigstore.json \
-#     --certificate-identity-regexp '^https://github.com/AbdullahZaher/ruxbase/\.github/workflows/release\.yaml@refs/tags/v' \
+#     --certificate-identity 'https://github.com/AbdullahZaher/ruxbase/.github/workflows/release.yaml@refs/heads/main' \
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
 signs:
   - cmd: cosign
@@ -103,7 +103,7 @@ signs:
     args: ["sign-blob", "--bundle=${signature}", "${artifact}", "--yes"]
 
 snapshot:
-  version_template: "{{ incpatch .Version }}-next"
+  version_template: "{{ .Env.RUXBASE_SNAPSHOT_VERSION }}"
 
 changelog:
   sort: asc

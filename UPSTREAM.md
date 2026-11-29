@@ -15,7 +15,7 @@ No third-party fork is a synchronization source or required runtime dependency.
 Ordinary third-party libraries remain subject to their own dependency and
 license policies.
 
-The historical Git ancestry baseline is PocketBase `v0.40.6` (`9d281ccaba65f2686eb7b0b614ccda72d1116a1b`), and the currently integrated upstream release is **`v0.42.3`** (`c5003ce63deee71cc6821f338f0d4e1994b3db40`). See
+The historical Git ancestry baseline is PocketBase `v0.40.6` (`9d281ccaba65f2686eb7b0b614ccda72d1116a1b`). This synchronization candidate targets PocketBase **`v0.42.3`** (`c5003ce63deee71cc6821f338f0d4e1994b3db40`); a candidate target is not a merged or published release. See
 [`UPSTREAM.lock.json`](UPSTREAM.lock.json), [`upstream/pocketbase.json`](upstream/pocketbase.json), and [`upstream/ledger/v0.40.6-to-v0.42.3.json`](upstream/ledger/v0.40.6-to-v0.42.3.json).
 
 The repository was initialized from snapshots. The official `v0.40.6` reference is
@@ -25,9 +25,11 @@ preserved the Ruxbase source tree. Check ancestry on each integration target
 with `git merge-base --is-ancestor 9d281ccaba65f2686eb7b0b614ccda72d1116a1b <target-ref>`.
 See the [ancestry record](docs/UPSTREAM-ANCESTRY.md) for the merge evidence.
 
-No automatic upstream merge or deployment is permitted. Every integration
-must preserve PostgreSQL semantics, pass the compatibility tests and receive
-maintainer review.
+No automatic upstream merge, release or deployment is permitted. Each qualified
+PocketBase baseline maps to exactly one canonical Ruxbase base version. Matching
+numbers do not imply architectural or API equivalence. See the
+[release process](docs/releases/RELEASE-PROCESS.md) for exact-candidate approval,
+immutable release gates and independent maintenance governance.
 
 ### Read-only upstream inventory
 

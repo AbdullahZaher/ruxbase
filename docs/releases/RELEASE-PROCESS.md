@@ -25,7 +25,7 @@ Ruxbase maintains a strict **1:1 base version alignment** with the qualified Poc
 
 1. Never overwrite, force-move, or delete an already-published Git tag, GitHub Release, checksum signature, or container digest.
 2. Never advance `ruxbase_base_version` ahead of the certified `integrated_version` in `upstream/pocketbase.json`.
-3. Historical pre-policy tags (`v1.0.0` and `v1.1.0`, anchored on PocketBase `v0.40.6`) remain untouched in Git history. All releases following adoption of this policy follow upstream-aligned tags starting at `v0.42.3` once authorized.
+3. Historical pre-policy tags (`v1.0.0` and `v1.1.0`, anchored on PocketBase `v0.40.6`) remain reserved. Do not rewrite or recreate them. Their presence in a historical checkout does not establish a published GitHub Release. The first intended aligned release is `v0.42.3`.
 
 ---
 
@@ -41,7 +41,9 @@ Ruxbase maintains a strict **1:1 base version alignment** with the qualified Poc
 | `last_reviewed_upstream_version` | Newest upstream release with complete 100%-classified commit ledger | Ledger & ADR delta committed on sync branch |
 | `last_certified_upstream_version` | Newest upstream release verified by PG 17/18 + RLS + SDK + Parity + independent A11 audit | A11 certification sign-off on frozen candidate SHA |
 | `last_merged_upstream_version` | Newest upstream synchronization merged into protected `main` under Ruleset `#27761929` | Protected PR merged to `main` & post-merge CI verified |
-| `published_ruxbase_version` | Currently published immutable Ruxbase release tag (`v1.1.0` historical pre-policy until `v0.42.3` is authorized & tagged) | Separately authorized GitHub release workflow completes |
+| `published_ruxbase_version` / `published_upstream_baseline` | Last verified published aligned release and its upstream baseline (`null` until publication is verified) | Reviewed follow-up after the GitHub release workflow and immutable release verification |
+
+`null` means there is no recorded certification or publication for the field; do not substitute the integration candidate. Build-time metadata is a snapshot of the authority as of the artifact's source commit, not a live publication status endpoint.
 
 ---
 
@@ -54,7 +56,7 @@ Every new stable PocketBase release executes this controlled pipeline:
 3. **Freeze** the target upstream version in triage and check for security advisories or breaking changes.
 4. **Create** an isolated synchronization branch (`upstream/pocketbase-vX.Y.Z-sync`) from protected `main`.
 5. **Analyze** the entire commit range `(integrated_version .. target]` into `upstream/ledger/<from>-to-<to>.json` covering 100% of upstream commits.
-6. **Import** compatible upstream bug fixes, performance improvements, and UI/SDK updates (`DIRECT_PORT` / `DEPENDENCY_UPDATE`).
+6. **Import** compatible upstream bug fixes, performance improvements, and UI/SDK updates (`DIRECT_IMPORT` / `DEPENDENCY_UPDATE`).
 7. **Adapt** PostgreSQL 17+, native RLS, Service Account, cluster, and SQLite-isolation-sensitive changes (`// ruxbase:` markers + provenance trailers).
 8. **Resolve** applicable upstream security fixes and verify fail-closed authentication/authorization regressions.
 9. **Document** all justified exclusions (`SQLITE_SPECIFIC`, `SUPERSEDED`, `ARCHITECTURALLY_INCOMPATIBLE`, `NOT_APPLICABLE`) in the ledger and compatibility docs.
@@ -63,7 +65,36 @@ Every new stable PocketBase release executes this controlled pipeline:
 12. **Obtain Human Maintainer Approval** under branch ruleset `#27761929` (`required_approving_review_count: 1`, `bypass_actors: []`).
 13. **Merge** via protected pull request into `main`. No direct pushes or history rewrites.
 14. **Verify Post-Merge** CI on `main`, record `last_merged_upstream_version` = `vX.Y.Z`, and validate candidate provenance (`scripts/generate-rc-provenance.sh`).
-15. **Publish** the matching Ruxbase release tag (`vX.Y.Z`) via `.github/workflows/release.yaml` **only after** separate human release authorization (`W11-08` / `UPSYNC-42`), staging gates (`W11-05` / `UPSYNC-31`), and passing CI checks.
+15. **Publish** only after separate human release authorization (`W11-08` / `UPSYNC-42`), staging gates (`W11-05` / `UPSYNC-31`) and passing CI checks. Follow the runbook below; a tag push never publishes.
+
+### Publication preflight and immutable delivery
+
+1. After the sync PR merges and passes CI, use a protected release-preparation PR for the merged/certified upstream state, release notes and rebuilt dashboard. Clear the completed integration's in-progress lock. Set `release_qualification_status: "qualified_for_release"` only to prepare the exact release artifact identity. It does **not** grant publication or claim that anything has been published. Leave `published_*` unchanged.
+2. Freeze the actual release-preparation merge commit at the tip of `main`. Obtain the full post-merge `ci.yml` run and independent A11 certification of that exact commit/tree; branch CI and older A11 reports do not qualify.
+3. The owner configures GitHub immutable releases and the Actions variable `RUXBASE_A11_USER_ID` (the numeric GitHub ID of the independent auditor, not the owner or PR author). Configure the preflight-only secret `RUXBASE_RELEASE_SETTINGS_TOKEN` with repository Administration **read** access to verify the immutable-release setting. The publication job does not use this credential.
+4. A11 and then the repository owner post separate, unedited JSON comments on the merged release-preparation PR. Both objects contain `tag`, `commit`, `tree`, `upstream_commit` and `upstream_tree` (exact values, not shortened SHAs). In addition:
+
+   | Author | Required fields |
+   | --- | --- |
+   | Independent A11 | `"kind": "A11_CERTIFICATION"`, `"result": "PASS"`, `"unresolved_mandatory_findings": []`, `"evidence": "<reviewed verification report permalink>"` |
+   | Repository owner | `"kind": "PUBLICATION_AUTHORIZATION"`, `"decision": "GO"`, `"staging_evidence": "<approved staging report permalink>"`; for maintenance only: `"maintenance_adr_approved": true` |
+
+   A11 verifies the security, upgrade/recovery, performance, distribution metadata and parity evidence, not just CI status. The owner validates staging and records the separate publication decision. Do not edit published evidence records; any changed commit requires new records and new exact-head CI.
+5. From a clean checkout of the exact candidate, the owner runs the read-only pre-tag check using the configured A11 ID and authenticated GitHub CLI with access to repository administration settings (add the scoped settings token to the command environment, never to Git or logs):
+
+   ```sh
+   python3 scripts/release_publication_gate.py --pre-tag --tag "$TAG" \
+     --certification "$A11_COMMENT_ID" --authorization "$OWNER_COMMENT_ID"
+   ```
+
+6. Only after preflight passes, the owner creates and pushes a signed annotated tag without force, checks that GitHub verifies it, and dispatches `release.yaml` on `main` with the tag and two comment IDs. The workflow repeats preflight, checks the signed tag points at the exact candidate and refuses pre-existing releases or drafts. It uploads archives, SPDX SBOMs, signed checksums and signed provenance to a draft, verifies version metadata and checksums, and publishes the immutable release. Investigate any failed or partially staged release; do not bypass the gate by editing the tag or clobbering assets.
+7. Verify the GitHub release attestation, signed provenance and signed checksums. Record the published fields via a follow-up PR only after successful publication. Signatures issued by this workflow identify `.github/workflows/release.yaml@refs/heads/main`; signatures of historical artifacts retain their original verification instructions.
+
+### Distribution and rollback
+
+- The development dashboard, source builds and local quickstart use the embedded manifest. The installer provisions local infrastructure and does not choose a server release. Upgrade/rollback by exact verified archive tag (or immutable image digest when supplied); never infer a production release from a development build or a mutable alias.
+- `python3 scripts/check_oci_version.py ruxbase:version-check` builds and checks manifest-derived OCI labels against the server and importer. This does not push an image. No registry or package-manager publication channel is configured by this workflow. Adding one requires its own immutable artifact verification and explicit authorization.
+- Version matching does not change the existing JS SDK, starter or dependency release lifecycles.
 
 ---
 
@@ -83,7 +114,7 @@ Procedure for issuing `vX.Y.Z-rN` on qualified base `vX.Y.Z`:
 2. Keep `integrated_version`, `ruxbase_base_version`, and `UPSTREAM.lock.json` `reference_version` unchanged (`vX.Y.Z`).
 3. Increment `ruxbase_maintenance_revision` monotonically (`0` -> `1` -> `2`), setting `ruxbase_display_version` = `vX.Y.Z-rN`.
 4. Ensure [`ADR-0002`](../architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md) is approved before cutting the first `-rN` release tag.
-5. Run regression + security tests, obtain independent A11 review and human PR approval, merge, and tag `vX.Y.Z-rN` when release-authorized.
+5. Run applicable regression and security tests and follow the same protected merge, exact-candidate certification and publication preflight as a base release.
 6. Update all Go module security notices with explicit `go get github.com/AbdullahZaher/ruxbase@vX.Y.Z-rN` upgrade instructions per the Go MVS prerelease caveat.
 
 ---
@@ -103,7 +134,7 @@ Every GitHub Release and release entry under `docs/releases/` MUST follow this s
 - **Commit Provenance Ledger:** `upstream/ledger/<from>-to-<to>.json` (or maintenance hotfix PRs)
 
 ## Inherited Upstream Improvements & Fixes
-- Summary of `DIRECT_PORT` and `DEPENDENCY_UPDATE` changes integrated from PocketBase `vX.Y.Z`.
+- Summary of `DIRECT_IMPORT` and `DEPENDENCY_UPDATE` changes integrated from PocketBase `vX.Y.Z`.
 
 ## Adapted PostgreSQL, RLS & Architecture Changes
 - Summary of `ADAPTED_IMPORT`, SQLite exclusions (`SQLITE_SPECIFIC`), Service Account/RLS guards, and intentional API differences (`docs/COMPATIBILITY.md`).
@@ -116,7 +147,7 @@ Every GitHub Release and release entry under `docs/releases/` MUST follow this s
 - *Historical upgrade note (for first aligned release `v0.42.3`):* Pre-policy tags `v1.0.0`/`v1.1.0` targeted PocketBase `v0.40.6`; see upgrade steps for version numbering realignment.
 
 ## Verification & Certification Evidence
-- Exact candidate SHA & tree SHA, CI workflow run links (PG 17, PG 18, Strict RLS, SDK, Golden Parity, Version Alignment Gate), independent A11 certification report, security scan summary, and matched benchmark summary.
+- Describe the security, benchmark, upgrade and recovery evidence. Automation appends the exact prepared commit/tree, CI run, A11 certification and publication authorization to the GitHub release notes and provenance (do not try to embed a commit's own SHA in its source tree).
 
 ## Known Limitations & Non-Goals
 - Explicit statement of any non-applicable upstream items, staging/operational assumptions, or deferred features.
@@ -126,7 +157,7 @@ Every GitHub Release and release entry under `docs/releases/` MUST follow this s
 
 ## 6. Major Upstream Transition Governance (`v0.x` -> `v1.0.0`)
 
-When PocketBase cuts `v1.0.0` (or any subsequent major bump `vN.0.0`), Ruxbase treats it as a **Major Upstream Transition** and MUST NOT bump to `v1.0.0` casually. Note that immutable pre-policy Git tag `v1.0.0` already exists on commit anchored at PocketBase `v0.40.6`; major-version migration documentation MUST explicitly disambiguate historical pre-policy tags from upstream-aligned `v1.0.0+` or adopt an explicit owner-authorized disambiguation addendum before publishing.
+When PocketBase cuts `v1.0.0` (or any subsequent major bump `vN.0.0`), Ruxbase treats it as a **Major Upstream Transition** and MUST NOT bump to `v1.0.0` casually. The pre-policy `v1.0.0` tag is reserved for the historical `v0.40.6` baseline. The release gate rejects that tag (and reserved `v1.1.0`) even if absent on the remote. A future collision blocks publication until the owner approves a distinct distribution identifier that preserves the upstream-aligned canonical base version and immutable history. Never reassign a historical tag.
 
 Required transition checklist before authorizing a major upstream bump:
 

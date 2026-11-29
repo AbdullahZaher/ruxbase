@@ -3,11 +3,6 @@ import path from "node:path";
 import { defineConfig } from "vite";
 
 function resolveUiVersion() {
-    const explicit = process.env.PB_VERSION?.trim();
-    if (explicit) {
-        return explicit;
-    }
-
     const manifestPath = path.resolve(import.meta.dirname, "../upstream/pocketbase.json");
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
     const display = (manifest.ruxbase_display_version || "").trim();
@@ -15,8 +10,9 @@ function resolveUiVersion() {
         throw new Error("upstream/pocketbase.json is missing ruxbase_display_version");
     }
     if (
-        manifest.release_qualification_status === "published" &&
-        manifest.published_ruxbase_version === display
+        manifest.release_qualification_status === "qualified_for_release" ||
+        (manifest.release_qualification_status === "published" &&
+            manifest.published_ruxbase_version === display)
     ) {
         return display;
     }

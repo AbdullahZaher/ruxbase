@@ -145,17 +145,17 @@ Both runs executed back-to-back on the same host (`Darwin 24.6.0 arm64`, Docker 
 | `UPSYNC-31` | Staging soak (`168h`) / staging environment release rehearsal | **PENDING_STAGING_EVIDENCE** | Same external staging gate as `W11-05` (cannot be satisfied locally) |
 | `UPSYNC-32` | Independent A11 audit, human PR approval (`#27761929`), merge & post-merge check | **IN_PROGRESS / PENDING_OWNER_AUTHORIZATION** | A11 audit executed on frozen candidate `HEAD`; PR approval & merge remain owner-gated (`W11-08`) |
 | `UPSYNC-33`..`34` | Permanent 1:1 upstream-aligned versioning & 7-state manifest separation | **VERIFIED** | `upstream/pocketbase.json` (`schema_version: 2`), `AGENTS.md`, `MASTER-ROADMAP.md`, `docs/COMPATIBILITY.md`, `docs/releases/RELEASE-PROCESS.md` |
-| `UPSYNC-35`..`36` | Centralized build/runtime version authority (`version.go`, UI, CLI, Docker, GoReleaser, provenance) & updater `-rN` tuple ordering | **VERIFIED** | `version.go`, `version_test.go`, `plugins/update/update.go`, `plugins/ghupdate/ghupdate.go`, `ui/vite.config.js`, `Dockerfile`, `.goreleaser.yaml`, `scripts/release_go_inventory.py` |
+| `UPSYNC-35` / `UPSYNC-36` | Centralized version authority / distribution version consistency | **IMPLEMENTED / PENDING EXACT RELEASE EVIDENCE** | `upstream/pocketbase.json`, runtime/OCI checks and release-snapshot CI; this report does not verify published artifacts |
 | `UPSYNC-37`..`38` | Upstream monitor version/security/lag reporting & fail-closed CI Version Alignment Gate | **VERIFIED** | `scripts/upstream_monitor.py`, `scripts/version_alignment_gate.py`, `.github/workflows/ci.yml`, `.github/workflows/release.yaml`, unit test suites |
 | `UPSYNC-39` | Maintenance revision ADR (`-rN`) 9-ecosystem verification & owner ADR signoff | **PROPOSED / PENDING_OWNER_AUTHORIZATION** | `docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md`; explicit owner signoff required before first `-rN` tag |
-| `UPSYNC-40` | Mandatory Release Notes template & Major transition (`0.x -> 1.0.0`) protocol | **VERIFIED** | `docs/releases/RELEASE-PROCESS.md` (Sections 5 & 6) |
-| `UPSYNC-41`..`42` | Independent A11 version-alignment certification & authorized release publication (`v0.42.3`) | **IN_PROGRESS / PENDING_OWNER_AUTHORIZATION** | Independent A11 audit on frozen candidate `HEAD`; tag publication strictly owner-gated |
+| `UPSYNC-40` | Release immutability and provenance | **PENDING** | Official upstream identity and ledger are verifiable; immutable publication is not yet verified |
+| `UPSYNC-41`..`42` | Independent A11 version-alignment certification & authorized release publication (`v0.42.3`) | **PENDING** | The exact release commit requires independent certification and separate owner authorization; prior reports do not qualify it |
 
 ---
 
 ## 7. Known Disclosed Limitations & Deferred Scope
 
-1. **Historical Pre-Policy Archive Tags (`v1.0.0`, `v1.1.0`):** Immutable archive tags `v1.0.0` and `v1.1.0` remain anchored on PocketBase `v0.40.6`. Future releases adopt permanent upstream-aligned tagging starting with qualified `v0.42.3` (`published_ruxbase_version` remains `v1.1.0` until `v0.42.3` is authorized).
+1. **Historical Pre-Policy Archive Tags (`v1.0.0`, `v1.1.0`):** Immutable archive tags `v1.0.0` and `v1.1.0` remain anchored on PocketBase `v0.40.6`. Future releases adopt permanent upstream-aligned tagging starting with qualified `v0.42.3` (`published_ruxbase_version` remains `null` until aligned publication is verified).
 2. **Maintenance Revision ADR Signoff (`UPSYNC-39`):** `-rN` tuple ordering and separated machine metadata are implemented and tested; formal owner approval of `ADR-0002` is pending prior to cutting any `-rN` tag.
 3. **Starters SDK Version (`0.28.1` preserved intentionally):** `starters/react` and `starters/nextjs` intentionally remain locked to `pocketbase` `0.28.1` as enforced by `scripts/check-starter-locks.mjs`.
 4. **Go Toolchain Patch (`1.27.0` vs `1.27.4`):** `.github/workflows/ci.yml` & local default toolchain use Go `1.27.0`; `govulncheck` reports 0 vulnerabilities under Go `1.27.4` (and 0 third-party dependency advisories under Go `1.27.0`). Upgrading CI/builder toolchain to `1.27.4+` is recommended prior to tagged release.
