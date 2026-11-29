@@ -3,20 +3,32 @@
   "status": "PILOT_BLOCKED_PENDING_ISOLATED_STAGING",
   "launchState": "BLOCKED",
   "blockerCategory": "DEDICATED_STAGING_HOST_REQUIRED",
-  "blockerSummary": "All P1 verifier, ledger, memory-instrumentation, worker-leak, backup-restore, and qualification defects discovered during W11-05-PILOT-20261123T110530Z have been remediated and verified on PostgreSQL 17 and 18. Pilot requalification and the 168-hour soak remain blocked pending provisioning of an isolated dedicated staging VPS (current host srv1037165 runs live production workloads).",
+  "blockerSummary": "All W11-05 soak harness correctness, duration, concurrent ledger/DB consistency, manifest integrity, verdict consistency, and doc reconciliation findings (W11-05-FINAL-P1-01 through P2-03) have been closed, verified on PostgreSQL 17 and 18 (standard & Strict RLS) plus 18/18 GitHub Actions CI, and certified by strictly read-only A11 as SOAK_HARNESS_FINAL_ENGINEERING_CERTIFIED. Pilot requalification and the 168-hour soak remain blocked pending provisioning of an isolated dedicated staging VPS (current host srv1037165 runs live production workloads).",
   "candidateBaseline": {
     "repository": "https://github.com/AbdullahZaher/ruxbase",
     "baseBranch": "main",
     "baseCommitSha": "d7b9a3dcd55ea14beadeeecaec065b23eeb5f345",
     "baseTreeSha": "891c2e1ac1d22b37a3b1cfa09de650c593ce8a1e",
     "soakHarnessBranch": "chore/w11-05-staging-soak-harness-20261123",
-    "pullRequest": 69
+    "pullRequest": 69,
+    "certifiedCodeCommitSha": "0c624343d0a3470bc988ae8ed5d3a55850eb234f",
+    "certifiedCodeTreeSha": "263b1e1b1549f93adcc001d8c8fa6ad985a7d801",
+    "certifiedBinarySha256": "73334800883e978a7b67052ada99a941d492b7c5fcfe8b2ccfa2e2416022eeaf",
+    "certifiedCiRunUrl": "https://github.com/AbdullahZaher/ruxbase/actions/runs/46230749182"
   },
   "historicalFailedPilot": {
     "campaignId": "W11-05-PILOT-20261123T110530Z",
     "status": "PILOT_FAILED",
     "evidenceDir": "/srv/ruxbase-soak/evidence/W11-05-PILOT-20261123T110530Z/",
     "forensicVerdict": "ROOT_CAUSE_CONCLUSIVELY_ESTABLISHED",
+    "manifestDisposition": "HISTORICAL_MANIFEST_MISMATCH_DOCUMENTED",
+    "manifestMismatchDetails": {
+      "verifiedFiles": 9,
+      "totalManifestedFiles": 10,
+      "mismatchedFile": "final-reconciliation.json",
+      "manifestExpectedSha256": "5cb71505f83219f8885673f766984c6f53000efe1df23fd674638d83f772bd99",
+      "actualDiskSha256": "8d5eb933a25f7732e28a1115fb50a6feaeef4be8fac383881a05d94259111325"
+    },
     "reconciledRecords": {
       "checked": 107,
       "physicallyPresentExactCreateMatch": 83,
@@ -37,7 +49,9 @@
     "earliestValidEndUtc": null,
     "evidenceLocation": "/srv/ruxbase-soak/evidence/<campaign-id>/ (pending dedicated staging VPS)"
   },
-  "independentCertificationA11": "AWAITING_A11_FINAL_SIGN_OFF",
+  "independentCertificationA11": "SOAK_HARNESS_FINAL_ENGINEERING_CERTIFIED",
+  "w1105QualificationStatus": "PENDING_STAGING_EVIDENCE",
+  "w1108GateStatus": "PENDING_OWNER_AUTHORIZATION",
   "productionReleaseDecision": "PRODUCTION_NO_GO",
-  "updatedAtUtc": "2026-11-27T22:02:00Z"
+  "updatedAtUtc": "2026-11-29T06:04:00Z"
 }

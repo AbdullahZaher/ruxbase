@@ -6,6 +6,8 @@
 **Machine-Readable Status Record:** [`bench/soak/campaign-status.json`](../../bench/soak/campaign-status.json)  
 **Main Candidate Baseline:** `d7b9a3dcd55ea14beadeeecaec065b23eeb5f345` (tree `891c2e1ac1d22b37a3b1cfa09de650c593ce8a1e`, post-PR #67 & PR #68)  
 **Active Remediation Branch / PR:** `chore/w11-05-staging-soak-harness-20261123` (PR #69)  
+**Certified Code-Frozen Commit:** `0c624343d0a3470bc988ae8ed5d3a55850eb234f` (tree `263b1e1b1549f93adcc001d8c8fa6ad985a7d801`, binary SHA-256 `73334800883e978a7b67052ada99a941d492b7c5fcfe8b2ccfa2e2416022eeaf`, CI `https://github.com/AbdullahZaher/ruxbase/actions/runs/46230749182` — 18/18 PASS)  
+**A11 Harness Certification Verdict:** **`SOAK_HARNESS_FINAL_ENGINEERING_CERTIFIED`** (code-frozen harness scope only; `W11-05`, `W11-08`, and Production remain non-certified / `NO-GO`)  
 **Date:** `2026-11-29`
 
 ---
