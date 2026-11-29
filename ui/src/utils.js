@@ -1293,8 +1293,8 @@ const utils = {
     },
 
     // ---------------------------------------------------------------
-    imageExtensions: [".jpg", ".jpeg", ".png", ".svg", ".gif", ".jfif", ".webp", ".avif"],
-    videoExtensions: [".mp4", ".avi", ".mov", ".3gp", ".wmv"],
+    imageExtensions: [".jpg", ".jpeg", ".png", ".svg", ".gif", ".jfif", ".webp", ".avif", ".jxl"],
+    videoExtensions: [".mp4", ".avi", ".mov", ".3gp", ".wmv", ".webm"],
     audioExtensions: [".aa", ".aac", ".m4v", ".mp3", ".ogg", ".oga", ".mogg", ".amr"],
     documentExtensions: [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odp", ".odt", ".ods", ".txt"],
     archiveExtensions: [".zip", ".gz", ".tar", ".rar", ".7z"],
