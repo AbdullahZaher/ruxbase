@@ -1,4 +1,4 @@
-# Reference tests (tests/golden/pocketbase-v0.40.6-tests.txt) that were renamed or removed in ruxbase.
+# Reference tests (tests/golden/pocketbase-v0.42.3-tests.txt) that were renamed or removed in ruxbase.
 #
 # Tab separated format: <package> <reference test name> <ruxbase test name or "-" if removed> [# reason]
 # A renamed reference test is satisfied when the ruxbase test passes.

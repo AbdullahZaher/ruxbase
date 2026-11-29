@@ -240,7 +240,7 @@ jobs:
           SQL
 
       # The whole suite against RUXBASE_TEST_URL with the non-superuser role
-      # ruxbase_app and the parity check with the PocketBase v0.40.6 tests.
+      # ruxbase_app and the parity check with the PocketBase v0.42.3 tests.
       - name: Test
         env:
           RUXBASE_TEST_URL: postgres://ruxbase_app:${{ env.APP_PASSWORD }}@localhost:5432/ruxbase_test?sslmode=disable

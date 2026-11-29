@@ -1,7 +1,8 @@
 # NOTICE
 
-**ruxbase** is a fork of [PocketBase](https://github.com/pocketbase/pocketbase)
-v0.40.6 (commit `9d281cc`), created and maintained by Gani Georgiev and its
+**ruxbase** is a fork of [PocketBase](https://ganigeorgiev.com/pocketbase/pocketbase)
+(historical ancestry v0.40.6 commit `9d281cc`, selectively synchronized through
+v0.42.3 commit `c5003ce`), created and maintained by Gani Georgiev and its
 contributors under the MIT License. The original copyright and license are kept
 unchanged in [`LICENSE.md`](LICENSE.md).
 
@@ -24,10 +25,10 @@ the PocketBase project.
 
 The REST API and the official PocketBase SDKs are kept compatible.
 
-PocketBase is the sole ongoing upstream for Ruxbase. The reference version is
-v0.40.6 (commit `9d281ccaba65f2686eb7b0b614ccda72d1116a1b`).
-The reference is a verified Git ancestor of canonical `main` through
-[Ruxbase PR #33](https://github.com/AbdullahZaher/ruxbase/pull/33).
+PocketBase is the sole ongoing upstream for Ruxbase. The historical Git
+ancestry reference is v0.40.6 (commit `9d281ccaba65f2686eb7b0b614ccda72d1116a1b`),
+verified on canonical `main` through [Ruxbase PR #33](https://github.com/AbdullahZaher/ruxbase/pull/33),
+and selective synchronization is tracked through v0.42.3 (`c5003ce63deee71cc6821f338f0d4e1994b3db40`).
 See [UPSTREAM.md](UPSTREAM.md) for the verification and selective-port policy.
 All applicable inherited copyright and license notices must be retained.
 

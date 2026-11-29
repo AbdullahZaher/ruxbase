@@ -1,0 +1,308 @@
+"""Unit and edge-case tests for scripts/upstream_monitor.py (Section 12.5 scenarios 1-15)."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from upstream_monitor import (
+    MonitorError,
+    evaluate_and_sync,
+    load_state,
+    sanitize_text,
+)
+
+
+def _base_state():
+    return {
+        "schema_version": 1,
+        "project": "Ruxbase",
+        "upstream_module": "ganigeorgiev.com/pocketbase/pocketbase",
+        "repository_url": "https://ganigeorgiev.com/pocketbase/pocketbase",
+        "git_url": "https://ganigeorgiev.com/git/pocketbase/pocketbase",
+        "release_api_url": "https://ganigeorgiev.com/api/collections/releases/records",
+        "release_channel": "default",
+        "expected_channel_id": "txqvk9m38gdowv1",
+        "integrated_version": "v0.42.3",
+        "integrated_commit": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+        "integration_status": "idle",
+        "in_progress_target": None,
+        "known_tags": {
+            "v0.40.6": {"commit": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b"},
+            "v0.42.3": {"commit": "c5003ce63deee71cc6821f338f0d4e1994b3db40"},
+        },
+    }
+
+
+def _release(tag, channel="default", draft=False, prerelease=False, content="Release notes"):
+    return {
+        "id": "rec_" + tag.replace(".", "_"),
+        "tag": tag,
+        "channel": channel,
+        "draft": draft,
+        "prerelease": prerelease,
+        "content": content,
+        "files": ["checksums.txt"],
+        "created": "2026-11-29 00:00:00.000Z",
+    }
+
+
+class _FakeIssueClient:
+    def __init__(self, initial=None):
+        self.issues = list(initial or [])
+        self.created = []
+        self.updated = []
+
+    def list_open_issues(self):
+        return list(self.issues)
+
+    def create_issue(self, title, body, labels=None):
+        issue = {"number": len(self.issues) + 100, "title": title, "body": body}
+        self.issues.append(issue)
+        self.created.append(issue)
+        return issue
+
+    def update_issue(self, number, title, body):
+        for iss in self.issues:
+            if iss["number"] == number:
+                iss["title"] = title
+                iss["body"] = body
+                self.updated.append(iss)
+                return iss
+        raise AssertionError(f"missing issue {number}")
+
+
+def _http_json(items):
+    raw = json.dumps({"items": items}).encode("utf-8")
+    return lambda _url: (200, raw)
+
+
+class UpstreamMonitorTests(unittest.TestCase):
+    def test_01_no_new_release(self):
+        res = evaluate_and_sync(
+            _base_state(),
+            _http_json([_release("v0.42.3")]),
+            lambda _g: {
+                "v0.40.6": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+                "v0.42.3": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+            },
+        )
+        self.assertEqual(res["status"], "NO_NEW_RELEASE")
+        self.assertEqual(res["issue_action"], "none")
+
+    def test_02_new_stable_release_detected(self):
+        client = _FakeIssueClient()
+        res = evaluate_and_sync(
+            _base_state(),
+            _http_json([_release("v0.42.4"), _release("v0.42.3")]),
+            lambda _g: {
+                "v0.40.6": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+                "v0.42.3": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+                "v0.42.4": "1111111111111111111111111111111111111111",
+            },
+            issue_client=client,
+            apply_issues=True,
+        )
+        self.assertEqual(res["status"], "NEW_RELEASE_AVAILABLE")
+        self.assertEqual(res["latest_tag"], "v0.42.4")
+        self.assertEqual(res["issue_action"], "created_issue")
+        self.assertEqual(len(client.created), 1)
+
+    def test_03_multiple_newer_releases(self):
+        client = _FakeIssueClient()
+        res = evaluate_and_sync(
+            _base_state(),
+            _http_json([_release("v0.43.0"), _release("v0.42.5"), _release("v0.42.4"), _release("v0.42.3")]),
+            lambda _g: {
+                "v0.40.6": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+                "v0.42.3": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+                "v0.42.4": "aaaa111111111111111111111111111111111111",
+                "v0.42.5": "bbbb111111111111111111111111111111111111",
+                "v0.43.0": "cccc111111111111111111111111111111111111",
+            },
+            issue_client=client,
+            apply_issues=True,
+        )
+        self.assertEqual(res["latest_tag"], "v0.43.0")
+        self.assertEqual(res["newer_releases"], ["v0.42.4", "v0.42.5", "v0.43.0"])
+
+    def test_04_prerelease_and_draft_exclusion(self):
+        res = evaluate_and_sync(
+            _base_state(),
+            _http_json([
+                _release("v0.43.0-rc.1"),
+                _release("v0.43.1", prerelease=True),
+                _release("v0.44.0", draft=True),
+                _release("v0.42.3"),
+            ]),
+            lambda _g: {
+                "v0.40.6": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+                "v0.42.3": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+            },
+        )
+        self.assertEqual(res["status"], "NO_NEW_RELEASE")
+        reasons = {s["tag"]: s["reason"] for s in res["skipped"]}
+        self.assertEqual(reasons["v0.43.0-rc.1"], "prerelease_excluded")
+        self.assertEqual(reasons["v0.43.1"], "prerelease_excluded")
+        self.assertEqual(reasons["v0.44.0"], "draft_release")
+
+    def test_05_malformed_metadata_rejection(self):
+        with self.assertRaises(MonitorError) as ctx:
+            evaluate_and_sync(
+                _base_state(),
+                lambda _u: (200, b"{not-json"),
+                lambda _g: {},
+            )
+        self.assertEqual(ctx.exception.code, "malformed_metadata")
+
+        with self.assertRaises(MonitorError) as ctx2:
+            evaluate_and_sync(
+                _base_state(),
+                lambda _u: (200, json.dumps({"items": [{"tag": ""}]}).encode("utf-8")),
+                lambda _g: {},
+            )
+        self.assertEqual(ctx2.exception.code, "malformed_metadata")
+
+    def test_06_unexpected_release_channel_rejection(self):
+        res = evaluate_and_sync(
+            _base_state(),
+            _http_json([_release("v0.43.0", channel="beta"), _release("v0.42.3")]),
+            lambda _g: {
+                "v0.40.6": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+                "v0.42.3": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+            },
+        )
+        self.assertEqual(res["status"], "NO_NEW_RELEASE")
+        self.assertEqual(res["skipped"], [{"tag": "v0.43.0", "reason": "unexpected_channel:beta"}])
+
+    def test_07_version_downgrade_prevention(self):
+        with self.assertRaises(MonitorError) as ctx:
+            evaluate_and_sync(
+                _base_state(),
+                _http_json([_release("v0.41.0")]),
+                lambda _g: {},
+            )
+        self.assertEqual(ctx.exception.code, "version_downgrade")
+
+    def test_08_duplicate_notification_prevention(self):
+        existing_body = "<!-- ruxbase-upstream-sync:monitor tag=v0.42.4 count=1 -->\n<!-- ruxbase-upstream-sync:tag=v0.42.4 -->\n"
+        client = _FakeIssueClient([{"number": 77, "title": "old", "body": existing_body}])
+        res = evaluate_and_sync(
+            _base_state(),
+            _http_json([_release("v0.42.4")]),
+            lambda _g: {
+                "v0.40.6": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+                "v0.42.3": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+                "v0.42.4": "1111111111111111111111111111111111111111",
+            },
+            issue_client=client,
+            apply_issues=True,
+        )
+        self.assertEqual(res["issue_action"], "unchanged_existing_issue")
+        self.assertEqual(res["issue_number"], 77)
+        self.assertEqual(len(client.created), 0)
+        self.assertEqual(len(client.updated), 0)
+
+    def test_09_upstream_timeout(self):
+        def timeout_fetch(_url):
+            raise MonitorError("upstream_timeout", "timed out")
+
+        with self.assertRaises(MonitorError) as ctx:
+            evaluate_and_sync(_base_state(), timeout_fetch, lambda _g: {})
+        self.assertEqual(ctx.exception.code, "upstream_timeout")
+
+    def test_10_invalid_tag_handling(self):
+        with self.assertRaises(MonitorError) as ctx:
+            evaluate_and_sync(
+                _base_state(),
+                _http_json([_release("release-2026-invalid")]),
+                lambda _g: {},
+            )
+        self.assertEqual(ctx.exception.code, "invalid_tag")
+
+    def test_11_changed_tag_identity_detection(self):
+        with self.assertRaises(MonitorError) as ctx:
+            evaluate_and_sync(
+                _base_state(),
+                _http_json([_release("v0.42.3")]),
+                lambda _g: {
+                    "v0.40.6": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+                    "v0.42.3": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+                },
+            )
+        self.assertEqual(ctx.exception.code, "changed_tag_identity")
+
+    def test_12_unavailable_release_metadata_handling(self):
+        with self.assertRaises(MonitorError) as ctx:
+            evaluate_and_sync(
+                _base_state(),
+                _http_json([]),
+                lambda _g: {},
+            )
+        self.assertEqual(ctx.exception.code, "metadata_unavailable")
+
+        with self.assertRaises(MonitorError) as ctx2:
+            evaluate_and_sync(
+                _base_state(),
+                _http_json([_release("v0.42.4")]),
+                lambda _g: {
+                    "v0.40.6": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+                    "v0.42.3": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+                    # missing v0.42.4 Git tag!
+                },
+            )
+        self.assertEqual(ctx2.exception.code, "metadata_unavailable")
+
+    def test_13_unsafe_metadata_input_sanitization(self):
+        dirty = "<!-- inject -->\x1b[31mEvil\x1b[0m <script>alert(1)</script> @everyone ~~~\n```\nhello"
+        clean = sanitize_text(dirty)
+        self.assertNotIn("<!--", clean)
+        self.assertNotIn("<script>", clean)
+        self.assertNotIn("\x1b", clean)
+        self.assertNotIn("~~~", clean)
+        self.assertNotIn("```", clean)
+        self.assertIn("@\u200beveryone", clean)
+
+    def test_14_missing_changelog_handling(self):
+        client = _FakeIssueClient()
+        res = evaluate_and_sync(
+            _base_state(),
+            _http_json([_release("v0.42.4", content=None)]),
+            lambda _g: {
+                "v0.40.6": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+                "v0.42.3": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+                "v0.42.4": "1111111111111111111111111111111111111111",
+            },
+            issue_client=client,
+            apply_issues=True,
+        )
+        self.assertIn("_(No changelog provided in upstream release metadata.)_", res["issue_body"])
+
+    def test_15_existing_integration_in_progress(self):
+        state = _base_state()
+        state["integration_status"] = "in_progress"
+        state["in_progress_target"] = {"version": "v0.42.4", "branch": "upstream/pocketbase-v0.42.4-sync"}
+        client = _FakeIssueClient()
+        res = evaluate_and_sync(
+            state,
+            _http_json([_release("v0.42.4")]),
+            lambda _g: {
+                "v0.40.6": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+                "v0.42.3": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+                "v0.42.4": "1111111111111111111111111111111111111111",
+            },
+            issue_client=client,
+            apply_issues=True,
+        )
+        self.assertEqual(res["status"], "INTEGRATION_IN_PROGRESS")
+        self.assertEqual(res["issue_action"], "skipped_existing_in_progress")
+        self.assertEqual(len(client.created), 0)
+
+    def test_manifest_file_valid(self):
+        root = Path(__file__).resolve().parents[1]
+        state = load_state(root / "upstream/pocketbase.json")
+        self.assertEqual(state["integrated_version"], "v0.42.3")
+
+
+if __name__ == "__main__":
+    unittest.main()

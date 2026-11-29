@@ -1,0 +1,636 @@
+#!/usr/bin/env python3
+"""Automated upstream PocketBase release discovery and tracking-issue synchronizer.
+
+Queries official BugStage release metadata and cross-verifies immutable Git tags
+against https://ganigeorgiev.com/git/pocketbase/pocketbase without modifying main
+or triggering automated merges.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import os
+import re
+import ssl
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+SEMVER_RE = re.compile(r"^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+CTRL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+TRACKING_MARKER_PREFIX = "<!-- ruxbase-upstream-sync:monitor"
+ISSUE_LABEL = "upstream-sync"
+DEFAULT_MAX_BODY_CHARS = 3500
+
+
+class MonitorError(RuntimeError):
+    """Structured fail-closed monitor error."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def parse_semver(tag: str) -> tuple[int, int, int]:
+    """Parse strictly formatted stable vMAJOR.MINOR.PATCH tag."""
+    if not isinstance(tag, str):
+        raise MonitorError("invalid_tag", f"tag is not a string: {tag!r}")
+    match = SEMVER_RE.fullmatch(tag.strip())
+    if not match:
+        raise MonitorError("invalid_tag", f"invalid or non-stable tag format: {tag!r}")
+    return (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+
+
+def is_prerelease_or_malformed_tag(tag: Any) -> bool:
+    """Return True if tag is a non-stable tag (e.g. -rc.1) vs completely invalid."""
+    if not isinstance(tag, str):
+        return False
+    return bool(re.match(r"^v\d+\.\d+\.\d+[-+][0-9A-Za-z.-]+$", tag.strip()))
+
+
+def sanitize_text(raw: Any, max_len: int = DEFAULT_MAX_BODY_CHARS) -> str:
+    """Sanitize untrusted upstream markdown/metadata for safe GitHub issue rendering."""
+    if raw is None:
+        return ""
+    if not isinstance(raw, str):
+        raw = str(raw)
+    text = raw.replace("\r\n", "\n").replace("\r", "\n")
+    text = ANSI_RE.sub("", text)
+    text = CTRL_RE.sub("", text)
+    # Neutralize HTML tags, comments, and @mentions that could ping arbitrary accounts.
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    text = text.replace("<", "&lt;").replace(">", "&gt;")
+    text = re.sub(r"@([A-Za-z0-9_-]+)", "@\u200b\\1", text)
+    # Break nested markdown code fences cleanly.
+    text = text.replace("```", "` ` `").replace("~~~", "~ ~ ~")
+    text = text.strip()
+    if len(text) > max_len:
+        text = text[:max_len].rstrip() + "\n... (truncated)"
+    return text
+
+
+def sanitize_url(url: str, allowed_host: str = "ganigeorgiev.com") -> str:
+    """Validate HTTPS URL belonging strictly to the expected upstream host."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname != allowed_host:
+        raise MonitorError("unsafe_url", f"disallowed upstream URL host/scheme: {url!r}")
+    return url
+
+
+def _ssl_context() -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    # Respect standard cert paths cleanly without ever disabling verification.
+    if os.path.exists("/etc/ssl/cert.pem") and not os.environ.get("SSL_CERT_FILE"):
+        try:
+            ctx.load_verify_locations(cafile="/etc/ssl/cert.pem")
+        except OSError:
+            pass
+    return ctx
+
+
+def default_http_get(
+    url: str,
+    headers: dict[str, str] | None = None,
+    timeout: float = 10.0,
+    retries: int = 2,
+) -> tuple[int, bytes]:
+    """Perform bounded HTTPS GET request with retries; never falls back to insecure TLS."""
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "ruxbase-upstream-monitor/1.0", **(headers or {})},
+        method="GET",
+    )
+    last_err: Exception | None = None
+    ctx = _ssl_context()
+    for attempt in range(retries + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+                return resp.status, resp.read()
+        except urllib.error.HTTPError as exc:
+            body = exc.read()
+            if exc.code >= 500 and attempt < retries:
+                last_err = exc
+                time.sleep(0.3 * (attempt + 1))
+                continue
+            raise MonitorError("metadata_unavailable", f"HTTP {exc.code} from {url}: {body[:200]!r}") from exc
+        except TimeoutError as exc:
+            last_err = exc
+            if attempt < retries:
+                time.sleep(0.3 * (attempt + 1))
+                continue
+            raise MonitorError("upstream_timeout", f"Timeout querying {url}: {exc}") from exc
+        except urllib.error.URLError as exc:
+            last_err = exc
+            reason_str = str(exc.reason).lower()
+            if "timed out" in reason_str:
+                if attempt < retries:
+                    time.sleep(0.3 * (attempt + 1))
+                    continue
+                raise MonitorError("upstream_timeout", f"Timeout querying {url}: {exc.reason}") from exc
+            if attempt < retries:
+                time.sleep(0.3 * (attempt + 1))
+                continue
+            raise MonitorError("metadata_unavailable", f"Network error querying {url}: {exc.reason}") from exc
+    raise MonitorError("metadata_unavailable", f"Failed querying {url}: {last_err}")
+
+
+def default_git_ls_remote(git_url: str, timeout: float = 15.0) -> dict[str, str]:
+    """Query remote Git tags (dereferenced to commit SHA when annotated) via git ls-remote."""
+    try:
+        out = subprocess.check_output(
+            ["git", "ls-remote", "--tags", git_url],
+            timeout=timeout,
+            stderr=subprocess.PIPE,
+        ).decode("utf-8", errors="replace")
+    except subprocess.TimeoutExpired as exc:
+        raise MonitorError("upstream_timeout", f"Timeout executing git ls-remote on {git_url}") from exc
+    except subprocess.CalledProcessError as exc:
+        raise MonitorError(
+            "metadata_unavailable",
+            f"git ls-remote failed ({exc.returncode}): {exc.stderr.decode('utf-8', errors='replace')[:200]}",
+        ) from exc
+
+    tags: dict[str, str] = {}
+    for line in out.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = line.split("\t", 1)
+        if len(parts) != 2:
+            continue
+        sha, ref = parts
+        if not SHA_RE.fullmatch(sha) or not ref.startswith("refs/tags/"):
+            continue
+        tag_name = ref[len("refs/tags/") :]
+        if tag_name.endswith("^{}"):
+            # Prefer peeled annotated commit SHA over tag object SHA.
+            tags[tag_name[:-3]] = sha
+        elif tag_name not in tags:
+            tags[tag_name] = sha
+    return tags
+
+
+@dataclass
+class ReleaseCandidate:
+    tag: str
+    semver: tuple[int, int, int]
+    record_id: str
+    channel: str
+    created: str
+    changelog: str
+    release_url: str
+    checksums_available: bool
+    git_commit: str | None = None
+
+
+def load_state(manifest_path: Path) -> dict[str, Any]:
+    """Load and validate persistent upstream state manifest."""
+    if not manifest_path.exists():
+        raise MonitorError("invalid_manifest", f"missing state manifest: {manifest_path}")
+    try:
+        state = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise MonitorError("invalid_manifest", f"malformed JSON in {manifest_path}: {exc}") from exc
+
+    for key in (
+        "repository_url",
+        "git_url",
+        "release_api_url",
+        "release_channel",
+        "integrated_version",
+        "integrated_commit",
+    ):
+        if not state.get(key):
+            raise MonitorError("invalid_manifest", f"manifest missing required key: {key}")
+
+    sanitize_url(state["repository_url"])
+    sanitize_url(state["git_url"])
+    sanitize_url(state["release_api_url"])
+    parse_semver(state["integrated_version"])
+    if not SHA_RE.fullmatch(state["integrated_commit"]):
+        raise MonitorError("invalid_manifest", "invalid integrated_commit SHA in manifest")
+    return state
+
+
+def validate_and_select_releases(
+    payload_bytes: bytes,
+    state: dict[str, Any],
+) -> tuple[list[ReleaseCandidate], list[dict[str, Any]]]:
+    """Parse BugStage JSON payload cleanly and enforce channel/semver/downgrade/safety policies."""
+    try:
+        payload = json.loads(payload_bytes.decode("utf-8"))
+    except Exception as exc:
+        raise MonitorError("malformed_metadata", f"upstream release metadata is not valid JSON: {exc}") from exc
+
+    if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
+        raise MonitorError("malformed_metadata", "release payload missing 'items' list")
+
+    items = payload["items"]
+    if len(items) == 0:
+        raise MonitorError("metadata_unavailable", "upstream returned zero release items")
+
+    expected_channel = state.get("release_channel", "default")
+    expected_channel_id = state.get("expected_channel_id")
+    baseline_tag = state["integrated_version"]
+    baseline_semver = parse_semver(baseline_tag)
+
+    valid_releases: list[ReleaseCandidate] = []
+    skipped: list[dict[str, Any]] = []
+    seen_tags: set[str] = set()
+
+    for idx, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise MonitorError("malformed_metadata", f"release item #{idx} is not an object")
+
+        raw_tag = item.get("tag")
+        if raw_tag is None or not isinstance(raw_tag, str) or not raw_tag.strip():
+            raise MonitorError("malformed_metadata", f"release item #{idx} missing valid string 'tag'")
+        tag = raw_tag.strip()
+
+        # Draft exclusion
+        if bool(item.get("draft", False)):
+            skipped.append({"tag": tag, "reason": "draft_release"})
+            continue
+
+        # Prerelease flag or prerelease semver exclusion
+        if bool(item.get("prerelease", False)) or is_prerelease_or_malformed_tag(tag):
+            skipped.append({"tag": tag, "reason": "prerelease_excluded"})
+            continue
+
+        # Enforce strict stable semver format (invalid non-prerelease tag -> fail closed)
+        parsed_semver = parse_semver(tag)
+
+        # Channel validation: check explicit channel_name, expand.channel.name, or channel field
+        ch_name: str | None = None
+        if isinstance(item.get("channel_name"), str):
+            ch_name = item["channel_name"]
+        elif isinstance(item.get("expand"), dict) and isinstance(item["expand"].get("channel"), dict):
+            ch_name = item["expand"]["channel"].get("name")
+
+        raw_ch = item.get("channel")
+        if ch_name is not None:
+            if ch_name != expected_channel:
+                skipped.append({"tag": tag, "reason": f"unexpected_channel:{ch_name}"})
+                continue
+        elif isinstance(raw_ch, str) and raw_ch.strip():
+            allowed_channels = {expected_channel}
+            if expected_channel_id:
+                allowed_channels.add(expected_channel_id)
+            if raw_ch.strip() not in allowed_channels:
+                skipped.append({"tag": tag, "reason": f"unexpected_channel:{raw_ch.strip()}"})
+                continue
+        else:
+            raise MonitorError("malformed_metadata", f"release {tag} missing channel metadata")
+
+        if tag in seen_tags:
+            continue
+        seen_tags.add(tag)
+
+        rec_id = str(item.get("id") or "")
+        files = item.get("files") if isinstance(item.get("files"), list) else []
+        checksums_ok = "checksums.txt" in files
+        raw_content = item.get("content")
+        changelog = sanitize_text(raw_content if raw_content is not None else "")
+        release_url = sanitize_url(
+            f"{state['repository_url'].rstrip('/')}/releases?filter="
+            + urllib.parse.quote(f"tag='{tag}'", safe="")
+        )
+
+        valid_releases.append(
+            ReleaseCandidate(
+                tag=tag,
+                semver=parsed_semver,
+                record_id=rec_id,
+                channel=expected_channel,
+                created=sanitize_text(str(item.get("created") or ""), max_len=64),
+                changelog=changelog,
+                release_url=release_url,
+                checksums_available=checksums_ok,
+            )
+        )
+
+    if not valid_releases:
+        # All returned entries were drafts, prereleases, or non-default channels -> no stable default release
+        return [], skipped
+
+    valid_releases.sort(key=lambda r: r.semver)
+    highest = valid_releases[-1]
+
+    # Version downgrade detection: highest valid stable release is strictly lower than integrated baseline
+    if highest.semver < baseline_semver:
+        raise MonitorError(
+            "version_downgrade",
+            f"highest valid upstream release {highest.tag} is lower than integrated baseline {baseline_tag}",
+        )
+
+    newer = [r for r in valid_releases if r.semver > baseline_semver]
+    return newer, skipped
+
+
+def cross_verify_git_tags(
+    candidates: list[ReleaseCandidate],
+    state: dict[str, Any],
+    git_ls_remote_fn: Callable[[str], dict[str, str]],
+) -> dict[str, str]:
+    """Cross-verify known immutable tags and any newly discovered candidate tags against remote Git."""
+    remote_tags = git_ls_remote_fn(state["git_url"])
+
+    # Check Scenario 11: changed tag identity on known integrated tags (including baseline & target)
+    known_tags: dict[str, Any] = dict(state.get("known_tags") or {})
+    known_tags.setdefault(state["integrated_version"], {"commit": state["integrated_commit"]})
+
+    for ktag, meta in known_tags.items():
+        expected_sha = meta.get("commit") if isinstance(meta, dict) else str(meta)
+        if not expected_sha or not SHA_RE.fullmatch(expected_sha):
+            continue
+        if ktag in remote_tags and remote_tags[ktag] != expected_sha:
+            raise MonitorError(
+                "changed_tag_identity",
+                f"upstream tag {ktag} changed commit SHA from {expected_sha} to {remote_tags[ktag]}",
+            )
+
+    # Verify each candidate release tag exists cleanly on upstream Git and attach resolved commit SHA
+    for cand in candidates:
+        if cand.tag not in remote_tags:
+            raise MonitorError(
+                "metadata_unavailable",
+                f"release {cand.tag} listed in BugStage API is missing Git tag refs/tags/{cand.tag}",
+            )
+        cand.git_commit = remote_tags[cand.tag]
+
+    return remote_tags
+
+
+def format_issue_body(
+    state: dict[str, Any],
+    newer: list[ReleaseCandidate],
+    latest: ReleaseCandidate,
+) -> str:
+    """Build deterministic sanitized GitHub tracking issue markdown body."""
+    intermediate_lines = "\n".join(
+        f"- `{r.tag}` (`{r.git_commit or 'unverified'}`)" for r in newer
+    )
+    changelog_block = (
+        f"~~~text\n{latest.changelog}\n~~~"
+        if latest.changelog
+        else "_(No changelog provided in upstream release metadata.)_"
+    )
+    return (
+        f"{TRACKING_MARKER_PREFIX} tag={latest.tag} count={len(newer)} -->\n"
+        f"<!-- ruxbase-upstream-sync:tag={latest.tag} -->\n\n"
+        f"## Upstream PocketBase Release Available: `{latest.tag}`\n\n"
+        f"- **Current Integrated Baseline:** `{state['integrated_version']}` (`{state['integrated_commit']}`)\n"
+        f"- **Latest Stable Upstream Release:** `{latest.tag}` (`{latest.git_commit or 'pending'}`)\n"
+        f"- **Canonical Module:** `{state['upstream_module']}`\n"
+        f"- **Canonical Git Endpoint:** {state['git_url']}\n"
+        f"- **Release Page:** {html.escape(latest.release_url, quote=True)}\n"
+        f"- **BugStage Checksums Present:** `{'yes' if latest.checksums_available else 'no'}`\n\n"
+        f"### Newer Stable Releases Since `{state['integrated_version']}` ({len(newer)})\n\n"
+        f"{intermediate_lines}\n\n"
+        f"### Upstream Changelog Excerpt (`{latest.tag}`)\n\n"
+        f"{changelog_block}\n\n"
+        f"### Required Next Steps (No Auto-Merge)\n\n"
+        f"1. Follow [UPSTREAM-MAINTAINER-RUNBOOK.md](docs/operations/UPSTREAM-MAINTAINER-RUNBOOK.md).\n"
+        f"2. Create an isolated sync branch (e.g. `upstream/pocketbase-{latest.tag}-sync`) from `main`.\n"
+        f"3. Classify 100% of upstream commits in `upstream/ledger/{state['integrated_version']}-to-{latest.tag}.json`.\n"
+        f"4. Verify PostgreSQL 17 & 18, `RUXBASE_RLS_STRICT=true`, SDK tests, security scans, benchmark parity, and independent A11 certification.\n"
+    )
+
+
+class GitHubIssueClient:
+    """Minimal HTTPS client for GitHub repository issues using stdlib urllib."""
+
+    def __init__(self, repo: str, token: str, api_base: str = "https://api.github.com") -> None:
+        self.repo = repo
+        self.token = token
+        self.api_base = api_base.rstrip("/")
+
+    def _request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> Any:
+        url = f"{self.api_base}{path}"
+        data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        req = urllib.request.Request(
+            url,
+            data=data,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "Authorization": f"Bearer {self.token}",
+                "User-Agent": "ruxbase-upstream-monitor/1.0",
+                "X-GitHub-Api-Version": "2022-11-28",
+                **({"Content-Type": "application/json"} if data is not None else {}),
+            },
+            method=method,
+        )
+        with urllib.request.urlopen(req, timeout=15.0, context=_ssl_context()) as resp:
+            raw = resp.read()
+            return json.loads(raw.decode("utf-8")) if raw else None
+
+    def list_open_issues(self) -> list[dict[str, Any]]:
+        issues: list[dict[str, Any]] = []
+        res = self._request("GET", f"/repos/{self.repo}/issues?state=open&per_page=100")
+        if isinstance(res, list):
+            for it in res:
+                if "pull_request" not in it:
+                    issues.append(it)
+        return issues
+
+    def create_issue(self, title: str, body: str, labels: list[str] | None = None) -> dict[str, Any]:
+        payload: dict[str, Any] = {"title": title, "body": body}
+        if labels:
+            payload["labels"] = labels
+        return self._request("POST", f"/repos/{self.repo}/issues", payload)
+
+    def update_issue(self, issue_number: int, title: str, body: str) -> dict[str, Any]:
+        return self._request(
+            "PATCH",
+            f"/repos/{self.repo}/issues/{issue_number}",
+            {"title": title, "body": body},
+        )
+
+
+def evaluate_and_sync(
+    state: dict[str, Any],
+    http_get_fn: Callable[[str], tuple[int, bytes]],
+    git_ls_remote_fn: Callable[[str], dict[str, str]],
+    issue_client: Any | None = None,
+    open_branches: list[str] | None = None,
+    apply_issues: bool = False,
+) -> dict[str, Any]:
+    """Run full upstream check, verification, in-progress lock handling, and optional issue sync."""
+    qs = urllib.parse.urlencode(
+        {
+            "perPage": "30",
+            "sort": "-semver",
+            "filter": (
+                f'channel.name="{state["release_channel"]}" && '
+                f'channel.repository.name="pocketbase" && '
+                f'channel.repository.project.name="pocketbase"'
+            ),
+        }
+    )
+    query_url = f"{state['release_api_url']}?{qs}"
+    status_code, raw_bytes = http_get_fn(query_url)
+    if status_code >= 400:
+        raise MonitorError("metadata_unavailable", f"BugStage API status {status_code}")
+
+    newer, skipped = validate_and_select_releases(raw_bytes, state)
+
+    # Always verify immutable known tags even when there are no newer releases!
+    remote_tags = cross_verify_git_tags(newer, state, git_ls_remote_fn)
+
+    if not newer:
+        return {
+            "status": "NO_NEW_RELEASE",
+            "integrated_version": state["integrated_version"],
+            "latest_tag": state["integrated_version"],
+            "newer_releases": [],
+            "skipped": skipped,
+            "verified_known_tags": len(state.get("known_tags") or {}),
+            "issue_action": "none",
+        }
+
+    latest = newer[-1]
+
+    # Check Scenario 15: integration already in progress via state manifest or active sync branch
+    in_progress = state.get("in_progress_target")
+    active_sync_branch = None
+    if open_branches:
+        for br in open_branches:
+            if br.startswith("upstream/pocketbase-") and br.endswith("-sync"):
+                active_sync_branch = br
+                break
+
+    if state.get("integration_status") == "in_progress" or in_progress or active_sync_branch:
+        in_prog_tag = (
+            in_progress.get("version")
+            if isinstance(in_progress, dict)
+            else str(in_progress or "")
+        )
+        return {
+            "status": "INTEGRATION_IN_PROGRESS",
+            "integrated_version": state["integrated_version"],
+            "in_progress_target": in_prog_tag or active_sync_branch,
+            "latest_tag": latest.tag,
+            "latest_commit": latest.git_commit,
+            "newer_releases": [r.tag for r in newer],
+            "skipped": skipped,
+            "issue_action": "skipped_existing_in_progress",
+        }
+
+    title = f"[Upstream Sync] PocketBase {latest.tag} available (baseline {state['integrated_version']})"
+    body = format_issue_body(state, newer, latest)
+
+    issue_action = "dry_run"
+    issue_number = None
+
+    if apply_issues and issue_client is not None:
+        open_issues = issue_client.list_open_issues()
+        exact_marker = f"<!-- ruxbase-upstream-sync:tag={latest.tag} -->"
+        monitor_issue = None
+        for iss in open_issues:
+            iss_body = iss.get("body") or ""
+            if exact_marker in iss_body:
+                # Scenario 8: duplicate tracking issue prevented
+                issue_action = "unchanged_existing_issue"
+                issue_number = iss.get("number")
+                break
+            if TRACKING_MARKER_PREFIX in iss_body:
+                monitor_issue = iss
+
+        if issue_action != "unchanged_existing_issue":
+            if monitor_issue is not None:
+                updated = issue_client.update_issue(monitor_issue["number"], title, body)
+                issue_action = "updated_existing_issue"
+                issue_number = updated.get("number", monitor_issue["number"])
+            else:
+                created = issue_client.create_issue(title, body, labels=None)
+                issue_action = "created_issue"
+                issue_number = created.get("number")
+
+    return {
+        "status": "NEW_RELEASE_AVAILABLE",
+        "integrated_version": state["integrated_version"],
+        "latest_tag": latest.tag,
+        "latest_commit": latest.git_commit,
+        "newer_releases": [r.tag for r in newer],
+        "skipped": skipped,
+        "remote_tag_count": len(remote_tags),
+        "issue_action": issue_action,
+        "issue_number": issue_number,
+        "issue_title": title,
+        "issue_body": body,
+    }
+
+
+def _list_remote_sync_branches(repo_root: Path) -> list[str]:
+    try:
+        out = subprocess.check_output(
+            ["git", "-C", str(repo_root), "ls-remote", "--heads", "origin", "upstream/pocketbase-*-sync"],
+            timeout=10.0,
+            stderr=subprocess.DEVNULL,
+        ).decode("utf-8", errors="replace")
+    except Exception:
+        return []
+    branches = []
+    for line in out.splitlines():
+        parts = line.split("\t", 1)
+        if len(parts) == 2 and parts[1].startswith("refs/heads/"):
+            branches.append(parts[1][len("refs/heads/") :])
+    return branches
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Ruxbase upstream PocketBase release monitor")
+    parser.add_argument("--manifest", default="upstream/pocketbase.json", help="Path to upstream state manifest")
+    parser.add_argument("--apply-issues", action="store_true", help="Create/update GitHub tracking issue on new release")
+    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""), help="GitHub owner/repo")
+    parser.add_argument("--output", help="Optional JSON report output path")
+    args = parser.parse_args()
+
+    manifest_path = Path(args.manifest)
+    repo_root = Path.cwd()
+    try:
+        state = load_state(manifest_path)
+        issue_client = None
+        if args.apply_issues:
+            token = os.environ.get("GITHUB_TOKEN", "")
+            if not args.repo or not token:
+                raise MonitorError("missing_github_auth", "--apply-issues requires --repo / GITHUB_REPOSITORY and GITHUB_TOKEN")
+            issue_client = GitHubIssueClient(args.repo, token)
+
+        branches = _list_remote_sync_branches(repo_root)
+        result = evaluate_and_sync(
+            state=state,
+            http_get_fn=lambda u: default_http_get(u),
+            git_ls_remote_fn=lambda g: default_git_ls_remote(g),
+            issue_client=issue_client,
+            open_branches=branches,
+            apply_issues=args.apply_issues,
+        )
+    except MonitorError as exc:
+        err_payload = {"status": "ERROR", "error_code": exc.code, "message": exc.message}
+        if args.output:
+            Path(args.output).write_text(json.dumps(err_payload, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps(err_payload, indent=2), file=sys.stderr)
+        return 1
+
+    encoded = json.dumps(result, indent=2) + "\n"
+    if args.output:
+        Path(args.output).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.output).write_text(encoded, encoding="utf-8")
+    print(encoded, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

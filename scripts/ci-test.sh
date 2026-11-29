@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Runs the whole test suite against RUXBASE_TEST_URL and checks the parity with
-# the PocketBase v0.40.6 tests (tests/cmd/parity).
+# the PocketBase v0.42.3 tests (tests/cmd/parity).
 #
 # The go test -json output is saved in test-output.jsonl.
 #

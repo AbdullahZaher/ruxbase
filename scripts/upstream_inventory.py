@@ -8,8 +8,9 @@ import subprocess
 import tempfile
 from pathlib import Path, PurePosixPath
 
-UPSTREAM = "https://github.com/pocketbase/pocketbase"
-UPSTREAM_MODULE = b"github.com/pocketbase/pocketbase"
+UPSTREAM = "https://ganigeorgiev.com/pocketbase/pocketbase"
+UPSTREAM_GIT = "https://ganigeorgiev.com/git/pocketbase/pocketbase"
+UPSTREAM_MODULE = b"ganigeorgiev.com/pocketbase/pocketbase"
 RUXBASE_MODULE = b"github.com/AbdullahZaher/ruxbase"
 VERSION = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -158,7 +159,7 @@ def source_review(rows, annotations, is_module_path_only):
 
 def fetch_tag(directory, tag, ref):
     version(tag)
-    git(directory, "fetch", "--no-tags", "--depth=1", UPSTREAM + ".git",
+    git(directory, "fetch", "--no-tags", "--depth=1", UPSTREAM_GIT,
         "refs/tags/" + tag)
     commit = git(directory, "rev-parse", "FETCH_HEAD^{commit}").decode().strip()
     git(directory, "update-ref", ref, commit)
@@ -169,7 +170,7 @@ def report(root):
     policy = read_policy(root)
     head = git(root, "rev-parse", "HEAD").decode().strip()
     reference = policy["reference_version"]
-    tags = stable_tags(git(root, "ls-remote", "--tags", "--refs", UPSTREAM + ".git"))
+    tags = stable_tags(git(root, "ls-remote", "--tags", "--refs", UPSTREAM_GIT))
     # These are stable-shaped Git tags, not a claim about published releases.
     newer = [tag for tag in tags if version(tag) > version(reference)]
     candidate = newer[-1] if newer else None

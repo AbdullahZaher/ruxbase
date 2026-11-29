@@ -102,7 +102,7 @@ class InventoryTests(unittest.TestCase):
                 path.write_text(source, encoding="utf-8")
                 return git(root, "hash-object", "-w", str(path)).decode().strip()
 
-            original = store_blob('package example\nimport "github.com/pocketbase/pocketbase/core"\n')
+            original = store_blob('package example\nimport "ganigeorgiev.com/pocketbase/pocketbase/core"\n')
             changed = store_blob('package example\nimport "github.com/AbdullahZaher/ruxbase/core"\n')
             unrelated = store_blob('package example\nimport "github.com/AbdullahZaher/ruxbase/cmd"\n')
             row = {"baseline": ("100644", "blob", original)}
@@ -129,7 +129,7 @@ class InventoryTests(unittest.TestCase):
             lock.write_text(json.dumps(original))
             with self.assertRaises(ValueError):
                 read_policy(path)
-            original["upstream"]["repository"] = "https://github.com/pocketbase/pocketbase"
+            original["upstream"]["repository"] = "https://ganigeorgiev.com/pocketbase/pocketbase"
             original["upstream"]["reference_commit"] = "main"
             lock.write_text(json.dumps(original))
             with self.assertRaises(ValueError):
