@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core/cluster"
-	"github.com/pocketbase/dbx"
 )
 
 func TestLockKey(t *testing.T) {

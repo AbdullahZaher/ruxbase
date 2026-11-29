@@ -3,8 +3,8 @@ package core
 import (
 	"net/http"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/tools/hook"
-	validation "github.com/pocketbase/ozzo-validation/v4"
 )
 
 type BatchRequestEvent struct {

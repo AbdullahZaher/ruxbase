@@ -12,11 +12,11 @@ import (
 
 	_ "unsafe"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/AbdullahZaher/ruxbase/tools/logger"
 	"github.com/AbdullahZaher/ruxbase/tools/mailer"
-	"github.com/pocketbase/dbx"
 )
 
 func TestNewBaseApp(t *testing.T) {

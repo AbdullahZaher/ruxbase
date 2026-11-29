@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/core/cluster"
 	"github.com/AbdullahZaher/ruxbase/tools/osutils"
 	"github.com/AbdullahZaher/ruxbase/ui"
 	"github.com/fatih/color"
-	"github.com/pocketbase/dbx"
 )
 
 // DefaultInstallerFunc is the default PocketBase installer function.

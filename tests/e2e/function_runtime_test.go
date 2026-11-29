@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
-	"github.com/pocketbase/dbx"
 	"github.com/spf13/cast"
 )
 

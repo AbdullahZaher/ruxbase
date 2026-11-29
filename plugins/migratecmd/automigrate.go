@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
-	"github.com/pocketbase/dbx"
 )
 
 // automigrateOnCollectionChange handles the automigration snapshot

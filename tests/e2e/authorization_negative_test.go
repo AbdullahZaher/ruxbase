@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
-	"github.com/pocketbase/dbx"
 )
 
 // TestAdminBypassRejection verifies that non-superusers cannot bypass admin-only (nil rule)

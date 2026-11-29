@@ -40,10 +40,10 @@ All applicable inherited copyright and license notices must be retained.
   third-party notices are in `THIRD-PARTY-LICENSES/tinymce/6.8.6/`, copied from
   the [TinyMCE npm package](https://www.npmjs.com/package/tinymce/v/6.8.6).
   The inherited TinyMCE distribution includes modified assets.
-- The standalone importer links `modernc.org/sqlite` v1.60.1. Its BSD 3-Clause
+- The standalone importer links `modernc.org/sqlite` v1.62.0. Its BSD 3-Clause
   license and upstream third-party notices are in
-  `THIRD-PARTY-LICENSES/modernc-sqlite/v1.60.1/`, copied from the pinned Go
-  module. [SQLite Go module](https://pkg.go.dev/modernc.org/sqlite@v1.60.1)
+  `THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/`, copied from the pinned Go
+  module. [SQLite Go module](https://pkg.go.dev/modernc.org/sqlite@v1.62.0)
 
 The server and importer archives include their respective notices. The runtime
 container includes both binaries and both sets of notices.

@@ -3,10 +3,10 @@ package apis
 import (
 	"net/http"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/forms"
 	"github.com/AbdullahZaher/ruxbase/tools/router"
-	validation "github.com/pocketbase/ozzo-validation/v4"
 )
 
 // bindSettingsApi registers the settings api endpoints.

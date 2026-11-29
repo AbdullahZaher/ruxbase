@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/list"
-	"github.com/pocketbase/dbx"
 )
 
 func TestNewProvider(t *testing.T) {

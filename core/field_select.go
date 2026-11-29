@@ -5,9 +5,9 @@ import (
 	"database/sql/driver"
 	"slices"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/tools/list"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
-	validation "github.com/pocketbase/ozzo-validation/v4"
 )
 
 func init() {

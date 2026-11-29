@@ -5,9 +5,9 @@ import (
 	"slices"
 	"strings"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
+	"ganigeorgiev.com/pocketbase/ozzo-validation/v4/is"
 	"github.com/AbdullahZaher/ruxbase/core/validators"
-	validation "github.com/pocketbase/ozzo-validation/v4"
-	"github.com/pocketbase/ozzo-validation/v4/is"
 	"github.com/spf13/cast"
 )
 

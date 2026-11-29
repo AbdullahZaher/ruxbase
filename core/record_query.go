@@ -8,12 +8,12 @@ import (
 	"reflect"
 	"strings"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/dbutils"
 	"github.com/AbdullahZaher/ruxbase/tools/inflector"
 	"github.com/AbdullahZaher/ruxbase/tools/list"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
-	"github.com/pocketbase/dbx"
 )
 
 var recordProxyType = reflect.TypeOf((*RecordProxy)(nil)).Elem()

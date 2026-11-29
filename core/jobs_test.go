@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
-	"github.com/pocketbase/dbx"
 )
 
 func TestJobsManager_OutboxConcurrency(t *testing.T) {

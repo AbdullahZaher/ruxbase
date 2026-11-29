@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/core/cluster"
 	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
-	"github.com/pocketbase/dbx"
 )
 
 func TestRealtime_DuplicateEventFilteringAcrossFailover(t *testing.T) {

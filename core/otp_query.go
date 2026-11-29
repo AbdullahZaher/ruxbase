@@ -4,8 +4,8 @@ import (
 	"errors"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
-	"github.com/pocketbase/dbx"
 )
 
 // FindAllOTPsByRecord returns all OTP models linked to the provided auth record.

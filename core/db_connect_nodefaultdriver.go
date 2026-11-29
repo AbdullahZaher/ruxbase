@@ -2,7 +2,7 @@
 
 package core
 
-import "github.com/pocketbase/dbx"
+import "ganigeorgiev.com/pocketbase/dbx"
 
 // ruxbase: the argument is a Postgres connection string instead of a SQLite db path
 func DefaultDBConnect(dsn string) (*dbx.DB, error) {

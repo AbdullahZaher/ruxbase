@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"testing"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/core/validators"
 	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/jackc/pgx/v5/pgconn"
-	validation "github.com/pocketbase/ozzo-validation/v4"
 )
 
 func TestUniqueId(t *testing.T) {

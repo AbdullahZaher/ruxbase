@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/tygoja"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/plugins/jsvm"
 	"github.com/AbdullahZaher/ruxbase/tools/list"
-	"github.com/pocketbase/tygoja"
 )
 
 const heading = `
@@ -1289,8 +1289,8 @@ func main() {
 
 	gen := tygoja.New(tygoja.Config{
 		Packages: map[string][]string{
-			"github.com/pocketbase/ozzo-validation/v4":          {"Error"},
-			"github.com/pocketbase/dbx":                         {"*"},
+			"ganigeorgiev.com/pocketbase/ozzo-validation/v4":    {"Error"},
+			"ganigeorgiev.com/pocketbase/dbx":                   {"*"},
 			"github.com/AbdullahZaher/ruxbase/tools/security":   {"*"},
 			"github.com/AbdullahZaher/ruxbase/tools/filesystem": {"*"},
 			"github.com/AbdullahZaher/ruxbase/tools/template":   {"*"},

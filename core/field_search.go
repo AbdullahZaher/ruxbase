@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/tools/list"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
-	validation "github.com/pocketbase/ozzo-validation/v4"
 )
 
 // ruxbase: the full text "search" field.

@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"strings"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/dbutils"
 	"github.com/AbdullahZaher/ruxbase/tools/inflector"
 	"github.com/AbdullahZaher/ruxbase/tools/list"
-	"github.com/pocketbase/dbx"
 )
 
 type NullFallbackPreference int

@@ -28,9 +28,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
 	"github.com/jackc/pgx/v5"
-	"github.com/pocketbase/dbx"
 )
 
 // ChannelPrefix is the prefix of the Postgres LISTEN/NOTIFY channel used by the

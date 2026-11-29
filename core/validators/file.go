@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/tools/filesystem"
 	"github.com/gabriel-vasile/mimetype"
-	validation "github.com/pocketbase/ozzo-validation/v4"
 )
 
 // UploadedFileSize checks whether the validated [*filesystem.File]

@@ -6,12 +6,12 @@ import (
 	"slices"
 	"strings"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tools/auth"
 	"github.com/AbdullahZaher/ruxbase/tools/router"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
-	validation "github.com/pocketbase/ozzo-validation/v4"
 )
 
 // bindCollectionApi registers the collection api endpoints and the corresponding handlers.

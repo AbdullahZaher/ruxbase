@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"ganigeorgiev.com/fexpr"
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
-	"github.com/ganigeorgiev/fexpr"
-	"github.com/pocketbase/dbx"
 )
 
 func TestTokenFunctionsGeoDistance(t *testing.T) {

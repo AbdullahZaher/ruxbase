@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/AbdullahZaher/ruxbase/tools/store"
-	"github.com/pocketbase/dbx"
 )
 
 func TestNotifyWatcher_SettingsUpdate(t *testing.T) {

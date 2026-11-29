@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strconv"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/core/validators"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
-	validation "github.com/pocketbase/ozzo-validation/v4"
 )
 
 // ruxbase: the pgvector "vector" field.

@@ -5,9 +5,9 @@ import (
 	"slices"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
-	"github.com/pocketbase/dbx"
 )
 
 func TestFindAllExternalAuthsByRecord(t *testing.T) {

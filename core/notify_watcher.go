@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"sync"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core/cluster"
 	"github.com/AbdullahZaher/ruxbase/tools/hook"
-	"github.com/pocketbase/dbx"
 )
 
 const systemHookIdNotifyWatcher = "__pbNotifyWatcherSystemHook__"

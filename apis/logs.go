@@ -3,10 +3,10 @@ package apis
 import (
 	"net/http"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tools/router"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
-	"github.com/pocketbase/dbx"
 )
 
 // bindLogsApi registers the request logs api endpoints.

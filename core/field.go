@@ -6,9 +6,9 @@ import (
 	"regexp"
 	"strings"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/core/validators"
 	"github.com/AbdullahZaher/ruxbase/tools/list"
-	validation "github.com/pocketbase/ozzo-validation/v4"
 )
 
 var fieldNameRegex = regexp.MustCompile(`^\w+$`)

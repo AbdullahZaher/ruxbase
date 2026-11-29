@@ -3,7 +3,7 @@ package cluster
 import (
 	"time"
 
-	"github.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/dbx"
 )
 
 // RateLimitsTable is the UNLOGGED table of the shared rate limit counters

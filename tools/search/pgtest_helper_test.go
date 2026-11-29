@@ -10,9 +10,9 @@ import (
 	"os"
 	"strings"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/dbutils"
 	_ "github.com/jackc/pgx/v5/stdlib"
-	"github.com/pocketbase/dbx"
 )
 
 // note: the tests package (with the regular test databases helpers) cannot be

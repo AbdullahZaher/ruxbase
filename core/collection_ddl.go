@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/pocketbase/dbx"
 )
 
 // CollectionDDLLockTimeout is the max time that a collection change waits for a table lock

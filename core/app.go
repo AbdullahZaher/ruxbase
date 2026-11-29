@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core/cluster"
 	"github.com/AbdullahZaher/ruxbase/tools/cron"
 	"github.com/AbdullahZaher/ruxbase/tools/filesystem"
@@ -15,7 +16,6 @@ import (
 	"github.com/AbdullahZaher/ruxbase/tools/mailer"
 	"github.com/AbdullahZaher/ruxbase/tools/store"
 	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
-	"github.com/pocketbase/dbx"
 )
 
 // App defines the main PocketBase app interface.

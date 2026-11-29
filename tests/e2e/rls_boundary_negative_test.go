@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
-	"github.com/pocketbase/dbx"
 )
 
 // TestSecurityInvokerViewsEnforceUnderlyingRLS verifies that views created in Ruxbase
