@@ -1,8 +1,11 @@
 package apis_test
 
 import (
+	"errors"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
@@ -48,6 +51,197 @@ func TestPanicRecover(t *testing.T) {
 	}
 }
 
+func TestRejectUnknownToken(t *testing.T) {
+	t.Parallel()
+
+	beforeTestFunc := func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
+		e.Router.GET("/my/test", func(e *core.RequestEvent) error {
+			return e.String(200, "test123")
+		})
+	}
+
+	scenarios := []tests.ApiScenario{
+		{
+			Name:            "no auth token",
+			Method:          http.MethodGet,
+			URL:             "/my/test",
+			BeforeTestFunc:  beforeTestFunc,
+			ExpectedStatus:  200,
+			ExpectedContent: []string{"test123"},
+			ExpectedEvents:  map[string]int{"*": 0},
+		},
+		{
+			Name:   "valid auth token",
+			Method: http.MethodGet,
+			URL:    "/my/test",
+			Headers: map[string]string{
+				"Authorization": "eyJhbGciOiJIUzI1NiJ9.eyJpZCI6IjRxMXhsY2xtZmxva3UzMyIsInR5cGUiOiJhdXRoIiwiY29sbGVjdGlvbklkIjoiX3BiX3VzZXJzX2F1dGhfIiwiZXhwIjoyNTI0NjA0NDYxLCJyZWZyZXNoYWJsZSI6dHJ1ZX0.ZT3F0Z3iM-xbGgSG3LEKiEzHrPHr8t8IuHLZGGNuxLo",
+			},
+			BeforeTestFunc:  beforeTestFunc,
+			ExpectedStatus:  200,
+			ExpectedContent: []string{"test123"},
+			ExpectedEvents:  map[string]int{"*": 0},
+		},
+		{
+			Name:   "invalid/expired auth token",
+			Method: http.MethodGet,
+			URL:    "/my/test",
+			Headers: map[string]string{
+				"Authorization": "eyJhbGciOiJIUzI1NiJ9.eyJpZCI6IjRxMXhsY2xtZmxva3UzMyIsInR5cGUiOiJhdXRoIiwiY29sbGVjdGlvbklkIjoiX3BiX3VzZXJzX2F1dGhfIiwiZXhwIjoxNjQwOTkxNjYxLCJyZWZyZXNoYWJsZSI6dHJ1ZX0.2D3tmqPn3vc5LoqqCz8V-iCDVXo9soYiH0d32G7FQT4",
+			},
+			BeforeTestFunc:  beforeTestFunc,
+			ExpectedStatus:  401,
+			ExpectedContent: []string{`"data":{}`},
+			ExpectedEvents:  map[string]int{"*": 0},
+		},
+		{
+			Name:   "unknown token",
+			Method: http.MethodGet,
+			URL:    "/my/test",
+			Headers: map[string]string{
+				"Authorization": "Bearer abc",
+			},
+			BeforeTestFunc:  beforeTestFunc,
+			ExpectedStatus:  401,
+			ExpectedContent: []string{`"data":{}`},
+			ExpectedEvents:  map[string]int{"*": 0},
+		},
+		{
+			Name:   "invalid service account token",
+			Method: http.MethodGet,
+			URL:    "/my/test",
+			Headers: map[string]string{
+				"Authorization": "Bearer rx_svc_nonexistent_token",
+			},
+			BeforeTestFunc:  beforeTestFunc,
+			ExpectedStatus:  401,
+			ExpectedContent: []string{`"data":{}`},
+			ExpectedEvents:  map[string]int{"*": 0},
+		},
+	}
+
+	for _, scenario := range scenarios {
+		scenario.Test(t)
+	}
+
+	t.Run("valid service account token preserved", func(t *testing.T) {
+		var rawKey string
+		scenario := tests.ApiScenario{
+			Name:   "valid service account token",
+			Method: http.MethodGet,
+			URL:    "/my/test",
+			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
+				beforeTestFunc(t, app, e)
+
+				var err error
+				_, rawKey, err = app.CreateServiceAccount("mw-sa", "", "middleware test", []string{"read"}, nil, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+			},
+			Headers:         map[string]string{},
+			ExpectedStatus:  200,
+			ExpectedContent: []string{"service_ok"},
+			ExpectedEvents:  map[string]int{"*": 0},
+		}
+		_ = rawKey
+		// Register handler that verifies principal and pass dynamically created key via custom route test
+		app, _ := tests.NewTestApp()
+		defer app.Cleanup()
+		_, key, err := app.CreateServiceAccount("mw-sa", "", "middleware test", []string{"read"}, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		scenario = tests.ApiScenario{
+			Name:   "valid service account token",
+			Method: http.MethodGet,
+			URL:    "/my/test-svc",
+			Headers: map[string]string{
+				"Authorization": "Bearer " + key,
+			},
+			TestAppFactory: func(t testing.TB) *tests.TestApp {
+				return app
+			},
+			DisableTestAppCleanup: true,
+			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
+				e.Router.GET("/my/test-svc", func(e *core.RequestEvent) error {
+					if e.Get("principal") == nil {
+						return e.String(500, "missing_principal")
+					}
+					return e.String(200, "service_ok")
+				})
+			},
+			ExpectedStatus:  200,
+			ExpectedContent: []string{"service_ok"},
+			ExpectedEvents:  map[string]int{"*": 0},
+		}
+		scenario.Test(t)
+	})
+}
+
+func TestLogRequestBenignErrors(t *testing.T) {
+	t.Parallel()
+
+	app, _ := tests.NewTestApp()
+	defer app.Cleanup()
+
+	app.Settings().Logs.MaxDays = 1
+	app.Settings().Logs.MinLevel = 0
+	if err := app.DeleteOldLogs(time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+
+	scenario := tests.ApiScenario{
+		Name:                  "benign client disconnect logs at INFO level",
+		Method:                http.MethodGet,
+		URL:                   "/my/benign",
+		TestAppFactory:        func(t testing.TB) *tests.TestApp { return app },
+		DisableTestAppCleanup: true,
+		BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
+			e.Router.GET("/my/benign", func(e *core.RequestEvent) error {
+				_ = e.String(200, "ok")
+				return errors.New("write error: client disconnected")
+			})
+		},
+		ExpectedStatus:  200,
+		ExpectedContent: []string{"ok"},
+		ExpectedEvents:  map[string]int{"*": 0},
+	}
+	scenario.Test(t)
+
+	// Flush batch logger by triggering CountLogs after brief retry
+	var count int64
+	deadline := time.Now().Add(4 * time.Second)
+	for time.Now().Before(deadline) {
+		count, _ = app.CountLogs()
+		if count > 0 {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	var logs []*core.Log
+	if err := app.LogQuery().OrderBy("[[created]] DESC").Limit(10).All(&logs); err != nil {
+		t.Fatal(err)
+	}
+
+	var found bool
+	for _, l := range logs {
+		if l.Data.Get("url") == "/my/benign" {
+			found = true
+			if l.Level != 0 {
+				t.Fatalf("Expected benign log level 0 (INFO), got %d (%+v)", l.Level, l)
+			}
+			if errStr, _ := l.Data.Get("error").(string); !strings.Contains(errStr, "(often benign, see #8361)") {
+				t.Fatalf("Expected benign suffix in log error, got %q", errStr)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("Expected benign request log for /my/benign, got %d logs", len(logs))
+	}
+}
+
 func TestRequireGuestOnly(t *testing.T) {
 	t.Parallel()
 
@@ -90,8 +284,8 @@ func TestRequireGuestOnly(t *testing.T) {
 				"Authorization": "eyJhbGciOiJIUzI1NiJ9.eyJpZCI6IjRxMXhsY2xtZmxva3UzMyIsInR5cGUiOiJhdXRoIiwiY29sbGVjdGlvbklkIjoiX3BiX3VzZXJzX2F1dGhfIiwiZXhwIjoxNjQwOTkxNjYxLCJyZWZyZXNoYWJsZSI6dHJ1ZX0.2D3tmqPn3vc5LoqqCz8V-iCDVXo9soYiH0d32G7FQT4",
 			},
 			BeforeTestFunc:  beforeTestFunc,
-			ExpectedStatus:  200,
-			ExpectedContent: []string{"test123"},
+			ExpectedStatus:  401,
+			ExpectedContent: []string{`"data":{}`},
 			ExpectedEvents:  map[string]int{"*": 0},
 		},
 		{
