@@ -214,8 +214,10 @@ services:
       - ${SOAK_EVIDENCE_HOST_DIR:-/srv/ruxbase-soak/evidence}:/srv/ruxbase-soak/evidence
       - ${SOAK_SECRETS_HOST_DIR:-/srv/ruxbase-soak/secrets}:/srv/ruxbase-soak/secrets
     networks:
-      - staging_internal
-      - monitoring_internal
+      staging_internal: {}
+      monitoring_internal:
+        aliases:
+          - soak-engine
     restart: on-failure
     cpus: ${SOAK_ENGINE_CPUS:-1.0}
     mem_limit: ${SOAK_ENGINE_MEM:-768m}

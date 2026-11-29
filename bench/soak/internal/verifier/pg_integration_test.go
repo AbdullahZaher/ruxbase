@@ -1,9 +1,14 @@
 package verifier
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -930,4 +935,309 @@ func TestPostgreSQL_ConcurrentLedgerConsistencyAndDrainMatrix(t *testing.T) {
 			t.Fatalf("expected Reconcile FAIL on failed terminal + failed integrity check, got err=%v rep=%+v", err, recRep)
 		}
 	})
+}
+
+// TestPostgreSQL_FreshClusterBackupRestoreAndRLSRegression verifies real PostgreSQL 17/18
+// backup restoration into fresh databases (RLS roles/policies/grants/isolation/checksums) and
+// explicitly distinguishes PostgreSQL DB + _storage_objects metadata restoration from storage payload restoration.
+func TestPostgreSQL_FreshClusterBackupRestoreAndRLSRegression(t *testing.T) {
+	if os.Getenv(tests.TestDatabaseURLEnv) == "" {
+		t.Skip("RUXBASE_TEST_URL not configured")
+	}
+	ctx := context.Background()
+
+	dbPrimary, err := tests.NewTestDatabase()
+	if err != nil {
+		t.Fatalf("NewTestDatabase: %v", err)
+	}
+	defer func() { _ = tests.DropTestDatabase(dbPrimary.Name) }()
+
+	app1 := core.NewBaseApp(core.BaseAppConfig{
+		DataDir:                  t.TempDir(),
+		DatabaseURL:              dbPrimary.URL,
+		EncryptionEnv:            "pb_test_env",
+		RealtimeSource:           "hooks",
+		OfflineSystemPreparation: true,
+		DataMaxOpenConns:         4,
+		DataMaxIdleConns:         2,
+		AuxMaxOpenConns:          2,
+		AuxMaxIdleConns:          1,
+	})
+	// Seed the primary DB and backup archive with OfflineSystemPreparation enabled
+	// so cluster LISTEN/resync does not race initial bootstrap under -race;
+	// restored apps (appDBOnly, appFull) below boot with full runtime cluster/realtime listeners.
+	if err := app1.Bootstrap(); err != nil {
+		t.Fatalf("Bootstrap primary: %v", err)
+	}
+	defer app1.ClearBootstrap()
+	if err := app1.RunAllMigrations(); err != nil {
+		t.Fatalf("RunAllMigrations: %v", err)
+	}
+	// Persist Logs.MaxDays=0 into _params before backup so restored apps inherit request-log suppression
+	// without mutating Settings concurrently after Bootstrap (and without background log flush races on ClearBootstrap).
+	app1.Settings().Logs.MaxDays = 0
+	if err := app1.Save(app1.Settings()); err != nil {
+		t.Fatalf("Save primary settings: %v", err)
+	}
+
+	suCol, err := app1.FindCollectionByNameOrId(core.CollectionNameSuperusers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	su := core.NewRecord(suCol)
+	su.SetEmail("soak-restore-reg@staging.invalid")
+	su.SetPassword("SoakRestoreRegPass!2026")
+	if err := app1.Save(su); err != nil {
+		t.Fatal(err)
+	}
+
+	r1, err := apis.NewRouter(app1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux1, err := r1.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv1 := httptest.NewServer(mux1)
+	defer srv1.Close()
+
+	client := journeys.NewHTTPClient(15 * time.Second)
+	fx, err := journeys.EnsureFixtures(ctx, client, srv1.URL, "soak-restore-reg@staging.invalid", "SoakRestoreRegPass!2026", 2)
+	if err != nil {
+		t.Fatalf("EnsureFixtures: %v", err)
+	}
+
+	// Seed records for 2 distinct tenants + durable storage payload object in primary DB & dataDir.
+	createForUser := func(u journeys.SyntheticUser, opID, title string) string {
+		st, raw, cErr := journeys.DoJSON(ctx, client, http.MethodPost,
+			srv1.URL+"/api/collections/"+journeys.SoakItemsCollection+"/records",
+			u.Token, map[string]any{
+				"tenant_id": u.TenantID,
+				"owner":     u.UserID,
+				"op_id":     opID,
+				"category":  "restore_reg",
+				"seq":       1,
+				"amount":    10.0,
+				"title":     title,
+				"checksum":  journeys.CanonicalRecordChecksum(opID, title),
+			})
+		if cErr != nil || st != http.StatusOK {
+			t.Fatalf("createForUser(%s): status=%d err=%v body=%s", opID, st, cErr, string(raw))
+		}
+		var out struct {
+			ID string `json:"id"`
+		}
+		_ = json.Unmarshal(raw, &out)
+		return out.ID
+	}
+	u0, u1 := fx.Users[0], fx.Users[2] // soak_tenant_00, soak_tenant_01
+	if u0.TenantID == u1.TenantID {
+		t.Fatalf("expected distinct tenants for isolation test, got %q and %q", u0.TenantID, u1.TenantID)
+	}
+	id0 := createForUser(u0, "op-reg-t0", "Tenant0 Restored Title")
+	id1 := createForUser(u1, "op-reg-t1", "Tenant1 Restored Title")
+
+	sm1 := app1.Storage()
+	if _, bErr := sm1.CreateBucket(&core.StorageBucket{
+		Name:          journeys.SoakStorageBucket,
+		Public:        false,
+		FileSizeLimit: 25 * 1024 * 1024,
+	}); bErr != nil {
+		if _, gErr := sm1.GetBucket(journeys.SoakStorageBucket); gErr != nil {
+			t.Fatalf("CreateBucket: %v (get=%v)", bErr, gErr)
+		}
+	}
+	payload := bytes.Repeat([]byte("RUXBASE_STORAGE_PAYLOAD_"), 4096)
+	wantSum := sha256.Sum256(payload)
+	wantHex := hex.EncodeToString(wantSum[:])
+	sess, err := sm1.StartMultipartUpload(journeys.SoakStorageBucket, "restore-reg.bin", u0.TenantID)
+	if err != nil {
+		t.Fatalf("StartMultipartUpload: %v", err)
+	}
+	if _, err := sm1.UploadPart(sess.Id, 1, payload); err != nil {
+		t.Fatalf("UploadPart: %v", err)
+	}
+	obj, err := sm1.CompleteMultipartUpload(ctx, sess.Id)
+	if err != nil || obj.Etag != wantHex {
+		t.Fatalf("CompleteMultipartUpload: err=%v obj=%+v", err, obj)
+	}
+
+	const backupName = "soak_reg_backup.zip"
+	if err := app1.CreateBackup(ctx, backupName); err != nil {
+		t.Fatalf("CreateBackup: %v", err)
+	}
+	fullZipPath := filepath.Join(app1.DataDir(), core.LocalBackupsDirName, backupName)
+
+	// Build a DB-only backup zip containing data.dump WITHOUT storage/ payloads
+	dbOnlyZipPath := filepath.Join(t.TempDir(), "db_only.zip")
+	if err := extractDumpOnlyZip(fullZipPath, dbOnlyZipPath); err != nil {
+		t.Fatalf("extractDumpOnlyZip: %v", err)
+	}
+
+	// Helper verifying restored DB state (strict RLS policies, ownership, tenant isolation, checksums)
+	verifyRestoredDB := func(t *testing.T, restoredApp *core.BaseApp) {
+		t.Helper()
+		rPool, pErr := pgxpool.New(ctx, restoredApp.DatabaseURL())
+		if pErr != nil {
+			t.Fatal(pErr)
+		}
+		defer rPool.Close()
+
+		var rlsCount, polCount, corruptCount int
+		if err := rPool.QueryRow(ctx, `
+			SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+			WHERE n.nspname = 'public' AND c.relname IN ('soak_items','soak_vectors','users') AND c.relrowsecurity = true
+		`).Scan(&rlsCount); err != nil || rlsCount != 3 {
+			t.Fatalf("restored relrowsecurity check failed: count=%d err=%v", rlsCount, err)
+		}
+		if err := rPool.QueryRow(ctx, `
+			SELECT count(*) FROM pg_policies
+			WHERE schemaname = 'public' AND tablename IN ('soak_items','soak_vectors','users')
+			  AND policyname IN ('ruxbase_create','ruxbase_delete','ruxbase_list','ruxbase_update','ruxbase_view')
+		`).Scan(&polCount); err != nil || polCount != 15 {
+			t.Fatalf("restored RLS policies check failed: count=%d err=%v", polCount, err)
+		}
+		if err := rPool.QueryRow(ctx, `
+			SELECT count(*) FROM soak_items
+			WHERE op_id <> '' AND checksum <> encode(digest(op_id || '|' || title, 'sha256'), 'hex')
+		`).Scan(&corruptCount); err != nil || corruptCount != 0 {
+			t.Fatalf("restored checksum integrity check failed: corrupt=%d err=%v", corruptCount, err)
+		}
+
+		// Start restored router & test BOTH HTTP tenant isolation and strict-RLS SQL isolation
+		rr, err := apis.NewRouter(restoredApp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rmux, err := rr.BuildMux()
+		if err != nil {
+			t.Fatal(err)
+		}
+		rsrv := httptest.NewServer(rmux)
+		defer rsrv.Close()
+
+		// Re-auth synthetic users against restored DB and verify cross-tenant denial + owner access
+		stA, _, _ := journeys.DoJSON(ctx, client, http.MethodGet, rsrv.URL+"/api/collections/"+journeys.SoakItemsCollection+"/records/"+id0, u0.Token, nil)
+		stAx, _, _ := journeys.DoJSON(ctx, client, http.MethodGet, rsrv.URL+"/api/collections/"+journeys.SoakItemsCollection+"/records/"+id1, u0.Token, nil)
+		stB, _, _ := journeys.DoJSON(ctx, client, http.MethodGet, rsrv.URL+"/api/collections/"+journeys.SoakItemsCollection+"/records/"+id1, u1.Token, nil)
+		stBx, _, _ := journeys.DoJSON(ctx, client, http.MethodGet, rsrv.URL+"/api/collections/"+journeys.SoakItemsCollection+"/records/"+id0, u1.Token, nil)
+		if stA != http.StatusOK || (stAx != http.StatusNotFound && stAx != http.StatusForbidden) || stB != http.StatusOK || (stBx != http.StatusNotFound && stBx != http.StatusForbidden) {
+			t.Fatalf("restored HTTP RLS tenant isolation mismatch: A=%d Ax=%d B=%d Bx=%d", stA, stAx, stB, stBx)
+		}
+
+		rlsTok0, err := journeys.FetchTenantRLSToken(ctx, client, rsrv.URL, u0.Token, 60)
+		if err != nil {
+			t.Fatalf("FetchTenantRLSToken: %v", err)
+		}
+		var gotTenant string
+		if qErr := queryAsRLSRole(ctx, rPool, rlsTok0, id0, &gotTenant); qErr != nil || gotTenant != u0.TenantID {
+			t.Fatalf("restored Strict-RLS SQL owner check failed: tenant=%q err=%v", gotTenant, qErr)
+		}
+		var leaked string
+		if qErr := queryAsRLSRole(ctx, rPool, rlsTok0, id1, &leaked); qErr == nil || leaked != "" {
+			t.Fatalf("restored Strict-RLS SQL cross-tenant leak detected: leaked=%q err=%v", leaked, qErr)
+		}
+	}
+
+	// 1. DB-only restore MUST restore SQL rows & _storage_objects metadata + RLS isolation,
+	//    while NOT restoring binary storage object payload files (proves recovery scope distinction!).
+	dbOnly, err := tests.NewTestDatabase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tests.DropTestDatabase(dbOnly.Name) }()
+	dbOnlyData := t.TempDir()
+	if err := core.RestoreBackupArchive(ctx, dbOnlyZipPath, dbOnly.URL, "", dbOnlyData); err != nil {
+		t.Fatalf("RestoreBackupArchive (db-only): %v", err)
+	}
+	appDBOnly := core.NewBaseApp(core.BaseAppConfig{
+		DataDir:        dbOnlyData,
+		DatabaseURL:    dbOnly.URL,
+		EncryptionEnv:  "pb_test_env",
+		RealtimeSource: "hooks",
+	})
+	if err := appDBOnly.Bootstrap(); err != nil {
+		t.Fatalf("Bootstrap db-only restored app: %v", err)
+	}
+	defer appDBOnly.ClearBootstrap()
+	verifyRestoredDB(t, appDBOnly)
+
+	var metaRows int
+	if err := appDBOnly.DB().NewQuery("SELECT count(*) FROM _storage_objects WHERE name = 'restore-reg.bin'").Row(&metaRows); err != nil || metaRows != 1 {
+		t.Fatalf("expected _storage_objects metadata row=1 in DB-only restore, got %d (err=%v)", metaRows, err)
+	}
+	smDBOnly := core.NewStorageManager(appDBOnly)
+	if _, _, bErr := smDBOnly.GetObject(ctx, journeys.SoakStorageBucket, "restore-reg.bin", u0.TenantID, false); bErr == nil {
+		t.Fatalf("expected DB-only restore to lack storage object binary payload (recovery scope distinction)")
+	}
+
+	// 2. Full backup archive restore MUST restore DB rows, RLS isolation, AND actual binary storage payload!
+	dbFull, err := tests.NewTestDatabase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tests.DropTestDatabase(dbFull.Name) }()
+	fullData := t.TempDir()
+	if err := core.RestoreBackupArchive(ctx, fullZipPath, dbFull.URL, "", fullData); err != nil {
+		t.Fatalf("RestoreBackupArchive (full): %v", err)
+	}
+	appFull := core.NewBaseApp(core.BaseAppConfig{
+		DataDir:        fullData,
+		DatabaseURL:    dbFull.URL,
+		EncryptionEnv:  "pb_test_env",
+		RealtimeSource: "hooks",
+	})
+	if err := appFull.Bootstrap(); err != nil {
+		t.Fatalf("Bootstrap full restored app: %v", err)
+	}
+	defer appFull.ClearBootstrap()
+	verifyRestoredDB(t, appFull)
+
+	smFull := core.NewStorageManager(appFull)
+	_, gotBytes, gErr := smFull.GetObject(ctx, journeys.SoakStorageBucket, "restore-reg.bin", u0.TenantID, false)
+	if gErr != nil {
+		t.Fatalf("expected full archive restore to recover actual storage object payload: %v", gErr)
+	}
+	gotSum := sha256.Sum256(gotBytes)
+	if hex.EncodeToString(gotSum[:]) != wantHex {
+		t.Fatalf("restored storage payload SHA-256 mismatch: want=%s got=%s", wantHex, hex.EncodeToString(gotSum[:]))
+	}
+}
+
+func extractDumpOnlyZip(srcZip, dstZip string) error {
+	zr, err := zip.OpenReader(srcZip)
+	if err != nil {
+		return err
+	}
+	defer zr.Close()
+	outF, err := os.Create(dstZip)
+	if err != nil {
+		return err
+	}
+	defer outF.Close()
+	zw := zip.NewWriter(outF)
+	for _, f := range zr.File {
+		if f.Name != "data.dump" {
+			continue
+		}
+		rc, err := f.Open()
+		if err != nil {
+			_ = zw.Close()
+			return err
+		}
+		w, err := zw.Create(f.Name)
+		if err != nil {
+			_ = rc.Close()
+			_ = zw.Close()
+			return err
+		}
+		if _, err := io.Copy(w, rc); err != nil {
+			_ = rc.Close()
+			_ = zw.Close()
+			return err
+		}
+		_ = rc.Close()
+	}
+	return zw.Close()
 }
