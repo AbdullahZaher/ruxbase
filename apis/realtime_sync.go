@@ -8,6 +8,7 @@ import (
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tools/router"
+	"github.com/AbdullahZaher/ruxbase/tools/search"
 )
 
 // bindRealtimeSync registers delta sync and batch sync endpoints on the API router group.
@@ -23,8 +24,8 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		return e.BadRequestError("collection query parameter is required", nil)
 	}
 
-	col, err := e.App.FindCollectionByNameOrId(collectionName)
-	if err != nil {
+	col, err := e.App.FindCachedCollectionByNameOrId(collectionName)
+	if err != nil || col == nil {
 		return e.NotFoundError("Collection not found", err)
 	}
 
@@ -46,39 +47,61 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 	}
 
 	var syncTimestamp time.Time
-	_ = e.App.DB().NewQuery("SELECT clock_timestamp()").Row(&syncTimestamp)
+	_ = e.App.ConcurrentDB().NewQuery("SELECT clock_timestamp()").Row(&syncTimestamp)
 	if syncTimestamp.IsZero() {
 		syncTimestamp = time.Now().UTC()
 	}
 
-	reqInfo, _ := e.RequestInfo()
-
-	// Query updated records
-	q := e.App.RecordQuery(col).Limit(500)
-	if col.Fields.GetByName("updated") != nil {
-		q.OrderBy("[[updated]] ASC")
-		if !sinceTime.IsZero() {
-			q.AndWhere(dbx.NewExp("[[updated]] >= {:since}", dbx.Params{"since": sinceTime.Format("2006-01-02 15:04:05.000Z07:00")}))
-		}
-	} else {
-		q.OrderBy("[[id]] ASC")
+	reqInfo, err := e.RequestInfo()
+	if err != nil {
+		return firstApiError(err, e.BadRequestError("", err))
 	}
 
+	// Push col.ListRule directly into the SQL WHERE clause (matching recordsList in record_crud.go)
+	// instead of fetching 500 cross-tenant rows and running N+1 CanAccessRecord SQL queries per row.
+	strict := isRLSStrictRequest(e, reqInfo, col, core.RLSRuleList)
 	var rawRecords []*core.Record
-	if err := q.All(&rawRecords); err != nil {
+	var ruleErr error
+	execSyncQuery := func(app core.App) error {
+		q := app.RecordQuery(col).Limit(500)
+		if !reqInfo.HasSuperuserAuth() && col.ListRule != nil && *col.ListRule != "" {
+			resolver := core.NewRecordFieldResolver(app, col, reqInfo, true)
+			expr, err := search.FilterData(*col.ListRule).BuildExpr(resolver)
+			if err != nil {
+				ruleErr = err
+				return err
+			}
+			q.AndWhere(expr)
+			if err := resolver.UpdateQuery(q); err != nil {
+				ruleErr = err
+				return err
+			}
+		}
+		if col.Fields.GetByName("updated") != nil {
+			q.OrderBy("[[updated]] ASC")
+			if !sinceTime.IsZero() {
+				q.AndWhere(dbx.NewExp("[[updated]] >= {:since}", dbx.Params{"since": sinceTime.Format("2006-01-02 15:04:05.000Z07:00")}))
+			}
+		} else {
+			q.OrderBy("[[id]] ASC")
+		}
+		return q.All(&rawRecords)
+	}
+	if strict {
+		err = core.RunAsRLSRole(e.App, reqInfo.Auth, core.RLSRuleList, execSyncQuery)
+	} else {
+		err = execSyncQuery(e.App)
+	}
+	if ruleErr != nil {
+		return firstApiError(ruleErr, e.ForbiddenError("Failed to evaluate collection access rule.", ruleErr))
+	}
+	if err != nil {
 		return e.InternalServerError("Failed to query records for sync", err)
 	}
 
-	// Filter accessible records
 	accessibleRecords := make([]map[string]any, 0, len(rawRecords))
 	for _, rec := range rawRecords {
-		if e.HasSuperuserAuth() {
-			accessibleRecords = append(accessibleRecords, rec.PublicExport())
-			continue
-		}
-		if ok, _ := e.App.CanAccessRecord(rec, reqInfo, col.ListRule); ok {
-			accessibleRecords = append(accessibleRecords, rec.PublicExport())
-		}
+		accessibleRecords = append(accessibleRecords, rec.PublicExport())
 	}
 
 	// Query deleted record IDs from _realtime_events
@@ -137,8 +160,8 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 		return e.BadRequestError("Invalid batch sync payload", err)
 	}
 
-	col, err := e.App.FindCollectionByNameOrId(strings.TrimSpace(form.Collection))
-	if err != nil {
+	col, err := e.App.FindCachedCollectionByNameOrId(strings.TrimSpace(form.Collection))
+	if err != nil || col == nil {
 		return e.NotFoundError("Collection not found", err)
 	}
 

@@ -785,6 +785,10 @@ func realtimeBroadcastRecordWithAccessCheck(
 	subscriptionRuleMap := realtimeSubscriptionRuleMap(collection, record.Id)
 
 	dryCacheKey := getDryCacheKey(action, record)
+	// ruxbase: extract record tenant once and deduplicate live DB auth & membership lookups
+	// strictly within this single broadcast call (never cached across broadcasts, preserving instant revocation).
+	recordTenant := record.GetString(core.TenantIdField)
+	broadcastAuth := newRealtimeBroadcastLookupCache()
 
 	// ruxbase: the guests with the same subscription options share the access check
 	canAccess = memoizeRealtimeGuestAccessCheck(canAccess)
@@ -806,12 +810,28 @@ func realtimeBroadcastRecordWithAccessCheck(
 					continue
 				}
 
+				// ruxbase: for tenant-scoped records, reject unauthenticated guests and sessions
+				// explicitly bound to a different tenant in memory BEFORE hitting the database.
+				storedAuth, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
+				if recordTenant != "" {
+					if storedAuth == nil {
+						continue
+					}
+					if !storedAuth.IsSuperuser() {
+						clientTenant, _ := client.Get(RealtimeClientTenantKey).(string)
+						if clientTenant != "" && clientTenant != recordTenant {
+							continue
+						}
+					}
+				}
+
 				// note: not executed concurrently to avoid races and to ensure
 				// that the access checks are applied for the current record db state
-				clientAuth := realtimeRefreshClientAuth(app, client)
+				clientAuth := realtimeRefreshClientAuthCached(app, client, broadcastAuth)
 
-				// ruxbase: tenant isolation check for tenant-scoped collections
-				if !realtimeClientCanAccessTenant(app, client, clientAuth, record) {
+				// ruxbase: tenant isolation check for tenant-scoped collections (live DB membership check,
+				// deduplicated strictly within this single broadcast invocation)
+				if !realtimeClientCanAccessTenantCached(app, client, clientAuth, recordTenant, broadcastAuth) {
 					continue
 				}
 
@@ -874,12 +894,51 @@ func realtimeSubscriptionRuleMap(collection *core.Collection, recordId string) m
 	}
 }
 
+// ruxbase: single-broadcast / single-replay scoped lookup cache.
+// Never persists across broadcasts or requests, preserving instant token and membership revocation
+// while eliminating redundant DB queries for identical principals within the same event dispatch.
+type realtimeBroadcastLookupCache struct {
+	mu          sync.Mutex
+	authRecords map[string]*core.Record
+	memberships map[string]bool
+}
+
+func newRealtimeBroadcastLookupCache() *realtimeBroadcastLookupCache {
+	return &realtimeBroadcastLookupCache{
+		authRecords: make(map[string]*core.Record),
+		memberships: make(map[string]bool),
+	}
+}
+
 func realtimeRefreshClientAuth(app core.App, client subscriptions.Client) *core.Record {
+	return realtimeRefreshClientAuthCached(app, client, nil)
+}
+
+func realtimeRefreshClientAuthCached(app core.App, client subscriptions.Client, cache *realtimeBroadcastLookupCache) *core.Record {
 	clientAuth, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
 	// ruxbase: verify client auth freshness and instant token revocation (including superusers)
 	if clientAuth != nil {
-		currentAuth, err := app.FindRecordById(clientAuth.Collection().Id, clientAuth.Id)
-		if err != nil || currentAuth == nil || currentAuth.TokenKey() != clientAuth.TokenKey() {
+		var currentAuth *core.Record
+		var found bool
+		key := clientAuth.Collection().Id + ":" + clientAuth.Id
+		if cache != nil {
+			cache.mu.Lock()
+			currentAuth, found = cache.authRecords[key]
+			cache.mu.Unlock()
+		}
+		if !found {
+			var err error
+			currentAuth, err = app.FindRecordById(clientAuth.Collection().Id, clientAuth.Id)
+			if err != nil {
+				currentAuth = nil
+			}
+			if cache != nil {
+				cache.mu.Lock()
+				cache.authRecords[key] = currentAuth
+				cache.mu.Unlock()
+			}
+		}
+		if currentAuth == nil || currentAuth.TokenKey() != clientAuth.TokenKey() {
 			client.Unset(RealtimeClientAuthKey)
 			return nil
 		}
@@ -890,7 +949,10 @@ func realtimeRefreshClientAuth(app core.App, client subscriptions.Client) *core.
 }
 
 func realtimeClientCanAccessTenant(app core.App, client subscriptions.Client, clientAuth *core.Record, record *core.Record) bool {
-	recordTenant := record.GetString(core.TenantIdField)
+	return realtimeClientCanAccessTenantCached(app, client, clientAuth, record.GetString(core.TenantIdField), nil)
+}
+
+func realtimeClientCanAccessTenantCached(app core.App, client subscriptions.Client, clientAuth *core.Record, recordTenant string, cache *realtimeBroadcastLookupCache) bool {
 	if recordTenant == "" {
 		return true
 	}
@@ -904,11 +966,23 @@ func realtimeClientCanAccessTenant(app core.App, client subscriptions.Client, cl
 	if clientTenant != "" && clientTenant != recordTenant {
 		return false // session explicitly scoped to a different tenant
 	}
-	membership, err := app.GetTenantMembership(recordTenant, clientAuth.Id)
-	if err != nil || membership == nil || membership.Status != core.MembershipStatusActive {
-		return false // cross-tenant event isolation
+	memKey := recordTenant + ":" + clientAuth.Id
+	if cache != nil {
+		cache.mu.Lock()
+		allowed, found := cache.memberships[memKey]
+		cache.mu.Unlock()
+		if found {
+			return allowed
+		}
 	}
-	return true
+	membership, err := app.GetTenantMembership(recordTenant, clientAuth.Id)
+	allowed := err == nil && membership != nil && membership.Status == core.MembershipStatusActive
+	if cache != nil {
+		cache.mu.Lock()
+		cache.memberships[memKey] = allowed
+		cache.mu.Unlock()
+	}
+	return allowed
 }
 
 func realtimeBuildRecordMessage(
@@ -1374,7 +1448,9 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 
 	loadedRecords := realtimeBatchLoadRecords(app, subscribedCols, events)
 
-	clientAuth := realtimeRefreshClientAuth(app, client)
+	// ruxbase: refresh auth once and deduplicate membership checks strictly within this single replay pass
+	replayLookupCache := newRealtimeBroadcastLookupCache()
+	clientAuth := realtimeRefreshClientAuthCached(app, client, replayLookupCache)
 
 	for _, ev := range events {
 		if client.IsDiscarded() {
@@ -1433,7 +1509,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 			}
 		}
 
-		if !realtimeClientCanAccessTenant(app, client, clientAuth, rec) {
+		if !realtimeClientCanAccessTenantCached(app, client, clientAuth, rec.GetString(core.TenantIdField), replayLookupCache) {
 			continue
 		}
 

@@ -62,7 +62,18 @@ func (s *ServiceAccount) TableName() string {
 
 // EnsureServiceAccountsSystemTable initializes the _service_accounts physical table.
 func (app *BaseApp) EnsureServiceAccountsSystemTable() error {
-	return app.RunInTransaction(func(txApp App) error {
+	if app.systemTablesOnce != nil && app.systemTablesOnce.svcReady.Load() {
+		return nil
+	}
+	if app.systemTablesOnce != nil {
+		app.systemTablesOnce.svcMu.Lock()
+		defer app.systemTablesOnce.svcMu.Unlock()
+		if app.systemTablesOnce.svcReady.Load() {
+			return nil
+		}
+	}
+
+	err := app.RunInTransaction(func(txApp App) error {
 		_, err := txApp.NonconcurrentDB().NewQuery(`
 			CREATE TABLE IF NOT EXISTS _service_accounts (
 				id VARCHAR(15) PRIMARY KEY,
@@ -88,6 +99,10 @@ func (app *BaseApp) EnsureServiceAccountsSystemTable() error {
 		}
 		return nil
 	})
+	if err == nil && app.systemTablesOnce != nil && !app.IsTransactional() {
+		app.systemTablesOnce.svcReady.Store(true)
+	}
+	return err
 }
 
 // generateServiceKey generates a new prefixed raw API key and its SHA-256 hash.

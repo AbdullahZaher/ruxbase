@@ -186,6 +186,7 @@ type BaseApp struct {
 	cluster             *cluster.Cluster
 	dataDB              dbx.Builder          // the main data pool (it is not replaced in the transaction app clones)
 	clusterFingerprints *clusterFingerprints // shared with the transaction app clones
+	systemTablesOnce    *systemTablesState   // ruxbase: memoizes once-per-lifecycle IAM/RBAC/service-account DDL checks
 	logger              *slog.Logger
 	logPrinter          func(*logger.Log) // ruxbase: per-app printer for isolated tests
 	concurrentDB        dbx.Builder
@@ -327,6 +328,7 @@ func NewBaseApp(config BaseAppConfig) *BaseApp {
 		presence:            NewPresenceManager(),
 		config:              &config,
 		clusterFingerprints: &clusterFingerprints{},
+		systemTablesOnce:    &systemTablesState{},
 		modules:             newModuleRegistry(),
 	}
 
@@ -689,6 +691,9 @@ func (app *BaseApp) ClearBootstrap() error {
 		app.cluster.StopReplication()
 		app.cluster.Stop()
 		app.clusterFingerprints.reset()
+		if app.systemTablesOnce != nil {
+			app.systemTablesOnce.reset()
+		}
 		app.dataDB = nil
 
 		dbs := []*dbx.Builder{

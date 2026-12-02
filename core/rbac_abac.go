@@ -100,11 +100,21 @@ func DefaultSystemRoles() map[string][]string {
 
 // EnsureRBACSystemTables initializes the _roles physical table and default system roles.
 func (app *BaseApp) EnsureRBACSystemTables() error {
+	if app.systemTablesOnce != nil && app.systemTablesOnce.rbacReady.Load() {
+		return nil
+	}
 	if err := app.EnsureIAMSystemTables(); err != nil {
 		return err
 	}
+	if app.systemTablesOnce != nil {
+		app.systemTablesOnce.rbacMu.Lock()
+		defer app.systemTablesOnce.rbacMu.Unlock()
+		if app.systemTablesOnce.rbacReady.Load() {
+			return nil
+		}
+	}
 
-	return app.RunInTransaction(func(txApp App) error {
+	err := app.RunInTransaction(func(txApp App) error {
 		_, err := txApp.NonconcurrentDB().NewQuery(`
 			CREATE TABLE IF NOT EXISTS _roles (
 				id VARCHAR(15) PRIMARY KEY,
@@ -153,6 +163,10 @@ func (app *BaseApp) EnsureRBACSystemTables() error {
 
 		return nil
 	})
+	if err == nil && app.systemTablesOnce != nil && !app.IsTransactional() {
+		app.systemTablesOnce.rbacReady.Store(true)
+	}
+	return err
 }
 
 // CreateRole creates a new custom role within a tenant.
