@@ -332,5 +332,33 @@ A wave may add relevant journeys earlier, but release readiness requires the ful
    - `W11-06` / `W00-08` / `JOURNEY-11`: VERIFIED. Side-by-side matched benchmark comparison completed against official Supabase Self-Hosted (`self-hosted/v0.8.4`) under matched 5.00 CPUs / 6.00 GiB RAM (`docs/architecture/W11-06-MATCHED-SUPABASE-BENCHMARK.md`).
    - `W01-M01-08`: VERIFIED. Target deployment privilege manifests, operator tooling, negative DDL denial, and live recovery rehearsal completed (`docs/architecture/W01-M01-08-DEPLOYMENT-QUALIFICATION.md`).
    - `W11-05`: 168-hour continuous unattended staging soak (`docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md`). Pending completion of 168 wall-clock hours on authorized staging infrastructure.
-3. Obtain explicit human maintainer release authorization (`W11-08`) and a signed immutable release tag per `docs/architecture/W11-08-PRODUCTION-GO-NOGO.md`.
+3. Obtain explicit human maintainer release authorization (`W11-08`) and a signed immutable release tag per `docs/architecture/W11-08-PRODUCTION-GO-NOGO.md` and `docs/releases/RELEASE-PROCESS.md`.
 4. Update the evidence register after each reviewed merge. Never backfill hypothetical completion or edit the upstream/release status to match a desired narrative.
+
+---
+
+## 16. Upstream Synchronization & Version Alignment Governance (`UPSYNC-01`..`UPSYNC-42`)
+
+Tracked separately from the Wave 00–11 roadmap ledger (`125 / 127` items above) for ongoing PocketBase upstream synchronization (`v0.40.6` -> `v0.42.3`) and permanent owner-directed version alignment governance:
+
+See the [machine-readable per-ID registry](upstream/requirements-v0.42.3.json) for individual dispositions. Historical implementation evidence does not qualify a new commit.
+
+- [x] **UPSYNC-01**..**UPSYNC-04** — Freeze `v0.40.6` ancestry, migrate canonical upstream coordinates to BugStage (`ganigeorgiev.com/pocketbase/pocketbase`), record `ADR-0001`. **Evidence:** `upstream/pocketbase.json`, `UPSTREAM.lock.json`, `docs/architecture/decisions/ADR-UPSTREAM-INTEGRATION.md`.
+- [x] **UPSYNC-05**..**UPSYNC-08** — Complete 100% commit classification ledger (`49/49` commits `v0.40.6`..`v0.42.3`) and conflict resolutions (`rejectUnknownToken`, `AuxVacuum` exclusion, `RB-CRON-01`, realtime IP relaxation). **Evidence:** `upstream/ledger/v0.40.6-to-v0.42.3.json`, `docs/architecture/UPSTREAM-SYNCHRONIZATION.md`.
+- [x] **UPSYNC-09**..**UPSYNC-14** — Port `ganigeorgiev.com/*` dependencies cleanly, update `modernc.org/sqlite` solely inside `cmd/ruxbase-import`, refresh `THIRD-PARTY-LICENSES/`, verify core server SQLite isolation. **Evidence:** `go.mod`, `THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/`, `go version -m`.
+- [x] **UPSYNC-15**..**UPSYNC-20** — Port and verify core/storage/mailer/API middlewares/realtime fixes alongside Service Account (`rx_svc_`), restricted role, and RLS protections. **Evidence:** `apis/record_auth_with_password_test.go` (`TestRejectUnknownToken`), PG 17/18 + `RUXBASE_RLS_STRICT=true` suites.
+- [x] **UPSYNC-21**..**UPSYNC-24** — Port Admin UI updates (`dprint` removal, `shablon`, fonts, JS SDK `0.29.0`) preserving Ruxbase branding/Studio, and validate PocketBase `v0.42.3` golden parity (`0` unaccepted differences). **Evidence:** `ui/dist/`, `tests/sdk/js/`, `tests/golden/pocketbase-v0.42.3-tests.txt`.
+- [x] **UPSYNC-25**..**UPSYNC-27** — Implement the automated BugStage release monitor workflow and unit tests. **Evidence:** `scripts/upstream_monitor.py`, `.github/workflows/upstream-pocketbase-monitor.yml`, `scripts/test_upstream_monitor.py`.
+- [ ] **UPSYNC-28**..**UPSYNC-30** — Requalify the final candidate. Historical evidence covers live PostgreSQL 17 & 18 suites, `RUXBASE_RLS_STRICT=true`, upgrade/restore rehearsal, security scans, and Baseline A vs Candidate B Docker benchmark. **Evidence:** `docs/audits/POCKETBASE-V0.42.3-INTEGRATION-REPORT.md`.
+- [ ] **UPSYNC-31** — Obtain required owner/reviewer authorization on the exact PR candidate under Ruleset `#27761929` or its successor. The 168-hour staging soak remains separate (`W11-05`).
+- [ ] **UPSYNC-32** — Complete the authorized protected merge to `main` and verify the exact post-merge result. This is separate from independent certification (`UPSYNC-41`) and maintainer release authorization (`W11-08`).
+- [x] **UPSYNC-33** — Adopt permanent 1:1 upstream-aligned base versioning policy in governance specs (`AGENTS.md`, `MASTER-ROADMAP.md`, `docs/COMPATIBILITY.md`, `docs/releases/RELEASE-PROCESS.md`, `W11-08-PRODUCTION-GO-NOGO.md`).
+- [x] **UPSYNC-34** — Align the current **candidate target** with PocketBase `v0.42.3`; keep discovered, evaluated, integrated, reviewed, certified, merged and published states distinct in `upstream/pocketbase.json`.
+- [x] **UPSYNC-35** — Centralize version authority in `upstream/pocketbase.json`; Go binaries embed it via `upstream/version.go`, and the dashboard, OCI build tooling, archive workflow and provenance read the same authority.
+- [ ] **UPSYNC-36** — Verify version metadata across applicable channels. CI exercises binaries, dashboard, GoReleaser archives and OCI labels; require exact release-candidate and eventual published artifact evidence. No new package or registry channel is implied.
+- [x] **UPSYNC-37** — Implement per-version discovery, version lag and security/breaking-change reporting, and deduplicated tracking issues without advancing published versions (`scripts/upstream_monitor.py`).
+- [x] **UPSYNC-38** — Implement fail-closed CI alignment and GitHub publication preflight (`scripts/version_alignment_gate.py`, `scripts/release_publication_gate.py`); testing the gate does not itself authorize a release.
+- [ ] **UPSYNC-39** — Publish 9-ecosystem maintenance revision ADR (`docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md`) and obtain explicit maintainer authorization for `-rN` adoption. **Implemented:** ADR authored & tuple comparator fixed; **Remaining:** Explicit human maintainer ADR signoff before first `-rN` tag.
+- [ ] **UPSYNC-40** — Verify release immutability and provenance. Official upstream identity and ledger can be verified now; production evidence requires repository immutable-release configuration, a signed tag, signed artifact provenance and verified GitHub Release attestation.
+- [ ] **UPSYNC-41** — Obtain independent A11 version-alignment certification on the exact frozen release commit and tree; earlier reports do not certify a new SHA.
+- [ ] **UPSYNC-42** — Verify separately authorized publication of the aligned tag and artifacts after the `W11-05` staging soak, `W11-08` maintainer authorization, `UPSYNC-31`, `UPSYNC-32`, `UPSYNC-36`, `UPSYNC-40` and `UPSYNC-41` prepublication checks. Require `UPSYNC-39` for maintenance revisions only. Agents never issue release tags or production GO.

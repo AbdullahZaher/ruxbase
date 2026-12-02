@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/dbx"
 )
 
 // KVTable is the UNLOGGED table of the shared keys (created by the system migrations).

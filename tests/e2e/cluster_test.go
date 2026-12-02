@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
-	"github.com/pocketbase/dbx"
 )
 
 // clusterNode is an app instance with its own HTTP server.

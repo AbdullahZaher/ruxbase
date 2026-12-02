@@ -6,10 +6,10 @@ import (
 	"slices"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/core/cluster"
 	"github.com/AbdullahZaher/ruxbase/tools/router"
-	"github.com/pocketbase/dbx"
 )
 
 // bindHealthApi registers the health api endpoint.

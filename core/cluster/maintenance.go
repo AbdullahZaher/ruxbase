@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/dbx"
 )
 
 // CronRunsTable is the UNLOGGED table of the claimed cron job executions

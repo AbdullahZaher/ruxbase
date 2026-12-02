@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core/cluster"
 	"github.com/AbdullahZaher/ruxbase/tools/cron"
 	"github.com/AbdullahZaher/ruxbase/tools/filesystem"
@@ -27,7 +28,6 @@ import (
 	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
 	"github.com/fatih/color"
-	"github.com/pocketbase/dbx"
 	"github.com/spf13/cast"
 	"golang.org/x/sync/semaphore"
 )
@@ -598,6 +598,7 @@ func (app *BaseApp) Bootstrap() error {
 			}
 
 			// ruxbase: listen before loading collections and settings.
+			app.clusterFingerprints.enableReloads(true)
 			app.cluster.Start()
 		}
 
@@ -683,7 +684,8 @@ func (app *BaseApp) ClearBootstrap() error {
 			Close() error
 		}
 
-		// ruxbase: stop the cluster and the replication
+		// ruxbase: drain cluster reloads before closing their database pools.
+		app.clusterFingerprints.enableReloads(false)
 		app.cluster.StopReplication()
 		app.cluster.Stop()
 		app.clusterFingerprints.reset()
@@ -1750,7 +1752,7 @@ func getLoggerMinLevel(app App) slog.Level {
 	if app.IsDev() {
 		minLevel = -99999
 	} else if app.Settings() != nil {
-		minLevel = slog.Level(app.Settings().Logs.MinLevel)
+		minLevel = slog.Level(app.Settings().logsConfig().MinLevel) // ruxbase
 	}
 
 	return minLevel
@@ -1771,7 +1773,7 @@ func (app *BaseApp) initLogger() error {
 	done := make(chan struct{}, 1)
 
 	runLogsWrite := func(logs []*logger.Log) {
-		if !app.IsBootstrapped() || app.Settings().Logs.MaxDays == 0 {
+		if !app.IsBootstrapped() || app.Settings().logsConfig().MaxDays == 0 {
 			return
 		}
 
@@ -1804,11 +1806,12 @@ func (app *BaseApp) initLogger() error {
 		Level:     getLoggerMinLevel(app),
 		BatchSize: 200,
 		BeforeAddFunc: func(ctx context.Context, log *logger.Log) bool {
+			logs := app.Settings().logsConfig() // ruxbase: read one synchronized snapshot
 			if app.IsDev() {
 				printer(log)
 
 				// manually check the log level and skip if necessary
-				if log.Level < slog.Level(app.Settings().Logs.MinLevel) {
+				if log.Level < slog.Level(logs.MinLevel) {
 					return false
 				}
 			}
@@ -1817,7 +1820,7 @@ func (app *BaseApp) initLogger() error {
 				ticker.Reset(duration)
 			}
 
-			return app.Settings().Logs.MaxDays > 0
+			return logs.MaxDays > 0
 		},
 		WriteFunc: func(ctx context.Context, logs []*logger.Log) error {
 			// don't block and wait for the write transaction to complete
@@ -1883,21 +1886,28 @@ func (app *BaseApp) initLogger() error {
 				return err
 			}
 
-			if e.App.Logger() != nil {
-				if h, ok := e.App.Logger().Handler().(*logger.BatchHandler); ok {
-					h.SetLevel(getLoggerMinLevel(e.App))
+			// ruxbase: serialize publishing the level with settings loads.
+			settings := e.App.Settings()
+			settings.mu.RLock()
+			logs := settings.Logs
+			if h, ok := e.App.Logger().Handler().(*logger.BatchHandler); ok {
+				level := slog.Level(logs.MinLevel)
+				if e.App.IsDev() {
+					level = -99999
 				}
+				h.SetLevel(level)
 			}
+			settings.mu.RUnlock()
 
 			// try to clear old logs not matching the new settings
-			createdBefore := types.NowDateTime().AddDate(0, 0, -1*e.App.Settings().Logs.MaxDays)
+			createdBefore := types.NowDateTime().AddDate(0, 0, -1*logs.MaxDays)
 			expr := dbx.NewExp("[[created]] <= {:date} OR [[level]] < {:level}", dbx.Params{
 				"date":  createdBefore.String(),
-				"level": e.App.Settings().Logs.MinLevel,
+				"level": logs.MinLevel,
 			})
 			_, err = e.App.AuxNonconcurrentDB().Delete((&Log{}).TableName(), expr).Execute()
 			if err != nil {
-				e.App.Logger().Debug("Failed to cleanup old logs", "error", err)
+				e.App.Logger().Warn("Failed to cleanup old logs", "error", err)
 			}
 
 			// ruxbase: no VACUUM of the logs database

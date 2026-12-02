@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/dbx"
 )
 
 // ruxbase: Transaction-local principal/tenant scoping and safe role switching.

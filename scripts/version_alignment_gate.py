@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Verify version authority, ledger, dashboard and binary identity; never authorize publication."""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+BASE_TAG_RE = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+DISPLAY_TAG_RE = re.compile(BASE_TAG_RE.pattern + r"(?:-r([1-9][0-9]*))?")
+HEX40_RE = re.compile(r"[0-9a-f]{40}")
+UPSTREAM_GIT = "https://ganigeorgiev.com/git/pocketbase/pocketbase"
+ARCHIVE_TAGS = {"v1.0.0", "v1.1.0"}
+CLASSIFICATIONS = {
+    "DIRECT_IMPORT", "ADAPTED_IMPORT", "NOT_APPLICABLE", "DEPENDENCY_UPDATE",
+    "ARCHITECTURALLY_INCOMPATIBLE", "SUPERSEDED", "SQLITE_SPECIFIC",
+}
+
+
+class VersionAlignmentError(ValueError):
+    """Version evidence failed a required check."""
+
+
+def require(condition, message):
+    if not condition:
+        raise VersionAlignmentError(message)
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", "-C", str(root), *args], text=True, timeout=120).strip()
+
+
+def release_order(tag):
+    return tuple(int(part or 0) for part in DISPLAY_TAG_RE.fullmatch(tag).groups())
+
+
+def expected_candidate_version(manifest):
+    display = manifest["ruxbase_display_version"]
+    status = manifest["release_qualification_status"]
+    if status == "qualified_for_release" or (status == "published" and manifest["published_ruxbase_version"] == display):
+        return display
+    return f"{display}-dev"
+
+
+def verify_official_range(manifest, commits):
+    """Fetch only the official tags into a temporary repository. Never update local tags."""
+    target = manifest["integrated_version"]
+    baseline = manifest["ancestry_baseline_version"]
+    with tempfile.TemporaryDirectory(prefix="ruxbase-upstream-") as tmp:
+        git(tmp, "init", "--bare", "--quiet")
+        tags = [f"refs/tags/{tag}" for tag in {baseline, target}]
+        # Include one generation beyond the claimed range. Reject a truncated
+        # range rather than trusting an incomplete list from a shallow checkout.
+        git(tmp, "-c", "http.followRedirects=false", "fetch", "--quiet", "--no-tags", f"--depth={len(commits) + 2}", UPSTREAM_GIT,
+            *[f"{ref}:{ref}" for ref in tags])
+        for tag in (baseline, target):
+            ref = f"refs/tags/{tag}"
+            identity = manifest["known_tags"][tag]
+            require(git(tmp, "rev-parse", f"{ref}^{{commit}}") == identity["commit"], f"official {tag} commit mismatch")
+            require(git(tmp, "rev-parse", f"{ref}^{{tree}}") == identity["tree"], f"official {tag} tree mismatch")
+        start, end = (f"refs/tags/{tag}^{{commit}}" for tag in (baseline, target))
+        git(tmp, "merge-base", "--is-ancestor", start, end)
+        expected = set(git(tmp, "rev-list", f"{start}..{end}").splitlines())
+        shallow = Path(tmp) / "shallow"
+        require(not shallow.is_file() or not (expected & set(shallow.read_text().splitlines())),
+                "official upstream range was truncated by a shallow boundary")
+        require(commits == expected, "ledger does not classify the complete official upstream range")
+
+
+def validate_repo_alignment(root, *, verify_upstream=False, release_tag=None):
+    def read_json(path):
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    manifest = read_json(root / "upstream/pocketbase.json")
+    require(manifest["schema_version"] == 2 and manifest["version_policy"] == "upstream-aligned-pocketbase", "invalid version authority")
+    require(manifest["git_url"] == UPSTREAM_GIT, "unexpected upstream Git endpoint")
+    base = manifest["ruxbase_base_version"]
+    integrated = manifest["integrated_version"]
+    baseline = manifest["ancestry_baseline_version"]
+    display = manifest["ruxbase_display_version"]
+    revision = manifest["ruxbase_maintenance_revision"]
+    status = manifest["release_qualification_status"]
+    published = manifest["published_ruxbase_version"]
+    published_base = manifest["published_upstream_baseline"]
+    reviewed = manifest["last_reviewed_upstream_version"]
+    certified = manifest["last_certified_upstream_version"]
+    merged = manifest["last_merged_upstream_version"]
+    discovered = manifest["latest_discovered_upstream_version"]
+    require(status in {"candidate_pending_human_approval", "merged_pending_release_authorization", "qualified_for_release", "published"}, "invalid release_qualification_status")
+    require(type(revision) is int and revision >= 0, "invalid ruxbase_maintenance_revision")
+    require(base == integrated, "ruxbase_base_version must match integrated_version")
+    require(display == (f"{base}-r{revision}" if revision else base), "ruxbase_display_version disagrees with base and revision")
+
+    def semver(value):
+        match = BASE_TAG_RE.fullmatch(value or "")
+        require(match is not None, f"invalid stable upstream version: {value!r}")
+        return tuple(int(part) for part in match.groups())
+
+    require(semver(baseline) <= semver(integrated) <= semver(discovered), "invalid baseline/integrated/discovered ordering")
+    require(semver(merged) <= semver(reviewed) <= semver(integrated), "invalid merged/reviewed/integrated ordering")
+    if certified is not None:
+        require(semver(merged) <= semver(certified) <= semver(reviewed), "invalid merged/certified/reviewed ordering")
+    for field in ("upstream_under_evaluation", "in_progress_target", "current_synchronization_target"):
+        if manifest[field] is not None:
+            semver(manifest[field])
+    require(manifest["integration_status"] in {"idle", "in_progress"}
+            and (manifest["integration_status"] == "in_progress") == (manifest["in_progress_target"] is not None),
+            "integration_status and in_progress_target disagree")
+    require((published is None) == (published_base is None), "published version and upstream baseline must be recorded together")
+    if published is not None:
+        tag_match = DISPLAY_TAG_RE.fullmatch(published)
+        require(tag_match and published not in ARCHIVE_TAGS and published.split("-", 1)[0] == published_base,
+                "published identity must match published upstream baseline and cannot be a historical archive tag")
+        require(semver(published_base) <= semver(merged), "published upstream baseline cannot exceed merged upstream")
+    if status == "published":
+        require(published == display and merged == certified == integrated, "published status requires matching published, certified and merged identity")
+
+    known = manifest["known_tags"]
+    for tag in (baseline, integrated):
+        entry = known[tag]
+        require(all(HEX40_RE.fullmatch(entry[key]) for key in ("commit", "tree")), f"invalid immutable identity for {tag}")
+    identity = {"commit": manifest["integrated_commit"], "tree": manifest["integrated_tree"]}
+    require(known[integrated] == identity and known[baseline]["commit"] == manifest["ancestry_baseline_commit"], "known tags do not match integrated or baseline identity")
+    lock = read_json(root / "UPSTREAM.lock.json")["upstream"]
+    for key, value in {
+        "git_url": UPSTREAM_GIT, "reference_version": integrated, "reference_commit": identity["commit"],
+        "reference_tree": identity["tree"], "last_integrated_commit": identity["commit"],
+        "ancestry_baseline_version": baseline, "ancestry_baseline_commit": known[baseline]["commit"],
+    }.items():
+        require(lock[key] == value, f"UPSTREAM.lock.json {key} mismatch")
+
+    ledger_path = (root / manifest["ledger_path"]).resolve()
+    require(ledger_path.is_relative_to((root / "upstream/ledger").resolve()), "ledger must be under upstream/ledger")
+    ledger = read_json(ledger_path)
+    require(ledger["target_release"] == integrated and ledger["target_commit"] == identity["commit"]
+            and ledger["baseline_release"] == baseline and ledger["baseline_commit"] == known[baseline]["commit"],
+            "ledger does not match baseline or target identity")
+    releases = {entry["tag"]: {"commit": entry["commit"], "tree": entry["tree"]} for entry in ledger["releases_covered"]}
+    require(all(releases.get(tag) == known[tag] for tag in (baseline, integrated)), "ledger release commit/tree mismatch")
+    rows = ledger["commits"]
+    commits = set()
+    summary = Counter()
+    for i, row in enumerate(rows, 1):
+        sha, classification = row["upstream_commit"], row["classification"]
+        require(row["index"] == i and HEX40_RE.fullmatch(sha) and sha not in commits, f"invalid or duplicate ledger entry {i}")
+        require(classification in CLASSIFICATIONS and row["rationale"].strip(), f"unresolved ledger classification {sha}")
+        commits.add(sha)
+        summary[classification] += 1
+    require(ledger["total_upstream_commits"] == len(commits) and ledger["classification_summary"] == dict(summary), "ledger counts are incomplete or inconsistent")
+
+    require((root / f"tests/golden/pocketbase-{integrated}-tests.txt").is_file(), "missing golden parity suite")
+    require(f"PocketBase {integrated} REST API" in (root / "docs/COMPATIBILITY.md").read_text(encoding="utf-8"), "compatibility baseline mismatch")
+    runtime = expected_candidate_version(manifest)
+    # Match the complete label so vX.Y.Z cannot pass with a stale vX.Y.Z-dev bundle.
+    bundles = sorted((root / "ui/dist/assets").glob("index-*.js"))
+    labels = [label for bundle in bundles for label in re.findall(r"label:[`\"']ruxbase ([^`\"']+)[`\"']", bundle.read_text(encoding="utf-8"))]
+    require(labels == [runtime], f"dashboard version mismatch: expected exactly {runtime}; rebuild ui/dist")
+
+    if release_tag is not None or status == "qualified_for_release":
+        release_tag = release_tag if release_tag is not None else display
+        require(release_tag == display and release_tag not in ARCHIVE_TAGS, "release tag must be the aligned display version and cannot reuse an archive tag")
+        require(status == "qualified_for_release", f"cannot prepare publication while release_qualification_status={status!r}")
+        require(base == reviewed == certified == merged, "release requires integrated, reviewed, certified and merged upstream alignment")
+        require(manifest["integration_status"] == "idle", "release preparation requires a closed synchronization target")
+        prior_revision = 0
+        if published is not None:
+            prior_revision = int(tag_match[4] or 0)
+            require((semver(base), revision) > (semver(published_base), prior_revision), "release identity does not advance the published version")
+        if revision:
+            require(manifest["maintenance_convention"]["adr_status"] == "accepted", "maintenance release requires ADR-0002 acceptance")
+            require(published_base == base and revision == prior_revision + 1, "maintenance revision must follow the last published revision of the same base")
+        notes = (root / f"docs/releases/{release_tag}.md").read_text(encoding="utf-8")
+        for text in (f"**Ruxbase Release Version:** `{display}`", f"**Ruxbase Base Version:** `{base}`",
+                     f"**Ruxbase Maintenance Revision:** `{revision}`", f"**Qualified PocketBase Upstream Baseline:** `{base}`",
+                     identity["commit"], identity["tree"], manifest["ledger_path"],
+                     "## Inherited Upstream Improvements & Fixes", "## Adapted PostgreSQL, RLS & Architecture Changes",
+                     "## Ruxbase-Specific Fixes (Runtime, Security, Maintenance)", "## Schema, Migration & Compatibility Notes",
+                     "## Verification & Certification Evidence", "## Known Limitations & Non-Goals"):
+            require(text in notes, f"required release note content missing: {text}")
+
+    if verify_upstream:
+        verify_official_range(manifest, commits)
+    return manifest
+
+
+def validate_binaries(manifest, server, importer):
+    runtime = expected_candidate_version(manifest)
+    if server:
+        actual = json.loads(subprocess.check_output([str(server.resolve()), "version", "--json"], text=True, timeout=30))
+        for key, value in {
+            "version": runtime, "mcpVersion": runtime, "ruxbaseBaseVersion": manifest["ruxbase_base_version"],
+            "ruxbaseMaintenanceRevision": manifest["ruxbase_maintenance_revision"],
+            "ruxbaseDisplayVersion": manifest["ruxbase_display_version"], "upstreamIntegratedVersion": manifest["integrated_version"],
+            "upstreamIntegratedCommit": manifest["integrated_commit"], "upstreamIntegratedTree": manifest["integrated_tree"],
+        }.items():
+            require(actual.get(key) == value, f"server version metadata mismatch: {key}")
+    if importer:
+        actual = subprocess.check_output([str(importer.resolve()), "--version"], text=True, timeout=30).strip()
+        expected = f"ruxbase-import {runtime} (base={manifest['ruxbase_base_version']}, upstream={manifest['integrated_version']})"
+        require(actual == expected, "importer version metadata mismatch")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
+    parser.add_argument("--verify-upstream", action="store_true")
+    parser.add_argument("--server", type=Path)
+    parser.add_argument("--importer", type=Path)
+    parser.add_argument("--snapshot-version", action="store_true", help="Print the artifact version without the leading v")
+    args = parser.parse_args()
+    try:
+        manifest = validate_repo_alignment(args.root.resolve(), verify_upstream=args.verify_upstream)
+        validate_binaries(manifest, args.server, args.importer)
+    except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        print(f"Version alignment: FAIL ({exc})", file=sys.stderr)
+        return 1
+    runtime = expected_candidate_version(manifest)
+    if args.snapshot_version:
+        # A snapshot of a release-prepared tree is not a published archive.
+        print(runtime.removeprefix("v") + ("-snapshot" if runtime == manifest["ruxbase_display_version"] else ""))
+    else:
+        print(json.dumps({"status": "PASS", "runtime_version": runtime, "upstream_verified": args.verify_upstream}))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

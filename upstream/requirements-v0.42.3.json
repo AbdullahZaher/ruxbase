@@ -1,0 +1,387 @@
+{
+  "schema_version": 1,
+  "target": "v0.42.3",
+  "pr": "https://github.com/AbdullahZaher/ruxbase/pull/70",
+  "status_scope": "Implementation and outstanding gates only. IMPLEMENTED and HISTORICAL_EVIDENCE do not attest to exact-candidate CI, independent certification, release, or production.",
+  "historical_candidate": {
+    "commit": "9578dba5807e0859b6e7e27a513bd9479f1a32dc",
+    "tree": "600346a630923f406474c8fe332350305b5e2a78"
+  },
+  "separate_gates": {
+    "staging_soak": "W11-05",
+    "maintainer_release_authorization": "W11-08",
+    "production": "PRODUCTION_NO_GO"
+  },
+  "requirements": [
+    {
+      "id": "UPSYNC-01",
+      "requirement": "Record the Ruxbase pre-sync baseline",
+      "status": "HISTORICAL_EVIDENCE",
+      "evidence": [
+        "UPSTREAM.lock.json"
+      ]
+    },
+    {
+      "id": "UPSYNC-02",
+      "requirement": "Preserve official v0.40.6 Git ancestry",
+      "status": "HISTORICAL_EVIDENCE",
+      "evidence": [
+        "docs/UPSTREAM-ANCESTRY.md"
+      ]
+    },
+    {
+      "id": "UPSYNC-03",
+      "requirement": "Verify official BugStage coordinates and target identity",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "scripts/version_alignment_gate.py",
+        "UPSTREAM.lock.json"
+      ]
+    },
+    {
+      "id": "UPSYNC-04",
+      "requirement": "Record integration and provenance decisions in ADR-0001",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "docs/architecture/decisions/ADR-UPSTREAM-INTEGRATION.md"
+      ]
+    },
+    {
+      "id": "UPSYNC-05",
+      "requirement": "Inventory all upstream commits in the target range",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "upstream/ledger/v0.40.6-to-v0.42.3.json",
+        "scripts/version_alignment_gate.py"
+      ]
+    },
+    {
+      "id": "UPSYNC-06",
+      "requirement": "Classify each upstream commit with disposition and rationale",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "upstream/ledger/v0.40.6-to-v0.42.3.json"
+      ]
+    },
+    {
+      "id": "UPSYNC-07",
+      "requirement": "Record intentional PostgreSQL-specific exclusions and adaptations",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "upstream/ledger/v0.40.6-to-v0.42.3.json",
+        "docs/COMPATIBILITY.md"
+      ]
+    },
+    {
+      "id": "UPSYNC-08",
+      "requirement": "Record conflict resolutions while preserving Ruxbase architecture",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "docs/architecture/UPSTREAM-SYNCHRONIZATION.md",
+        "upstream/ledger/v0.40.6-to-v0.42.3.json"
+      ]
+    },
+    {
+      "id": "UPSYNC-09",
+      "requirement": "Migrate upstream sibling dependencies to canonical module coordinates",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "go.mod",
+        "go.sum"
+      ]
+    },
+    {
+      "id": "UPSYNC-10",
+      "requirement": "Preserve Ruxbase module identity and independently managed dependencies",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "go.mod"
+      ]
+    },
+    {
+      "id": "UPSYNC-11",
+      "requirement": "Upgrade the SQL driver dependency without adopting upstream SQLite runtime",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "go.mod",
+        "core/db_connect.go"
+      ]
+    },
+    {
+      "id": "UPSYNC-12",
+      "requirement": "Confine the SQLite driver to the importer",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "cmd/ruxbase-import/main.go",
+        ".github/workflows/ci.yml"
+      ]
+    },
+    {
+      "id": "UPSYNC-13",
+      "requirement": "Refresh dependency license and attribution evidence",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE",
+        "NOTICE.md"
+      ]
+    },
+    {
+      "id": "UPSYNC-14",
+      "requirement": "Check compiled dependency linkage and archive notices",
+      "status": "PENDING_EXACT_CANDIDATE_EVIDENCE",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "scripts/release_go_inventory.py"
+      ]
+    },
+    {
+      "id": "UPSYNC-15",
+      "requirement": "Port applicable core and hook changes",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "core/base.go",
+        "upstream/ledger/v0.40.6-to-v0.42.3.json"
+      ]
+    },
+    {
+      "id": "UPSYNC-16",
+      "requirement": "Port applicable storage and filesystem changes",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "core/storage.go",
+        "core/storage_test.go"
+      ]
+    },
+    {
+      "id": "UPSYNC-17",
+      "requirement": "Port applicable mailer changes",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "tools/mailer",
+        "upstream/ledger/v0.40.6-to-v0.42.3.json"
+      ]
+    },
+    {
+      "id": "UPSYNC-18",
+      "requirement": "Port applicable API middleware changes without broadening access",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "apis/middlewares.go",
+        "apis/middlewares_test.go"
+      ]
+    },
+    {
+      "id": "UPSYNC-19",
+      "requirement": "Port applicable Realtime changes and preserve authorization and delivery semantics",
+      "status": "PENDING_EXACT_CANDIDATE_EVIDENCE",
+      "evidence": [
+        "apis/realtime.go",
+        "docs/BENCHMARKS.md"
+      ]
+    },
+    {
+      "id": "UPSYNC-20",
+      "requirement": "Preserve Service Account, restricted runtime identities and strict RLS boundaries",
+      "status": "PENDING_EXACT_CANDIDATE_EVIDENCE",
+      "evidence": [
+        "apis/middlewares_test.go",
+        "internal/pgrolecheck",
+        ".github/workflows/ci.yml"
+      ]
+    },
+    {
+      "id": "UPSYNC-21",
+      "requirement": "Port applicable admin dashboard source changes with Ruxbase conventions",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "ui/src",
+        "upstream/ledger/v0.40.6-to-v0.42.3.json"
+      ]
+    },
+    {
+      "id": "UPSYNC-22",
+      "requirement": "Port dashboard toolchain, font and license updates",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "ui/package.json",
+        "ui/public/fonts"
+      ]
+    },
+    {
+      "id": "UPSYNC-23",
+      "requirement": "Verify PocketBase JS SDK 0.29.x compatibility without changing starter versions",
+      "status": "PENDING_EXACT_CANDIDATE_EVIDENCE",
+      "evidence": [
+        "tests/sdk/js",
+        "scripts/check-starter-locks.mjs"
+      ]
+    },
+    {
+      "id": "UPSYNC-24",
+      "requirement": "Reconcile reference tests and API golden parity",
+      "status": "PENDING_EXACT_CANDIDATE_EVIDENCE",
+      "evidence": [
+        "tests/golden/pocketbase-v0.42.3-tests.txt",
+        "scripts/ci-test.sh"
+      ]
+    },
+    {
+      "id": "UPSYNC-25",
+      "requirement": "Discover stable releases via the official BugStage channel without advancing publication",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "scripts/upstream_monitor.py"
+      ]
+    },
+    {
+      "id": "UPSYNC-26",
+      "requirement": "Integrate least-privilege automated tracking and deduplication",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        ".github/workflows/upstream-pocketbase-monitor.yml",
+        "scripts/upstream_monitor.py"
+      ]
+    },
+    {
+      "id": "UPSYNC-27",
+      "requirement": "Test discovery failure, deduplication, and metadata handling",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "scripts/test_upstream_monitor.py"
+      ]
+    },
+    {
+      "id": "UPSYNC-28",
+      "requirement": "Pass exact-candidate PostgreSQL 17/18 CI, parity and strict RLS regressions",
+      "status": "PENDING_EXACT_CANDIDATE_EVIDENCE",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "scripts/ci-test.sh"
+      ]
+    },
+    {
+      "id": "UPSYNC-29",
+      "requirement": "Verify upgrade/restore and supply-chain/security controls on the candidate",
+      "status": "PENDING_EXACT_CANDIDATE_EVIDENCE",
+      "evidence": [
+        "docs/security/UPSTREAM-SUPPLY-CHAIN.md",
+        "tests/e2e",
+        "bench/soak"
+      ]
+    },
+    {
+      "id": "UPSYNC-30",
+      "requirement": "Requalify matched performance, peak memory, and Realtime delivery/latency",
+      "status": "PENDING_PERFORMANCE_QUALIFICATION",
+      "evidence": [
+        "docs/BENCHMARKS.md",
+        "docs/audits/POCKETBASE-V0.42.3-INTEGRATION-REPORT.md"
+      ]
+    },
+    {
+      "id": "UPSYNC-31",
+      "requirement": "Obtain required owner/reviewer authorization for the exact PR candidate",
+      "status": "PENDING_OWNER_REVIEW",
+      "evidence": [
+        "docs/BRANCH-STRATEGY.md"
+      ]
+    },
+    {
+      "id": "UPSYNC-32",
+      "requirement": "Complete the authorized protected merge and verify the exact main result",
+      "status": "PENDING_PROTECTED_MERGE",
+      "evidence": [
+        "docs/BRANCH-STRATEGY.md"
+      ]
+    },
+    {
+      "id": "UPSYNC-33",
+      "requirement": "Adopt permanent upstream-aligned base version policy",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+        "docs/releases/RELEASE-PROCESS.md"
+      ]
+    },
+    {
+      "id": "UPSYNC-34",
+      "requirement": "Maintain separate discovery, evaluation, integration, review, certification, merge and publication states",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "upstream/pocketbase.json"
+      ]
+    },
+    {
+      "id": "UPSYNC-35",
+      "requirement": "Use one version authority across the maintained build surfaces",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "upstream/pocketbase.json",
+        "upstream/version.go",
+        "ui/vite.config.js"
+      ]
+    },
+    {
+      "id": "UPSYNC-36",
+      "requirement": "Verify exact version and distribution evidence across applicable channels",
+      "status": "PENDING_EXACT_CANDIDATE_EVIDENCE",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        "scripts/check_oci_version.py",
+        ".goreleaser.yaml"
+      ]
+    },
+    {
+      "id": "UPSYNC-37",
+      "requirement": "Report discovery lag, security and breaking-change indicators without publishing",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "scripts/upstream_monitor.py"
+      ]
+    },
+    {
+      "id": "UPSYNC-38",
+      "requirement": "Fail closed on version-alignment and publication preflight errors",
+      "status": "IMPLEMENTED",
+      "evidence": [
+        "scripts/version_alignment_gate.py",
+        "scripts/release_publication_gate.py"
+      ]
+    },
+    {
+      "id": "UPSYNC-39",
+      "requirement": "Evaluate maintenance suffix compatibility and obtain explicit owner approval before adoption",
+      "status": "PENDING_OWNER_AUTHORIZATION",
+      "evidence": [
+        "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md"
+      ]
+    },
+    {
+      "id": "UPSYNC-40",
+      "requirement": "Verify immutable provenance, signed tag, checksums, and GitHub release attestation",
+      "status": "PENDING_IMMUTABLE_PUBLICATION",
+      "evidence": [
+        ".github/workflows/release.yaml",
+        "scripts/verify_release_assets.py"
+      ]
+    },
+    {
+      "id": "UPSYNC-41",
+      "requirement": "Obtain independent A11 certification for the exact applicable commit and tree",
+      "status": "PENDING_INDEPENDENT_CERTIFICATION",
+      "evidence": [
+        "docs/architecture/FINAL-INDEPENDENT-CERTIFICATION.md",
+        "docs/releases/RELEASE-PROCESS.md"
+      ]
+    },
+    {
+      "id": "UPSYNC-42",
+      "requirement": "Verify separately authorized stable publication after all applicable prerequisites",
+      "status": "PENDING_PUBLICATION",
+      "evidence": [
+        "docs/releases/RELEASE-PROCESS.md",
+        "scripts/release_publication_gate.py"
+      ]
+    }
+  ]
+}

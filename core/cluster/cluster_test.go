@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core/cluster"
 	"github.com/AbdullahZaher/ruxbase/tests"
-	"github.com/pocketbase/dbx"
 )
 
 func newTestCluster(t *testing.T, url string) *cluster.Cluster {

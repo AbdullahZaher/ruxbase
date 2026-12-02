@@ -1,5 +1,28 @@
 ## ruxbase v1.2.0 (unreleased)
 
+- Synchronized upstream PocketBase fixes and features from `v0.40.6` through
+  `v0.42.3` (`ganigeorgiev.com/pocketbase/pocketbase`):
+  - **Security & API:** Added `rejectUnknownToken` global middleware returning
+    `401` on unknown/expired `Authorization` tokens (preserving Ruxbase Service
+    Account `rx_svc_...` principals); lowered default `PB_THUMBS_MAX_SOURCE_PIXELS`
+    to `100<<20` with env configuration hint; upgraded external dependencies
+    (`ganigeorgiev.com/*`, `goja`, `mimetype`, `golang.org/x/*`, and importer
+    `modernc.org/sqlite v1.62.0`).
+  - **Core, Storage & Mailer:** Added `core.App.CountLogs()`, `hook.Event.Extra`,
+    `ServeEvent.StartBannerFunc`, S3 `CompleteMultipartUpload` HTTP 200 XML
+    `<Error>` detection, benign client-disconnect `INFO` request logging,
+    hex encoding optimization in `tools/security`, and Sendmail/SMTP empty HTML
+    & `Message-ID` fixes (excluding SQLite log `VACUUM` / `PRAGMA` cleanup).
+  - **Realtime & OAuth2:** Relaxed realtime subscription IP checks with
+    `@oauth2` fallback IP validation (`RealtimeOAuth2SubscriptionClientIPKey`).
+  - **Admin UI & SDK:** Updated PocketBase JS SDK to `^0.29.0` (UI and SDK test
+    suite), removed `dprint` build dependency, added vendored font `README.md`
+    notices (`ibm-plex-sans`, `ibm-plex-mono`, `remixicon`), sortable OAuth2
+    provider reordering, `.jxl`/`.webm` preview support, logs chart Y-axis
+    scaling, and 401 `authStore` fallback handling.
+- Added automated daily PocketBase release monitoring workflow and
+  upstream synchronization governance ledger/ADRs.
+
 - New `search` field type for the full text search of the text fields of a
   collection (a generated `tsvector` column with a GIN index, always in sync
   also for the SQL changes), with the word stemming of a Postgres text search

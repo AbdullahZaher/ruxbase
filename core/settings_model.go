@@ -13,14 +13,14 @@ import (
 	"sync"
 	"time"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
+	"ganigeorgiev.com/pocketbase/ozzo-validation/v4/is"
 	"github.com/AbdullahZaher/ruxbase/core/validators"
 	"github.com/AbdullahZaher/ruxbase/tools/cron"
 	"github.com/AbdullahZaher/ruxbase/tools/hook"
 	"github.com/AbdullahZaher/ruxbase/tools/mailer"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
-	validation "github.com/pocketbase/ozzo-validation/v4"
-	"github.com/pocketbase/ozzo-validation/v4/is"
 )
 
 const (
@@ -141,8 +141,16 @@ type settings struct {
 type Settings struct {
 	settings
 
-	mu    sync.RWMutex
-	isNew bool
+	mu       sync.RWMutex
+	reloadMu sync.Mutex // ruxbase: serializes fetch and apply, including across transaction app clones
+	isNew    bool
+}
+
+// ruxbase: logger callbacks can run concurrently with a settings reload.
+func (s *Settings) logsConfig() LogsConfig {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.Logs
 }
 
 func newDefaultSettings() *Settings {

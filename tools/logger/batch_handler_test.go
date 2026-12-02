@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	validation "github.com/pocketbase/ozzo-validation/v4"
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 )
 
 func TestNewBatchHandlerPanic(t *testing.T) {
@@ -97,14 +97,15 @@ func TestBatchHandlerSetLevel(t *testing.T) {
 		},
 	})
 
-	if h.options.Level != slog.LevelWarn {
-		t.Fatalf("Expected the initial level to be %d, got %d", slog.LevelWarn, h.options.Level)
+	// ruxbase: existing derived handlers must observe updates to the root.
+	derived := h.WithAttrs([]slog.Attr{slog.String("service", "test")}).WithGroup("request")
+	if derived.Enabled(t.Context(), slog.LevelInfo) || !derived.Enabled(t.Context(), slog.LevelWarn) {
+		t.Fatal("expected the derived handler to start at Warn")
 	}
 
 	h.SetLevel(slog.LevelDebug)
-
-	if h.options.Level != slog.LevelDebug {
-		t.Fatalf("Expected the updated level to be %d, got %d", slog.LevelDebug, h.options.Level)
+	if !h.Enabled(t.Context(), slog.LevelDebug) || !derived.Enabled(t.Context(), slog.LevelDebug) {
+		t.Fatal("expected the root and derived handlers to observe the Debug level")
 	}
 }
 

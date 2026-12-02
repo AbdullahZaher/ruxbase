@@ -5,10 +5,10 @@ import (
 	"errors"
 	"slices"
 
+	"ganigeorgiev.com/pocketbase/dbx"
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/tools/hook"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
-	"github.com/pocketbase/dbx"
-	validation "github.com/pocketbase/ozzo-validation/v4"
 )
 
 const CollectionNameAuthOrigins = "_authOrigins"

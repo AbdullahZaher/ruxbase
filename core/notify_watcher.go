@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"sync"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core/cluster"
 	"github.com/AbdullahZaher/ruxbase/tools/hook"
-	"github.com/pocketbase/dbx"
 )
 
 const systemHookIdNotifyWatcher = "__pbNotifyWatcherSystemHook__"
@@ -25,8 +25,8 @@ const (
 // or once more after the current run if it is already running
 // (eg. a reload for multiple consecutive changes like an import of several collections).
 //
-// A fn panic is recovered and reported with onPanic (eg. the app could be
-// cleared while reloading) because it runs in a background goroutine.
+// A fn panic is recovered and reported with onPanic because it runs in
+// a background goroutine.
 func coalesced(fn func(), onPanic func(r any)) func() {
 	safeFn := func() {
 		defer func() {
@@ -71,6 +71,11 @@ func coalesced(fn func(), onPanic func(r any)) func() {
 type clusterFingerprints struct {
 	mu sync.Mutex
 
+	// reloadMu protects the app bootstrap resources while a background
+	// reload uses them. It is separate from the fingerprint data lock.
+	reloadMu       sync.RWMutex
+	reloadsEnabled bool
+
 	// loaded reports whether the initial state was loaded by the bootstrap
 	loaded bool
 
@@ -103,6 +108,14 @@ func (f *clusterFingerprints) reset() {
 
 	f.loaded = false
 	f.values = nil
+}
+
+// enableReloads sets whether background reloads may use the bootstrap
+// resources. Disabling waits for active reloads to release them.
+func (f *clusterFingerprints) enableReloads(enabled bool) {
+	f.reloadMu.Lock()
+	f.reloadsEnabled = enabled
+	f.reloadMu.Unlock()
 }
 
 // clusterStateFingerprints returns the current fingerprints of all cluster state topics
@@ -172,7 +185,10 @@ func (app *BaseApp) registerNotifyWatcherHooks() {
 		onlyIfChanged := true
 
 		run := coalesced(func() {
-			if !app.IsBootstrapped() {
+			state := app.clusterFingerprints
+			state.reloadMu.RLock()
+			defer state.reloadMu.RUnlock()
+			if !state.reloadsEnabled || !app.IsBootstrapped() {
 				return
 			}
 

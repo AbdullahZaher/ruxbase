@@ -1125,6 +1125,10 @@ func TestFilesystemCreateThumbWithMaxPixelsLimit(t *testing.T) {
 			if hasErr != s.expectErr {
 				t.Fatalf("Expected hasErr to be %v, got %v (%v)", s.expectErr, hasErr, err)
 			}
+
+			if s.expectErr && !strings.Contains(err.Error(), "PB_THUMBS_MAX_SOURCE_PIXELS=max") {
+				t.Fatalf("Expected PB_THUMBS_MAX_SOURCE_PIXELS hint in error %v", err)
+			}
 		})
 	}
 }

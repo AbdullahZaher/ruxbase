@@ -13,7 +13,7 @@ builds:
     main: ./examples/base
     binary: ruxbase
     ldflags:
-      - -s -w -X github.com/AbdullahZaher/ruxbase.Version={{ .Version }} -X github.com/AbdullahZaher/ruxbase/apis.MCPVersion={{ .Version }}
+      - -s -w
     env:
       - CGO_ENABLED=0
     goos:
@@ -60,7 +60,8 @@ builds:
 
 release:
   name_template: "ruxbase {{ .Tag }}"
-  draft: false
+  draft: true
+  prerelease: false
 
 archives:
   - id: archive_noncgo
@@ -81,8 +82,8 @@ archives:
     files:
       - LICENSE.md
       - NOTICE.md
-      - THIRD-PARTY-LICENSES/modernc-sqlite/v1.60.1/LICENSE
-      - THIRD-PARTY-LICENSES/modernc-sqlite/v1.60.1/LICENSE-3RD-PARTY.md
+      - THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE
+      - THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md
 
 checksum:
   name_template: "checksums.txt"
@@ -93,7 +94,7 @@ sboms:
 
 # a Sigstore bundle of the checksums file (requires cosign and the GitHub OIDC token), verify with cosign v3+:
 #   cosign verify-blob --bundle checksums.txt.sigstore.json \
-#     --certificate-identity-regexp '^https://github.com/AbdullahZaher/ruxbase/\.github/workflows/release\.yaml@refs/tags/v' \
+#     --certificate-identity 'https://github.com/AbdullahZaher/ruxbase/.github/workflows/release.yaml@refs/heads/main' \
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
 signs:
   - cmd: cosign
@@ -102,7 +103,7 @@ signs:
     args: ["sign-blob", "--bundle=${signature}", "${artifact}", "--yes"]
 
 snapshot:
-  version_template: "{{ incpatch .Version }}-next"
+  version_template: "{{ .Env.RUXBASE_SNAPSHOT_VERSION }}"
 
 changelog:
   sort: asc

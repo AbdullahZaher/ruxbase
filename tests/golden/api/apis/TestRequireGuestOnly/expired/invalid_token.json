@@ -1,5 +1,9 @@
 {
-  "bodyText": "test123",
-  "contentType": "text/plain; charset=utf-8",
-  "status": 200
+  "body": {
+    "data": {},
+    "message": "Missing or invalid authentication.",
+    "status": 401
+  },
+  "contentType": "application/json",
+  "status": 401
 }

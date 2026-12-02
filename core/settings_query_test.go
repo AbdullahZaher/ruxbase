@@ -3,10 +3,13 @@ package core_test
 import (
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
+	"github.com/AbdullahZaher/ruxbase/tools/hook"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
 )
 
@@ -73,6 +76,53 @@ func TestReloadSettings(t *testing.T) {
 
 	if app.Settings().Meta.AppName != "test_name_after_update" {
 		t.Fatalf("Expected AppName %q, got %q", "test_name_after_update", app.Settings().Meta.AppName)
+	}
+}
+
+// ruxbase: a reload that has already read the row must not undo a newer save.
+func TestReloadSettingsDoesNotApplyStaleRow(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+	app.Cluster().Stop()
+
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan error, 1)
+	var paused atomic.Bool
+	app.OnSettingsReload().Bind(&hook.Handler[*core.SettingsReloadEvent]{
+		Func: func(e *core.SettingsReloadEvent) error {
+			if paused.CompareAndSwap(false, true) {
+				close(entered)
+				<-release
+			}
+			return e.Next()
+		},
+	})
+	go func() { done <- app.ReloadSettings() }()
+	defer func() {
+		close(release)
+		if err := <-done; err != nil {
+			t.Errorf("overlapping reload: %v", err)
+		}
+		if got := app.Settings().Meta.AppName; got != "newer-settings" {
+			t.Errorf("expected the latest committed settings, got %q", got)
+		}
+	}()
+	select {
+	case <-entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("reload did not reach the hook")
+	}
+	settings, err := app.Settings().Clone()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings.Meta.AppName = "newer-settings"
+	if err := app.Save(settings); err != nil {
+		t.Fatal(err)
 	}
 }
 

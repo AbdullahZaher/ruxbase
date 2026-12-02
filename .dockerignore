@@ -5,6 +5,7 @@
 !THIRD-PARTY-LICENSES/**
 !go.mod
 !go.sum
+!upstream/pocketbase.json
 !**/*.go
 !ui/dist/**
 !plugins/jsvm/internal/types/generated/types.d.ts

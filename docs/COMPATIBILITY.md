@@ -1,26 +1,24 @@
 # Compatibility with PocketBase
 
-ruxbase is a fork of PocketBase v0.40.6 that runs only on PostgreSQL 17+.
+ruxbase is a fork of PocketBase (canonical upstream `ganigeorgiev.com/pocketbase/pocketbase`, synchronized through `v0.42.3` from initial `v0.40.6` ancestry) that runs only on PostgreSQL 17+.
 
 The REST API, the JSON responses, the filter syntax and the official JS and Dart
 SDKs are compatible with PocketBase. This document lists the known differences.
 
 How the compatibility is checked:
 
-- the API test scenarios are compared with the responses of PocketBase v0.40.6
+- the API test scenarios are compared with the responses of PocketBase v0.42.3
   (`tests/golden/api`); the accepted differences are listed in
   `tests/golden/accepted.txt` and each of them is explained here;
-- every test of PocketBase v0.40.6 must pass in ruxbase or be skipped with a
-  documented reason (`tests/golden/pocketbase-v0.40.6-tests.txt`);
-- the official JS SDK (`pocketbase` 0.28.1) runs its compatibility suite against
+- every test of PocketBase v0.42.3 must pass in ruxbase or be skipped with a
+  documented reason (`tests/golden/pocketbase-v0.42.3-tests.txt`);
+- the official JS SDK (`pocketbase` 0.29.x) runs its compatibility suite against
   a ruxbase server in the CI (`tests/sdk/js`): auth, records CRUD with the API
   rules, files, filters, expand and realtime.
 
 ## Versioning
 
-ruxbase follows semantic versioning from v1.0.0. The compatibility target is the
-PocketBase v0.40.6 REST API and the JS SDK 0.28.x; a change of that target or of
-the documented differences is a major version change.
+Ruxbase follows **upstream-aligned versioning** tied 1:1 to the qualified PocketBase release (`v0.42.3` for this baseline), with optional `-rN` maintenance revisions (`v0.42.3-r1`, `v0.42.3-r2`) for Ruxbase-specific fixes (see `docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md` and `docs/releases/RELEASE-PROCESS.md` in the repository). The compatibility target is the PocketBase v0.42.3 REST API and the JS SDK 0.29.x; Go library consumers targeting maintenance patches should pin exact tags (e.g. `@v0.42.3-r1`). Historical pre-policy Git tags (`v1.0.0`, `v1.1.0`) remain immutable archive releases anchored on PocketBase `v0.40.6`.
 
 ## Database
 
@@ -245,10 +243,15 @@ database and the cluster LISTEN connection, returns `503` if any of them is not
 available and adds the `ready` object to the data (see
 [OPERATIONS.md](OPERATIONS.md#health-checks)).
 
+## Authentication and Service Accounts
+
+- Ruxbase adopts PocketBase v0.42.0+ `rejectUnknownToken` middleware: requests supplying a non-empty `Authorization` token that fails verification fail closed with `401` (`Missing or invalid authentication.`) rather than silently continuing as an anonymous guest.
+- Valid Ruxbase Service Account API keys (`Authorization: Bearer rx_svc_...`), stored as an authenticated `core.Principal` on the request context (`e.Get("principal")`), are explicitly preserved by `rejectUnknownToken`; unknown, expired, or revoked `rx_svc_` keys still fail closed with `401`.
+
 ## Removed features
 
 - The `__pbDBOptimize__` cron job (`PRAGMA optimize`, `VACUUM`). Postgres
   autovacuum is used instead, so the job is not listed by `GET /api/crons`.
-- The logs `VACUUM` after their deletion.
+- The logs SQLite `VACUUM` and `PRAGMA wal_checkpoint(TRUNCATE)` cleanup (PocketBase `v0.42.0`+#7854 / `v0.42.3`); PostgreSQL autovacuum handles `_logs` tuple reclamation while `CountLogs` remains available.
 - The `update` command (the self-update from the PocketBase releases). Update
   ruxbase with a new release binary or Docker image.

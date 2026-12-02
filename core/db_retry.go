@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/pocketbase/dbx"
 )
 
 // default retries intervals (in ms)

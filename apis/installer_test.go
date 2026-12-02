@@ -3,10 +3,10 @@ package apis_test
 import (
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
-	"github.com/pocketbase/dbx"
 )
 
 func TestFindOrCreateInstallerSuperuserConcurrently(t *testing.T) {

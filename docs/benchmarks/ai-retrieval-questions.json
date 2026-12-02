@@ -55,8 +55,8 @@
       "query": "What PocketBase REST API and JS SDK versions are compatibility targets?",
       "target": "migration/compatibility.md",
       "evidence": [
-        "PocketBase v0.40.6 REST API",
-        "JS SDK 0.28.x"
+        "PocketBase v0.42.3 REST API",
+        "JS SDK 0.29.x"
       ],
       "critical": true
     },

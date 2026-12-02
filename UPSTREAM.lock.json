@@ -2,11 +2,17 @@
   "schema_version": 1,
   "project": "Ruxbase",
   "upstream": {
-    "repository": "https://github.com/pocketbase/pocketbase",
-    "reference_version": "v0.40.6",
-    "reference_commit": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+    "repository": "https://ganigeorgiev.com/pocketbase/pocketbase",
+    "git_url": "https://ganigeorgiev.com/git/pocketbase/pocketbase",
+    "legacy_repository": "https://github.com/pocketbase/pocketbase",
+    "module_path": "ganigeorgiev.com/pocketbase/pocketbase",
+    "reference_version": "v0.42.3",
+    "reference_commit": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+    "reference_tree": "b703b2ae9aa9663291b424a99d9d68ef2bc4d802",
     "ancestry_verified": true,
-    "last_integrated_commit": null,
+    "ancestry_baseline_version": "v0.40.6",
+    "ancestry_baseline_commit": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+    "last_integrated_commit": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
     "integration_mode": "reviewed-selective-port",
     "sole_upstream": true
   },
@@ -16,6 +22,6 @@
     "compatibility_tests_required": true,
     "postgresql_integration_tests_required": true,
     "maintainer_review_required": true,
-    "history_rewrite_requires_owner_approval": true
+    "preserve_module_path": "github.com/AbdullahZaher/ruxbase"
   }
 }

@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/forms"
@@ -33,8 +35,6 @@ import (
 	"github.com/AbdullahZaher/ruxbase/tools/types"
 	"github.com/dop251/goja"
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/pocketbase/dbx"
-	validation "github.com/pocketbase/ozzo-validation/v4"
 	"github.com/spf13/cast"
 	"github.com/spf13/cobra"
 )
@@ -465,8 +465,7 @@ func BindCore(vm *goja.Runtime) {
 		return &v
 	})
 	vm.Set("nullObject", func() *types.JSONMap[any] {
-		// cannot be nil because of https://github.com/dop251/goja/issues/822
-		v := types.JSONMap[any]{}
+		var v types.JSONMap[any]
 		return &v
 	})
 

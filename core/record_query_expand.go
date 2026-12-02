@@ -7,9 +7,9 @@ import (
 	"regexp"
 	"strings"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/dbutils"
 	"github.com/AbdullahZaher/ruxbase/tools/list"
-	"github.com/pocketbase/dbx"
 )
 
 // ExpandFetchFunc defines the function that is used to fetch the expanded relation records.

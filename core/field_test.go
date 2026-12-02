@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
-	validation "github.com/pocketbase/ozzo-validation/v4"
 )
 
 func testFieldBaseMethods(t *testing.T, fieldType string) {

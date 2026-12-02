@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/golang-jwt/jwt/v5"
-	validation "github.com/pocketbase/ozzo-validation/v4"
 )
 
 var privateKeyRegex = regexp.MustCompile(`(?m)-----BEGIN PRIVATE KEY----[\s\S]+-----END PRIVATE KEY-----`)

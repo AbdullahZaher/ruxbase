@@ -50,7 +50,14 @@ func TestPostgreSQL_TelemetryCollectorSeparatesSlotsAndStandbys(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	select {
+	case <-app.Cluster().Ready():
+	case <-ctx.Done():
+		t.Fatalf("PostgreSQL cluster listener did not become ready: %v", ctx.Err())
+	}
+
 	col, err := NewCollector(ctx, &http.Client{Timeout: 5 * time.Second}, srv.URL, tok, app.DatabaseURL(), t.TempDir(), time.Now().UTC())
 	if err != nil {
 		t.Fatalf("NewCollector: %v", err)
@@ -72,6 +79,14 @@ func TestPostgreSQL_TelemetryCollectorSeparatesSlotsAndStandbys(t *testing.T) {
 	}
 	if sample.Postgres.StandbyStatus != StatusNotConfigured {
 		t.Fatalf("expected StandbyStatus=%s without physical standbys, got %s", StatusNotConfigured, sample.Postgres.StandbyStatus)
+	}
+
+	// The same collector must report failure, not reuse the earlier success
+	// when the listener is stopped while the database itself is still up.
+	app.Cluster().Stop()
+	unready := col.Collect(ctx)
+	if unready.HealthReadyOK || unready.HealthReadyStatus != http.StatusServiceUnavailable {
+		t.Fatalf("disconnected listener: got readiness=%v status=%d", unready.HealthReadyOK, unready.HealthReadyStatus)
 	}
 }
 

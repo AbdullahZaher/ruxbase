@@ -1,4 +1,4 @@
-# Accepted differences between the ruxbase API responses and the PocketBase v0.40.6 golden files.
+# Accepted differences between the ruxbase API responses and the PocketBase v0.42.3 golden files.
 #
 # Format: <golden file path relative to tests/golden/api> <difference path prefix or *> [# reason]
 # Every difference must be explained in docs/COMPATIBILITY.md.

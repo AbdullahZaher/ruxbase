@@ -1,13 +1,13 @@
 # ruxbase and PocketBase (upstream)
 
-ruxbase is a fork of [PocketBase](https://github.com/pocketbase/pocketbase)
-**v0.40.6** (commit `9d281cc`, MIT, see [NOTICE.md](NOTICE.md)). This guide
+ruxbase is a fork of [PocketBase](https://ganigeorgiev.com/pocketbase/pocketbase)
+(migrated from historical `github.com/pocketbase/pocketbase`; original ancestry **v0.40.6** commit `9d281cc`, selectively synchronized through **v0.42.3** commit `c5003ce`, MIT, see [NOTICE.md](NOTICE.md)). This guide
 lists what ruxbase changes in the PocketBase code and how to bring the changes
 of a new PocketBase version.
 
 ## Upstream policy
 
-The official PocketBase repository, https://github.com/pocketbase/pocketbase,
+The official PocketBase repository, https://ganigeorgiev.com/pocketbase/pocketbase (Git endpoint `https://ganigeorgiev.com/git/pocketbase/pocketbase`, Go module `ganigeorgiev.com/pocketbase/pocketbase`),
 is the sole upstream for inherited application code. Ruxbase is independently
 maintained: PostgreSQL integration, migrations, RLS, clustering and all
 Ruxbase-specific features are owned and developed within this repository.
@@ -15,20 +15,21 @@ No third-party fork is a synchronization source or required runtime dependency.
 Ordinary third-party libraries remain subject to their own dependency and
 license policies.
 
-The reference baseline is PocketBase v0.40.6, commit
-`9d281ccaba65f2686eb7b0b614ccda72d1116a1b`. See
-[`UPSTREAM.lock.json`](UPSTREAM.lock.json).
+The historical Git ancestry baseline is PocketBase `v0.40.6` (`9d281ccaba65f2686eb7b0b614ccda72d1116a1b`). This synchronization candidate targets PocketBase **`v0.42.3`** (`c5003ce63deee71cc6821f338f0d4e1994b3db40`); a candidate target is not a merged or published release. See
+[`UPSTREAM.lock.json`](UPSTREAM.lock.json), [`upstream/pocketbase.json`](upstream/pocketbase.json), and [`upstream/ledger/v0.40.6-to-v0.42.3.json`](upstream/ledger/v0.40.6-to-v0.42.3.json).
 
-The repository was initialized from snapshots. The official reference is now
+The repository was initialized from snapshots. The official `v0.40.6` reference is
 a Git ancestor of canonical `main` through
 [PR #33](https://github.com/AbdullahZaher/ruxbase/pull/33). The reconstruction
 preserved the Ruxbase source tree. Check ancestry on each integration target
-with `git merge-base --is-ancestor <reference-commit> <target-ref>`.
+with `git merge-base --is-ancestor 9d281ccaba65f2686eb7b0b614ccda72d1116a1b <target-ref>`.
 See the [ancestry record](docs/UPSTREAM-ANCESTRY.md) for the merge evidence.
 
-No automatic upstream merge or deployment is permitted. Every integration
-must preserve PostgreSQL semantics, pass the compatibility tests and receive
-maintainer review.
+No automatic upstream merge, release or deployment is permitted. Each qualified
+PocketBase baseline maps to exactly one canonical Ruxbase base version. Matching
+numbers do not imply architectural or API equivalence. See the
+[release process](docs/releases/RELEASE-PROCESS.md) for exact-candidate approval,
+immutable release gates and independent maintenance governance.
 
 ### Read-only upstream inventory
 
@@ -45,10 +46,10 @@ provenance and licensing remain manual review tasks.
 
 
 ```bash
-git remote add upstream https://github.com/pocketbase/pocketbase.git
+git remote add upstream https://ganigeorgiev.com/git/pocketbase/pocketbase
 git remote set-url --push upstream no_push   # read only
 git config remote.upstream.tagOpt --no-tags  # the PocketBase tags could clash with the ruxbase ones (eg. v1.0.0)
-git fetch upstream refs/tags/v0.40.6:refs/tags/upstream/v0.40.6
+git fetch upstream --no-tags '+refs/tags/v*:refs/tags/upstream/v*'
 ```
 
 The PocketBase tags are fetched one by one with an `upstream/` prefix (see
@@ -60,9 +61,9 @@ below).
 
 ### 1. The module path
 
-`github.com/pocketbase/pocketbase` is `github.com/AbdullahZaher/ruxbase`. About
+`ganigeorgiev.com/pocketbase/pocketbase` (historically `github.com/pocketbase/pocketbase`) is `github.com/AbdullahZaher/ruxbase`. About
 230 inherited files change only their imports. The other
-`github.com/pocketbase/*` modules (`dbx`, `ozzo-validation`, `tygoja`) are still
+`ganigeorgiev.com/*` modules (`fexpr`, `dbx`, `ozzo-validation`, `tygoja`) are still
 used as they are.
 
 ### 2. New files
@@ -129,7 +130,7 @@ The main changes by area:
   `git diff upstream/v0.40.6 main -- <file>`.
 - The fixtures are `tests/data/data.pg.sql`, generated from the PocketBase test
   data (`tests/data/data.db`) by `scripts/gen-fixtures.sh`.
-- `tests/golden/pocketbase-v0.40.6-tests.txt` lists the tests that pass in
+- `tests/golden/pocketbase-v0.42.3-tests.txt` lists the tests that pass in
   PocketBase v0.40.6. `go run ./tests/cmd/parity` checks that each of them
   passes in ruxbase, or is skipped with a `ruxbase: <reason>` message, or is
   listed with its reason in `tests/golden/parity-renamed.txt`.
@@ -196,7 +197,7 @@ The main changes by area:
    - run the PocketBase tests of the new tag on SQLite in a Linux container
      (`go test -json -count=1 ./...`) and generate the new list of passing
      tests, with the same format and normalizations as
-     `tests/golden/pocketbase-v0.40.6-tests.txt` (see `tests/cmd/parity`);
+     `tests/golden/pocketbase-v0.42.3-tests.txt` (see `tests/cmd/parity`);
    - capture the API responses of the new tag: copy `tests/golden.go` and the
      `captureGolden` call of `tests/api.go` to a checkout of the tag, run its
      tests with `RUXBASE_GOLDEN=write` and then `RUXBASE_GOLDEN=merge` (to mask

@@ -6,6 +6,7 @@ import (
 
 // Message defines a client's channel data.
 type Message struct {
+	// ruxbase: optional event id propagated for PostgreSQL WAL/cluster realtime ordering
 	Id   string `json:"id,omitempty"`
 	Name string `json:"name"`
 	Data []byte `json:"data"`

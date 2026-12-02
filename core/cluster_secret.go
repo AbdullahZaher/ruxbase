@@ -3,10 +3,10 @@ package core
 import (
 	"errors"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core/cluster"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/pocketbase/dbx"
 )
 
 // clusterSecretParamKey is the _params key of the secret that authenticates

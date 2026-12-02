@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
-	"github.com/pocketbase/dbx"
 )
 
 // textSearchResolver resolves "fts" as the tsvector column of a search field

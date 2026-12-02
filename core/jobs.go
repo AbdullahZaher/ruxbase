@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
-	"github.com/pocketbase/dbx"
 )
 
 const (
@@ -563,9 +563,8 @@ func (jm *JobsManager) ProcessPendingOutboxWithLease(limit int, leaseDuration ti
 // management:
 //   - Atomic single-statement claim using UPDATE ... RETURNING with FOR UPDATE SKIP LOCKED
 //   - Sub-second millisecond lease precision and unique per-claim fencing tokens (claim_token)
-//   - Batch lease expiration protection: before publishing subsequent events in a claimed batch
-//     (or whenever remaining lease headroom drops below half the lease duration), verifies and
-//     refreshes the event's lease in PostgreSQL fenced by claim_token AND leased_until > now().
+//   - Batch lease expiration protection: before publishing any event in a claimed batch,
+//     verifies and refreshes its lease in PostgreSQL fenced by claim_token AND leased_until > now().
 //     Events whose lease already expired are skipped instead of blindly published.
 //   - Optional background lease heartbeat (RenewInterval > 0) that extends leased_until while
 //     a long-running publisher executes, canceling the publisher context if ownership is lost.
@@ -610,7 +609,7 @@ func (jm *JobsManager) ProcessPendingOutboxWithOptions(
 	//
 	// Claim Criteria:
 	// 1. Status is 'pending' (newly published or retried after failure), OR
-	// 2. Status is 'processing' AND leased_until < now() (genuinely expired lease from a crashed or stalled worker).
+	// 2. Status is 'processing' AND leased_until <= now() (genuinely expired lease from a crashed or stalled worker).
 	//
 	// Note: We deliberately DO NOT check created < now() - INTERVAL '60s' because an event created hours ago
 	// must NOT be prematurely reclaimed while its active worker holds a valid lease.
@@ -625,7 +624,7 @@ func (jm *JobsManager) ProcessPendingOutboxWithOptions(
 			SELECT [[id]]
 			FROM {{_outbox_events}}
 			WHERE [[status]] = 'pending'
-			   OR ([[status]] = 'processing' AND [[leased_until]] < now())
+			   OR ([[status]] = 'processing' AND [[leased_until]] <= now())
 			ORDER BY [[created]] ASC
 			FOR UPDATE SKIP LOCKED
 			LIMIT {:limit}
@@ -655,31 +654,26 @@ func (jm *JobsManager) ProcessPendingOutboxWithOptions(
 			break
 		}
 
-		// Batch lease expiration guard: for subsequent events in a batch, or whenever remaining
-		// lease headroom is below half the lease duration, perform a fenced lease check & refresh
-		// against PostgreSQL's clock before invoking the external publisher. Also extend any
-		// remaining still-valid tail events in the same claimed batch so healthy sequential
-		// progress does not starve later events in the batch.
-		remaining := time.Until(evt.LeasedUntil.Time())
-		if idx > 0 || remaining <= opts.LeaseDuration/2 {
-			refreshedUntil, renewErr := jm.renewOutboxLease(ctx, evt, leaseMs)
-			if renewErr != nil {
-				if errors.Is(renewErr, ErrOutboxLeaseLost) {
-					jm.app.Logger().Warn("skipping outbox event publish: lease expired before publish started", "id", evt.Id, "token", evt.ClaimToken)
-					continue
-				}
-				jm.app.Logger().Error("failed to verify/renew outbox lease before publish", "id", evt.Id, "error", renewErr)
-				errs = append(errs, fmt.Errorf("outbox lease renewal failed for %s: %w", evt.Id, renewErr))
+		// Use PostgreSQL's clock for every event, including the first. A
+		// worker's wall clock or a stale claim result cannot prove ownership.
+		refreshedUntil, renewErr := jm.renewOutboxLease(ctx, evt, leaseMs)
+		if renewErr != nil {
+			if errors.Is(renewErr, ErrOutboxLeaseLost) {
+				jm.app.Logger().Warn("skipping outbox event publish: lease expired before publish started", "id", evt.Id, "token", evt.ClaimToken)
 				continue
 			}
-			evt.LeasedUntil = refreshedUntil
+			jm.app.Logger().Error("failed to verify/renew outbox lease before publish", "id", evt.Id, "error", renewErr)
+			errs = append(errs, fmt.Errorf("outbox lease renewal failed for %s: %w", evt.Id, renewErr))
+			continue
+		}
+		evt.LeasedUntil = refreshedUntil
 
-			// Keep remaining still-valid events in this claimed batch alive while this worker makes progress.
-			for j := idx + 1; j < len(events); j++ {
-				if time.Until(events[j].LeasedUntil.Time()) <= opts.LeaseDuration/2 {
-					if tailUntil, tailErr := jm.renewOutboxLease(ctx, events[j], leaseMs); tailErr == nil {
-						events[j].LeasedUntil = tailUntil
-					}
+		// The worker clock here is only a hint for proactively extending
+		// the tail. Every tail event still goes through the fenced check.
+		for _, tail := range events[idx+1:] {
+			if time.Until(tail.LeasedUntil.Time()) <= opts.LeaseDuration/2 {
+				if tailUntil, tailErr := jm.renewOutboxLease(ctx, tail, leaseMs); tailErr == nil {
+					tail.LeasedUntil = tailUntil
 				}
 			}
 		}

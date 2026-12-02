@@ -65,7 +65,12 @@ func ActiveBackupName(app App) string {
 
 // generateBackupName generates a new backup name based on the app name and current date.
 func generateBackupName(app App, prefix string) string {
-	appName := inflector.Snakecase(app.Settings().Meta.AppName)
+	// ruxbase: read the name without racing a cluster settings reload.
+	settings := app.Settings()
+	settings.mu.RLock()
+	appName := settings.Meta.AppName
+	settings.mu.RUnlock()
+	appName = inflector.Snakecase(appName)
 	if len(appName) > 50 {
 		appName = appName[:50]
 	}
@@ -83,7 +88,11 @@ func (app *BaseApp) registerAutobackupHooks() {
 	const jobId = "__pbAutoBackup__"
 
 	loadJob := func() {
-		rawSchedule := app.Settings().Backups.Cron
+		// ruxbase: bootstrap and settings reload hooks may overlap.
+		settings := app.Settings()
+		settings.mu.RLock()
+		defer settings.mu.RUnlock()
+		rawSchedule := settings.Backups.Cron
 		if rawSchedule == "" {
 			app.Cron().Remove(jobId)
 			return
@@ -115,7 +124,9 @@ func (app *BaseApp) registerAutobackupHooks() {
 				}
 			}
 
-			maxKeep := app.Settings().Backups.CronMaxKeep
+			settings.mu.RLock() // ruxbase: read the current retention after backup generation.
+			maxKeep := settings.Backups.CronMaxKeep
+			settings.mu.RUnlock()
 
 			if maxKeep == 0 {
 				return // no explicit limit

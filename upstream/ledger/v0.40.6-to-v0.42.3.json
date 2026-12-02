@@ -1,0 +1,1947 @@
+{
+  "schema_version": 1,
+  "project": "ruxbase",
+  "upstream_module": "ganigeorgiev.com/pocketbase/pocketbase",
+  "upstream_repository_web": "https://ganigeorgiev.com/pocketbase/pocketbase",
+  "upstream_git_url": "https://ganigeorgiev.com/git/pocketbase/pocketbase",
+  "upstream_legacy_repository": "https://github.com/pocketbase/pocketbase",
+  "baseline_release": "v0.40.6",
+  "baseline_commit": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+  "target_release": "v0.42.3",
+  "target_commit": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+  "ruxbase_base_commit": "5307f220a3ce07869212c7c2afdf24613bc65a7c",
+  "ruxbase_base_tree": "680cbee48df774fbc2cd3c980d59450a5d02a5fd",
+  "total_upstream_commits": 49,
+  "classification_summary": {
+    "DIRECT_IMPORT": 18,
+    "ADAPTED_IMPORT": 17,
+    "NOT_APPLICABLE": 9,
+    "DEPENDENCY_UPDATE": 2,
+    "ARCHITECTURALLY_INCOMPATIBLE": 1,
+    "SUPERSEDED": 1,
+    "SQLITE_SPECIFIC": 1
+  },
+  "releases_covered": [
+    {
+      "tag": "v0.40.6",
+      "commit": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+      "tree": "ea59f2cfd53a0317a3f9a60fdeeab2346f81ddcf"
+    },
+    {
+      "tag": "v0.41.0-rc.1",
+      "commit": "61711550c51e35b63a879bde7b0435d5115848f1",
+      "tree": "f9f88c5cc36c36f58f275626620bf4f4824a40d0"
+    },
+    {
+      "tag": "v0.41.0",
+      "commit": "f6baa0c43f379de21cd806de97ad6a2b8ca97b83",
+      "tree": "fda6536f8de1763b12dfa061e63a22733fdf182a"
+    },
+    {
+      "tag": "v0.41.1",
+      "commit": "f70b24e186df98df2e7ebc703f103cb94dc3ca63",
+      "tree": "ccbd9fbbe74b73d1bdab35bc2ae62d05adfd27e7"
+    },
+    {
+      "tag": "v0.42.0",
+      "commit": "787fe1e4367750b1d6fd6e4cdd3262e78993c6ef",
+      "tree": "dc1978a6df8405ff59e706d9c3884060c64136e6"
+    },
+    {
+      "tag": "v0.42.1",
+      "commit": "9923eda2a4935d9c389302131bd2fcd1ec9a7a31",
+      "tree": "c070c230eacb9b2f3f0e2e6be14cfe8bc4d972a5"
+    },
+    {
+      "tag": "v0.42.2",
+      "commit": "9873ed8ffdf2e7a99bd57e269a33f7cea51620d9",
+      "tree": "7f2ea4facac3e4be4eb36059f93c113c6a6234f6"
+    },
+    {
+      "tag": "v0.42.3",
+      "commit": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+      "tree": "b703b2ae9aa9663291b424a99d9d68ef2bc4d802"
+    }
+  ],
+  "dependency_migrations": [
+    {
+      "old_module": "github.com/ganigeorgiev/fexpr",
+      "old_version": "v0.6.0",
+      "new_module": "ganigeorgiev.com/fexpr",
+      "new_version": "v0.7.0",
+      "verification": "verified diff: host rename + readme + LICENSE rename; zero behavior change"
+    },
+    {
+      "old_module": "github.com/pocketbase/dbx",
+      "old_version": "v1.12.0",
+      "new_module": "ganigeorgiev.com/pocketbase/dbx",
+      "new_version": "v1.13.0",
+      "verification": "verified diff: host rename + LICENSE rename + 2 CombineUnion tests; zero SQL/driver change"
+    },
+    {
+      "old_module": "github.com/pocketbase/ozzo-validation/v4",
+      "old_version": "v4.3.0",
+      "new_module": "ganigeorgiev.com/pocketbase/ozzo-validation/v4",
+      "new_version": "v4.4.1",
+      "verification": "verified diff: host rename + README update"
+    },
+    {
+      "old_module": "github.com/pocketbase/tygoja",
+      "old_version": "v0.1.0",
+      "new_module": "ganigeorgiev.com/pocketbase/tygoja",
+      "new_version": "v0.2.0",
+      "verification": "verified diff: host rename + deps bump"
+    },
+    {
+      "old_module": "modernc.org/sqlite",
+      "old_version": "v1.60.1",
+      "new_module": "modernc.org/sqlite",
+      "new_version": "v1.62.0",
+      "verification": "isolated strictly inside cmd/ruxbase-import; THIRD-PARTY-LICENSES and NOTICE updated"
+    },
+    {
+      "old_module": "pocketbase (npm)",
+      "old_version": "^0.28.1",
+      "new_module": "pocketbase (npm)",
+      "new_version": "^0.29.0",
+      "verification": "updated in ui/package.json and tests/sdk/js/package.json; verified by SDK integration suite"
+    }
+  ],
+  "commits": [
+    {
+      "index": 1,
+      "upstream_commit": "76060cfebd5331f9be826fefe78dbf248b6e3f89",
+      "author_date": "2026-10-23T15:26:49+03:00",
+      "git_refs": "upstream-legacy/develop",
+      "subject": "removed temp goja bind workaround as the issue was resolved",
+      "files_touched": [
+        "M\tgo.mod",
+        "M\tgo.sum",
+        "M\tplugins/jsvm/binds.go"
+      ],
+      "release": "v0.41.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "DEPENDENCY_UPDATE"
+      ],
+      "workstreams": [
+        "A05-api-hooks",
+        "A07-deps-runtime"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-1-deps",
+      "rationale": "Updates dop251/goja to fix upstream issue #822 (nil map pointer) and removes temporary workaround in plugins/jsvm/binds.go."
+    },
+    {
+      "index": 2,
+      "upstream_commit": "567a27a0c65fb8067e37475d52ac42c0c9a6ceb9",
+      "author_date": "2026-10-24T07:49:01+03:00",
+      "git_refs": "",
+      "subject": "removed dprint to minimize external deps",
+      "files_touched": [
+        "D\tui/dprint-typescript-0.95.15.wasm",
+        "D\tui/dprint.json",
+        "M\tui/package.json"
+      ],
+      "release": "v0.41.0",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "DEPENDENCY_UPDATE",
+        "UI_TOOLING"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "reduces npm/wasm build surface by removing 4.1MB wasm binary and dprint native binaries",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-4-ui-sdk",
+      "rationale": "Removes dprint devDependency and ui/dprint*.wasm; preserves Ruxbase UI Vite build script cleanly."
+    },
+    {
+      "index": 3,
+      "upstream_commit": "98a173c817be4c3fef1102563477de14ef371b91",
+      "author_date": "2026-10-24T08:27:15+03:00",
+      "git_refs": "",
+      "subject": "added ServeEvent.StartBannerFunc field to customize the default startup console message",
+      "files_touched": [
+        "M\tapis/serve.go",
+        "M\tcore/events.go"
+      ],
+      "release": "v0.41.0",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "FEATURE"
+      ],
+      "workstreams": [
+        "A05-api-hooks"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none (preserves Ruxbase cluster startup config guard in apis/serve.go)",
+      "api_contract_impact": "additive optional ServeEvent.StartBannerFunc field",
+      "commit_group": "commit-2-core",
+      "rationale": "Adds ServeEvent.StartBannerFunc hook extension; keeps Ruxbase cluster safety checks intact."
+    },
+    {
+      "index": 4,
+      "upstream_commit": "65356a4d7fe8d48fd024dfba2c56dc244042f076",
+      "author_date": "2026-10-24T08:28:04+03:00",
+      "git_refs": "",
+      "subject": "added Event.Extra map field to all hook events to allow sharing arbitrary data between non-record hook handlers",
+      "files_touched": [
+        "M\ttools/hook/event.go"
+      ],
+      "release": "v0.41.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "FEATURE"
+      ],
+      "workstreams": [
+        "A05-api-hooks"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "additive optional hook.Event.Extra map[string]any",
+      "commit_group": "commit-2-core",
+      "rationale": "Adds Event.Extra map[string]any to tools/hook/event.go for sharing handler metadata."
+    },
+    {
+      "index": 5,
+      "upstream_commit": "f1feb0d6da640a87a5e681b66439e0bf4259a203",
+      "author_date": "2026-10-24T08:33:37+03:00",
+      "git_refs": "",
+      "subject": "minor ui adjustments and regenerated jsvm types",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tplugins/jsvm/internal/types/generated/types.d.ts",
+        "M\tui/.env",
+        "R091\tui/dist/assets/docsAuthRefresh-Cq3xTY6M.js\tui/dist/assets/docsAuthRefresh-CM_t3e7w.js",
+        "R095\tui/dist/assets/docsAuthWithOAuth2-qI6si9uJ.js\tui/dist/assets/docsAuthWithOAuth2-CkKP9uRk.js",
+        "R095\tui/dist/assets/docsAuthWithOTP-75iz1Xmg.js\tui/dist/assets/docsAuthWithOTP-Bn2eQkwm.js",
+        "R093\tui/dist/assets/docsAuthWithPassword-NXiq7pZI.js\tui/dist/assets/docsAuthWithPassword-BxlQKjP_.js",
+        "R095\tui/dist/assets/docsBatch-CQUyIsim.js\tui/dist/assets/docsBatch-XpwC3KFC.js",
+        "R095\tui/dist/assets/docsCreate-Ap21j9FE.js\tui/dist/assets/docsCreate-CtxPHDTg.js",
+        "R088\tui/dist/assets/docsDelete-CeK6pY9P.js\tui/dist/assets/docsDelete-BdlidlVQ.js",
+        "R095\tui/dist/assets/docsEmailChange-VWbqXOVy.js\tui/dist/assets/docsEmailChange-CiyKLVqP.js",
+        "R096\tui/dist/assets/docsList-DsIHfo2q.js\tui/dist/assets/docsList-DCFjw6b9.js",
+        "R087\tui/dist/assets/docsListAuthMethods-CYETXzX7.js\tui/dist/assets/docsListAuthMethods-6qpXJ4lQ.js",
+        "R094\tui/dist/assets/docsPasswordReset-UqmNW8HA.js\tui/dist/assets/docsPasswordReset-BaOAj6Co.js",
+        "R094\tui/dist/assets/docsRealtime-BR9-cDED.js\tui/dist/assets/docsRealtime-BoFnU-dO.js",
+        "R090\tui/dist/assets/docsUpdate-DAnNYWFv.js\tui/dist/assets/docsUpdate-B8Z8JFqX.js",
+        "R093\tui/dist/assets/docsVerification-CIbF1DIL.js\tui/dist/assets/docsVerification-B7ruLfc-.js",
+        "R090\tui/dist/assets/docsView-oyuvqZP8.js\tui/dist/assets/docsView-DxuHhIVD.js",
+        "R099\tui/dist/assets/index-BlYc8RZd.css\tui/dist/assets/index-Cx1HYrDT.css",
+        "R092\tui/dist/assets/index-B7vkkFa_.js\tui/dist/assets/index-DsxfoZuf.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-BJ3t9yjS.js\tui/dist/assets/pageConfirmEmailChange-JEBntZ_L.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-B9t8Z5AO.js\tui/dist/assets/pageConfirmPasswordReset-C8yFbTsT.js",
+        "R096\tui/dist/assets/pageConfirmVerification-DCcIi4qQ.js\tui/dist/assets/pageConfirmVerification-bOdrQC7W.js",
+        "R098\tui/dist/assets/pageInstaller-DrvEOYt2.js\tui/dist/assets/pageInstaller-CdH0sSH7.js",
+        "M\tui/dist/index.html",
+        "M\tui/package.json",
+        "M\tui/src/base/filePreviewModal.js",
+        "M\tui/src/base/tooltip.js",
+        "M\tui/src/css/base.css",
+        "M\tui/src/css/modal.css",
+        "M\tui/src/store.js"
+      ],
+      "release": "v0.41.0",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "UI",
+        "BRANDING_PRESERVED"
+      ],
+      "workstreams": [
+        "A06-ui-dx",
+        "A05-api-hooks"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "JSVM types.d.ts regenerated",
+      "commit_group": "commit-4-ui-sdk",
+      "rationale": "Applies onauxclick in filePreviewModal.js, CSS loader/preview adjustments, tooltip comment, and JSVM types regeneration; rejects PocketBase store.js BugStage icon/label change and upstream ui/.env brand version."
+    },
+    {
+      "index": 6,
+      "upstream_commit": "61711550c51e35b63a879bde7b0435d5115848f1",
+      "author_date": "2026-10-25T08:49:51+02:00",
+      "git_refs": "tag: upstream/v0.41.0-rc.1",
+      "subject": "replaced github deps with the ones from the new host",
+      "files_touched": [
+        "D\t.github/workflows/release.yaml",
+        "M\t.gitignore",
+        "M\t.goreleaser.yaml",
+        "M\tCHANGELOG.md",
+        "M\tCHANGELOG_08_15.md",
+        "M\tCHANGELOG_16_22.md",
+        "M\tCHANGELOG_23_39.md",
+        "M\tCONTRIBUTING.md",
+        "M\tREADME.md",
+        "R080\t.github/SECURITY.md\tSECURITY.md",
+        "M\tapis/api_error_aliases.go",
+        "M\tapis/backup.go",
+        "M\tapis/backup_create.go",
+        "M\tapis/backup_test.go",
+        "M\tapis/backup_upload.go",
+        "M\tapis/base.go",
+        "M\tapis/base_test.go",
+        "M\tapis/batch.go",
+        "M\tapis/batch_test.go",
+        "M\tapis/collection.go",
+        "M\tapis/collection_import.go",
+        "M\tapis/collection_import_test.go",
+        "M\tapis/collection_test.go",
+        "M\tapis/cron.go",
+        "M\tapis/cron_test.go",
+        "M\tapis/extensions.go",
+        "M\tapis/extensions_test.go",
+        "M\tapis/file.go",
+        "M\tapis/file_test.go",
+        "M\tapis/health.go",
+        "M\tapis/health_test.go",
+        "M\tapis/installer.go",
+        "M\tapis/logs.go",
+        "M\tapis/logs_test.go",
+        "M\tapis/middlewares.go",
+        "M\tapis/middlewares_body_limit.go",
+        "M\tapis/middlewares_body_limit_test.go",
+        "M\tapis/middlewares_cors.go",
+        "M\tapis/middlewares_gzip.go",
+        "M\tapis/middlewares_rate_limit.go",
+        "M\tapis/middlewares_rate_limit_test.go",
+        "M\tapis/middlewares_test.go",
+        "M\tapis/realtime.go",
+        "M\tapis/realtime_test.go",
+        "M\tapis/record_auth.go",
+        "M\tapis/record_auth_email_change_confirm.go",
+        "M\tapis/record_auth_email_change_confirm_test.go",
+        "M\tapis/record_auth_email_change_request.go",
+        "M\tapis/record_auth_email_change_request_test.go",
+        "M\tapis/record_auth_impersonate.go",
+        "M\tapis/record_auth_impersonate_test.go",
+        "M\tapis/record_auth_methods.go",
+        "M\tapis/record_auth_methods_test.go",
+        "M\tapis/record_auth_otp_request.go",
+        "M\tapis/record_auth_otp_request_test.go",
+        "M\tapis/record_auth_password_reset_confirm.go",
+        "M\tapis/record_auth_password_reset_confirm_test.go",
+        "M\tapis/record_auth_password_reset_request.go",
+        "M\tapis/record_auth_password_reset_request_test.go",
+        "M\tapis/record_auth_refresh.go",
+        "M\tapis/record_auth_refresh_test.go",
+        "M\tapis/record_auth_verification_confirm.go",
+        "M\tapis/record_auth_verification_confirm_test.go",
+        "M\tapis/record_auth_verification_request.go",
+        "M\tapis/record_auth_verification_request_test.go",
+        "M\tapis/record_auth_with_oauth2.go",
+        "M\tapis/record_auth_with_oauth2_redirect.go",
+        "M\tapis/record_auth_with_oauth2_redirect_test.go",
+        "M\tapis/record_auth_with_oauth2_test.go",
+        "M\tapis/record_auth_with_otp.go",
+        "M\tapis/record_auth_with_otp_test.go",
+        "M\tapis/record_auth_with_password.go",
+        "M\tapis/record_auth_with_password_test.go",
+        "M\tapis/record_crud.go",
+        "M\tapis/record_crud_auth_origin_test.go",
+        "M\tapis/record_crud_external_auth_test.go",
+        "M\tapis/record_crud_mfa_test.go",
+        "M\tapis/record_crud_otp_test.go",
+        "M\tapis/record_crud_superuser_test.go",
+        "M\tapis/record_crud_test.go",
+        "M\tapis/record_helpers.go",
+        "M\tapis/record_helpers_test.go",
+        "M\tapis/serve.go",
+        "M\tapis/settings.go",
+        "M\tapis/settings_test.go",
+        "M\tapis/sql.go",
+        "M\tapis/sql_test.go",
+        "M\tcmd/serve.go",
+        "M\tcmd/superuser.go",
+        "M\tcmd/superuser_test.go",
+        "M\tcore/app.go",
+        "M\tcore/auth_origin_model.go",
+        "M\tcore/auth_origin_model_test.go",
+        "M\tcore/auth_origin_query.go",
+        "M\tcore/auth_origin_query_test.go",
+        "M\tcore/backup.go",
+        "M\tcore/backup_create.go",
+        "M\tcore/backup_restore.go",
+        "M\tcore/backup_test.go",
+        "M\tcore/base.go",
+        "M\tcore/base_test.go",
+        "M\tcore/collection_import.go",
+        "M\tcore/collection_import_test.go",
+        "M\tcore/collection_model.go",
+        "M\tcore/collection_model_auth_options.go",
+        "M\tcore/collection_model_auth_options_test.go",
+        "M\tcore/collection_model_test.go",
+        "M\tcore/collection_model_view_options.go",
+        "M\tcore/collection_model_view_options_test.go",
+        "M\tcore/collection_query.go",
+        "M\tcore/collection_query_test.go",
+        "M\tcore/collection_record_table_sync.go",
+        "M\tcore/collection_record_table_sync_test.go",
+        "M\tcore/collection_validate.go",
+        "M\tcore/collection_validate_test.go",
+        "M\tcore/db.go",
+        "M\tcore/db_builder.go",
+        "M\tcore/db_connect.go",
+        "M\tcore/db_connect_nodefaultdriver.go",
+        "M\tcore/db_model_test.go",
+        "M\tcore/db_retry.go",
+        "M\tcore/db_table.go",
+        "M\tcore/db_table_test.go",
+        "M\tcore/db_test.go",
+        "M\tcore/db_tx.go",
+        "M\tcore/db_tx_test.go",
+        "M\tcore/event_request.go",
+        "M\tcore/event_request_batch.go",
+        "M\tcore/event_request_batch_test.go",
+        "M\tcore/event_request_test.go",
+        "M\tcore/events.go",
+        "M\tcore/external_auth_model.go",
+        "M\tcore/external_auth_model_test.go",
+        "M\tcore/external_auth_query.go",
+        "M\tcore/external_auth_query_test.go",
+        "M\tcore/field.go",
+        "M\tcore/field_autodate.go",
+        "M\tcore/field_autodate_test.go",
+        "M\tcore/field_bool.go",
+        "M\tcore/field_bool_test.go",
+        "M\tcore/field_date.go",
+        "M\tcore/field_date_test.go",
+        "M\tcore/field_editor.go",
+        "M\tcore/field_editor_test.go",
+        "M\tcore/field_email.go",
+        "M\tcore/field_email_test.go",
+        "M\tcore/field_file.go",
+        "M\tcore/field_file_test.go",
+        "M\tcore/field_geo_point.go",
+        "M\tcore/field_geo_point_test.go",
+        "M\tcore/field_json.go",
+        "M\tcore/field_json_test.go",
+        "M\tcore/field_number.go",
+        "M\tcore/field_number_test.go",
+        "M\tcore/field_password.go",
+        "M\tcore/field_password_test.go",
+        "M\tcore/field_relation.go",
+        "M\tcore/field_relation_test.go",
+        "M\tcore/field_select.go",
+        "M\tcore/field_select_test.go",
+        "M\tcore/field_test.go",
+        "M\tcore/field_text.go",
+        "M\tcore/field_text_test.go",
+        "M\tcore/field_url.go",
+        "M\tcore/field_url_test.go",
+        "M\tcore/fields_list_test.go",
+        "M\tcore/log_model.go",
+        "M\tcore/log_model_test.go",
+        "M\tcore/log_printer.go",
+        "M\tcore/log_printer_test.go",
+        "M\tcore/log_query.go",
+        "M\tcore/log_query_test.go",
+        "M\tcore/mfa_model.go",
+        "M\tcore/mfa_model_test.go",
+        "M\tcore/mfa_query.go",
+        "M\tcore/mfa_query_test.go",
+        "M\tcore/migrations_list_test.go",
+        "M\tcore/migrations_runner.go",
+        "M\tcore/migrations_runner_test.go",
+        "M\tcore/notify_watcher.go",
+        "M\tcore/notify_watcher_test.go",
+        "M\tcore/otp_model.go",
+        "M\tcore/otp_model_test.go",
+        "M\tcore/otp_query.go",
+        "M\tcore/otp_query_test.go",
+        "M\tcore/record_field_resolver.go",
+        "M\tcore/record_field_resolver_replace_expr.go",
+        "M\tcore/record_field_resolver_runner.go",
+        "M\tcore/record_field_resolver_test.go",
+        "M\tcore/record_model.go",
+        "M\tcore/record_model_auth.go",
+        "M\tcore/record_model_auth_test.go",
+        "M\tcore/record_model_superusers.go",
+        "M\tcore/record_model_superusers_test.go",
+        "M\tcore/record_model_test.go",
+        "M\tcore/record_proxy_test.go",
+        "M\tcore/record_query.go",
+        "M\tcore/record_query_expand.go",
+        "M\tcore/record_query_expand_test.go",
+        "M\tcore/record_query_test.go",
+        "M\tcore/record_tokens.go",
+        "M\tcore/record_tokens_test.go",
+        "M\tcore/settings_model.go",
+        "M\tcore/settings_model_test.go",
+        "M\tcore/settings_query.go",
+        "M\tcore/settings_query_test.go",
+        "M\tcore/syscall_wasm.go",
+        "M\tcore/system_alert.go",
+        "M\tcore/validators/db.go",
+        "M\tcore/validators/db_test.go",
+        "M\tcore/validators/equal.go",
+        "M\tcore/validators/equal_test.go",
+        "M\tcore/validators/file.go",
+        "M\tcore/validators/file_test.go",
+        "M\tcore/validators/string.go",
+        "M\tcore/validators/string_test.go",
+        "M\tcore/validators/validators.go",
+        "M\tcore/validators/validators_test.go",
+        "M\tcore/view.go",
+        "M\tcore/view_test.go",
+        "M\texamples/base/main.go",
+        "M\tforms/apple_client_secret_create.go",
+        "M\tforms/apple_client_secret_create_test.go",
+        "M\tforms/record_upsert.go",
+        "M\tforms/record_upsert_test.go",
+        "M\tforms/test_email_send.go",
+        "M\tforms/test_email_send_test.go",
+        "M\tforms/test_s3_filesystem.go",
+        "M\tforms/test_s3_filesystem_test.go",
+        "M\tgo.mod",
+        "M\tgo.sum",
+        "M\tmails/record.go",
+        "M\tmails/record_test.go",
+        "M\tmigrations/1640988000_aux_init.go",
+        "M\tmigrations/1640988000_init.go",
+        "M\tmigrations/1717233556_v0.23_migrate.go",
+        "M\tmigrations/1717233557_v0.23_migrate2.go",
+        "M\tmigrations/1717233558_v0.23_migrate3.go",
+        "M\tmigrations/1717233559_v0.23_migrate4.go",
+        "M\tmigrations/1763020353_update_default_auth_alert_templates.go",
+        "M\tmigrations/1778828400_normalize_indexes.go",
+        "M\tmodernc_versions_check.go",
+        "M\tplugins/ghupdate/ghupdate.go",
+        "M\tplugins/jsvm/binds.go",
+        "M\tplugins/jsvm/binds_app_reset_test.go",
+        "M\tplugins/jsvm/binds_test.go",
+        "M\tplugins/jsvm/form_data.go",
+        "M\tplugins/jsvm/form_data_test.go",
+        "M\tplugins/jsvm/internal/types/generated/types.d.ts",
+        "M\tplugins/jsvm/internal/types/types.go",
+        "M\tplugins/jsvm/jsvm.go",
+        "M\tplugins/jsvm/mapper_test.go",
+        "M\tplugins/migratecmd/automigrate.go",
+        "M\tplugins/migratecmd/migratecmd.go",
+        "M\tplugins/migratecmd/migratecmd_test.go",
+        "M\tplugins/migratecmd/templates.go",
+        "M\tplugins/update/update.go",
+        "M\tpocketbase.go",
+        "M\ttests/api.go",
+        "M\ttests/app.go",
+        "M\ttests/dynamic_stubs.go",
+        "M\ttests/mailer.go",
+        "M\ttests/validation_errors.go",
+        "M\ttools/archive/create_test.go",
+        "M\ttools/archive/extract_test.go",
+        "M\ttools/auth/apple.go",
+        "M\ttools/auth/auth.go",
+        "M\ttools/auth/auth_test.go",
+        "M\ttools/auth/bitbucket.go",
+        "M\ttools/auth/box.go",
+        "M\ttools/auth/discord.go",
+        "M\ttools/auth/facebook.go",
+        "M\ttools/auth/gitea.go",
+        "M\ttools/auth/gitee.go",
+        "M\ttools/auth/github.go",
+        "M\ttools/auth/gitlab.go",
+        "M\ttools/auth/google.go",
+        "M\ttools/auth/instagram.go",
+        "M\ttools/auth/internal/jwk/jwk_test.go",
+        "M\ttools/auth/kakao.go",
+        "M\ttools/auth/lark.go",
+        "M\ttools/auth/linear.go",
+        "M\ttools/auth/livechat.go",
+        "M\ttools/auth/mailcow.go",
+        "M\ttools/auth/microsoft.go",
+        "M\ttools/auth/monday.go",
+        "M\ttools/auth/notion.go",
+        "M\ttools/auth/oidc.go",
+        "M\ttools/auth/patreon.go",
+        "M\ttools/auth/planningcenter.go",
+        "M\ttools/auth/spotify.go",
+        "M\ttools/auth/strava.go",
+        "M\ttools/auth/trakt.go",
+        "M\ttools/auth/twitch.go",
+        "M\ttools/auth/twitter.go",
+        "M\ttools/auth/vk.go",
+        "M\ttools/auth/wakatime.go",
+        "M\ttools/auth/yandex.go",
+        "M\ttools/cron/cron.go",
+        "M\ttools/cron/schedule_test.go",
+        "M\ttools/dbutils/index.go",
+        "M\ttools/dbutils/index_test.go",
+        "M\ttools/dbutils/json_test.go",
+        "M\ttools/dbutils/select_test.go",
+        "M\ttools/filesystem/file.go",
+        "M\ttools/filesystem/file_test.go",
+        "M\ttools/filesystem/filesystem.go",
+        "M\ttools/filesystem/filesystem_test.go",
+        "M\ttools/filesystem/internal/fileblob/fileblob.go",
+        "M\ttools/filesystem/internal/s3blob/s3/copy_object_test.go",
+        "M\ttools/filesystem/internal/s3blob/s3/delete_object_test.go",
+        "M\ttools/filesystem/internal/s3blob/s3/error_test.go",
+        "M\ttools/filesystem/internal/s3blob/s3/get_object_test.go",
+        "M\ttools/filesystem/internal/s3blob/s3/head_object_test.go",
+        "M\ttools/filesystem/internal/s3blob/s3/list_objects_test.go",
+        "M\ttools/filesystem/internal/s3blob/s3/s3.go",
+        "M\ttools/filesystem/internal/s3blob/s3/s3_test.go",
+        "M\ttools/filesystem/internal/s3blob/s3/uploader.go",
+        "M\ttools/filesystem/internal/s3blob/s3/uploader_test.go",
+        "M\ttools/filesystem/internal/s3blob/s3blob.go",
+        "M\ttools/filesystem/internal/s3blob/s3blob_test.go",
+        "M\ttools/hook/hook.go",
+        "M\ttools/hook/tagged.go",
+        "M\ttools/inflector/inflector_test.go",
+        "M\ttools/inflector/singularize.go",
+        "M\ttools/inflector/singularize_test.go",
+        "M\ttools/list/list.go",
+        "M\ttools/list/list_test.go",
+        "M\ttools/logger/batch_handler.go",
+        "M\ttools/logger/batch_handler_test.go",
+        "M\ttools/logger/log.go",
+        "M\ttools/mailer/html2text.go",
+        "M\ttools/mailer/mailer.go",
+        "M\ttools/mailer/sendmail.go",
+        "M\ttools/mailer/smtp.go",
+        "M\ttools/osutils/cmd.go",
+        "M\ttools/osutils/cmd_test.go",
+        "M\ttools/osutils/dir.go",
+        "M\ttools/osutils/dir_test.go",
+        "M\ttools/picker/excerpt_modifier.go",
+        "M\ttools/picker/modifiers.go",
+        "M\ttools/picker/pick.go",
+        "M\ttools/picker/pick_test.go",
+        "M\ttools/router/error.go",
+        "M\ttools/router/error_test.go",
+        "M\ttools/router/event.go",
+        "M\ttools/router/event_test.go",
+        "M\ttools/router/group.go",
+        "M\ttools/router/group_test.go",
+        "M\ttools/router/route.go",
+        "M\ttools/router/route_test.go",
+        "M\ttools/router/router.go",
+        "M\ttools/router/router_test.go",
+        "M\ttools/router/unmarshal_request_data_test.go",
+        "M\ttools/routine/routine_test.go",
+        "M\ttools/search/filter.go",
+        "M\ttools/search/filter_test.go",
+        "M\ttools/search/identifier_macros.go",
+        "M\ttools/search/multi_match_subquery.go",
+        "M\ttools/search/multi_match_subquery_test.go",
+        "M\ttools/search/provider.go",
+        "M\ttools/search/provider_test.go",
+        "M\ttools/search/simple_field_resolver.go",
+        "M\ttools/search/simple_field_resolver_test.go",
+        "M\ttools/search/sort_test.go",
+        "M\ttools/search/token_functions.go",
+        "M\ttools/search/token_functions_test.go",
+        "M\ttools/security/crypto_test.go",
+        "M\ttools/security/encrypt_test.go",
+        "M\ttools/security/jwt_test.go",
+        "M\ttools/security/random_by_regex_test.go",
+        "M\ttools/security/random_test.go",
+        "M\ttools/store/store_test.go",
+        "M\ttools/subscriptions/broker.go",
+        "M\ttools/subscriptions/broker_test.go",
+        "M\ttools/subscriptions/client.go",
+        "M\ttools/subscriptions/client_test.go",
+        "M\ttools/subscriptions/message_test.go",
+        "M\ttools/template/registry.go",
+        "M\ttools/types/datetime_test.go",
+        "M\ttools/types/geo_point_test.go",
+        "M\ttools/types/json_array_test.go",
+        "M\ttools/types/json_map_test.go",
+        "M\ttools/types/json_raw_test.go",
+        "M\ttools/types/types_test.go",
+        "M\tui/.env",
+        "M\tui/README.md",
+        "R099\tui/dist/assets/index-DsxfoZuf.js\tui/dist/assets/index-XWF2Aqu4.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-JEBntZ_L.js\tui/dist/assets/pageConfirmEmailChange-B1OtiTzP.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-C8yFbTsT.js\tui/dist/assets/pageConfirmPasswordReset-BiGNFzxw.js",
+        "R096\tui/dist/assets/pageConfirmVerification-bOdrQC7W.js\tui/dist/assets/pageConfirmVerification-DC0Tu25r.js",
+        "R098\tui/dist/assets/pageInstaller-CdH0sSH7.js\tui/dist/assets/pageInstaller-CAKzZYDJ.js",
+        "M\tui/dist/index.html",
+        "M\tui/src/fields/date/input.js",
+        "M\tui/src/logs/logsList.js",
+        "M\tui/src/records/recordsList.js",
+        "M\tui/src/settings/application/pageApplicationSettings.js",
+        "M\tui/src/settings/sync/pageExportCollections.js",
+        "M\tui/src/utils.js"
+      ],
+      "release": "v0.41.0-rc.1",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "DEPENDENCY_UPDATE",
+        "ARCHITECTURALLY_INCOMPATIBLE_MODULE_RENAME"
+      ],
+      "workstreams": [
+        "A02-upstream",
+        "A04-security"
+      ],
+      "security_impact": "updates external dependency module paths to verified ganigeorgiev.com canonical modules",
+      "postgres_rls_impact": "none (dbx v1.13.0 verified diff contains only host migration, LICENSE/README updates, and 2 CombineUnion unit tests)",
+      "api_contract_impact": "none (preserves github.com/AbdullahZaher/ruxbase module identity)",
+      "commit_group": "commit-1-deps",
+      "rationale": "Migrates external deps (ganigeorgiev.com/fexpr v0.7.0, ganigeorgiev.com/pocketbase/dbx v1.13.0, ozzo-validation/v4 v4.4.1, tygoja v0.2.0) across Go files and JSVM types generator. Explicitly rejects renaming Ruxbase root module or importing ganigeorgiev.com/pocketbase/pocketbase.",
+      "sub_items": [
+        {
+          "id": "61711550-a",
+          "scope": "External Go dependencies (fexpr, dbx, ozzo-validation/v4, tygoja)",
+          "classification": "DEPENDENCY_UPDATE",
+          "rationale": "Switch module coordinates to ganigeorgiev.com/*"
+        },
+        {
+          "id": "61711550-b",
+          "scope": "Upstream internal module rename github.com/pocketbase/pocketbase -> ganigeorgiev.com/pocketbase/pocketbase",
+          "classification": "ARCHITECTURALLY_INCOMPATIBLE",
+          "rationale": "Ruxbase preserves independent module identity github.com/AbdullahZaher/ruxbase per Section 3.4."
+        },
+        {
+          "id": "61711550-c",
+          "scope": "Upstream deletion of .github/workflows/release.yaml & README/SECURITY/CONTRIBUTING host changes",
+          "classification": "NOT_APPLICABLE",
+          "rationale": "Ruxbase remains hosted on GitHub with cosign/syft release workflows and independent governance."
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "upstream_commit": "1cf5d6b884359d034d56612f157024d348a65f59",
+      "author_date": "2026-10-26T13:13:50+02:00",
+      "git_refs": "",
+      "subject": "[#7871] skip smtp html set if empty and set a conditional content-type for sendmail",
+      "files_touched": [
+        "M\ttools/mailer/sendmail.go",
+        "M\ttools/mailer/smtp.go"
+      ],
+      "release": "v0.41.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "BUG_FIX"
+      ],
+      "workstreams": [
+        "A05-runtime-mailer"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-2-core",
+      "rationale": "Skips empty HTML body in SMTPClient and sets text/plain vs text/html Content-Type conditionally in Sendmail (#7871)."
+    },
+    {
+      "index": 8,
+      "upstream_commit": "dbe96ffa38adf9cb1286eeb14c648b8072788788",
+      "author_date": "2026-10-26T13:23:24+02:00",
+      "git_refs": "",
+      "subject": "fixed wrong discussions url",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tCHANGELOG_08_15.md",
+        "M\tCHANGELOG_16_22.md",
+        "M\tCHANGELOG_23_39.md",
+        "M\tapis/installer.go",
+        "M\tapis/realtime.go",
+        "M\tapis/record_auth_with_oauth2_redirect.go",
+        "M\tapis/record_auth_with_password_test.go",
+        "M\tcore/backup_restore.go",
+        "M\tcore/base.go",
+        "M\tcore/collection_model_auth_options.go",
+        "M\tcore/collection_query.go",
+        "M\tcore/collection_record_table_sync.go",
+        "M\tcore/field_relation.go",
+        "M\tcore/record_field_resolver.go",
+        "M\tcore/record_field_resolver_runner.go",
+        "M\tmigrations/1778828400_normalize_indexes.go",
+        "M\tmodernc_versions_check.go",
+        "M\tplugins/jsvm/internal/types/generated/types.d.ts",
+        "M\tpocketbase.go",
+        "M\ttests/api.go",
+        "M\ttests/app.go",
+        "M\ttools/filesystem/filesystem.go",
+        "M\ttools/filesystem/internal/s3blob/s3/s3.go",
+        "M\ttools/osutils/dir.go",
+        "M\tui/.env",
+        "M\tui/README.md",
+        "R099\tui/dist/assets/index-XWF2Aqu4.js\tui/dist/assets/index-DsxfoZuf.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-B1OtiTzP.js\tui/dist/assets/pageConfirmEmailChange-JEBntZ_L.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-BiGNFzxw.js\tui/dist/assets/pageConfirmPasswordReset-C8yFbTsT.js",
+        "R096\tui/dist/assets/pageConfirmVerification-DC0Tu25r.js\tui/dist/assets/pageConfirmVerification-bOdrQC7W.js",
+        "R098\tui/dist/assets/pageInstaller-CAKzZYDJ.js\tui/dist/assets/pageInstaller-CdH0sSH7.js",
+        "M\tui/dist/index.html",
+        "M\tui/src/fields/date/input.js",
+        "M\tui/src/logs/logsList.js",
+        "M\tui/src/records/recordsList.js",
+        "M\tui/src/settings/application/pageApplicationSettings.js",
+        "M\tui/src/settings/sync/pageExportCollections.js"
+      ],
+      "release": "v0.41.0",
+      "classification": "NOT_APPLICABLE",
+      "secondary_tags": [
+        "DOCS"
+      ],
+      "workstreams": [
+        "A02-upstream"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "excluded-docs",
+      "rationale": "Upstream discussion URL link fixes in historical CHANGELOGs and code comments; preserved historical comments per documentation integrity policy."
+    },
+    {
+      "index": 9,
+      "upstream_commit": "71da7ef3a6ec6bdb6b89998012130a65cffdb27c",
+      "author_date": "2026-10-26T13:43:52+02:00",
+      "git_refs": "",
+      "subject": "lower the default PB_THUMBS_MAX_SOURCE_PIXELS limit",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\ttools/filesystem/filesystem.go"
+      ],
+      "release": "v0.41.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "SECURITY_FIX"
+      ],
+      "workstreams": [
+        "A04-security",
+        "A05-runtime-storage"
+      ],
+      "security_impact": "mitigates DoS/memory exhaustion during thumbnail decoding by lowering PB_THUMBS_MAX_SOURCE_PIXELS default from 250M to 100M pixels",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "images > 100MP return explicit error unless PB_THUMBS_MAX_SOURCE_PIXELS is increased",
+      "commit_group": "commit-2-core",
+      "rationale": "Security hardening for image decoding memory bounds."
+    },
+    {
+      "index": 10,
+      "upstream_commit": "cc8999cfa17807d96f796b379894a9a8fa5b5c48",
+      "author_date": "2026-10-26T16:17:24+02:00",
+      "git_refs": "",
+      "subject": "ran go fmt",
+      "files_touched": [
+        "M\tapis/installer.go",
+        "M\tapis/serve.go",
+        "M\tcmd/superuser.go",
+        "M\tcore/base.go",
+        "M\tcore/log_printer.go",
+        "M\tcore/log_printer_test.go",
+        "M\tcore/migrations_runner.go",
+        "M\tcore/notify_watcher.go",
+        "M\tcore/record_tokens.go",
+        "M\tcore/validators/file.go",
+        "M\tforms/apple_client_secret_create.go",
+        "M\tforms/apple_client_secret_create_test.go",
+        "M\tmodernc_versions_check.go",
+        "M\tplugins/ghupdate/ghupdate.go",
+        "M\tplugins/jsvm/binds.go",
+        "M\tplugins/jsvm/binds_app_reset_test.go",
+        "M\tplugins/jsvm/binds_test.go",
+        "M\tplugins/jsvm/internal/types/types.go",
+        "M\tplugins/jsvm/jsvm.go",
+        "M\tplugins/update/update.go",
+        "M\ttools/auth/apple.go",
+        "M\ttools/auth/internal/jwk/jwk_test.go",
+        "M\ttools/auth/microsoft.go",
+        "M\ttools/auth/oidc.go",
+        "M\ttools/filesystem/file.go",
+        "M\ttools/filesystem/filesystem_test.go",
+        "M\ttools/mailer/mailer.go",
+        "M\ttools/security/jwt_test.go"
+      ],
+      "release": "v0.41.0",
+      "classification": "NOT_APPLICABLE",
+      "secondary_tags": [
+        "FORMATTING"
+      ],
+      "workstreams": [
+        "A02-upstream"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-1-deps",
+      "rationale": "Upstream gofmt sweep after import rewrite; Ruxbase runs gofmt -w across all edited files."
+    },
+    {
+      "index": 11,
+      "upstream_commit": "f6baa0c43f379de21cd806de97ad6a2b8ca97b83",
+      "author_date": "2026-10-26T16:20:21+02:00",
+      "git_refs": "tag: upstream/v0.41.0",
+      "subject": "fixed readme link",
+      "files_touched": [
+        "M\tREADME.md"
+      ],
+      "release": "v0.41.0",
+      "classification": "NOT_APPLICABLE",
+      "secondary_tags": [
+        "DOCS"
+      ],
+      "workstreams": [
+        "A02-upstream"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "excluded-docs",
+      "rationale": "Upstream README.md link fix for PocketBase repository."
+    },
+    {
+      "index": 12,
+      "upstream_commit": "8d0e9c64867dab728b2bc1e9e62051fef6b33476",
+      "author_date": "2026-10-27T13:27:50+02:00",
+      "git_refs": "",
+      "subject": "added fonts readme and license information",
+      "files_touched": [
+        "M\tREADME.md",
+        "A\tui/public/fonts/ibm-plex-mono/README.md",
+        "A\tui/public/fonts/ibm-plex-sans/README.md",
+        "A\tui/public/fonts/remixicon/README.md"
+      ],
+      "release": "v0.41.1",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "LICENSE_COMPLIANCE"
+      ],
+      "workstreams": [
+        "A04-security",
+        "A06-ui-dx"
+      ],
+      "security_impact": "completes third-party font licensing documentation (resolves W00-09 font notice gap)",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none (woff2 font binaries left untouched to preserve CI sha256 pin)",
+      "commit_group": "commit-4-ui-sdk",
+      "rationale": "Imports README.md license files under ui/public/fonts/{ibm-plex-mono,ibm-plex-sans,remixicon}; excludes upstream README.md."
+    },
+    {
+      "index": 13,
+      "upstream_commit": "b98e5615353c25143061ee5b8c6271c03748ab5e",
+      "author_date": "2026-10-27T13:44:29+02:00",
+      "git_refs": "",
+      "subject": "updated npm deps",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tui/package-lock.json"
+      ],
+      "release": "v0.41.1",
+      "classification": "DEPENDENCY_UPDATE",
+      "secondary_tags": [
+        "SECURITY_FIX"
+      ],
+      "workstreams": [
+        "A04-security",
+        "A06-ui-dx"
+      ],
+      "security_impact": "updates npm build/dev dependencies (rollup/picomatch/vite transitive deps)",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-4-ui-sdk",
+      "rationale": "Updates ui/package-lock.json cleanly when rebuilding UI dependencies without dprint."
+    },
+    {
+      "index": 14,
+      "upstream_commit": "bec171fd2de6a2644b235e5936880aa1e47fd2b2",
+      "author_date": "2026-10-27T13:45:40+02:00",
+      "git_refs": "",
+      "subject": "updated ui/dist",
+      "files_touched": [
+        "M\tui/.env",
+        "A\tui/dist/assets/index-BDzKKIXQ.js",
+        "D\tui/dist/assets/index-DsxfoZuf.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-JEBntZ_L.js\tui/dist/assets/pageConfirmEmailChange-CHOHgNxl.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-C8yFbTsT.js\tui/dist/assets/pageConfirmPasswordReset-DOBjrO2f.js",
+        "R096\tui/dist/assets/pageConfirmVerification-bOdrQC7W.js\tui/dist/assets/pageConfirmVerification-Cr8aXkSK.js",
+        "A\tui/dist/assets/pageInstaller-C4F8n0iw.js",
+        "D\tui/dist/assets/pageInstaller-CdH0sSH7.js",
+        "A\tui/dist/fonts/ibm-plex-mono/README.md",
+        "A\tui/dist/fonts/ibm-plex-sans/README.md",
+        "A\tui/dist/fonts/remixicon/README.md",
+        "M\tui/dist/index.html"
+      ],
+      "release": "v0.41.1",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "BUILD_ARTIFACT"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-4-ui-sdk",
+      "rationale": "Ruxbase rebuilds ui/dist from Ruxbase UI source + fonts license files + Ruxbase branding."
+    },
+    {
+      "index": 15,
+      "upstream_commit": "eec11eee9d94cc41fc9965e49940ccf2ff55d7f9",
+      "author_date": "2026-10-28T07:44:07+02:00",
+      "git_refs": "",
+      "subject": "workaround readme url linkify error and bumped golang.org/x/net",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tREADME.md",
+        "M\tgo.mod",
+        "M\tgo.sum"
+      ],
+      "release": "v0.41.1",
+      "classification": "DEPENDENCY_UPDATE",
+      "secondary_tags": [
+        "SECURITY_FIX"
+      ],
+      "workstreams": [
+        "A04-security"
+      ],
+      "security_impact": "upgrades golang.org/x/net to v0.62.0 addressing published net security advisory",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-1-deps",
+      "rationale": "Imports golang.org/x/net v0.62.0 bump; skips upstream README linkify tweak."
+    },
+    {
+      "index": 16,
+      "upstream_commit": "13d5508f4657ab0a2801a6b27900f4316fff6e3d",
+      "author_date": "2026-10-28T07:44:56+02:00",
+      "git_refs": "",
+      "subject": "bumped app version",
+      "files_touched": [
+        "M\tui/.env",
+        "R099\tui/dist/assets/index-BDzKKIXQ.js\tui/dist/assets/index-DxrBioZt.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-CHOHgNxl.js\tui/dist/assets/pageConfirmEmailChange-h-90-io_.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-DOBjrO2f.js\tui/dist/assets/pageConfirmPasswordReset-CMb38wgs.js",
+        "R096\tui/dist/assets/pageConfirmVerification-Cr8aXkSK.js\tui/dist/assets/pageConfirmVerification-DdLFJH71.js",
+        "R098\tui/dist/assets/pageInstaller-C4F8n0iw.js\tui/dist/assets/pageInstaller-Bx3My-Bi.js",
+        "M\tui/dist/index.html"
+      ],
+      "release": "v0.41.1",
+      "classification": "NOT_APPLICABLE",
+      "secondary_tags": [
+        "VERSION_BUMP"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "excluded-version-bump",
+      "rationale": "Upstream PocketBase UI app version bump; Ruxbase retains independent product versioning in ui/.env."
+    },
+    {
+      "index": 17,
+      "upstream_commit": "f70b24e186df98df2e7ebc703f103cb94dc3ca63",
+      "author_date": "2026-10-28T08:19:28+02:00",
+      "git_refs": "tag: upstream/v0.41.1",
+      "subject": "updated backport changelog",
+      "files_touched": [
+        "M\tCHANGELOG_16_22.md"
+      ],
+      "release": "v0.41.1",
+      "classification": "NOT_APPLICABLE",
+      "secondary_tags": [
+        "DOCS"
+      ],
+      "workstreams": [
+        "A02-upstream"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "excluded-docs",
+      "rationale": "Upstream CHANGELOG_16_22.md backport note."
+    },
+    {
+      "index": 18,
+      "upstream_commit": "4e4a8d5e7d2bb398945f99eeff42c37c4ee580a9",
+      "author_date": "2026-11-01T15:12:30+02:00",
+      "git_refs": "",
+      "subject": "updated shablon and replaced remote hosted readme image",
+      "files_touched": [
+        "A\t.bugstage/readme.png",
+        "M\tREADME.md",
+        "M\tui/public/libs/shablon/shablon.iife.js"
+      ],
+      "release": "v0.42.0",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "UI_DEP_UPDATE"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-4-ui-sdk",
+      "rationale": "Updates vendored shablon.iife.js to v0.1.0-rc.1; excludes upstream .bugstage/readme.png and README.md."
+    },
+    {
+      "index": 19,
+      "upstream_commit": "0660259f9e3792fb0e7068f265f625e766775a48",
+      "author_date": "2026-11-03T13:28:38+02:00",
+      "git_refs": "",
+      "subject": "added release makefile task",
+      "files_touched": [
+        "M\t.goreleaser.yaml",
+        "M\tMakefile"
+      ],
+      "release": "v0.42.0",
+      "classification": "ARCHITECTURALLY_INCOMPATIBLE",
+      "secondary_tags": [
+        "RELEASE_INFRA"
+      ],
+      "workstreams": [
+        "A08-ci-infra"
+      ],
+      "security_impact": "preserves Ruxbase cosign OIDC + SPDX SBOM GitHub release workflow",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "excluded-release-task",
+      "rationale": "Upstream Makefile/goreleaser BugStage upload task incompatible with Ruxbase GitHub Release + archive_noncgo/archive_import policy."
+    },
+    {
+      "index": 20,
+      "upstream_commit": "aff129504fbe9543c05cf625a473a8a1b5a6ac58",
+      "author_date": "2026-11-03T13:36:16+02:00",
+      "git_refs": "",
+      "subject": "removed unused legacy const",
+      "files_touched": [
+        "M\tapis/middlewares.go"
+      ],
+      "release": "v0.42.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "CLEANUP"
+      ],
+      "workstreams": [
+        "A05-api-hooks"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "removes unused unreferenced constant DefaultEnableAuthIdActivityLog",
+      "commit_group": "commit-3-api",
+      "rationale": "Verified zero callers in Ruxbase; removes dead constant from apis/middlewares.go."
+    },
+    {
+      "index": 21,
+      "upstream_commit": "7ee001ecc5846aad45960bac443df4e67fb29ee4",
+      "author_date": "2026-11-03T16:06:16+02:00",
+      "git_refs": "",
+      "subject": "allow .jxl previews",
+      "files_touched": [
+        "M\ttools/filesystem/filesystem.go",
+        "M\tui/.env",
+        "R098\tui/dist/assets/index-DxrBioZt.js\tui/dist/assets/index-CcUqFZYo.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-h-90-io_.js\tui/dist/assets/pageConfirmEmailChange-fwftvOsT.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-CMb38wgs.js\tui/dist/assets/pageConfirmPasswordReset-C8iZ4iIa.js",
+        "R096\tui/dist/assets/pageConfirmVerification-DdLFJH71.js\tui/dist/assets/pageConfirmVerification-BRmMeFTE.js",
+        "R098\tui/dist/assets/pageInstaller-Bx3My-Bi.js\tui/dist/assets/pageInstaller-aIPhDnct.js",
+        "M\tui/dist/index.html",
+        "M\tui/dist/libs/shablon/shablon.iife.js",
+        "M\tui/src/utils.js"
+      ],
+      "release": "v0.42.0",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "FEATURE"
+      ],
+      "workstreams": [
+        "A05-runtime-storage",
+        "A06-ui-dx"
+      ],
+      "security_impact": "sandboxed inline Content-Security-Policy already enforced in filesystem.Serve",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "adds image/jxl to inlineServeContentTypes and .jxl UI preview",
+      "commit_group": "commit-2-core",
+      "rationale": "Imports image/jxl support in tools/filesystem/filesystem.go and .jxl extension in ui/src/utils.js; omits upstream ui/.env version bump."
+    },
+    {
+      "index": 22,
+      "upstream_commit": "7e0f89199c07a5f672b1882e110e4213377b5b37",
+      "author_date": "2026-11-04T13:55:59+02:00",
+      "git_refs": "",
+      "subject": "[#7854] run VACUUM with the __pbLogsCleanup__ cron",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tcore/app.go",
+        "M\tcore/base.go",
+        "M\tcore/log_query.go",
+        "M\tcore/log_query_test.go",
+        "M\tcore/record_query.go",
+        "M\tplugins/jsvm/internal/types/generated/types.d.ts"
+      ],
+      "release": "v0.42.0",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "SQLITE_SPECIFIC",
+        "PARTIAL_IMPORT"
+      ],
+      "workstreams": [
+        "A03-postgres",
+        "A05-core"
+      ],
+      "security_impact": "preserves restricted runtime role safety by excluding PRAGMA wal_checkpoint and VACUUM",
+      "postgres_rls_impact": "none for CountLogs (dbx query); AuxVacuum/PRAGMA incompatible with PostgreSQL 17/18 and blocked by check-sql-patterns.sh",
+      "api_contract_impact": "adds core.App.CountLogs(optExprs ...dbx.Expression) (int64, error)",
+      "commit_group": "commit-2-core",
+      "rationale": "Splits cleanly into PG-compatible CountLogs API vs SQLite-only __pbLogsCleanup__ VACUUM/PRAGMA.",
+      "sub_items": [
+        {
+          "id": "7e0f8919-a",
+          "scope": "core.App.CountLogs + core/log_query.go + core/log_query_test.go + record_query docstring + JSVM types",
+          "classification": "DIRECT_IMPORT",
+          "rationale": "Pure dbx query compatible with PostgreSQL 17/18 _logs table."
+        },
+        {
+          "id": "7e0f8919-b",
+          "scope": "core/base.go __pbLogsCleanup__ AuxVacuum() and PRAGMA wal_checkpoint(TRUNCATE)",
+          "classification": "SQLITE_SPECIFIC",
+          "rationale": "PostgreSQL relies on autovacuum; PRAGMA is forbidden by scripts/check-sql-patterns.sh and restricted role ruxbase_app. Preserves Ruxbase Warn logging improvement on DeleteOldLogs failure."
+        }
+      ]
+    },
+    {
+      "index": 23,
+      "upstream_commit": "b6d4b97b0402b3716a2ed64d63238720b1d95ea1",
+      "author_date": "2026-11-04T20:28:02+02:00",
+      "git_refs": "",
+      "subject": "normalize oauth2 logo file permissions",
+      "files_touched": [
+        "M\tui/public/images/oauth2/livechat.svg"
+      ],
+      "release": "v0.42.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "CHORE"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "removes unnecessary executable mode bit on static SVG asset",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-4-ui-sdk",
+      "rationale": "Normalizes file permissions on ui/public/images/oauth2/livechat.svg to 0644."
+    },
+    {
+      "index": 24,
+      "upstream_commit": "7b3ca4e773e55bcd720929cc29ff2a3c0b8bb014",
+      "author_date": "2026-11-04T21:55:58+02:00",
+      "git_refs": "",
+      "subject": "use slightly wider y axis for large numbers",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "R099\tui/dist/assets/index-CcUqFZYo.js\tui/dist/assets/index-9LG-9BBt.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-fwftvOsT.js\tui/dist/assets/pageConfirmEmailChange-DnmdME7k.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-C8iZ4iIa.js\tui/dist/assets/pageConfirmPasswordReset-DdoOFPf7.js",
+        "R096\tui/dist/assets/pageConfirmVerification-BRmMeFTE.js\tui/dist/assets/pageConfirmVerification-VvAXtltY.js",
+        "R098\tui/dist/assets/pageInstaller-aIPhDnct.js\tui/dist/assets/pageInstaller-DdoKMWny.js",
+        "M\tui/dist/images/oauth2/livechat.svg",
+        "M\tui/dist/index.html",
+        "M\tui/src/logs/logsChart.js"
+      ],
+      "release": "v0.42.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "UI_BUG_FIX"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-4-ui-sdk",
+      "rationale": "Adjusts Chart Y-axis padding for >= 100k log counts in ui/src/logs/logsChart.js."
+    },
+    {
+      "index": 25,
+      "upstream_commit": "86c11d64897d0165230760d390d38f95c6d4a3b6",
+      "author_date": "2026-11-04T23:04:46+02:00",
+      "git_refs": "",
+      "subject": "use the largest set total instead of the sum",
+      "files_touched": [
+        "R098\tui/dist/assets/index-9LG-9BBt.js\tui/dist/assets/index-Cs2xHwFP.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-DnmdME7k.js\tui/dist/assets/pageConfirmEmailChange-BKqT0deK.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-DdoOFPf7.js\tui/dist/assets/pageConfirmPasswordReset-C-d5TaAX.js",
+        "R096\tui/dist/assets/pageConfirmVerification-VvAXtltY.js\tui/dist/assets/pageConfirmVerification-CKi-mDeX.js",
+        "R098\tui/dist/assets/pageInstaller-DdoKMWny.js\tui/dist/assets/pageInstaller-e72h2tcq.js",
+        "M\tui/dist/index.html",
+        "M\tui/src/logs/logsChart.js"
+      ],
+      "release": "v0.42.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "UI_BUG_FIX"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-4-ui-sdk",
+      "rationale": "Uses max individual dataset total rather than sum for Y-axis width check in ui/src/logs/logsChart.js."
+    },
+    {
+      "index": 26,
+      "upstream_commit": "eb8671572eadc8eace5cbf6a404edae35655f2ae",
+      "author_date": "2026-11-05T19:42:22+02:00",
+      "git_refs": "",
+      "subject": "allow reordering the collection oauth2 providers",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "R097\tui/dist/assets/index-Cs2xHwFP.js\tui/dist/assets/index-a125_JFe.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-BKqT0deK.js\tui/dist/assets/pageConfirmEmailChange-SzU8ux_c.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-C-d5TaAX.js\tui/dist/assets/pageConfirmPasswordReset-CUkwpwUg.js",
+        "R096\tui/dist/assets/pageConfirmVerification-CKi-mDeX.js\tui/dist/assets/pageConfirmVerification-VfEc-dm2.js",
+        "R098\tui/dist/assets/pageInstaller-e72h2tcq.js\tui/dist/assets/pageInstaller-D6cCecCx.js",
+        "M\tui/dist/index.html",
+        "M\tui/src/base/sortable.js",
+        "M\tui/src/collections/oauth2Accordion.js"
+      ],
+      "release": "v0.42.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "UI_FEATURE"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-4-ui-sdk",
+      "rationale": "Enables drag reordering of OAuth2 providers via sortable handle in ui/src/collections/oauth2Accordion.js and sortable.js."
+    },
+    {
+      "index": 27,
+      "upstream_commit": "5ca0099ff9e9f3cbc065b1ae49c6364348932674",
+      "author_date": "2026-11-05T20:23:20+02:00",
+      "git_refs": "",
+      "subject": "updated error message with more info",
+      "files_touched": [
+        "M\ttools/filesystem/filesystem.go"
+      ],
+      "release": "v0.42.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "UX_ERROR"
+      ],
+      "workstreams": [
+        "A05-runtime-storage"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "clarifies error message with actual width x height in CreateThumb",
+      "commit_group": "commit-2-core",
+      "rationale": "Improves image max-pixel error diagnostic in tools/filesystem/filesystem.go."
+    },
+    {
+      "index": 28,
+      "upstream_commit": "1ec78f262fe7149520a939b57704c132d74bf7b9",
+      "author_date": "2026-11-07T13:18:02+02:00",
+      "git_refs": "",
+      "subject": "replaced fmt.Sprintf(%x) with hex.EncodeToString",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\ttools/security/crypto.go"
+      ],
+      "release": "v0.42.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "PERFORMANCE"
+      ],
+      "workstreams": [
+        "A09-perf",
+        "A04-security"
+      ],
+      "security_impact": "none (hash outputs identical lowercase hex)",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-2-core",
+      "rationale": "Replaces fmt.Sprintf('%x', ...) with encoding/hex.EncodeToString in tools/security/crypto.go."
+    },
+    {
+      "index": 29,
+      "upstream_commit": "3595f22c81f329efa429cc12d3516c6873a8b0d2",
+      "author_date": "2026-11-07T14:12:57+02:00",
+      "git_refs": "",
+      "subject": "guard for cron.Stop race",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\ttools/cron/cron.go"
+      ],
+      "release": "v0.42.0",
+      "classification": "SUPERSEDED",
+      "secondary_tags": [
+        "CONCURRENCY"
+      ],
+      "workstreams": [
+        "A05-runtime-jobs"
+      ],
+      "security_impact": "none (Ruxbase stopCh already prevents data race and double-close)",
+      "postgres_rls_impact": "none (preserves Ruxbase distributed cron ClaimFunc architecture)",
+      "api_contract_impact": "none",
+      "commit_group": "excluded-superseded",
+      "rationale": "Ruxbase tools/cron/cron.go already implements RB-CRON-01 atomic stopCh guard and cluster ClaimFunc; retain Ruxbase implementation."
+    },
+    {
+      "index": 30,
+      "upstream_commit": "fc871aec82a8d9a3910ce6dfceb37dcad7aaadb8",
+      "author_date": "2026-11-07T22:22:52+02:00",
+      "git_refs": "",
+      "subject": "log harmless network errors as info",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tapis/middlewares.go"
+      ],
+      "release": "v0.42.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "OBSERVABILITY"
+      ],
+      "workstreams": [
+        "A05-api-hooks"
+      ],
+      "security_impact": "reduces spurious Error log noise from client disconnects without suppressing genuine server errors",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "benign network write errors (context canceled, broken pipe, reset) logged at INFO instead of ERROR",
+      "commit_group": "commit-3-api",
+      "rationale": "Downgrades benign network client disconnect errors to INFO in logRequest."
+    },
+    {
+      "index": 31,
+      "upstream_commit": "f67b8febb0f69fb6564b4f493959615befb77b72",
+      "author_date": "2026-11-08T00:48:07+02:00",
+      "git_refs": "",
+      "subject": "set status after error parse",
+      "files_touched": [
+        "M\tapis/middlewares.go"
+      ],
+      "release": "v0.42.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "BUG_FIX"
+      ],
+      "workstreams": [
+        "A05-api-hooks"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "ensures status variable reflects resolved ApiError status before benign-error check",
+      "commit_group": "commit-3-api",
+      "rationale": "Fixes ordering bug introduced in fc871aec so ApiError status is resolved prior to logging level check."
+    },
+    {
+      "index": 32,
+      "upstream_commit": "a9577e7f3ca06537f983e3e4b78dcbdd8600e078",
+      "author_date": "2026-11-08T00:51:23+02:00",
+      "git_refs": "",
+      "subject": "fixed isOKState check",
+      "files_touched": [
+        "M\tapis/middlewares.go"
+      ],
+      "release": "v0.42.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "BUG_FIX"
+      ],
+      "workstreams": [
+        "A05-api-hooks"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "fixes isOKState condition in logRequest",
+      "commit_group": "commit-3-api",
+      "rationale": "Fixes err == nil || isBenignError(err) check in logRequest."
+    },
+    {
+      "index": 33,
+      "upstream_commit": "3c0e7186a55dcdae8ce41a2f3416dc44aa79de88",
+      "author_date": "2026-11-10T13:30:20+02:00",
+      "git_refs": "",
+      "subject": "made update channel config optional",
+      "files_touched": [
+        "M\texamples/base/main.go",
+        "M\tplugins/update/update.go"
+      ],
+      "release": "v0.42.0",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "PLUGIN"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "none (self-update command stays intentionally unregistered in Ruxbase examples/base/main.go)",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "makes plugins/update.Config.Channel optional for Go framework consumers",
+      "commit_group": "commit-2-core",
+      "rationale": "Imports plugins/update/update.go change; preserves Ruxbase exclusion of self-update command in examples/base/main.go."
+    },
+    {
+      "index": 34,
+      "upstream_commit": "6ff009c297d4d071a1d1f27e88ab46374f5f9fa3",
+      "author_date": "2026-11-10T16:29:01+02:00",
+      "git_refs": "",
+      "subject": "added rejectUnknownToken global middleware",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tapis/base.go",
+        "M\tapis/middlewares.go",
+        "M\tapis/middlewares_test.go"
+      ],
+      "release": "v0.42.0",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "SECURITY_FIX",
+        "BREAKING_CHANGE_GUARDED"
+      ],
+      "workstreams": [
+        "A04-security",
+        "A05-api-hooks",
+        "A03-postgres"
+      ],
+      "security_impact": "fails closed with 401 when non-empty Authorization token fails verification instead of silently falling through as guest",
+      "postgres_rls_impact": "CRITICAL ADAPTATION: also permits Ruxbase Service Account principals (e.Get(\"principal\") != nil from rx_svc_ keys) while still failing closed on unknown/invalid rx_svc_ or JWT tokens",
+      "api_contract_impact": "invalid/expired Authorization headers on public/guest-only routes now return 401; documented in COMPATIBILITY.md and accepted.txt",
+      "commit_group": "commit-3-api",
+      "rationale": "Imports rejectUnknownToken global middleware with Ruxbase Service Account principal preservation and strict tests across JWT, expired, forged, and rx_svc_ keys."
+    },
+    {
+      "index": 35,
+      "upstream_commit": "2fa802f72cc00149608fe7231e2e0b4117d6ab4e",
+      "author_date": "2026-11-11T06:24:37+02:00",
+      "git_refs": "",
+      "subject": "updated go deps",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tgo.mod",
+        "M\tgo.sum",
+        "M\tmodernc_versions_check.go"
+      ],
+      "release": "v0.42.0",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "DEPENDENCY_UPDATE",
+        "SECURITY_FIX",
+        "SQLITE_BOUNDARY"
+      ],
+      "workstreams": [
+        "A04-security",
+        "A08-ci-infra"
+      ],
+      "security_impact": "updates golang.org/x/*, mimetype v1.4.16, spf13/pflag v1.1.0, and modernc.org/sqlite v1.62.0 (importer only)",
+      "postgres_rls_impact": "none (verifies modernc.org/sqlite remains strictly isolated inside cmd/ruxbase-import; modernc_versions_check.go remains excluded from root)",
+      "api_contract_impact": "updates THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0, .goreleaser.yaml, and NOTICE.md for importer release gate",
+      "commit_group": "commit-1-deps",
+      "rationale": "Imports Go dependency upgrades cleanly while preserving SQLite importer boundary and license compliance gates."
+    },
+    {
+      "index": 36,
+      "upstream_commit": "b7b76318f76327bdd2e74e5a524d8b0656220a08",
+      "author_date": "2026-11-11T06:29:00+02:00",
+      "git_refs": "",
+      "subject": "bumped app version",
+      "files_touched": [
+        "M\tui/.env",
+        "R099\tui/dist/assets/index-a125_JFe.js\tui/dist/assets/index-CPEInlcH.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-SzU8ux_c.js\tui/dist/assets/pageConfirmEmailChange-BSe9JwQx.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-CUkwpwUg.js\tui/dist/assets/pageConfirmPasswordReset-CpqO1i9T.js",
+        "R096\tui/dist/assets/pageConfirmVerification-VfEc-dm2.js\tui/dist/assets/pageConfirmVerification-DVJkAApx.js",
+        "R098\tui/dist/assets/pageInstaller-D6cCecCx.js\tui/dist/assets/pageInstaller-Bcgj3wGB.js",
+        "M\tui/dist/index.html"
+      ],
+      "release": "v0.42.0",
+      "classification": "NOT_APPLICABLE",
+      "secondary_tags": [
+        "VERSION_BUMP"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "excluded-version-bump",
+      "rationale": "Upstream PocketBase UI app version bump."
+    },
+    {
+      "index": 37,
+      "upstream_commit": "787fe1e4367750b1d6fd6e4cdd3262e78993c6ef",
+      "author_date": "2026-11-11T06:29:42+02:00",
+      "git_refs": "tag: upstream/v0.42.0",
+      "subject": "updated backport changelog",
+      "files_touched": [
+        "M\tCHANGELOG_16_22.md"
+      ],
+      "release": "v0.42.0",
+      "classification": "NOT_APPLICABLE",
+      "secondary_tags": [
+        "DOCS"
+      ],
+      "workstreams": [
+        "A02-upstream"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "excluded-docs",
+      "rationale": "Upstream CHANGELOG_16_22.md backport note."
+    },
+    {
+      "index": 38,
+      "upstream_commit": "457ae171d30cd70cea4d7f60bf68bba04a8b3051",
+      "author_date": "2026-11-11T12:56:59+02:00",
+      "git_refs": "",
+      "subject": "[#8368] removed unnecessery login path check in the 401 redirect",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "R095\tui/dist/assets/index-CPEInlcH.js\tui/dist/assets/index-B1nbu9hS.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-BSe9JwQx.js\tui/dist/assets/pageConfirmEmailChange-BJe0O2A0.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-CpqO1i9T.js\tui/dist/assets/pageConfirmPasswordReset-hY5YTmXh.js",
+        "R096\tui/dist/assets/pageConfirmVerification-DVJkAApx.js\tui/dist/assets/pageConfirmVerification-CLULZZJQ.js",
+        "R098\tui/dist/assets/pageInstaller-Bcgj3wGB.js\tui/dist/assets/pageInstaller-BBzGPHJs.js",
+        "M\tui/dist/index.html",
+        "M\tui/src/pb.js"
+      ],
+      "release": "v0.42.1",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "UI_BUG_FIX"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-4-ui-sdk",
+      "rationale": "Removes redundant LOGIN_PATH hash guard in ui/src/pb.js 401 handler (#8368)."
+    },
+    {
+      "index": 39,
+      "upstream_commit": "7a41c7b51f4f2bd6d555073e6fc6bbcffb9dec40",
+      "author_date": "2026-11-11T18:27:18+02:00",
+      "git_refs": "",
+      "subject": "updated js-sdk and added extra auth state fallbacks",
+      "files_touched": [
+        "R089\tui/dist/assets/docsUpdate-B8Z8JFqX.js\tui/dist/assets/docsUpdate-eS2vNuRJ.js",
+        "D\tui/dist/assets/index-B1nbu9hS.js",
+        "A\tui/dist/assets/index-BV-COrp6.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-BJe0O2A0.js\tui/dist/assets/pageConfirmEmailChange-B4kqJS8e.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-hY5YTmXh.js\tui/dist/assets/pageConfirmPasswordReset-CFDpSXgh.js",
+        "R096\tui/dist/assets/pageConfirmVerification-CLULZZJQ.js\tui/dist/assets/pageConfirmVerification-BnFKZVdE.js",
+        "R098\tui/dist/assets/pageInstaller-BBzGPHJs.js\tui/dist/assets/pageInstaller-bsddrp-h.js",
+        "M\tui/dist/index.html",
+        "M\tui/package-lock.json",
+        "M\tui/package.json",
+        "M\tui/src/auth/pageSuperuserLogin.js",
+        "M\tui/src/pb.js"
+      ],
+      "release": "v0.42.1",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "DEPENDENCY_UPDATE",
+        "UI_BUG_FIX"
+      ],
+      "workstreams": [
+        "A05-sdk",
+        "A06-ui-dx"
+      ],
+      "security_impact": "clears stale auth tokens properly when UI/superuser login encounters invalid state",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "upgrades pocketbase JS SDK to ^0.29.0 in ui and tests/sdk/js",
+      "commit_group": "commit-4-ui-sdk",
+      "rationale": "Upgrades JS SDK to 0.29.0 in UI + SDK test harness and adds authStore fallback clearing in ui/src/pb.js and pageSuperuserLogin.js."
+    },
+    {
+      "index": 40,
+      "upstream_commit": "9923eda2a4935d9c389302131bd2fcd1ec9a7a31",
+      "author_date": "2026-11-11T18:30:17+02:00",
+      "git_refs": "tag: upstream/v0.42.1",
+      "subject": "bumped app version",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tui/.env",
+        "R099\tui/dist/assets/index-BV-COrp6.js\tui/dist/assets/index-B3XVkxp-.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-B4kqJS8e.js\tui/dist/assets/pageConfirmEmailChange-DvXSFqPR.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-CFDpSXgh.js\tui/dist/assets/pageConfirmPasswordReset-DIOoz-SA.js",
+        "R096\tui/dist/assets/pageConfirmVerification-BnFKZVdE.js\tui/dist/assets/pageConfirmVerification-DIUJIHgH.js",
+        "R098\tui/dist/assets/pageInstaller-bsddrp-h.js\tui/dist/assets/pageInstaller-BYoa7Jh-.js",
+        "M\tui/dist/index.html"
+      ],
+      "release": "v0.42.1",
+      "classification": "NOT_APPLICABLE",
+      "secondary_tags": [
+        "VERSION_BUMP"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "excluded-version-bump",
+      "rationale": "Upstream PocketBase UI app version bump."
+    },
+    {
+      "index": 41,
+      "upstream_commit": "9873ed8ffdf2e7a99bd57e269a33f7cea51620d9",
+      "author_date": "2026-11-11T21:59:44+02:00",
+      "git_refs": "tag: upstream/v0.42.2",
+      "subject": "register the authStore.onchange listener after calling authStore.clear",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tui/.env",
+        "R060\tui/dist/assets/index-B3XVkxp-.js\tui/dist/assets/index-CyzY-GNY.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-DvXSFqPR.js\tui/dist/assets/pageConfirmEmailChange-DNukPm9E.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-DIOoz-SA.js\tui/dist/assets/pageConfirmPasswordReset-CSC4Zsqf.js",
+        "R096\tui/dist/assets/pageConfirmVerification-DIUJIHgH.js\tui/dist/assets/pageConfirmVerification-CpdXgaXD.js",
+        "R098\tui/dist/assets/pageInstaller-BYoa7Jh-.js\tui/dist/assets/pageInstaller-HyLEtBiV.js",
+        "M\tui/dist/index.html",
+        "M\tui/src/pb.js"
+      ],
+      "release": "v0.42.2",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "UI_BUG_FIX"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "avoids unintended clear-before-listener race on stale token startup",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-4-ui-sdk",
+      "rationale": "Registers authStore.onChange listener after initial authStore.clear() check in ui/src/pb.js; keeps Ruxbase ui/.env."
+    },
+    {
+      "index": 42,
+      "upstream_commit": "7b9ab7ccce7a0e5c9d96796a6bf804f3dd5e4c77",
+      "author_date": "2026-11-12T19:39:11+02:00",
+      "git_refs": "",
+      "subject": "bumped auto vacuum logs threshold to 50k",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tcore/base.go"
+      ],
+      "release": "v0.42.3",
+      "classification": "SQLITE_SPECIFIC",
+      "secondary_tags": [
+        "NOT_APPLICABLE"
+      ],
+      "workstreams": [
+        "A03-postgres"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none (SQLite AuxVacuum threshold unused in PostgreSQL)",
+      "api_contract_impact": "none",
+      "commit_group": "excluded-sqlite",
+      "rationale": "Modifies SQLite AuxVacuum log threshold omitted in Ruxbase PG architecture."
+    },
+    {
+      "index": 43,
+      "upstream_commit": "6760e8ea2c89e78441ae43bb1af084be4cde2ffb",
+      "author_date": "2026-11-15T12:21:48+02:00",
+      "git_refs": "",
+      "subject": "check for error in 200 CompleteMultipartUpload response",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\ttools/filesystem/internal/s3blob/s3/uploader.go",
+        "M\ttools/filesystem/internal/s3blob/s3/uploader_test.go",
+        "M\tui/.env",
+        "R099\tui/dist/assets/index-CyzY-GNY.js\tui/dist/assets/index-Ddiaqnak.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-DNukPm9E.js\tui/dist/assets/pageConfirmEmailChange-B7JXbVGR.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-CSC4Zsqf.js\tui/dist/assets/pageConfirmPasswordReset-DZN-WV-Z.js",
+        "R096\tui/dist/assets/pageConfirmVerification-CpdXgaXD.js\tui/dist/assets/pageConfirmVerification-CwbcH-vC.js",
+        "R098\tui/dist/assets/pageInstaller-HyLEtBiV.js\tui/dist/assets/pageInstaller-CHzNbaFP.js",
+        "M\tui/dist/index.html"
+      ],
+      "release": "v0.42.3",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "BUG_FIX",
+        "STORAGE_RELIABILITY"
+      ],
+      "workstreams": [
+        "A05-runtime-storage"
+      ],
+      "security_impact": "prevents silent data corruption / false-success multipart S3 uploads when S3 returns XML <Error> inside HTTP 200",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "CompleteMultipartUpload parses XML Error body even on HTTP 200 and aborts multipart upload",
+      "commit_group": "commit-2-core",
+      "rationale": "Imports S3 uploader XML Error check + regression test; omits upstream ui/.env version bump."
+    },
+    {
+      "index": 44,
+      "upstream_commit": "7b0cac5b95053f1006afbe973258661dafe52433",
+      "author_date": "2026-11-16T10:28:14+02:00",
+      "git_refs": "",
+      "subject": "[#7758] relaxed realtime subscriptions client IP check",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tapis/realtime.go",
+        "M\tapis/realtime_test.go",
+        "M\tapis/record_auth_with_oauth2_redirect.go"
+      ],
+      "release": "v0.42.3",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "BUG_FIX",
+        "REALTIME"
+      ],
+      "workstreams": [
+        "A05-realtime",
+        "A04-security"
+      ],
+      "security_impact": "mitigates NAT/dual-stack mobile IP churn false negatives while retaining guest->auth upgrade enforcement, IP logging, and 30m idle/max TTL",
+      "postgres_rls_impact": "none (preserves Ruxbase RealtimeClientTenantKey enforcement and cluster_forward.go)",
+      "api_contract_impact": "realtime subscription stores RealtimeOAuth2SubscriptionClientIPKey without rejecting changed client IP on subscribe",
+      "commit_group": "commit-3-api",
+      "rationale": "Relaxes subscription IP mismatch check in apis/realtime.go and updates OAuth2 redirect fallback while retaining Ruxbase tenant/cluster isolation."
+    },
+    {
+      "index": 45,
+      "upstream_commit": "0a2caef014c0778f8555c83228f9a68e8d86f381",
+      "author_date": "2026-11-16T13:58:47+02:00",
+      "git_refs": "",
+      "subject": "further relax the oauth2 ip check by comparing the subscription ip too",
+      "files_touched": [
+        "M\tapis/realtime.go",
+        "M\tapis/realtime_test.go",
+        "M\tapis/record_auth_with_oauth2_redirect.go",
+        "M\tapis/record_auth_with_oauth2_redirect_test.go"
+      ],
+      "release": "v0.42.3",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "BUG_FIX",
+        "REALTIME_OAUTH2"
+      ],
+      "workstreams": [
+        "A05-realtime",
+        "A04-security"
+      ],
+      "security_impact": "enforces XSRF client IP binding against either SSE connection IP OR @oauth2 subscription IP",
+      "postgres_rls_impact": "none (preserves RealtimeClientTenantKey and cluster forwarding)",
+      "api_contract_impact": "oauth2SubscriptionRedirect compares against connectionClientIP or subscriptionClientIP",
+      "commit_group": "commit-3-api",
+      "rationale": "Imports RealtimeOAuth2SubscriptionClientIPKey helper + OAuth2 redirect check + tests."
+    },
+    {
+      "index": 46,
+      "upstream_commit": "b6f792e20838a1e73eafd83fbb11758ba8905278",
+      "author_date": "2026-11-16T14:02:13+02:00",
+      "git_refs": "",
+      "subject": "updated benign log errors list",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tapis/middlewares.go"
+      ],
+      "release": "v0.42.3",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "OBSERVABILITY"
+      ],
+      "workstreams": [
+        "A05-api-hooks"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "adds EOF and http: Handler timeout to benign network log errors list",
+      "commit_group": "commit-3-api",
+      "rationale": "Updates benign log error matching in apis/middlewares.go."
+    },
+    {
+      "index": 47,
+      "upstream_commit": "d5d85853806a63997bcea41905c226c3b19fd56f",
+      "author_date": "2026-11-16T14:02:30+02:00",
+      "git_refs": "",
+      "subject": "added .webm to the allowed vide preview extensions",
+      "files_touched": [
+        "R099\tui/dist/assets/index-Ddiaqnak.js\tui/dist/assets/index-WdvwfcFJ.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-B7JXbVGR.js\tui/dist/assets/pageConfirmEmailChange-Gqoyhr-b.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-DZN-WV-Z.js\tui/dist/assets/pageConfirmPasswordReset-fz-lfoog.js",
+        "R096\tui/dist/assets/pageConfirmVerification-CwbcH-vC.js\tui/dist/assets/pageConfirmVerification-BPDWY05f.js",
+        "R098\tui/dist/assets/pageInstaller-CHzNbaFP.js\tui/dist/assets/pageInstaller-CEU3nhtz.js",
+        "M\tui/dist/index.html",
+        "M\tui/src/utils.js"
+      ],
+      "release": "v0.42.3",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [
+        "UI_FEATURE"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "adds .webm to UI videoExtensions preview list",
+      "commit_group": "commit-4-ui-sdk",
+      "rationale": "Adds .webm preview support in ui/src/utils.js."
+    },
+    {
+      "index": 48,
+      "upstream_commit": "be8dc4f55970236c2ffd1b1ddf1b3a188d7d3989",
+      "author_date": "2026-11-16T16:01:09+02:00",
+      "git_refs": "",
+      "subject": "bumped app version",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tui/.env",
+        "R099\tui/dist/assets/index-WdvwfcFJ.js\tui/dist/assets/index-C2y6DcSI.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-Gqoyhr-b.js\tui/dist/assets/pageConfirmEmailChange-C4vAGvP7.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-fz-lfoog.js\tui/dist/assets/pageConfirmPasswordReset-C7jeqdmC.js",
+        "R096\tui/dist/assets/pageConfirmVerification-BPDWY05f.js\tui/dist/assets/pageConfirmVerification-C2FDtbtc.js",
+        "R098\tui/dist/assets/pageInstaller-CEU3nhtz.js\tui/dist/assets/pageInstaller-CNGMGdbe.js",
+        "M\tui/dist/index.html"
+      ],
+      "release": "v0.42.3",
+      "classification": "NOT_APPLICABLE",
+      "secondary_tags": [
+        "VERSION_BUMP"
+      ],
+      "workstreams": [
+        "A06-ui-dx"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "excluded-version-bump",
+      "rationale": "Upstream PocketBase v0.42.3 UI version bump."
+    },
+    {
+      "index": 49,
+      "upstream_commit": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+      "author_date": "2026-11-16T18:06:17+02:00",
+      "git_refs": "tag: upstream/v0.42.3, upstream/master, upstream/HEAD",
+      "subject": "minor formatting issues and bumped golang.org/x/ deps",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tapis/realtime_test.go",
+        "M\tapis/record_auth_with_oauth2_redirect.go",
+        "M\tgo.mod",
+        "M\tgo.sum"
+      ],
+      "release": "v0.42.3",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [
+        "DEPENDENCY_UPDATE",
+        "FORMATTING"
+      ],
+      "workstreams": [
+        "A04-security",
+        "A05-realtime"
+      ],
+      "security_impact": "bumps golang.org/x/crypto to v0.59.0",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-1-deps",
+      "rationale": "Applies golang.org/x/crypto v0.59.0 bump and formatting in realtime_test.go & oauth2 redirect; omits upstream CHANGELOG.md."
+    }
+  ]
+}

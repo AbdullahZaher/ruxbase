@@ -12,11 +12,11 @@ import (
 
 	_ "unsafe"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/AbdullahZaher/ruxbase/tools/logger"
 	"github.com/AbdullahZaher/ruxbase/tools/mailer"
-	"github.com/pocketbase/dbx"
 )
 
 func TestNewBaseApp(t *testing.T) {
@@ -467,11 +467,8 @@ func TestBaseAppRefreshSettingsLoggerMinLevelEnabled(t *testing.T) {
 
 	for _, s := range scenarios {
 		t.Run(s.name, func(t *testing.T) {
-			const testDataDir = "./pb_base_app_test_data_dir/"
-			defer os.RemoveAll(testDataDir)
-
 			app := core.NewBaseApp(core.BaseAppConfig{
-				DataDir: testDataDir,
+				DataDir: t.TempDir(),
 				IsDev:   s.isDev,
 			})
 			defer app.ClearBootstrap()
@@ -480,20 +477,18 @@ func TestBaseAppRefreshSettingsLoggerMinLevelEnabled(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			// silence query logs
-			app.ConcurrentDB().(*dbx.DB).ExecLogFunc = func(ctx context.Context, t time.Duration, sql string, result sql.Result, err error) {}
-			app.ConcurrentDB().(*dbx.DB).QueryLogFunc = func(ctx context.Context, t time.Duration, sql string, rows *sql.Rows, err error) {}
-			app.NonconcurrentDB().(*dbx.DB).ExecLogFunc = func(ctx context.Context, t time.Duration, sql string, result sql.Result, err error) {}
-			app.NonconcurrentDB().(*dbx.DB).QueryLogFunc = func(ctx context.Context, t time.Duration, sql string, rows *sql.Rows, err error) {}
-
 			handler, ok := app.Logger().Handler().(*logger.BatchHandler)
 			if !ok {
 				t.Fatalf("Expected BatchHandler, got %v", app.Logger().Handler())
 			}
 
-			app.Settings().Logs.MinLevel = s.level
-
-			if err := app.Save(app.Settings()); err != nil {
+			// ruxbase: edit a detached copy rather than racing a cluster reload.
+			settings, err := app.Settings().Clone()
+			if err != nil {
+				t.Fatal(err)
+			}
+			settings.Logs.MinLevel = s.level
+			if err := app.Save(settings); err != nil {
 				t.Fatalf("Failed to save settings: %v", err)
 			}
 

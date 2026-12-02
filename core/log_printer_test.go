@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/logger"
-	"github.com/pocketbase/dbx"
 )
 
 func TestBaseAppLoggerLevelDevPrint(t *testing.T) {

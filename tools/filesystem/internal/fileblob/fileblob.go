@@ -213,6 +213,15 @@ func (drv *driver) forKey(key string) (string, os.FileInfo, *xattrs, error) {
 	return path, info, &xa, nil
 }
 
+// ruxbase: map only a disappeared directory entry to a skipped list item.
+func listedFileInfo(entry fs.DirEntry) (fs.FileInfo, error) {
+	info, err := entry.Info()
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return info, err
+}
+
 // ListPaged implements [blob/Driver.ListPaged].
 func (drv *driver) ListPaged(ctx context.Context, opts *blob.ListOptions) (*blob.ListPage, error) {
 	var pageToken string
@@ -250,9 +259,16 @@ func (drv *driver) ListPaged(ctx context.Context, opts *blob.ListOptions) (*blob
 
 	// Do a full recursive scan of the root directory.
 	err := filepath.WalkDir(root, func(path string, info fs.DirEntry, err error) error {
-		if err != nil {
-			// Couldn't read this file/directory for some reason; just skip it.
+		// ruxbase: listing is best effort for concurrently deleted objects,
+		// not for I/O failures, permission errors or cancellation.
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if errors.Is(err, fs.ErrNotExist) {
 			return nil
+		}
+		if err != nil {
+			return err
 		}
 
 		// Skip the self-generated attribute files.
@@ -309,8 +325,10 @@ func (drv *driver) ListPaged(ctx context.Context, opts *blob.ListOptions) (*blob
 			md5 = xa.MD5
 		}
 
-		fi, err := info.Info()
-		if err != nil {
+		// ruxbase: WalkDir may have read the entry before another worker
+		// deleted it; DirEntry.Info stats the path later.
+		fi, err := listedFileInfo(info)
+		if err != nil || fi == nil {
 			return err
 		}
 

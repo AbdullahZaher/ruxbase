@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/dbx"
 )
 
 var savepointSeq uint64
@@ -20,8 +20,8 @@ func (app *BaseApp) RunInTransaction(fn func(txApp App) error) error {
 	return app.RunInTransactionWithContext(context.Background(), fn)
 }
 
-// RunInTransactionWithContext wraps fn into a transaction for the regular app database
-// with explicit context and cancellation boundary support.
+// ruxbase: RunInTransactionWithContext wraps fn into a transaction for the regular app database
+// with explicit context, cancellation boundary support, and SAVEPOINT nested transactions.
 //
 // It is safe to nest RunInTransactionWithContext calls as long as you use the callback's txApp.
 func (app *BaseApp) RunInTransactionWithContext(ctx context.Context, fn func(txApp App) error) error {

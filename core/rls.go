@@ -9,9 +9,9 @@ import (
 	"strings"
 	"sync"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/inflector"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
-	"github.com/pocketbase/dbx"
 	"github.com/spf13/cast"
 )
 

@@ -16,8 +16,8 @@ import (
 
 	"github.com/AbdullahZaher/ruxbase/cmd/ruxbase-import/internal/importer"
 	"github.com/AbdullahZaher/ruxbase/core"
-
 	_ "github.com/AbdullahZaher/ruxbase/migrations"
+	"github.com/AbdullahZaher/ruxbase/upstream"
 )
 
 func main() {
@@ -28,6 +28,7 @@ func main() {
 		skipLogs      bool
 		force         bool
 		debug         bool
+		showVersion   bool
 	)
 
 	flag.StringVar(&databaseURL, "db", os.Getenv(core.DatabaseURLEnv), "the target ruxbase database connection string (default DATABASE_URL)")
@@ -36,11 +37,21 @@ func main() {
 	flag.BoolVar(&skipLogs, "skipLogs", false, "skip the import of the request logs")
 	flag.BoolVar(&force, "force", false, "import into a database that already has collections (the imported collections and records are replaced, so the import can be repeated)")
 	flag.BoolVar(&debug, "debug", false, "print the executed SQL statements")
+	flag.BoolVar(&showVersion, "version", false, "print ruxbase-import version and upstream baseline metadata")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "Usage: ruxbase-import [flags] <pb_data dir>\n\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
+
+	if showVersion {
+		m, err := upstream.Manifest()
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("ruxbase-import %s (base=%s, upstream=%s)\n", m.DefaultCandidateVersion(), m.RuxbaseBaseVersion, m.IntegratedVersion)
+		return
+	}
 
 	if flag.NArg() != 1 {
 		flag.Usage()

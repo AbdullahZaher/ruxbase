@@ -1,7 +1,7 @@
 package core
 
 import (
-	"github.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/dbx"
 )
 
 // dependentView is a view that depends (directly or indirectly) on another relation.

@@ -1,5 +1,5 @@
 // Command parity compares the output of "go test -json ./..." with the list of
-// the passing tests of PocketBase v0.40.6 (tests/golden/pocketbase-v0.40.6-tests.txt).
+// the passing tests of PocketBase v0.42.3 (tests/golden/pocketbase-v0.42.3-tests.txt).
 //
 // Every reference test must pass or be skipped (itself or one of its parent tests)
 // with a "ruxbase: <reason>" message documented in docs/COMPATIBILITY.md.
@@ -25,6 +25,7 @@ import (
 // the module path prefixes of the test packages (the reference was captured before the rename)
 var modulePrefixes = []string{
 	"github.com/AbdullahZaher/ruxbase",
+	"ganigeorgiev.com/pocketbase/pocketbase",
 	"github.com/pocketbase/pocketbase",
 }
 
@@ -61,7 +62,7 @@ func main() {
 	)
 
 	flag.StringVar(&in, "in", "", "the go test -json output file (default stdin)")
-	flag.StringVar(&reference, "ref", "tests/golden/pocketbase-v0.40.6-tests.txt", "the reference tests list")
+	flag.StringVar(&reference, "ref", "tests/golden/pocketbase-v0.42.3-tests.txt", "the reference tests list")
 	flag.StringVar(&renamed, "renamed", "tests/golden/parity-renamed.txt", "the renamed and removed reference tests")
 	flag.BoolVar(&verbose, "v", false, "also list the tests skipped, renamed or removed by ruxbase")
 	flag.Parse()

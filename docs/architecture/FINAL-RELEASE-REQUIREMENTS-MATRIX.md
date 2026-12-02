@@ -17,7 +17,7 @@ This matrix records the complete, authoritative verification state of all twelve
 
 <!-- release-checklist-counts: waves=113/115 journeys=12/12 combined=125/127 open=2 gate-categories=2 -->
   1. **`W11-05` (`PENDING_STAGING_EVIDENCE`):** 168-hour (7 consecutive days) continuous unattended staging soak (`docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md`). Cannot be compressed or simulated.
-  2. **`W11-08` (`PENDING_OWNER_AUTHORIZATION`):** Human maintainer release authorization, signed immutable release tag (`v0.40.6` is currently the latest tag; no `v1.0.0-rc*` or new release tag has been authorized), and explicit Production `GO` decision (`docs/architecture/W11-08-PRODUCTION-GO-NOGO.md`).
+  2. **`W11-08` (`PENDING_OWNER_AUTHORIZATION`):** Human maintainer release authorization, signed immutable upstream-aligned release tag (`v0.42.3` once authorized per `docs/releases/RELEASE-PROCESS.md`; historical pre-policy tags `v1.0.0`/`v1.1.0` remain immutable archives on `v0.40.6`), and explicit Production `GO` decision (`docs/architecture/W11-08-PRODUCTION-GO-NOGO.md`).
 
 ---
 

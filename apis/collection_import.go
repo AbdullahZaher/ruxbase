@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/core"
-	validation "github.com/pocketbase/ozzo-validation/v4"
 )
 
 func collectionsImport(e *core.RequestEvent) error {

@@ -3,8 +3,8 @@ package core
 import (
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
-	"github.com/pocketbase/dbx"
 )
 
 // LogQuery returns a new Log select query.
@@ -26,6 +26,23 @@ func (app *BaseApp) FindLogById(id string) (*Log, error) {
 	}
 
 	return model, nil
+}
+
+// CountLogs returns the total number of log entries.
+func (app *BaseApp) CountLogs(optExprs ...dbx.Expression) (int64, error) {
+	var total int64
+
+	q := app.LogQuery().Select("count(*)")
+
+	for _, expr := range optExprs {
+		if expr != nil { // add only the non-nil expressions
+			q.AndWhere(expr)
+		}
+	}
+
+	err := q.Row(&total)
+
+	return total, err
 }
 
 // LogsStatsItem defines the total number of logs for a specific time period.

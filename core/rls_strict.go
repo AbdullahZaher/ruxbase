@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/dbx"
 )
 
 // rlsStrictTokenDuration is the duration of the RLS tokens generated for the strict mode queries.

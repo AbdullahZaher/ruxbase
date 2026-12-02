@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "project": "Ruxbase",
+  "version_policy": "upstream-aligned-pocketbase",
+  "ruxbase_base_version": "v0.42.3",
+  "ruxbase_maintenance_revision": 0,
+  "ruxbase_display_version": "v0.42.3",
+  "published_ruxbase_version": null,
+  "published_upstream_baseline": null,
+  "historical_pre_policy_tags": [
+    "v1.0.0",
+    "v1.1.0"
+  ],
+  "upstream_module": "ganigeorgiev.com/pocketbase/pocketbase",
+  "repository_url": "https://ganigeorgiev.com/pocketbase/pocketbase",
+  "git_url": "https://ganigeorgiev.com/git/pocketbase/pocketbase",
+  "legacy_repository_url": "https://github.com/pocketbase/pocketbase",
+  "release_api_url": "https://ganigeorgiev.com/api/collections/releases/records",
+  "release_atom_url": "https://ganigeorgiev.com/meta/pocketbase/pocketbase/releases.atom",
+  "release_channel": "default",
+  "expected_channel_id": "txqvk9m38gdowv1",
+  "integrated_version": "v0.42.3",
+  "integrated_commit": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+  "integrated_tree": "b703b2ae9aa9663291b424a99d9d68ef2bc4d802",
+  "ancestry_baseline_version": "v0.40.6",
+  "ancestry_baseline_commit": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+  "latest_discovered_upstream_version": "v0.42.3",
+  "upstream_under_evaluation": null,
+  "integration_status": "in_progress",
+  "in_progress_target": "v0.42.3",
+  "current_synchronization_target": "v0.42.3",
+  "last_reviewed_upstream_version": "v0.42.3",
+  "last_certified_upstream_version": null,
+  "last_merged_upstream_version": "v0.40.6",
+  "release_qualification_status": "candidate_pending_human_approval",
+  "maintenance_convention": {
+    "adr": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+    "adr_status": "proposed_pending_owner_authorization",
+    "format": "vX.Y.Z[-rN]",
+    "revision_prefix": "r",
+    "revision_start": 1,
+    "machine_fields": [
+      "ruxbase_base_version",
+      "ruxbase_maintenance_revision",
+      "ruxbase_display_version"
+    ],
+    "semver_prerelease_caveat": "Standard SemVer 2.0.0 and golang.org/x/mod/semver rank -rN before vX.Y.Z; tooling must sort by (major, minor, patch, maintenance_revision) rather than lexically or via raw SemVer prerelease precedence."
+  },
+  "ledger_path": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+  "known_tags": {
+    "v0.40.6": {
+      "commit": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
+      "tree": "ea59f2cfd53a0317a3f9a60fdeeab2346f81ddcf"
+    },
+    "v0.41.0": {
+      "commit": "f6baa0c43f379de21cd806de97ad6a2b8ca97b83",
+      "tree": "fda6536f8de1763b12dfa061e63a22733fdf182a"
+    },
+    "v0.41.1": {
+      "commit": "f70b24e186df98df2e7ebc703f103cb94dc3ca63",
+      "tree": "ccbd9fbbe74b73d1bdab35bc2ae62d05adfd27e7"
+    },
+    "v0.42.0": {
+      "commit": "787fe1e4367750b1d6fd6e4cdd3262e78993c6ef",
+      "tree": "dc1978a6df8405ff59e706d9c3884060c64136e6"
+    },
+    "v0.42.1": {
+      "commit": "9923eda2a4935d9c389302131bd2fcd1ec9a7a31",
+      "tree": "c070c230eacb9b2f3f0e2e6be14cfe8bc4d972a5"
+    },
+    "v0.42.2": {
+      "commit": "9873ed8ffdf2e7a99bd57e269a33f7cea51620d9",
+      "tree": "7f2ea4facac3e4be4eb36059f93c113c6a6234f6"
+    },
+    "v0.42.3": {
+      "commit": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+      "tree": "b703b2ae9aa9663291b424a99d9d68ef2bc4d802"
+    }
+  }
+}
