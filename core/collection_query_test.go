@@ -445,8 +445,19 @@ func TestFindCollectionTruncate(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		// short delay to ensure that the file delete goroutine has been executed
-		time.Sleep(100 * time.Millisecond)
+		// poll briefly for the async file delete goroutine under parallel test load
+		var totalFiles int
+		deadline := time.Now().Add(2 * time.Second)
+		for {
+			totalFiles, err = countFiles(demo5.Id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if totalFiles == 0 || time.Now().After(deadline) {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
 
 		total, err := app.CountRecords(demo5)
 		if err != nil {
@@ -454,11 +465,6 @@ func TestFindCollectionTruncate(t *testing.T) {
 		}
 		if total != 0 {
 			t.Fatalf("Expected all records to be deleted, got %v", total)
-		}
-
-		totalFiles, err := countFiles(demo5.Id)
-		if err != nil {
-			t.Fatal(err)
 		}
 
 		if totalFiles != 0 {

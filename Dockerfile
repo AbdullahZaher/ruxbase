@@ -22,7 +22,7 @@ COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags "-s -w" -o /out/ruxbase ./examples/base \
     && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags "-s -w" -o /out/ruxbase-import ./cmd/ruxbase-import
 
-FROM debian:trixie-slim@sha256:89c1ea91e897f0fe0a3731595330bc45b8bdef4047464a07116f891a94054b31
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # Distribution builds pass manifest-derived labels (see the release process).
 # Local builds need no arguments; both binaries read the embedded manifest.

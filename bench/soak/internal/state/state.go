@@ -94,8 +94,14 @@ type Checkpoint struct {
 	FailedAppOps              int64          `json:"failedAppOps"`
 	FailedGenOps              int64          `json:"failedGenOps"`
 	TimedOutOps               int64          `json:"timedOutOps"`
+	HTTPStatus4xxErrors       int64          `json:"httpStatus4xxErrors"`
+	HTTPStatus429Errors       int64          `json:"httpStatus429Errors"`
+	HTTPStatus5xxErrors       int64          `json:"httpStatus5xxErrors"`
+	HTTPTransportErrors       int64          `json:"httpTransportErrors"`
 	CrossTenantChecks         int64          `json:"crossTenantChecks"`
 	CrossTenantLeaks          int64          `json:"crossTenantLeaks"`
+	HTTPCrossTenantLeaks      int64          `json:"httpCrossTenantLeaks"`
+	SSECrossTenantLeaks       int64          `json:"sseCrossTenantLeaks"`
 	IntegrityViolations       int64          `json:"integrityViolations"`
 	CriticalAlerts            int64          `json:"criticalAlerts"`
 	EmergencyStopped          bool           `json:"emergencyStopped"`
@@ -109,6 +115,20 @@ type Checkpoint struct {
 	ActiveSSEClients          int            `json:"activeSseClients"`
 	LastBackupStatus          string         `json:"lastBackupStatus,omitempty"`
 	LastBackupUTC             string         `json:"lastBackupUtc,omitempty"`
+}
+
+// LeakEvidence records a secret-free diagnostic entry for any cross-tenant leak.
+type LeakEvidence struct {
+	TimestampUTC   string `json:"timestampUtc"`
+	Channel        string `json:"channel"` // "http" or "sse"
+	Operation      string `json:"operation,omitempty"`
+	Collection     string `json:"collection,omitempty"`
+	Event          string `json:"event,omitempty"`
+	EventID        string `json:"eventId,omitempty"`
+	StatusCode     int    `json:"statusCode,omitempty"`
+	ExpectedTenant string `json:"expectedTenant"`
+	ActualTenant   string `json:"actualTenant"`
+	RecordID       string `json:"recordId,omitempty"`
 }
 
 // LedgerEntry records a synthetic mutation intent or acknowledgment for PostgreSQL reconciliation.
@@ -728,6 +748,10 @@ func (s *Store) MetricsHandler() http.Handler {
 		writeMetric("ruxbase_soak_ops_failed_app_total", "counter", "Total failed operations attributed to application/DB.", cp.FailedAppOps)
 		writeMetric("ruxbase_soak_ops_failed_gen_total", "counter", "Total failed operations attributed to load generator.", cp.FailedGenOps)
 		writeMetric("ruxbase_soak_ops_timeout_total", "counter", "Total timed-out soak operations.", cp.TimedOutOps)
+		writeMetric("ruxbase_soak_http_errors_4xx_total", "counter", "Total HTTP 4xx (excluding 429) application failures.", cp.HTTPStatus4xxErrors)
+		writeMetric("ruxbase_soak_http_errors_429_total", "counter", "Total HTTP 429 rate-limit failures.", cp.HTTPStatus429Errors)
+		writeMetric("ruxbase_soak_http_errors_5xx_total", "counter", "Total HTTP 5xx server failures.", cp.HTTPStatus5xxErrors)
+		writeMetric("ruxbase_soak_http_errors_transport_total", "counter", "Total HTTP transport/connection failures (non-timeout).", cp.HTTPTransportErrors)
 		writeMetric("ruxbase_soak_target_rps", "gauge", "Current scheduled target arrival RPS.", fmt.Sprintf("%.2f", cp.CurrentTargetRPS))
 		writeMetric("ruxbase_soak_achieved_rps", "gauge", "Current window achieved RPS.", fmt.Sprintf("%.2f", cp.CurrentAchievedRPS))
 		writeMetric("ruxbase_soak_latency_p50_ms", "gauge", "Recent window p50 latency in milliseconds.", fmt.Sprintf("%.3f", cp.LastP50Ms))
@@ -736,6 +760,8 @@ func (s *Store) MetricsHandler() http.Handler {
 		writeMetric("ruxbase_soak_sse_clients_active", "gauge", "Active persistent SSE subscriber connections.", cp.ActiveSSEClients)
 		writeMetric("ruxbase_soak_cross_tenant_checks_total", "counter", "Total negative cross-tenant RLS checks executed.", cp.CrossTenantChecks)
 		writeMetric("ruxbase_soak_cross_tenant_leaks_total", "counter", "Total unauthorized cross-tenant data exposures detected (must be 0).", cp.CrossTenantLeaks)
+		writeMetric("ruxbase_soak_http_cross_tenant_leaks_total", "counter", "Total unauthorized HTTP cross-tenant data exposures detected (must be 0).", cp.HTTPCrossTenantLeaks)
+		writeMetric("ruxbase_soak_sse_cross_tenant_leaks_total", "counter", "Total unauthorized SSE cross-tenant data exposures detected (must be 0).", cp.SSECrossTenantLeaks)
 		writeMetric("ruxbase_soak_integrity_violations_total", "counter", "Total data/storage/job integrity violations detected (must be 0).", cp.IntegrityViolations)
 		writeMetric("ruxbase_soak_critical_alerts_total", "counter", "Total critical alerts emitted.", cp.CriticalAlerts)
 		emerg := 0
