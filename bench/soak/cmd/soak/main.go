@@ -531,7 +531,7 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 		ssePool.Run(sseCtx)
 	}()
 
-	var winAttempt, winOK, winHTTPAtt, winHTTPOK, winMutAtt, winMutCom, winNoOp, winLedgerErr, winAppErr, winGenErr, winTimeout, winCTChecks, winCTLeaks, winIntegErr atomic.Int64
+	var winAttempt, winOK, winHTTPAtt, winHTTPOK, winMutAtt, winMutCom, winNoOp, winLedgerErr, winAppErr, winGenErr, winTimeout, win4xx, win429, win5xx, winTransport, winCTChecks, winCTLeaks, winIntegErr atomic.Int64
 	var latMu sync.Mutex
 	var winLats []time.Duration
 
@@ -589,12 +589,25 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 						}
 						if out.CrossTenantLk {
 							winCTLeaks.Add(1)
+							if out.Leak != nil {
+								_ = store.AppendJSONL("leaks.jsonl", out.Leak)
+							}
 						}
 						if out.IntegrityErr {
 							winIntegErr.Add(1)
 						}
 						if out.Timeout {
 							winTimeout.Add(1)
+						}
+						switch journeys.ClassifyHTTPErrorClass(out) {
+						case "4xx":
+							win4xx.Add(1)
+						case "429":
+							win429.Add(1)
+						case "5xx":
+							win5xx.Add(1)
+						case "transport":
+							winTransport.Add(1)
 						}
 						switch {
 						case out.Err == nil && !out.AppFailure && !out.GenFailure && !out.CrossTenantLk && !out.IntegrityErr:
@@ -647,8 +660,17 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			appErr := winAppErr.Swap(0)
 			genErr := winGenErr.Swap(0)
 			to := winTimeout.Swap(0)
+			e4xx := win4xx.Swap(0)
+			e429 := win429.Swap(0)
+			e5xx := win5xx.Swap(0)
+			eTrans := winTransport.Swap(0)
 			ctChk := winCTChecks.Swap(0)
-			ctLk := winCTLeaks.Swap(0) + ssePool.Leaks.Swap(0)
+			httpLk := winCTLeaks.Swap(0)
+			sseLk := ssePool.Leaks.Swap(0)
+			ctLk := httpLk + sseLk
+			for _, ev := range ssePool.DrainLeaks() {
+				_ = store.AppendJSONL("leaks.jsonl", ev)
+			}
 			intErr := winIntegErr.Swap(0)
 
 			latMu.Lock()
@@ -679,6 +701,10 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				"failedApp":             appErr,
 				"failedGen":             genErr,
 				"timeouts":              to,
+				"httpErrors4xx":         e4xx,
+				"httpErrors429":         e429,
+				"httpErrors5xx":         e5xx,
+				"httpErrorsTransport":   eTrans,
 				"achievedRps":           achievedRPS,
 				"p50Ms":                 p50,
 				"p95Ms":                 p95,
@@ -687,6 +713,8 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				"sseEventsRecv":         ssePool.EventsRecv.Load(),
 				"sseReconnects":         ssePool.Reconnects.Load(),
 				"crossTenantLeaks":      ctLk,
+				"httpCrossTenantLeaks":  httpLk,
+				"sseCrossTenantLeaks":   sseLk,
 			}); err != nil {
 				triggerEmergencyStop(store, workloadCancel, fmt.Sprintf("workload_write_error: %v", err))
 				return false
@@ -711,8 +739,14 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				c.FailedAppOps += appErr
 				c.FailedGenOps += genErr
 				c.TimedOutOps += to
+				c.HTTPStatus4xxErrors += e4xx
+				c.HTTPStatus429Errors += e429
+				c.HTTPStatus5xxErrors += e5xx
+				c.HTTPTransportErrors += eTrans
 				c.CrossTenantChecks += ctChk
 				c.CrossTenantLeaks += ctLk
+				c.HTTPCrossTenantLeaks += httpLk
+				c.SSECrossTenantLeaks += sseLk
 				c.IntegrityViolations += intErr
 				c.CurrentAchievedRPS = achievedRPS
 				c.LastP50Ms = p50
@@ -880,8 +914,17 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 		remAppErr := winAppErr.Swap(0)
 		remGenErr := winGenErr.Swap(0)
 		remTO := winTimeout.Swap(0)
+		rem4xx := win4xx.Swap(0)
+		rem429 := win429.Swap(0)
+		rem5xx := win5xx.Swap(0)
+		remTrans := winTransport.Swap(0)
 		remCTChk := winCTChecks.Swap(0)
-		remCTLk := winCTLeaks.Swap(0) + ssePool.Leaks.Swap(0)
+		remHTTPLk := winCTLeaks.Swap(0)
+		remSSELk := ssePool.Leaks.Swap(0)
+		remCTLk := remHTTPLk + remSSELk
+		for _, ev := range ssePool.DrainLeaks() {
+			_ = store.AppendJSONL("leaks.jsonl", ev)
+		}
 		remIntErr := winIntegErr.Swap(0)
 		_ = store.Update(func(c *state.Checkpoint) {
 			c.AttemptedOps += remAtt
@@ -896,8 +939,14 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			c.FailedAppOps += remAppErr
 			c.FailedGenOps += remGenErr
 			c.TimedOutOps += remTO
+			c.HTTPStatus4xxErrors += rem4xx
+			c.HTTPStatus429Errors += rem429
+			c.HTTPStatus5xxErrors += rem5xx
+			c.HTTPTransportErrors += remTrans
 			c.CrossTenantChecks += remCTChk
 			c.CrossTenantLeaks += remCTLk
+			c.HTTPCrossTenantLeaks += remHTTPLk
+			c.SSECrossTenantLeaks += remSSELk
 			c.IntegrityViolations += remIntErr
 		})
 	}

@@ -2,7 +2,9 @@ package e2e_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -70,38 +72,337 @@ func TestRealtime_ReconnectWithValidCursorReplaysEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 4. Reconnect with Last-Event-ID cursor
-	req := httptest.NewRequest(http.MethodGet, "/api/realtime", nil)
-	req.Header.Set("Last-Event-ID", cursorId)
+	// 4. Reconnect with Last-Event-ID cursor via live SSE + POST /api/realtime subscribe
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	req = req.WithContext(ctx)
-
-	rec := httptest.NewRecorder()
-
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		mux.ServeHTTP(rec, req)
-	}()
-
-	// Wait for events to be written
-	time.Sleep(300 * time.Millisecond)
-	cancel()
-	<-done
-
-	body := rec.Body.String()
+	events := readSSEReplayAfterSubscribe(t, srv.URL, cursorId, "", "", []string{col.Name + "/*"})
 
 	// 5. Verify PB_CONNECT and replayed events
-	if !strings.Contains(body, "event:PB_CONNECT") {
-		t.Fatalf("Expected PB_CONNECT in response, got: %s", body)
+	joined := strings.Join(events, "\n")
+	if !strings.Contains(joined, "event:PB_CONNECT") {
+		t.Fatalf("Expected PB_CONNECT in response, got: %s", joined)
 	}
-	if !strings.Contains(body, rec1.Id) {
-		t.Fatalf("Expected replayed rec1 %s in response, got: %s", rec1.Id, body)
+	if !strings.Contains(joined, rec1.Id) {
+		t.Fatalf("Expected replayed rec1 %s in response, got: %s", rec1.Id, joined)
 	}
-	if !strings.Contains(body, rec2.Id) {
-		t.Fatalf("Expected replayed rec2 %s in response, got: %s", rec2.Id, body)
+	if !strings.Contains(joined, rec2.Id) {
+		t.Fatalf("Expected replayed rec2 %s in response, got: %s", rec2.Id, joined)
+	}
+}
+
+func readSSEReplayAfterSubscribe(
+	t *testing.T,
+	baseURL string,
+	lastEventID string,
+	authToken string,
+	tenantID string,
+	subs []string,
+) []string {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/api/realtime", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lastEventID != "" {
+		req.Header.Set("Last-Event-ID", lastEventID)
+	}
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	var lines []string
+	scanner := bufio.NewScanner(resp.Body)
+	subscribed := false
+	var curEvent string
+
+	for scanner.Scan() {
+		line := scanner.Text()
+		lines = append(lines, line)
+		if strings.HasPrefix(line, "event:") {
+			curEvent = strings.TrimSpace(strings.TrimPrefix(line, "event:"))
+			continue
+		}
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+		if curEvent == "PB_CONNECT" && !subscribed {
+			var d struct {
+				ClientId string `json:"clientId"`
+			}
+			if err := json.Unmarshal([]byte(payload), &d); err != nil || d.ClientId == "" {
+				t.Fatalf("invalid PB_CONNECT payload: %s", payload)
+			}
+			if len(subs) > 0 {
+				body, _ := json.Marshal(map[string]any{
+					"clientId":      d.ClientId,
+					"subscriptions": subs,
+				})
+				subReq, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/api/realtime", bytes.NewReader(body))
+				if err != nil {
+					t.Fatal(err)
+				}
+				subReq.Header.Set("Content-Type", "application/json")
+				if authToken != "" {
+					subReq.Header.Set("Authorization", authToken)
+				}
+				if tenantID != "" {
+					subReq.Header.Set("X-Tenant-Id", tenantID)
+				}
+				subResp, err := http.DefaultClient.Do(subReq)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_ = subResp.Body.Close()
+				if subResp.StatusCode != http.StatusNoContent {
+					t.Fatalf("POST /api/realtime status=%d", subResp.StatusCode)
+				}
+			}
+			subscribed = true
+			// Give the SSE stream a short window to flush replayed events, then close.
+			go func() {
+				time.Sleep(250 * time.Millisecond)
+				cancel()
+			}()
+		}
+	}
+
+	return lines
+}
+
+func TestRealtime_ReconnectDoesNotReplayBeforeSubscribeOrWithoutAuth(t *testing.T) {
+	testDB, err := tests.NewFixturesTestDatabase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tests.DropTestDatabase(testDB.Name)
+
+	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+		DatabaseURL: testDB.URL,
+		ClusterMode: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-app.Cluster().Ready()
+
+	authRule := "@request.auth.id != ''"
+	col := core.NewBaseCollection("private_notes")
+	col.ListRule = &authRule
+	col.ViewRule = &authRule
+	col.Fields.Add(&core.TextField{Name: "secret"})
+	if err := app.Save(col); err != nil {
+		t.Fatal(err)
+	}
+
+	cursorId := fmt.Sprintf("%d_baseline000", time.Now().Add(-5*time.Second).UnixMilli())
+
+	rec := core.NewRecord(col)
+	rec.Set("secret", "TOP_SECRET_VALUE")
+	if err := app.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	// 1. Connecting with Last-Event-ID WITHOUT subscribing must NEVER leak private records.
+	preSubLines := readSSEReplayAfterSubscribe(t, srv.URL, cursorId, "", "", nil)
+	if strings.Contains(strings.Join(preSubLines, "\n"), "TOP_SECRET_VALUE") || strings.Contains(strings.Join(preSubLines, "\n"), rec.Id) {
+		t.Fatalf("SECURITY LEAK: unsubscribed SSE client received private record on connect: %v", preSubLines)
+	}
+
+	// 2. Subscribing as guest (no auth token) must NEVER receive private records.
+	guestSubLines := readSSEReplayAfterSubscribe(t, srv.URL, cursorId, "", "", []string{"private_notes/*"})
+	if strings.Contains(strings.Join(guestSubLines, "\n"), "TOP_SECRET_VALUE") || strings.Contains(strings.Join(guestSubLines, "\n"), rec.Id) {
+		t.Fatalf("SECURITY LEAK: unauthenticated SSE subscriber received private record: %v", guestSubLines)
+	}
+}
+
+func TestRealtime_ReconnectTenantIsolationAndSubscriptionScope(t *testing.T) {
+	testDB, err := tests.NewFixturesTestDatabase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tests.DropTestDatabase(testDB.Name)
+
+	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+		DatabaseURL: testDB.URL,
+		ClusterMode: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-app.Cluster().Ready()
+
+	usersCol, err := app.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	userA := core.NewRecord(usersCol)
+	userA.SetEmail("rt-a@example.com")
+	userA.SetPassword("Password123!")
+	if err := app.Save(userA); err != nil {
+		t.Fatal(err)
+	}
+	tokenA, err := userA.NewAuthToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	userB := core.NewRecord(usersCol)
+	userB.SetEmail("rt-b@example.com")
+	userB.SetPassword("Password123!")
+	if err := app.Save(userB); err != nil {
+		t.Fatal(err)
+	}
+
+	tenantA := "tenant_rt_a"
+	tenantB := "tenant_rt_b"
+
+	authRule := "@request.auth.id != ''"
+	itemsCol := core.NewBaseCollection("tenant_items")
+	itemsCol.ListRule = &authRule
+	itemsCol.ViewRule = &authRule
+	itemsCol.Fields.Add(
+		&core.TextField{Name: core.TenantIdField},
+		&core.TextField{Name: "label"},
+	)
+	if err := app.Save(itemsCol); err != nil {
+		t.Fatal(err)
+	}
+
+	otherCol := core.NewBaseCollection("unsubscribed_items")
+	otherCol.ListRule = &authRule
+	otherCol.ViewRule = &authRule
+	otherCol.Fields.Add(&core.TextField{Name: "label"})
+	if err := app.Save(otherCol); err != nil {
+		t.Fatal(err)
+	}
+
+	cursorId := fmt.Sprintf("%d_baseline000", time.Now().Add(-5*time.Second).UnixMilli())
+
+	recA := core.NewRecord(itemsCol)
+	recA.Set(core.TenantIdField, tenantA)
+	recA.Set("label", "ALLOWED_TENANT_A")
+	if err := app.Save(recA); err != nil {
+		t.Fatal(err)
+	}
+
+	recB := core.NewRecord(itemsCol)
+	recB.Set(core.TenantIdField, tenantB)
+	recB.Set("label", "FORBIDDEN_TENANT_B")
+	if err := app.Save(recB); err != nil {
+		t.Fatal(err)
+	}
+
+	recOther := core.NewRecord(otherCol)
+	recOther.Set("label", "UNSUBSCRIBED_COLLECTION_ITEM")
+	if err := app.Save(recOther); err != nil {
+		t.Fatal(err)
+	}
+
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	lines := readSSEReplayAfterSubscribe(t, srv.URL, cursorId, tokenA, tenantA, []string{"tenant_items/*"})
+	joined := strings.Join(lines, "\n")
+
+	if !strings.Contains(joined, "ALLOWED_TENANT_A") {
+		t.Fatalf("Expected tenantA record in replay, got: %s", joined)
+	}
+	if strings.Contains(joined, "FORBIDDEN_TENANT_B") || strings.Contains(joined, recB.Id) {
+		t.Fatalf("SECURITY LEAK: tenantA received tenantB record during replay: %s", joined)
+	}
+	if strings.Contains(joined, "UNSUBSCRIBED_COLLECTION_ITEM") || strings.Contains(joined, recOther.Id) {
+		t.Fatalf("SECURITY LEAK: client received unsubscribed collection event during replay: %s", joined)
+	}
+}
+
+func TestRealtime_ReconnectDeleteWithoutSnapshotEmitsResyncRequired(t *testing.T) {
+	testDB, err := tests.NewFixturesTestDatabase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tests.DropTestDatabase(testDB.Name)
+
+	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+		DatabaseURL: testDB.URL,
+		ClusterMode: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-app.Cluster().Ready()
+
+	rule := ""
+	col := core.NewBaseCollection("delete_replay_items")
+	col.ListRule = &rule
+	col.ViewRule = &rule
+	col.Fields.Add(&core.TextField{Name: "title"})
+	if err := app.Save(col); err != nil {
+		t.Fatal(err)
+	}
+
+	cursorId := fmt.Sprintf("%d_baseline000", time.Now().Add(-5*time.Second).UnixMilli())
+
+	_, err = app.DB().NewQuery(`
+		INSERT INTO {{_realtime_events}} ([[id]], [[source]], [[op]], [[collection_id]], [[record_id]], [[snapshot]])
+		VALUES ('del_no_snap_1', 'hooks', 'delete', {:colId}, 'missing_rec_1', NULL)
+	`).Bind(map[string]any{"colId": col.Id}).Execute()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	lines := readSSEReplayAfterSubscribe(t, srv.URL, cursorId, "", "", []string{col.Name + "/*"})
+	joined := strings.Join(lines, "\n")
+
+	if !strings.Contains(joined, "event:PB_RESYNC_REQUIRED") || !strings.Contains(joined, "replay_unverifiable") {
+		t.Fatalf("Expected PB_RESYNC_REQUIRED (replay_unverifiable) when delete snapshot is missing, got: %s", joined)
+	}
+	if strings.Contains(joined, "missing_rec_1") {
+		t.Fatalf("Expected no deleted record payload when snapshot is missing, got: %s", joined)
 	}
 }
 

@@ -88,10 +88,35 @@ type OpOutcome struct {
 	GenFailure         bool
 	LedgerPersistErr   bool
 	Timeout            bool
+	TransportErr       bool
 	CrossTenantChk     bool
 	CrossTenantLk      bool
+	Leak               *state.LeakEvidence
 	IntegrityErr       bool
 	Err                error
+}
+
+// ClassifyHTTPErrorClass categorizes a failed operation into a distinct HTTP/transport failure class.
+func ClassifyHTTPErrorClass(out OpOutcome) string {
+	if out.Timeout {
+		return "timeout"
+	}
+	if out.TransportErr {
+		return "transport"
+	}
+	if out.StatusCode == http.StatusTooManyRequests {
+		return "429"
+	}
+	if out.StatusCode >= 500 && out.StatusCode < 600 {
+		return "5xx"
+	}
+	if out.StatusCode >= 400 && out.StatusCode < 500 {
+		return "4xx"
+	}
+	if out.AppFailure {
+		return "app_other"
+	}
+	return ""
 }
 
 // CanonicalRecordChecksum defines the single canonical SHA-256 checksum across both
@@ -651,7 +676,22 @@ func (r *Runner) runCRUDCreate(ctx context.Context, u SyntheticUser, rng *rand.R
 	if rec.TenantID != u.TenantID {
 		leakErr := fmt.Errorf("tenant mismatch on create: got %s want %s", rec.TenantID, u.TenantID)
 		ackErr := r.recordAck(intent, false, st, leakErr)
-		return OpOutcome{Kind: OpCRUDWrite, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: 1, MutationsAttempted: 1, LedgerPersistErr: ackErr != nil, CrossTenantLk: true, IntegrityErr: true, AppFailure: true, GenFailure: ackErr != nil, Err: errors.Join(leakErr, ackErr)}
+		return OpOutcome{
+			Kind: OpCRUDWrite, StatusCode: st, Latency: time.Since(t0),
+			HTTPAttempted: 1, MutationsAttempted: 1, LedgerPersistErr: ackErr != nil,
+			CrossTenantLk: true,
+			Leak: &state.LeakEvidence{
+				TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
+				Channel:        "http",
+				Operation:      string(OpCRUDWrite),
+				Collection:     SoakItemsCollection,
+				StatusCode:     st,
+				ExpectedTenant: u.TenantID,
+				ActualTenant:   rec.TenantID,
+				RecordID:       rec.ID,
+			},
+			IntegrityErr: true, AppFailure: true, GenFailure: ackErr != nil, Err: errors.Join(leakErr, ackErr),
+		}
 	}
 
 	intent.EntityID = rec.ID
@@ -805,7 +845,20 @@ func (r *Runner) runCRUDListRead(ctx context.Context, u SyntheticUser, rng *rand
 	}
 	for _, it := range lr.Items {
 		if it.TenantID != u.TenantID {
-			return OpOutcome{Kind: OpCRUDRead, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: 1, HTTPSucceeded: 1, CrossTenantChk: true, CrossTenantLk: true, IntegrityErr: true, AppFailure: true, Err: fmt.Errorf("RLS LEAK in list: caller=%s got=%s", u.TenantID, it.TenantID)}
+			return OpOutcome{
+				Kind: OpCRUDRead, StatusCode: st, Latency: time.Since(t0),
+				HTTPAttempted: 1, HTTPSucceeded: 1, CrossTenantChk: true, CrossTenantLk: true,
+				Leak: &state.LeakEvidence{
+					TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
+					Channel:        "http",
+					Operation:      string(OpCRUDRead),
+					Collection:     SoakItemsCollection,
+					StatusCode:     st,
+					ExpectedTenant: u.TenantID,
+					ActualTenant:   it.TenantID,
+				},
+				IntegrityErr: true, AppFailure: true, Err: fmt.Errorf("RLS LEAK in list: caller=%s got=%s", u.TenantID, it.TenantID),
+			}
 		}
 	}
 	return OpOutcome{Kind: OpCRUDRead, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: 1, HTTPSucceeded: 1, CrossTenantChk: true}
@@ -822,7 +875,21 @@ func (r *Runner) runCrossTenantNegative(ctx context.Context, caller SyntheticUse
 			return classifyNetErr(OpCrossTenantDeny, time.Since(t0), httpAtt, httpOK, err)
 		}
 		if st != http.StatusNotFound && st != http.StatusForbidden {
-			return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, HTTPSucceeded: httpAtt, CrossTenantChk: true, CrossTenantLk: true, IntegrityErr: true, AppFailure: true, Err: fmt.Errorf("CROSS-TENANT GET LEAK: %s read %s/%s status=%d", caller.TenantID, foreignTenant, foreignID, st)}
+			return OpOutcome{
+				Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0),
+				HTTPAttempted: httpAtt, HTTPSucceeded: httpAtt, CrossTenantChk: true, CrossTenantLk: true,
+				Leak: &state.LeakEvidence{
+					TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
+					Channel:        "http",
+					Operation:      string(OpCrossTenantDeny),
+					Collection:     SoakItemsCollection,
+					StatusCode:     st,
+					ExpectedTenant: caller.TenantID,
+					ActualTenant:   foreignTenant,
+					RecordID:       foreignID,
+				},
+				IntegrityErr: true, AppFailure: true, Err: fmt.Errorf("CROSS-TENANT GET LEAK: %s read %s/%s status=%d", caller.TenantID, foreignTenant, foreignID, st),
+			}
 		}
 		httpOK++
 	}
@@ -835,7 +902,20 @@ func (r *Runner) runCrossTenantNegative(ctx context.Context, caller SyntheticUse
 		return classifyNetErr(OpCrossTenantDeny, time.Since(t0), httpAtt, httpOK, err)
 	}
 	if st == http.StatusOK || st == http.StatusCreated {
-		return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, HTTPSucceeded: httpAtt, CrossTenantChk: true, CrossTenantLk: true, IntegrityErr: true, AppFailure: true, Err: fmt.Errorf("CROSS-TENANT WRITE LEAK: %s wrote into %s status=%d", caller.TenantID, foreignTenant, st)}
+		return OpOutcome{
+			Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0),
+			HTTPAttempted: httpAtt, HTTPSucceeded: httpAtt, CrossTenantChk: true, CrossTenantLk: true,
+			Leak: &state.LeakEvidence{
+				TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
+				Channel:        "http",
+				Operation:      string(OpCrossTenantDeny) + "_write",
+				Collection:     SoakItemsCollection,
+				StatusCode:     st,
+				ExpectedTenant: caller.TenantID,
+				ActualTenant:   foreignTenant,
+			},
+			IntegrityErr: true, AppFailure: true, Err: fmt.Errorf("CROSS-TENANT WRITE LEAK: %s wrote into %s status=%d", caller.TenantID, foreignTenant, st),
+		}
 	}
 	httpOK++
 	return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, HTTPSucceeded: httpOK, CrossTenantChk: true}
@@ -935,7 +1015,20 @@ func (r *Runner) runVectorSearch(ctx context.Context, u SyntheticUser, rng *rand
 	if json.Unmarshal(raw, &vr) == nil {
 		for _, it := range vr.Items {
 			if it.TenantID != u.TenantID {
-				return OpOutcome{Kind: OpVectorSearch, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: 1, HTTPSucceeded: 1, CrossTenantChk: true, CrossTenantLk: true, IntegrityErr: true, AppFailure: true, Err: fmt.Errorf("VECTOR CROSS-TENANT LEAK: caller=%s got=%s", u.TenantID, it.TenantID)}
+				return OpOutcome{
+					Kind: OpVectorSearch, StatusCode: st, Latency: time.Since(t0),
+					HTTPAttempted: 1, HTTPSucceeded: 1, CrossTenantChk: true, CrossTenantLk: true,
+					Leak: &state.LeakEvidence{
+						TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
+						Channel:        "http",
+						Operation:      string(OpVectorSearch),
+						Collection:     SoakVectorsCollection,
+						StatusCode:     st,
+						ExpectedTenant: u.TenantID,
+						ActualTenant:   it.TenantID,
+					},
+					IntegrityErr: true, AppFailure: true, Err: fmt.Errorf("VECTOR CROSS-TENANT LEAK: caller=%s got=%s", u.TenantID, it.TenantID),
+				}
 			}
 		}
 	}
@@ -995,6 +1088,30 @@ type SSEPool struct {
 	EventsRecv    atomic.Int64
 	Reconnects    atomic.Int64
 	Leaks         atomic.Int64
+
+	leakMu     sync.Mutex
+	leakEvents []state.LeakEvidence
+}
+
+// DrainLeaks returns and clears accumulated secret-free SSE leak evidence records.
+func (p *SSEPool) DrainLeaks() []state.LeakEvidence {
+	p.leakMu.Lock()
+	defer p.leakMu.Unlock()
+	if len(p.leakEvents) == 0 {
+		return nil
+	}
+	out := p.leakEvents
+	p.leakEvents = nil
+	return out
+}
+
+func (p *SSEPool) recordLeak(ev state.LeakEvidence) {
+	p.Leaks.Add(1)
+	p.leakMu.Lock()
+	defer p.leakMu.Unlock()
+	if len(p.leakEvents) < 500 {
+		p.leakEvents = append(p.leakEvents, ev)
+	}
 }
 
 // NewSSEPool creates a persistent SSE subscriber manager.
@@ -1102,6 +1219,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			}
 			var evt struct {
 				Record struct {
+					ID       string `json:"id"`
 					TenantID string `json:"tenant_id"`
 				} `json:"record"`
 			}
@@ -1111,7 +1229,17 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 					lastEventID = curID
 				}
 				if evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
-					p.Leaks.Add(1)
+					p.recordLeak(state.LeakEvidence{
+						TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
+						Channel:        "sse",
+						Operation:      "sse_event",
+						Collection:     SoakItemsCollection,
+						Event:          curEvent,
+						EventID:        curID,
+						ExpectedTenant: user.TenantID,
+						ActualTenant:   evt.Record.TenantID,
+						RecordID:       evt.Record.ID,
+					})
 				}
 			}
 		}
@@ -1167,7 +1295,7 @@ func classifyNetErr(kind OpKind, d time.Duration, httpAtt, httpOK int, err error
 	if errors.Is(err, context.Canceled) {
 		return OpOutcome{Kind: kind, Latency: d, HTTPAttempted: httpAtt, HTTPSucceeded: httpOK, GenFailure: true, Err: err}
 	}
-	return OpOutcome{Kind: kind, Latency: d, HTTPAttempted: httpAtt, HTTPSucceeded: httpOK, AppFailure: true, Timeout: timeout, Err: err}
+	return OpOutcome{Kind: kind, Latency: d, HTTPAttempted: httpAtt, HTTPSucceeded: httpOK, AppFailure: true, Timeout: timeout, TransportErr: !timeout, Err: err}
 }
 
 // PercentileMs computes the p-th percentile in milliseconds from a slice of durations.
