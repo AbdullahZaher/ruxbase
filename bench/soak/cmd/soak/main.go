@@ -590,7 +590,10 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 						if out.CrossTenantLk {
 							winCTLeaks.Add(1)
 							if out.Leak != nil {
-								_ = store.AppendJSONL("leaks.jsonl", out.Leak)
+								if err := store.AppendJSONL("leaks.jsonl", out.Leak); err != nil {
+									winLedgerErr.Add(1)
+									triggerEmergencyStop(store, workloadCancel, fmt.Sprintf("leaks_write_error: %v", err))
+								}
 							}
 						}
 						if out.IntegrityErr {
@@ -669,7 +672,10 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			sseLk := ssePool.Leaks.Swap(0)
 			ctLk := httpLk + sseLk
 			for _, ev := range ssePool.DrainLeaks() {
-				_ = store.AppendJSONL("leaks.jsonl", ev)
+				if err := store.AppendJSONL("leaks.jsonl", ev); err != nil {
+					triggerEmergencyStop(store, workloadCancel, fmt.Sprintf("leaks_write_error: %v", err))
+					return false
+				}
 			}
 			intErr := winIntegErr.Swap(0)
 
@@ -906,7 +912,13 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	sseWG.Wait()
 
 	// Flush any operations that finished while draining (never advances FinalWorkloadHeartbeatUTC).
-	if remAtt, remOK, remHTTPOK, remMutCom := winAttempt.Swap(0), winOK.Swap(0), winHTTPOK.Swap(0), winMutCom.Swap(0); remAtt > 0 {
+	remAtt := winAttempt.Swap(0)
+	remOK := winOK.Swap(0)
+	remHTTPOK := winHTTPOK.Swap(0)
+	remMutCom := winMutCom.Swap(0)
+	remSSELk := ssePool.Leaks.Swap(0)
+	remSSEEvs := ssePool.DrainLeaks()
+	if remAtt > 0 || remSSELk > 0 || len(remSSEEvs) > 0 {
 		remHTTPAtt := winHTTPAtt.Swap(0)
 		remMutAtt := winMutAtt.Swap(0)
 		remNoOp := winNoOp.Swap(0)
@@ -920,10 +932,11 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 		remTrans := winTransport.Swap(0)
 		remCTChk := winCTChecks.Swap(0)
 		remHTTPLk := winCTLeaks.Swap(0)
-		remSSELk := ssePool.Leaks.Swap(0)
 		remCTLk := remHTTPLk + remSSELk
-		for _, ev := range ssePool.DrainLeaks() {
-			_ = store.AppendJSONL("leaks.jsonl", ev)
+		for _, ev := range remSSEEvs {
+			if err := store.AppendJSONL("leaks.jsonl", ev); err != nil {
+				triggerEmergencyStop(store, workloadCancel, fmt.Sprintf("leaks_write_error: %v", err))
+			}
 		}
 		remIntErr := winIntegErr.Swap(0)
 		_ = store.Update(func(c *state.Checkpoint) {

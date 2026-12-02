@@ -1016,6 +1016,8 @@ type ReconciliationReport struct {
 	IntegrityChecksFailed   int          `json:"integrityChecksFailed"`
 	Trends                  TrendMetrics `json:"trends"`
 	CrossTenantLeaks        int64        `json:"crossTenantLeaks"`
+	HTTPCrossTenantLeaks    int64        `json:"httpCrossTenantLeaks"`
+	SSECrossTenantLeaks     int64        `json:"sseCrossTenantLeaks"`
 	IntegrityViolations     int64        `json:"integrityViolations"`
 	LedgerPersistErrors     int64        `json:"ledgerPersistErrors"`
 	DisqualifyingInterrupts int          `json:"disqualifyingInterruptions"`
@@ -1074,6 +1076,8 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 	rep.LifecycleStatus = string(cp.Status)
 	rep.NonQualifyingDevMode = cp.NonQualifyingDevMode
 	rep.CrossTenantLeaks = cp.CrossTenantLeaks
+	rep.HTTPCrossTenantLeaks = cp.HTTPCrossTenantLeaks
+	rep.SSECrossTenantLeaks = cp.SSECrossTenantLeaks
 	rep.IntegrityViolations = cp.IntegrityViolations
 	rep.LedgerPersistErrors = cp.LedgerPersistErrors
 
@@ -1309,8 +1313,12 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 	if cp.LedgerPersistErrors > 0 {
 		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("%d durable ledger persistence failure(s)", cp.LedgerPersistErrors))
 	}
-	if cp.CrossTenantLeaks > 0 {
-		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("CRITICAL: %d cross-tenant leak(s)", cp.CrossTenantLeaks))
+	if cp.CrossTenantLeaks > 0 || cp.HTTPCrossTenantLeaks > 0 || cp.SSECrossTenantLeaks > 0 {
+		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("CRITICAL: %d cross-tenant leak(s) (http=%d sse=%d)", cp.CrossTenantLeaks, cp.HTTPCrossTenantLeaks, cp.SSECrossTenantLeaks))
+	}
+	if (cp.HTTPCrossTenantLeaks > 0 || cp.SSECrossTenantLeaks > 0 || cp.CrossTenantLeaks > 0) &&
+		cp.HTTPCrossTenantLeaks+cp.SSECrossTenantLeaks != cp.CrossTenantLeaks {
+		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("cross-tenant leak counter mismatch: total=%d http=%d sse=%d", cp.CrossTenantLeaks, cp.HTTPCrossTenantLeaks, cp.SSECrossTenantLeaks))
 	}
 	if cp.IntegrityViolations > 0 {
 		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("CRITICAL: %d integrity violation(s)", cp.IntegrityViolations))

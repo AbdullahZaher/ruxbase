@@ -285,8 +285,22 @@ func TestRealtime_ReconnectTenantIsolationAndSubscriptionScope(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tenantA := "tenant_rt_a"
-	tenantB := "tenant_rt_b"
+	tenantARec, err := app.CreateTenant("Realtime Tenant A", "rt-tenant-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenantBRec, err := app.CreateTenant("Realtime Tenant B", "rt-tenant-b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.AddTenantMember(tenantARec.Id, userA.Id, core.RoleMember); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.AddTenantMember(tenantBRec.Id, userB.Id, core.RoleMember); err != nil {
+		t.Fatal(err)
+	}
+	tenantA := tenantARec.Id
+	tenantB := tenantBRec.Id
 
 	authRule := "@request.auth.id != ''"
 	itemsCol := core.NewBaseCollection("tenant_items")
@@ -403,6 +417,115 @@ func TestRealtime_ReconnectDeleteWithoutSnapshotEmitsResyncRequired(t *testing.T
 	}
 	if strings.Contains(joined, "missing_rec_1") {
 		t.Fatalf("Expected no deleted record payload when snapshot is missing, got: %s", joined)
+	}
+}
+
+func TestRealtime_ReconnectSpoofedTenantHeaderRejectedAndFutureCursorResyncs(t *testing.T) {
+	testDB, err := tests.NewFixturesTestDatabase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tests.DropTestDatabase(testDB.Name)
+
+	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+		DatabaseURL: testDB.URL,
+		ClusterMode: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-app.Cluster().Ready()
+
+	usersCol, err := app.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	userA := core.NewRecord(usersCol)
+	userA.SetEmail("spoof-a@example.com")
+	userA.SetPassword("Password123!")
+	if err := app.Save(userA); err != nil {
+		t.Fatal(err)
+	}
+	tokenA, err := userA.NewAuthToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	authRule := "@request.auth.id != ''"
+	itemsCol := core.NewBaseCollection("spoof_tenant_items")
+	itemsCol.ListRule = &authRule
+	itemsCol.ViewRule = &authRule
+	itemsCol.Fields.Add(
+		&core.TextField{Name: core.TenantIdField},
+		&core.TextField{Name: "label"},
+	)
+	if err := app.Save(itemsCol); err != nil {
+		t.Fatal(err)
+	}
+
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	// 1. Spoofing X-Tenant-Id: tenant_b as userA must fail with 403 Forbidden.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/realtime", nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	scanner := bufio.NewScanner(resp.Body)
+	var curEvent string
+	for scanner.Scan() {
+		line := scanner.Text()
+		if strings.HasPrefix(line, "event:") {
+			curEvent = strings.TrimSpace(strings.TrimPrefix(line, "event:"))
+			continue
+		}
+		if strings.HasPrefix(line, "data:") && curEvent == "PB_CONNECT" {
+			var d struct {
+				ClientId string `json:"clientId"`
+			}
+			_ = json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(line, "data:"))), &d)
+			body, _ := json.Marshal(map[string]any{
+				"clientId":      d.ClientId,
+				"subscriptions": []string{"spoof_tenant_items/*"},
+			})
+			subReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL+"/api/realtime", bytes.NewReader(body))
+			subReq.Header.Set("Content-Type", "application/json")
+			subReq.Header.Set("Authorization", tokenA)
+			subReq.Header.Set("X-Tenant-Id", "tenant_b")
+			subResp, err := http.DefaultClient.Do(subReq)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = subResp.Body.Close()
+			if subResp.StatusCode != http.StatusForbidden {
+				t.Fatalf("Expected 403 Forbidden for spoofed X-Tenant-Id, got %d", subResp.StatusCode)
+			}
+			cancel()
+			break
+		}
+	}
+
+	// 2. Future cursor must emit PB_RESYNC_REQUIRED (invalid_cursor).
+	futureCursor := fmt.Sprintf("%d_future000", time.Now().Add(10*time.Minute).UnixMilli())
+	futureLines := readSSEReplayAfterSubscribe(t, srv.URL, futureCursor, "", "", nil)
+	joined := strings.Join(futureLines, "\n")
+	if !strings.Contains(joined, "event:PB_RESYNC_REQUIRED") || !strings.Contains(joined, "invalid_cursor") {
+		t.Fatalf("Expected PB_RESYNC_REQUIRED (invalid_cursor) for future cursor, got: %s", joined)
 	}
 }
 

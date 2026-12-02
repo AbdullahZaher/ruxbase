@@ -196,4 +196,20 @@ func TestClassifyHTTPErrorClassAndSSELeakSeparation(t *testing.T) {
 	if len(pool.DrainLeaks()) != 0 {
 		t.Fatal("expected DrainLeaks to clear buffered leak events")
 	}
+
+	// Verify runCrossTenantNegative does NOT classify 429/5xx as CrossTenantLk or silent success.
+	for _, code := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable} {
+		code := code
+		errSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(code)
+		}))
+		errRunner := NewRunner(errSrv.Client(), errSrv.URL, &Fixtures{
+			Users: []SyntheticUser{{TenantID: "t0", UserID: "u0", Token: "tok0"}},
+		}, nil)
+		out := errRunner.runCrossTenantNegative(context.Background(), SyntheticUser{TenantID: "t0", UserID: "u0", Token: "tok0"}, "t1", "rec1")
+		errSrv.Close()
+		if out.CrossTenantLk || !out.AppFailure || out.StatusCode != code {
+			t.Fatalf("status %d: expected AppFailure=true CrossTenantLk=false, got %+v", code, out)
+		}
+	}
 }

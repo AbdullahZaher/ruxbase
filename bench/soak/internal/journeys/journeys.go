@@ -874,7 +874,7 @@ func (r *Runner) runCrossTenantNegative(ctx context.Context, caller SyntheticUse
 		if err != nil {
 			return classifyNetErr(OpCrossTenantDeny, time.Since(t0), httpAtt, httpOK, err)
 		}
-		if st != http.StatusNotFound && st != http.StatusForbidden {
+		if st >= 200 && st < 300 {
 			return OpOutcome{
 				Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0),
 				HTTPAttempted: httpAtt, HTTPSucceeded: httpAtt, CrossTenantChk: true, CrossTenantLk: true,
@@ -890,6 +890,9 @@ func (r *Runner) runCrossTenantNegative(ctx context.Context, caller SyntheticUse
 				},
 				IntegrityErr: true, AppFailure: true, Err: fmt.Errorf("CROSS-TENANT GET LEAK: %s read %s/%s status=%d", caller.TenantID, foreignTenant, foreignID, st),
 			}
+		}
+		if st != http.StatusNotFound && st != http.StatusForbidden {
+			return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, AppFailure: true, Err: fmt.Errorf("cross-tenant get unexpected status=%d", st)}
 		}
 		httpOK++
 	}
@@ -916,6 +919,9 @@ func (r *Runner) runCrossTenantNegative(ctx context.Context, caller SyntheticUse
 			},
 			IntegrityErr: true, AppFailure: true, Err: fmt.Errorf("CROSS-TENANT WRITE LEAK: %s wrote into %s status=%d", caller.TenantID, foreignTenant, st),
 		}
+	}
+	if st != http.StatusBadRequest && st != http.StatusForbidden && st != http.StatusNotFound {
+		return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, HTTPSucceeded: httpOK, AppFailure: true, Err: fmt.Errorf("cross-tenant write unexpected status=%d", st)}
 	}
 	httpOK++
 	return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, HTTPSucceeded: httpOK, CrossTenantChk: true}
@@ -979,8 +985,15 @@ func (r *Runner) runFileStorageJourney(ctx context.Context, u SyntheticUser) OpO
 	h := sha256.New()
 	_, copyErr := io.Copy(h, dlResp.Body)
 	_ = dlResp.Body.Close()
-	if copyErr != nil || dlResp.StatusCode != http.StatusOK {
-		return OpOutcome{Kind: OpFileUpload, StatusCode: dlResp.StatusCode, Latency: time.Since(t0), HTTPAttempted: 2, HTTPSucceeded: 1, MutationsAttempted: 1, MutationsCommitted: 1, AppFailure: true, Err: fmt.Errorf("file download status=%d err=%v", dlResp.StatusCode, copyErr)}
+	if copyErr != nil {
+		out := classifyNetErr(OpFileUpload, time.Since(t0), 2, 1, copyErr)
+		out.StatusCode = dlResp.StatusCode
+		out.MutationsAttempted = 1
+		out.MutationsCommitted = 1
+		return out
+	}
+	if dlResp.StatusCode != http.StatusOK {
+		return OpOutcome{Kind: OpFileUpload, StatusCode: dlResp.StatusCode, Latency: time.Since(t0), HTTPAttempted: 2, HTTPSucceeded: 1, MutationsAttempted: 1, MutationsCommitted: 1, AppFailure: true, Err: fmt.Errorf("file download status=%d", dlResp.StatusCode)}
 	}
 	gotHash := hex.EncodeToString(h.Sum(nil))
 	if gotHash != wantHash {
@@ -988,8 +1001,14 @@ func (r *Runner) runFileStorageJourney(ctx context.Context, u SyntheticUser) OpO
 	}
 
 	delStatus, _, delErr := DoJSON(ctx, r.client, http.MethodDelete, r.baseURL+"/api/collections/"+SoakItemsCollection+"/records/"+created.ID, u.Token, nil)
-	if delErr != nil || delStatus != http.StatusNoContent {
-		return OpOutcome{Kind: OpFileUpload, StatusCode: delStatus, Latency: time.Since(t0), HTTPAttempted: 3, HTTPSucceeded: 2, MutationsAttempted: 2, MutationsCommitted: 1, AppFailure: true, Err: fmt.Errorf("file cleanup delete status=%d err=%v", delStatus, delErr)}
+	if delErr != nil {
+		out := classifyNetErr(OpFileUpload, time.Since(t0), 3, 2, delErr)
+		out.MutationsAttempted = 2
+		out.MutationsCommitted = 1
+		return out
+	}
+	if delStatus != http.StatusNoContent {
+		return OpOutcome{Kind: OpFileUpload, StatusCode: delStatus, Latency: time.Since(t0), HTTPAttempted: 3, HTTPSucceeded: 2, MutationsAttempted: 2, MutationsCommitted: 1, AppFailure: true, Err: fmt.Errorf("file cleanup delete status=%d", delStatus)}
 	}
 	return OpOutcome{Kind: OpFileUpload, StatusCode: dlResp.StatusCode, Latency: time.Since(t0), HTTPAttempted: 3, HTTPSucceeded: 3, MutationsAttempted: 2, MutationsCommitted: 2}
 }
@@ -1189,6 +1208,11 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		var curEvent, curID string
 		for scanner.Scan() {
 			line := scanner.Text()
+			if line == "" {
+				curEvent = ""
+				curID = ""
+				continue
+			}
 			if strings.HasPrefix(line, "id:") {
 				curID = strings.TrimSpace(strings.TrimPrefix(line, "id:"))
 				continue
@@ -1206,15 +1230,19 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 					ClientId string `json:"clientId"`
 				}
 				if json.Unmarshal([]byte(payload), &d) == nil && d.ClientId != "" {
-					_, _, _ = DoJSON(connCtx, p.client, http.MethodPost, p.baseURL+"/api/realtime", user.Token, map[string]any{
+					subStatus, _, subErr := DoJSON(connCtx, p.client, http.MethodPost, p.baseURL+"/api/realtime", user.Token, map[string]any{
 						"clientId":      d.ClientId,
 						"subscriptions": []string{SoakItemsCollection},
 					})
+					if subErr != nil || subStatus != http.StatusNoContent {
+						break
+					}
 					subscribed = true
 				}
 				continue
 			}
 			if curEvent == "PB_RESYNC_REQUIRED" {
+				lastEventID = ""
 				continue
 			}
 			var evt struct {

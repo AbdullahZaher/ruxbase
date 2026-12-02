@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/AbdullahZaher/ruxbase/core"
@@ -42,7 +43,21 @@ const RealtimeClientCursorKey = "pbRealtimeClientCursor"
 const (
 	realtimeReplayRetention = 5 * time.Minute
 	realtimeMaxReplayEvents = 100
+	realtimeMaxCursorLen    = 128
+	realtimeFutureSkewGrace = 5 * time.Second
 )
+
+var realtimeClientLocks sync.Map // clientId -> *sync.Mutex
+
+func realtimeGetClientLock(clientId string) *sync.Mutex {
+	v, ok := realtimeClientLocks.Load(clientId)
+	if ok {
+		return v.(*sync.Mutex)
+	}
+	mu := &sync.Mutex{}
+	actual, _ := realtimeClientLocks.LoadOrStore(clientId, mu)
+	return actual.(*sync.Mutex)
+}
 
 // bindRealtimeApi registers the realtime api endpoints.
 func bindRealtimeApi(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
@@ -99,7 +114,19 @@ func realtimeConnect(e *core.RequestEvent) error {
 		defer func() {
 			realtimeCleanupClientPresence(e.App, ce.Client.Id())
 			e.App.SubscriptionsBroker().Unregister(ce.Client.Id())
+			realtimeClientLocks.Delete(ce.Client.Id())
 		}()
+
+		// ruxbase: validate and store pending reconnect cursor BEFORE flushing PB_CONNECT
+		// so a fast POST /api/realtime subscriber never races with cursor registration.
+		lastEventId := ce.Request.Header.Get("Last-Event-ID")
+		if lastEventId == "" {
+			lastEventId = ce.Request.URL.Query().Get("lastEventId")
+		}
+		var pendingResyncMsg *subscriptions.Message
+		if lastEventId != "" {
+			pendingResyncMsg = realtimePrepareReconnectCursor(ce.Client, lastEventId)
+		}
 
 		ce.App.Logger().Debug("Realtime connection established", slog.String("clientId", ce.Client.Id()))
 
@@ -127,13 +154,9 @@ func realtimeConnect(e *core.RequestEvent) error {
 			return nil
 		}
 
-		// ruxbase: validate Last-Event-ID / cursor on connect; defer authorized replay until POST /api/realtime
-		lastEventId := ce.Request.Header.Get("Last-Event-ID")
-		if lastEventId == "" {
-			lastEventId = ce.Request.URL.Query().Get("lastEventId")
-		}
-		if lastEventId != "" {
-			realtimeHandleReconnectCursor(ce, lastEventId)
+		if pendingResyncMsg != nil {
+			_ = pendingResyncMsg.WriteSSE(ce.Response, ce.Client.Id())
+			_ = ce.Flush()
 		}
 
 		// start a max lifetime timer to prevent accumulating too much
@@ -272,14 +295,29 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 	event.Subscriptions = form.Subscriptions
 
 	return e.App.OnRealtimeSubscribeRequest().Trigger(event, func(e *core.RealtimeSubscribeRequestEvent) error {
-		// update auth state
-		e.Client.Set(RealtimeClientAuthKey, e.Auth)
+		mu := realtimeGetClientLock(e.Client.Id())
+		mu.Lock()
+		defer mu.Unlock()
 
-		// ruxbase: bind active tenant context if available
-		activeTenant := e.Request.Header.Get("X-Tenant-Id")
+		// ruxbase: validate active tenant context against membership before binding
+		activeTenant := strings.TrimSpace(e.Request.Header.Get("X-Tenant-Id"))
 		if activeTenant == "" && e.Auth != nil {
 			activeTenant = e.Auth.GetString(core.TenantIdField)
 		}
+		if activeTenant != "" {
+			if e.Auth == nil {
+				return e.ForbiddenError("Authentication required for tenant-scoped realtime subscriptions.", nil)
+			}
+			if !e.Auth.IsSuperuser() {
+				membership, err := e.App.GetTenantMembership(activeTenant, e.Auth.Id)
+				if err != nil || membership == nil || membership.Status != core.MembershipStatusActive {
+					return e.ForbiddenError("Invalid or unauthorized tenant context.", err)
+				}
+			}
+		}
+
+		// update auth state
+		e.Client.Set(RealtimeClientAuthKey, e.Auth)
 		e.Client.Set(RealtimeClientTenantKey, activeTenant)
 
 		// unsubscribe from any previous existing subscriptions
@@ -748,6 +786,18 @@ func realtimeBroadcastRecordWithAccessCheck(
 	for _, chunk := range chunks {
 		group.Go(routine.SafeWrap(func() error {
 			for _, client := range chunk {
+				// ruxbase: filter by in-memory subscriptions FIRST to avoid O(total_clients) DB queries
+				var matchedPrefix bool
+				for prefix := range subscriptionRuleMap {
+					if len(client.Subscriptions(prefix)) > 0 {
+						matchedPrefix = true
+						break
+					}
+				}
+				if !matchedPrefix {
+					continue
+				}
+
 				// note: not executed concurrently to avoid races and to ensure
 				// that the access checks are applied for the current record db state
 				clientAuth := realtimeRefreshClientAuth(app, client)
@@ -762,8 +812,6 @@ func realtimeBroadcastRecordWithAccessCheck(
 					if len(subs) == 0 {
 						continue
 					}
-
-					clientAuth, _ = client.Get(RealtimeClientAuthKey).(*core.Record)
 
 					for sub, options := range subs {
 						eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
@@ -792,9 +840,7 @@ func realtimeBroadcastRecordWithAccessCheck(
 							}
 							client.Set(dryCacheKey, messages)
 						} else {
-							routine.FireAndForget(func() {
-								client.Send(msg)
-							})
+							client.Send(msg)
 						}
 					}
 				}
@@ -822,8 +868,8 @@ func realtimeSubscriptionRuleMap(collection *core.Collection, recordId string) m
 
 func realtimeRefreshClientAuth(app core.App, client subscriptions.Client) *core.Record {
 	clientAuth, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
-	// ruxbase: verify client auth freshness and instant token revocation
-	if clientAuth != nil && !clientAuth.IsSuperuser() {
+	// ruxbase: verify client auth freshness and instant token revocation (including superusers)
+	if clientAuth != nil {
 		currentAuth, err := app.FindRecordById(clientAuth.Collection().Id, clientAuth.Id)
 		if err != nil || currentAuth == nil || currentAuth.TokenKey() != clientAuth.TokenKey() {
 			client.Unset(RealtimeClientAuthKey)
@@ -832,7 +878,7 @@ func realtimeRefreshClientAuth(app core.App, client subscriptions.Client) *core.
 		client.Set(RealtimeClientAuthKey, currentAuth)
 		return currentAuth
 	}
-	return clientAuth
+	return nil
 }
 
 func realtimeClientCanAccessTenant(app core.App, client subscriptions.Client, clientAuth *core.Record, record *core.Record) bool {
@@ -843,12 +889,16 @@ func realtimeClientCanAccessTenant(app core.App, client subscriptions.Client, cl
 	if clientAuth == nil {
 		return false // unauthenticated guest cannot access tenant-scoped records
 	}
+	if clientAuth.IsSuperuser() {
+		return true
+	}
 	clientTenant, _ := client.Get(RealtimeClientTenantKey).(string)
-	if !clientAuth.IsSuperuser() && clientTenant != recordTenant {
-		membership, err := app.GetTenantMembership(recordTenant, clientAuth.Id)
-		if err != nil || membership == nil || membership.Status != core.MembershipStatusActive {
-			return false // cross-tenant event isolation
-		}
+	if clientTenant != "" && clientTenant != recordTenant {
+		return false // session explicitly scoped to a different tenant
+	}
+	membership, err := app.GetTenantMembership(recordTenant, clientAuth.Id)
+	if err != nil || membership == nil || membership.Status != core.MembershipStatusActive {
+		return false // cross-tenant event isolation
 	}
 	return true
 }
@@ -1105,12 +1155,24 @@ type parsedRealtimeCursor struct {
 
 func parseRealtimeCursor(lastEventId string) parsedRealtimeCursor {
 	if lastEventId == "expired" || strings.HasPrefix(lastEventId, "expired_") {
+		if len(lastEventId) > realtimeMaxCursorLen {
+			return parsedRealtimeCursor{raw: lastEventId}
+		}
 		return parsedRealtimeCursor{raw: lastEventId, expired: true, valid: true}
 	}
 
-	parts := strings.Split(lastEventId, "_")
-	if len(parts) < 2 {
+	if len(lastEventId) == 0 || len(lastEventId) > realtimeMaxCursorLen {
 		return parsedRealtimeCursor{raw: lastEventId}
+	}
+
+	parts := strings.SplitN(lastEventId, "_", 3)
+	if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
+		return parsedRealtimeCursor{raw: lastEventId}
+	}
+	for i := 0; i < len(parts[0]); i++ {
+		if parts[0][i] < '0' || parts[0][i] > '9' {
+			return parsedRealtimeCursor{raw: lastEventId}
+		}
 	}
 
 	ts, err := cast.ToInt64E(parts[0])
@@ -1119,6 +1181,10 @@ func parseRealtimeCursor(lastEventId string) parsedRealtimeCursor {
 	}
 
 	cursorTime := time.UnixMilli(ts)
+	if cursorTime.After(time.Now().Add(realtimeFutureSkewGrace)) {
+		return parsedRealtimeCursor{raw: lastEventId}
+	}
+
 	return parsedRealtimeCursor{
 		raw:        lastEventId,
 		cursorTime: cursorTime,
@@ -1138,33 +1204,30 @@ func realtimeResyncRequiredMessage(code string, message string) subscriptions.Me
 	}
 }
 
-// realtimeHandleReconnectCursor validates a reconnect cursor on SSE connect.
-// Expired or invalid cursors emit PB_RESYNC_REQUIRED immediately; valid cursors
-// are stored on the client and replayed only after POST /api/realtime binds
+// realtimePrepareReconnectCursor validates a reconnect cursor on SSE connect before PB_CONNECT.
+// Expired or invalid cursors return a PB_RESYNC_REQUIRED message to emit after PB_CONNECT;
+// valid cursors are stored on the client and replayed only after POST /api/realtime binds
 // authentication, tenant context, and subscriptions.
-func realtimeHandleReconnectCursor(ce *core.RealtimeConnectRequestEvent, lastEventId string) {
+func realtimePrepareReconnectCursor(client subscriptions.Client, lastEventId string) *subscriptions.Message {
 	parsed := parseRealtimeCursor(lastEventId)
 	if !parsed.valid {
-		resyncMsg := realtimeResyncRequiredMessage(
+		msg := realtimeResyncRequiredMessage(
 			"invalid_cursor",
 			"The event cursor is invalid; full collection resync required.",
 		)
-		_ = resyncMsg.WriteSSE(ce.Response, ce.Client.Id())
-		_ = ce.Flush()
-		return
+		return &msg
 	}
 
 	if parsed.expired {
-		resyncMsg := realtimeResyncRequiredMessage(
+		msg := realtimeResyncRequiredMessage(
 			"cursor_expired",
 			"The event cursor is older than the 5-minute replay retention window; full collection resync required.",
 		)
-		_ = resyncMsg.WriteSSE(ce.Response, ce.Client.Id())
-		_ = ce.Flush()
-		return
+		return &msg
 	}
 
-	ce.Client.Set(RealtimeClientCursorKey, lastEventId)
+	client.Set(RealtimeClientCursorKey, lastEventId)
+	return nil
 }
 
 type realtimeReplayStoredEvent struct {
@@ -1223,7 +1286,11 @@ func realtimeBatchLoadRecords(
 
 	loaded := make(map[string]map[string]*core.Record, len(idsByCol))
 	for colId, ids := range idsByCol {
-		recs, err := app.FindRecordsByIds(colId, ids)
+		col := cols[colId]
+		if col == nil {
+			continue
+		}
+		recs, err := app.FindRecordsByIds(col, ids)
 		if err != nil {
 			app.Logger().Warn("Failed to batch load replay records", slog.String("collectionId", colId), slog.String("error", err.Error()))
 			continue
@@ -1277,7 +1344,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 			}),
 			dbx.In("collection_id", colIds...),
 		)).
-		OrderBy("created ASC").
+		OrderBy("created ASC", "id ASC").
 		Limit(realtimeMaxReplayEvents + 1).
 		All(&events)
 	if err != nil {
@@ -1306,6 +1373,9 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 	clientAuth := realtimeRefreshClientAuth(app, client)
 
 	for _, ev := range events {
+		if client.IsDiscarded() {
+			return
+		}
 		if ev.Id == lastEventId {
 			continue
 		}
@@ -1333,6 +1403,13 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 				client.Send(realtimeResyncRequiredMessage(
 					"replay_unverifiable",
 					"Unable to reconstruct deleted event for authorization; full collection resync required.",
+				))
+				return
+			}
+			if rec.Id == "" || rec.Id != ev.RecordId || (col.Fields.GetByName(core.TenantIdField) != nil && rec.GetString(core.TenantIdField) == "") {
+				client.Send(realtimeResyncRequiredMessage(
+					"replay_unverifiable",
+					"Deleted event snapshot is insufficient for authorization; full collection resync required.",
 				))
 				return
 			}
