@@ -1036,13 +1036,9 @@ func realtimeBroadcastDryCacheKey(app core.App, key string) error {
 
 				client.Unset(key)
 
-				client := client
-
-				routine.FireAndForget(func() {
-					for _, msg := range messages {
-						client.Send(msg)
-					}
-				})
+				for _, msg := range messages {
+					client.Send(msg)
+				}
 			}
 
 			return nil
