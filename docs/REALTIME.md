@@ -81,8 +81,18 @@ SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots
 WHERE database = current_database() AND slot_name LIKE 'ruxbase\_rt\_%';
 ```
 
+## Reconnect, Cursor Replay & Authorization
+
+Clients reconnecting to `GET /api/realtime` may supply a `Last-Event-ID` header or `?lastEventId=` query parameter:
+
+- **No pre-auth or pre-subscription replay:** During `GET /api/realtime`, the server validates the cursor format and age before sending `PB_CONNECT`, and never replays record events before `POST /api/realtime` completes authentication, tenant binding, and subscription registration.
+- **Tenant membership enforcement:** On `POST /api/realtime`, if `X-Tenant-Id` is provided (or derived from the authenticated record), non-superuser requests require an active membership (`GetTenantMembership`) and fail closed with `403 Forbidden` if unauthenticated or unauthorized. Live broadcasts and replayed events enforce active tenant membership and collection/record access rules (`ListRule`/`ViewRule` and subscription filters).
+- **Cursor validation & bounded replay window:** Cursors must be at most 128 bytes in `<timestamp_ms>_<suffix>` format, within the 5-minute retention window (`_realtime_events`), and not more than 5 seconds in the future. Replay is scoped to the client's subscribed collections, ordered deterministically by `(created ASC, id ASC)`, batch-loaded per collection, and capped at **100 events**.
+- **Fail-closed resynchronization (`PB_RESYNC_REQUIRED`):** The server emits `PB_RESYNC_REQUIRED` (with codes `invalid_cursor`, `cursor_expired`, `replay_window_exceeded`, `replay_unverifiable`, or `replay_unavailable`) whenever a cursor is invalid, future-dated, expired, exceeds 100 missed events, or a deleted event lacks a verifiable snapshot (including `id` and `tenant_id` on tenant-scoped collections).
+
 ## Limitations
 
+- Reconnect replay is bounded to 5 minutes and at most 100 events per subscribed client; gaps beyond either bound require a full REST resynchronization upon `PB_RESYNC_REQUIRED`.
 - The API rule of a deleted record is checked against its last state. A rule
   that relies on a parent record deleted in the same transaction (eg. a cascade
   delete) doesn't match.

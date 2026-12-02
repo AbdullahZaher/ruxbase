@@ -153,3 +153,63 @@ func TestBoundedIDSetNeverGrowsUnbounded(t *testing.T) {
 		t.Fatal("expected evicted old ID id-0 to be re-addable after eviction")
 	}
 }
+
+func TestClassifyHTTPErrorClassAndSSELeakSeparation(t *testing.T) {
+	cases := []struct {
+		name string
+		out  OpOutcome
+		want string
+	}{
+		{"timeout", OpOutcome{Timeout: true, AppFailure: true}, "timeout"},
+		{"transport", OpOutcome{TransportErr: true, AppFailure: true}, "transport"},
+		{"429", OpOutcome{StatusCode: http.StatusTooManyRequests, AppFailure: true}, "429"},
+		{"503", OpOutcome{StatusCode: http.StatusServiceUnavailable, AppFailure: true}, "5xx"},
+		{"403", OpOutcome{StatusCode: http.StatusForbidden, AppFailure: true}, "4xx"},
+		{"app_other", OpOutcome{AppFailure: true}, "app_other"},
+		{"ok", OpOutcome{}, ""},
+	}
+	for _, tc := range cases {
+		if got := ClassifyHTTPErrorClass(tc.out); got != tc.want {
+			t.Fatalf("%s: ClassifyHTTPErrorClass() = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+
+	pool := NewSSEPool("http://127.0.0.1:0", &Fixtures{}, 1)
+	pool.recordLeak(state.LeakEvidence{
+		TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
+		Channel:        "sse",
+		Operation:      "sse_event",
+		Collection:     SoakItemsCollection,
+		Event:          SoakItemsCollection,
+		EventID:        "123_abc",
+		ExpectedTenant: "tenant_a",
+		ActualTenant:   "tenant_b",
+		RecordID:       "rec_1",
+	})
+	if got := pool.Leaks.Load(); got != 1 {
+		t.Fatalf("expected pool.Leaks=1, got %d", got)
+	}
+	drained := pool.DrainLeaks()
+	if len(drained) != 1 || drained[0].Channel != "sse" || drained[0].ExpectedTenant != "tenant_a" || drained[0].ActualTenant != "tenant_b" {
+		t.Fatalf("unexpected drained SSE leak evidence: %+v", drained)
+	}
+	if len(pool.DrainLeaks()) != 0 {
+		t.Fatal("expected DrainLeaks to clear buffered leak events")
+	}
+
+	// Verify runCrossTenantNegative does NOT classify 429/5xx as CrossTenantLk or silent success.
+	for _, code := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable} {
+		code := code
+		errSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(code)
+		}))
+		errRunner := NewRunner(errSrv.Client(), errSrv.URL, &Fixtures{
+			Users: []SyntheticUser{{TenantID: "t0", UserID: "u0", Token: "tok0"}},
+		}, nil)
+		out := errRunner.runCrossTenantNegative(context.Background(), SyntheticUser{TenantID: "t0", UserID: "u0", Token: "tok0"}, "t1", "rec1")
+		errSrv.Close()
+		if out.CrossTenantLk || !out.AppFailure || out.StatusCode != code {
+			t.Fatalf("status %d: expected AppFailure=true CrossTenantLk=false, got %+v", code, out)
+		}
+	}
+}

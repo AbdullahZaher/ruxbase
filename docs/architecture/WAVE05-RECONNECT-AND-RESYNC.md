@@ -7,9 +7,9 @@ In real-world networks, client connections over Server-Sent Events (SSE) inevita
 Milestone **W05-03 / P1 / CORE** delivers robust reconnect, cursor resynchronization, bounded replay, and backpressure handling for Ruxbase real-time subscriptions.
 
 Key guarantees:
-1. **Standard `Last-Event-ID` Cursor Protocol:** Subscribers reconnecting to `/api/realtime` via the standard W3C `Last-Event-ID` header or `?lastEventId=` query parameter resume event streaming from their last acknowledged mutation.
-2. **Bounded Replay Window ($\le 5\text{ minutes}$):** The PostgreSQL-backed transactional buffer `_realtime_events` maintains a rolling 5-minute replay retention window (`RealtimeEventsMaxAge = 5 * time.Minute`). Reconnecting clients receive any events committed after their cursor in strict chronological order.
-3. **Explicit Stale Cursor Signaling (`PB_RESYNC_REQUIRED`):** If a client reconnects with an expired cursor (older than 5 minutes) or an unknown cursor, the server sends a structured `PB_RESYNC_REQUIRED` event instructing the client to perform a full REST state synchronization.
+1. **Standard `Last-Event-ID` Cursor Protocol:** Subscribers reconnecting to `/api/realtime` via the standard W3C `Last-Event-ID` header or `?lastEventId=` query parameter validate their cursor on `GET /api/realtime` and receive authorized missed events only after `POST /api/realtime` binds authentication, active tenant membership, and subscriptions.
+2. **Bounded Replay Window ($\le 5\text{ minutes}$, $\le 100\text{ events}$):** The PostgreSQL-backed transactional buffer `_realtime_events` maintains a rolling 5-minute replay retention window (`RealtimeEventsMaxAge = 5 * time.Minute`). Reconnecting clients receive up to 100 missed events for their subscribed collections in deterministic `(created ASC, id ASC)` order.
+3. **Explicit Stale/Unverifiable Cursor Signaling (`PB_RESYNC_REQUIRED`):** If a client reconnects with an invalid, future-dated, or expired cursor (older than 5 minutes), exceeds 100 missed events, or encounters a deleted event without a verifiable snapshot, the server sends a structured `PB_RESYNC_REQUIRED` event instructing the client to perform a full REST state synchronization.
 4. **Bounded Buffering & Backpressure Protection:** Subscription channels are bounded with a capacity of 256 messages. If a slow or stalled subscriber's buffer overflows, the server invokes backpressure protection: the connection is dropped gracefully (`Client.Discard()`) to prevent unbounded memory growth and goroutine exhaustion.
 
 ---
@@ -49,13 +49,18 @@ The format `<timestamp_ms>_<random_entropy>` guarantees:
           |  event: PB_CONNECT                            |
           |  data: {"clientId":"..."}                     |
           |<- - - - - - - - - - - - - - - - - - - - - - - |
-          |  Replayed Events (in order):                  |
+          |                                               |
+          |  POST /api/realtime (Auth, X-Tenant-Id, subs) |
+          |---------------------------------------------->|
+          |  204 No Content (after auth & tenant checks)  |
+          |<- - - - - - - - - - - - - - - - - - - - - - - |
+          |  Authorized Replayed Events (<= 100, in order)|
           |  id: 1732224000124_...                        |
           |  event: posts/*                               |
           |<- - - - - - - - - - - - - - - - - - - - - - - |
           |  Live Events resume...                        |
           |                                               |
-          | [Case 2: Cursor Expired / Stale]              |
+          | [Case 2: Cursor Expired / Invalid / >100]     |
           |-------------------------------------------    |
           |  event: PB_RESYNC_REQUIRED                    |
           |  data: {"code":"cursor_expired"}              |
