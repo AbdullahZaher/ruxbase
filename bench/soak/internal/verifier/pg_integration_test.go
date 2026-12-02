@@ -493,6 +493,81 @@ func TestPostgreSQL_ConcurrentLedgerConsistencyAndDrainMatrix(t *testing.T) {
 		}
 	})
 
+	t.Run("04b_continuous_post_snapshot_creates_do_not_starve_periodic_check", func(t *testing.T) {
+		dir, st := newCamp(t, "M04B")
+		chkInit := journeys.CanonicalRecordChecksum("op-m04b-init", "Title M04B Init")
+		if _, err := st.AppendLedger(state.LedgerEntry{
+			OpID:         "op-m04b-init",
+			Phase:        "intent",
+			Kind:         "record_create",
+			TenantID:     owner.TenantID,
+			ExpectedText: "Title M04B Init",
+			ExpectedHash: chkInit,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		opts := baseOpts(dir, "M04B")
+		opts.FullReconcile = false
+		opts.MaxRevalidationAttempts = 3
+		opts.BeforeSQLVerifyHook = func(round int) {
+			if round == 1 {
+				id := httpCreate(t, "op-m04b-init", "Title M04B Init")
+				ok := true
+				_, _ = st.AppendLedger(state.LedgerEntry{
+					OpID:         "op-m04b-init",
+					Phase:        "ack",
+					Kind:         "record_create",
+					TenantID:     owner.TenantID,
+					EntityID:     id,
+					ExpectedText: "Title M04B Init",
+					ExpectedHash: chkInit,
+					HTTPStatus:   http.StatusOK,
+					Committed:    &ok,
+				})
+				// Start a brand-new post-snapshot create while round 1 runs
+				chkNew := journeys.CanonicalRecordChecksum("op-m04b-post", "Title M04B Post")
+				_, _ = st.AppendLedger(state.LedgerEntry{
+					OpID:         "op-m04b-post",
+					Phase:        "intent",
+					Kind:         "record_create",
+					TenantID:     owner.TenantID,
+					ExpectedText: "Title M04B Post",
+					ExpectedHash: chkNew,
+				})
+			}
+		}
+		rep := RunIntegrityCheck(ctx, opts)
+		if !rep.Passed || rep.StatusLabel != "PASSED" || rep.UnresolvedInFlightRows != 0 || rep.PhysicallyPresent != 1 || rep.PostSnapshotCreatesObserved < 1 {
+			t.Fatalf("04b periodic scoped check failed: %+v", rep)
+		}
+		// Final drained check MUST fail closed until the post-snapshot op is resolved
+		optsFull := baseOpts(dir, "M04B")
+		optsFull.FullReconcile = true
+		optsFull.MaxRevalidationAttempts = 1
+		repUndrained := RunIntegrityCheck(ctx, optsFull)
+		if repUndrained.Passed || repUndrained.StatusLabel != "INTEGRITY_VERIFICATION_INCOMPLETE" {
+			t.Fatalf("04b undrained FullReconcile must fail closed: %+v", repUndrained)
+		}
+		// Commit post-snapshot op -> FullReconcile verifies both rows
+		postID := httpCreate(t, "op-m04b-post", "Title M04B Post")
+		ok := true
+		_, _ = st.AppendLedger(state.LedgerEntry{
+			OpID:         "op-m04b-post",
+			Phase:        "ack",
+			Kind:         "record_create",
+			TenantID:     owner.TenantID,
+			EntityID:     postID,
+			ExpectedText: "Title M04B Post",
+			ExpectedHash: journeys.CanonicalRecordChecksum("op-m04b-post", "Title M04B Post"),
+			HTTPStatus:   http.StatusOK,
+			Committed:    &ok,
+		})
+		repDrained := RunIntegrityCheck(ctx, optsFull)
+		if !repDrained.Passed || repDrained.StatusLabel != "PASSED" || repDrained.PhysicallyPresent != 2 || repDrained.UnresolvedInFlightRows != 0 {
+			t.Fatalf("04b drained FullReconcile failed: %+v", repDrained)
+		}
+	})
+
 	t.Run("05_concurrent_committed_update_during_sql", func(t *testing.T) {
 		dir, st := newCamp(t, "M05")
 		id := recordCreateAck(t, st, "op-m05-c", "Title M05 V1", true)
