@@ -292,6 +292,13 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 		mu.Lock()
 		defer mu.Unlock()
 
+		// ruxbase: re-verify guest->auth / same-auth invariant atomically under the per-client lock
+		// to prevent TOCTOU races between concurrent POST /api/realtime requests.
+		lockedAuth, _ := e.Client.Get(RealtimeClientAuthKey).(*core.Record)
+		if lockedAuth != nil && !isSameAuth(lockedAuth, e.Auth) {
+			return e.ForbiddenError("The current and the previous request authorization don't match.", nil)
+		}
+
 		// store the IP of the first "@oauth2" subscription request
 		// to allow IP fallback checks in the redirect handler
 		if len(e.Subscriptions) == 1 &&

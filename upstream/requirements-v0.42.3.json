@@ -289,7 +289,7 @@
     {
       "id": "UPSYNC-32",
       "requirement": "Complete the authorized protected merge and verify the exact main result",
-      "status": "PENDING_PROTECTED_MERGE",
+      "status": "VERIFIED_MERGED_TO_MAIN",
       "evidence": [
         "docs/BRANCH-STRATEGY.md"
       ]

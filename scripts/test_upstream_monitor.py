@@ -335,7 +335,7 @@ class UpstreamMonitorTests(unittest.TestCase):
         self.assertEqual(state["ruxbase_base_version"], "v0.42.3")
         self.assertIsNone(state["published_ruxbase_version"])
         self.assertIsNone(state["last_certified_upstream_version"])
-        self.assertEqual(state["last_merged_upstream_version"], "v0.40.6")
+        self.assertEqual(state["last_merged_upstream_version"], "v0.42.3")
 
     def test_16_version_alignment_title_indicators_and_no_auto_bump(self):
         state = _base_state()
