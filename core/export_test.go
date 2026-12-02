@@ -85,3 +85,20 @@ func SetOutboxFaultHooksForTest(jm *JobsManager, h *OutboxFaultHooksForTest) {
 		beforeMarkFail: h.BeforeMarkFail,
 	}
 }
+
+// ResetSystemTablesOnceForTest clears memoized IAM/RBAC/service-account DDL readiness flags in tests.
+func (app *BaseApp) ResetSystemTablesOnceForTest() {
+	if app.systemTablesOnce != nil {
+		app.systemTablesOnce.reset()
+	}
+}
+
+// SystemTablesReadyForTest reports the current memoized DDL readiness flags in tests.
+func (app *BaseApp) SystemTablesReadyForTest() (iam, rbac, svc bool) {
+	if app.systemTablesOnce == nil {
+		return false, false, false
+	}
+	return app.systemTablesOnce.iamReady.Load(),
+		app.systemTablesOnce.rbacReady.Load(),
+		app.systemTablesOnce.svcReady.Load()
+}

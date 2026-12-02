@@ -290,4 +290,72 @@ func TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix(t *testing.T) {
 	if rrPub.Code != http.StatusOK {
 		t.Fatalf("guest on public ListRule: expected 200, got %d", rrPub.Code)
 	}
+
+	// 3. Superuser sees all records across tenants (including superuser-only nil ListRule)
+	suCol, _ := testApp.FindCollectionByNameOrId(core.CollectionNameSuperusers)
+	su := core.NewRecord(suCol)
+	su.SetEmail("equiv_su@staging.invalid")
+	su.SetPassword("EquivSuper!2026")
+	if err := testApp.Save(su); err != nil {
+		t.Fatal(err)
+	}
+	suTok, _ := su.NewAuthToken()
+	reqSu := httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection=m07a_rel_sync&since="+since, nil)
+	reqSu.Header.Set("Authorization", suTok)
+	rrSu := httptest.NewRecorder()
+	mux.ServeHTTP(rrSu, reqSu)
+	if rrSu.Code != http.StatusOK {
+		t.Fatalf("superuser sync failed: status=%d", rrSu.Code)
+	}
+	var suResp struct {
+		Records []map[string]any `json:"records"`
+	}
+	_ = json.Unmarshal(rrSu.Body.Bytes(), &suResp)
+	if len(suResp.Records) != 2 {
+		t.Fatalf("superuser sync expected 2 records across tenants, got %d", len(suResp.Records))
+	}
+
+	// 4. Tenant-scoped collection with empty ("") ListRule + deletedIds still requires active membership
+	emptyTenCol := core.NewBaseCollection("m07a_empty_ten_sync")
+	emptyTenCol.ListRule = &pubRule
+	emptyTenCol.Fields.Add(&core.TextField{Name: "tenant_id", Required: true}, &core.TextField{Name: "title"})
+	if err := testApp.Save(emptyTenCol); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = testApp.NonconcurrentDB().NewQuery(`
+		INSERT INTO _realtime_events (id, op, collection_id, record_id, source, snapshot, created)
+		VALUES
+			('et_del_a', 'delete', {:colId}, 'et_rec_a', 'hooks', {:snapA}::jsonb, NOW()),
+			('et_del_b', 'delete', {:colId}, 'et_rec_b', 'hooks', {:snapB}::jsonb, NOW())
+	`).Bind(map[string]any{
+		"colId": emptyTenCol.Id,
+		"snapA": `{"id":"et_rec_a","tenant_id":"` + tenA.Id + `","title":"A"}`,
+		"snapB": `{"id":"et_rec_b","tenant_id":"` + tenB.Id + `","title":"B"}`,
+	}).Execute()
+
+	reqET := httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection=m07a_empty_ten_sync&since="+since, nil)
+	reqET.Header.Set("Authorization", tokA)
+	rrET := httptest.NewRecorder()
+	mux.ServeHTTP(rrET, reqET)
+	var etResp struct {
+		Deleted []string `json:"deleted"`
+	}
+	_ = json.Unmarshal(rrET.Body.Bytes(), &etResp)
+	if len(etResp.Deleted) != 1 || etResp.Deleted[0] != "et_rec_a" {
+		t.Fatalf("empty ListRule on tenant-scoped collection leaked/failed deletedIds: got %v, want [et_rec_a]", etResp.Deleted)
+	}
+
+	// 5. Revoking uA's membership mid-run immediately blocks deletedIds in /api/realtime/sync
+	if err := testApp.RemoveTenantMember(tenA.Id, uA.Id); err != nil {
+		t.Fatal(err)
+	}
+	rrRev := httptest.NewRecorder()
+	mux.ServeHTTP(rrRev, reqET)
+	var revResp struct {
+		Deleted []string `json:"deleted"`
+	}
+	_ = json.Unmarshal(rrRev.Body.Bytes(), &revResp)
+	if len(revResp.Deleted) != 0 {
+		t.Fatalf("expected 0 deletedIds after membership revocation, got %v", revResp.Deleted)
+	}
 }

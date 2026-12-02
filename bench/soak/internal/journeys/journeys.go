@@ -1479,7 +1479,7 @@ func (p *SSEPool) nextBackoff(failures int) time.Duration {
 func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 	lastEventID := ""
 	consecFailures := 0
-	pendingResync := false
+	var pendingResync atomic.Bool
 	seenEventIDs := make(map[string]struct{})
 	streamClient := &http.Client{Transport: p.client.Transport}
 	for ctx.Err() == nil {
@@ -1613,9 +1613,8 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 							p.SubSuccess.Add(1)
 							p.ActiveClients.Add(1)
 							p.recordSubscriberBound(idx)
-							if pendingResync {
+							if pendingResync.CompareAndSwap(true, false) {
 								p.ResyncCompleted.Add(1)
-								pendingResync = false
 							}
 						}
 					}()
@@ -1630,7 +1629,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			}
 			if curEvent == "PB_RESYNC_REQUIRED" {
 				p.ResyncRequests.Add(1)
-				pendingResync = true
+				pendingResync.Store(true)
 				lastEventID = ""
 				hadCursor = false
 				continue
@@ -1663,9 +1662,8 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			}
 			p.EventsRecv.Add(1)
 			p.recordSubscriberDelivered(idx, evt.Record.TenantID)
-			if pendingResync {
+			if pendingResync.CompareAndSwap(true, false) {
 				p.ResyncCompleted.Add(1)
-				pendingResync = false
 			}
 			if hadCursor && curID != "" && curID != cursorBeforeSub {
 				if evTs, ok := parseSSEEventTimestampMs(curID); ok && subStartMs > 0 && evTs <= subStartMs {
@@ -1678,19 +1676,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			if curID != "" {
 				lastEventID = curID
 			}
-			if lastEventID != "" && evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
-				p.recordLeak(state.LeakEvidence{
-					TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
-					Channel:        "sse",
-					Operation:      "sse_event",
-					Collection:     SoakItemsCollection,
-					Event:          curEvent,
-					EventID:        curID,
-					ExpectedTenant: user.TenantID,
-					ActualTenant:   evt.Record.TenantID,
-					RecordID:       evt.Record.ID,
-				})
-			} else if evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
+			if evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
 				p.recordLeak(state.LeakEvidence{
 					TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
 					Channel:        "sse",
