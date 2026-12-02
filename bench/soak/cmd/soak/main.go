@@ -472,7 +472,12 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	}
 
 	client := journeys.NewHTTPClient(15 * time.Second)
-	fixtures, err := journeys.EnsureFixtures(ctx, client, *baseURL, *superEmail, *superPass, *tenants)
+	prov, closeProv, err := journeys.NewCoreTenantProvisioner(*dbURL, *dataDir)
+	if err != nil {
+		return fmt.Errorf("initialize canonical tenant membership provisioner: %w", err)
+	}
+	fixtures, err := journeys.EnsureFixtures(ctx, client, *baseURL, *superEmail, *superPass, *tenants, prov)
+	closeProv()
 	if err != nil {
 		return fmt.Errorf("initialize staging fixtures: %w", err)
 	}
@@ -523,6 +528,9 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 
 	runner := journeys.NewRunner(client, *baseURL, fixtures, store)
 	ssePool := journeys.NewSSEPool(*baseURL, fixtures, *sseClients)
+	_ = store.Update(func(c *state.Checkpoint) {
+		c.ExpectedSSEClients = *sseClients
+	})
 
 	var sseWG sync.WaitGroup
 	sseWG.Add(1)
@@ -694,33 +702,45 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				triggerEmergencyStop(store, workloadCancel, fmt.Sprintf("metrics_write_error: %v", err))
 				return false
 			}
+			sseSnap := ssePool.Snapshot()
 			if err := store.AppendJSONL("workload.jsonl", map[string]any{
-				"timestampUtc":          sample.TimestampUTC,
-				"attempted":             att,
-				"success":               ok,
-				"httpRequestsAttempted": httpAtt,
-				"httpRequestsSuccess":   httpOK,
-				"mutationsAttempted":    mutAtt,
-				"mutationsCommitted":    mutCom,
-				"noOpSkipped":           noOp,
-				"ledgerPersistErrors":   lErr,
-				"failedApp":             appErr,
-				"failedGen":             genErr,
-				"timeouts":              to,
-				"httpErrors4xx":         e4xx,
-				"httpErrors429":         e429,
-				"httpErrors5xx":         e5xx,
-				"httpErrorsTransport":   eTrans,
-				"achievedRps":           achievedRPS,
-				"p50Ms":                 p50,
-				"p95Ms":                 p95,
-				"p99Ms":                 p99,
-				"activeSseClients":      ssePool.ActiveClients.Load(),
-				"sseEventsRecv":         ssePool.EventsRecv.Load(),
-				"sseReconnects":         ssePool.Reconnects.Load(),
-				"crossTenantLeaks":      ctLk,
-				"httpCrossTenantLeaks":  httpLk,
-				"sseCrossTenantLeaks":   sseLk,
+				"timestampUtc":            sample.TimestampUTC,
+				"attempted":               att,
+				"success":                 ok,
+				"httpRequestsAttempted":   httpAtt,
+				"httpRequestsSuccess":     httpOK,
+				"mutationsAttempted":      mutAtt,
+				"mutationsCommitted":      mutCom,
+				"noOpSkipped":             noOp,
+				"ledgerPersistErrors":     lErr,
+				"failedApp":               appErr,
+				"failedGen":               genErr,
+				"timeouts":                to,
+				"httpErrors4xx":           e4xx,
+				"httpErrors429":           e429,
+				"httpErrors5xx":           e5xx,
+				"httpErrorsTransport":     eTrans,
+				"achievedRps":             achievedRPS,
+				"p50Ms":                   p50,
+				"p95Ms":                   p95,
+				"p99Ms":                   p99,
+				"expectedSseClients":      *sseClients,
+				"activeSseClients":        sseSnap.ActiveClients,
+				"sseConnAttempts":         sseSnap.ConnAttempts,
+				"sseConnSuccess":          sseSnap.ConnSuccess,
+				"sseSubSuccess":           sseSnap.SubSuccess,
+				"sseSubFailures":          sseSnap.SubFailures,
+				"sseSubFailuresByClass":   sseSnap.SubFailuresByClass,
+				"sseDisconnectCauses":     sseSnap.DisconnectCauses,
+				"sseEventsRecv":           sseSnap.EventsRecv,
+				"sseReplayEventsRecv":     sseSnap.ReplayEventsRecv,
+				"sseResyncRequests":       sseSnap.ResyncRequests,
+				"sseReconnects":           sseSnap.Reconnects,
+				"ssePlannedReconnects":    sseSnap.PlannedReconnects,
+				"sseUnexpectedReconnects": sseSnap.UnexpectedReconnects,
+				"crossTenantLeaks":        ctLk,
+				"httpCrossTenantLeaks":    httpLk,
+				"sseCrossTenantLeaks":     sseLk,
 			}); err != nil {
 				triggerEmergencyStop(store, workloadCancel, fmt.Sprintf("workload_write_error: %v", err))
 				return false
@@ -758,7 +778,20 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				c.LastP50Ms = p50
 				c.LastP95Ms = p95
 				c.LastP99Ms = p99
-				c.ActiveSSEClients = int(ssePool.ActiveClients.Load())
+				c.ExpectedSSEClients = *sseClients
+				c.ActiveSSEClients = int(sseSnap.ActiveClients)
+				c.SSEConnAttempts = sseSnap.ConnAttempts
+				c.SSEConnSuccess = sseSnap.ConnSuccess
+				c.SSESubSuccess = sseSnap.SubSuccess
+				c.SSESubFailures = sseSnap.SubFailures
+				c.SSESubFailuresByClass = sseSnap.SubFailuresByClass
+				c.SSEDisconnectCauses = sseSnap.DisconnectCauses
+				c.SSEReconnectAttempts = sseSnap.Reconnects
+				c.SSEPlannedReconnects = sseSnap.PlannedReconnects
+				c.SSEUnexpectedReconnects = sseSnap.UnexpectedReconnects
+				c.SSEEventsRecv = sseSnap.EventsRecv
+				c.SSEReplayEventsRecv = sseSnap.ReplayEventsRecv
+				c.SSEResyncRequests = sseSnap.ResyncRequests
 				if bStatus != "" {
 					c.LastBackupStatus = bStatus
 					c.LastBackupUTC = bTS
@@ -809,8 +842,18 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				return false
 			}
 
-			log.Printf("[%s] tick=%d rps=%.1f http=%d/%d mut=%d/%d p95=%.1fms p99=%.1fms appErr=%d genErr=%d sse=%d ready=%v diskFree=%.1f%%",
-				mode, tickNum, achievedRPS, httpOK, httpAtt, mutCom, mutAtt, p95, p99, appErr, genErr, ssePool.ActiveClients.Load(), sample.HealthReadyOK, sample.Host.DiskFreePct)
+			if *sseClients > 0 && sseSnap.SubSuccess == 0 && sseSnap.ConsecutiveAuthErrors >= int64(*sseClients*2) {
+				_ = store.AppendAlert(state.AlertEvent{
+					TimestampUTC: sample.TimestampUTC,
+					Severity:     "warning",
+					Code:         "sse_persistent_auth_failure",
+					Component:    "sse_pool",
+					Message:      fmt.Sprintf("persistent SSE subscription auth rejection: subSuccess=0 subFailures=%d consecutiveAuthErrors=%d", sseSnap.SubFailures, sseSnap.ConsecutiveAuthErrors),
+				})
+			}
+
+			log.Printf("[%s] tick=%d rps=%.1f http=%d/%d mut=%d/%d p95=%.1fms p99=%.1fms appErr=%d genErr=%d sse=%d/%d sseEv=%d sseReplay=%d sseSubFail=%d ready=%v diskFree=%.1f%%",
+				mode, tickNum, achievedRPS, httpOK, httpAtt, mutCom, mutAtt, p95, p99, appErr, genErr, sseSnap.ActiveClients, *sseClients, sseSnap.EventsRecv, sseSnap.ReplayEventsRecv, sseSnap.SubFailures, sample.HealthReadyOK, sample.Host.DiskFreePct)
 			return true
 		}
 
@@ -843,7 +886,11 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				triggerEmergencyStop(store, workloadCancel, "integrity_verification_failed: "+strings.Join(rep.Failures, "; "))
 				return false
 			}
-			if plan, err := journeys.RunExplainProbe(workloadCtx, verifyPool, "soak_tenant_00"); err == nil && len(plan) > 0 {
+			probeTenant := "soak_tenant_00"
+			if len(fixtures.TenantIDs) > 0 {
+				probeTenant = fixtures.TenantIDs[0]
+			}
+			if plan, err := journeys.RunExplainProbe(workloadCtx, verifyPool, probeTenant); err == nil && len(plan) > 0 {
 				_ = store.AppendJSONL("explain.jsonl", map[string]any{
 					"timestampUtc": time.Now().UTC().Format(time.RFC3339),
 					"plan":         plan,
@@ -910,6 +957,7 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	}
 	sseCancel()
 	sseWG.Wait()
+	finalSSESnap := ssePool.Snapshot()
 
 	// Flush any operations that finished while draining (never advances FinalWorkloadHeartbeatUTC).
 	remAtt := winAttempt.Swap(0)
@@ -918,7 +966,7 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	remMutCom := winMutCom.Swap(0)
 	remSSELk := ssePool.Leaks.Swap(0)
 	remSSEEvs := ssePool.DrainLeaks()
-	if remAtt > 0 || remSSELk > 0 || len(remSSEEvs) > 0 {
+	if remAtt > 0 || remSSELk > 0 || len(remSSEEvs) > 0 || finalSSESnap.ConnAttempts > 0 {
 		remHTTPAtt := winHTTPAtt.Swap(0)
 		remMutAtt := winMutAtt.Swap(0)
 		remNoOp := winNoOp.Swap(0)
@@ -961,6 +1009,20 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			c.HTTPCrossTenantLeaks += remHTTPLk
 			c.SSECrossTenantLeaks += remSSELk
 			c.IntegrityViolations += remIntErr
+			c.ExpectedSSEClients = *sseClients
+			c.ActiveSSEClients = int(finalSSESnap.ActiveClients)
+			c.SSEConnAttempts = finalSSESnap.ConnAttempts
+			c.SSEConnSuccess = finalSSESnap.ConnSuccess
+			c.SSESubSuccess = finalSSESnap.SubSuccess
+			c.SSESubFailures = finalSSESnap.SubFailures
+			c.SSESubFailuresByClass = finalSSESnap.SubFailuresByClass
+			c.SSEDisconnectCauses = finalSSESnap.DisconnectCauses
+			c.SSEReconnectAttempts = finalSSESnap.Reconnects
+			c.SSEPlannedReconnects = finalSSESnap.PlannedReconnects
+			c.SSEUnexpectedReconnects = finalSSESnap.UnexpectedReconnects
+			c.SSEEventsRecv = finalSSESnap.EventsRecv
+			c.SSEReplayEventsRecv = finalSSESnap.ReplayEventsRecv
+			c.SSEResyncRequests = finalSSESnap.ResyncRequests
 		})
 	}
 

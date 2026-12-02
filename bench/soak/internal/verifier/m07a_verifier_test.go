@@ -458,3 +458,44 @@ func TestM07A01_DeterministicVerificationMatrix(t *testing.T) {
 		}
 	})
 }
+
+func TestM07A02_SSECoverageGatesFailClosed(t *testing.T) {
+	// 1. Zero authenticated subscriptions + 403 failures + reconnect storm MUST FAIL.
+	failedCP := state.Checkpoint{
+		ExpectedSSEClients:      12,
+		MutationsCommitted:      8469,
+		SSESubSuccess:           0,
+		SSESubFailures:          7680,
+		SSESubFailuresByClass:   map[string]int64{"403_forbidden": 7680},
+		SSEUnexpectedReconnects: 7680,
+		SSEEventsRecv:           0,
+	}
+	th := DefaultSSECoverageThresholds(12, 35*time.Minute, 8469)
+	reasons := EvaluateSSECoverage(failedCP, 35*time.Minute, th)
+	if len(reasons) < 4 {
+		t.Fatalf("expected fail-closed SSE coverage gate to flag auth failure, missing subs, 0 events, and missing replay, got: %v", reasons)
+	}
+
+	// 2. Healthy coverage (12 subs, events, planned reconnects, replay) MUST PASS.
+	healthyCP := state.Checkpoint{
+		ExpectedSSEClients:      12,
+		MutationsCommitted:      8469,
+		SSESubSuccess:           36,
+		SSESubFailures:          0,
+		SSEPlannedReconnects:    24,
+		SSEUnexpectedReconnects: 0,
+		SSEEventsRecv:           1200,
+		SSEReplayEventsRecv:     48,
+	}
+	if got := EvaluateSSECoverage(healthyCP, 35*time.Minute, th); len(got) != 0 {
+		t.Fatalf("expected healthy SSE coverage to pass, got failures: %v", got)
+	}
+
+	// 3. Subscriptions + live events WITHOUT replay/resync coverage over 15m+ MUST FAIL.
+	noReplayCP := healthyCP
+	noReplayCP.SSEReplayEventsRecv = 0
+	noReplayCP.SSEResyncRequests = 0
+	if got := EvaluateSSECoverage(noReplayCP, 35*time.Minute, th); len(got) == 0 {
+		t.Fatal("expected missing replay/resync coverage over 35m run to fail closed")
+	}
+}

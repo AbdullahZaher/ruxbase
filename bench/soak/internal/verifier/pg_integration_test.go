@@ -65,7 +65,7 @@ func TestPostgreSQL_SoakRLSVerifierLifecycleAndFailures(t *testing.T) {
 
 	ctx := context.Background()
 	client := journeys.NewHTTPClient(15 * time.Second)
-	fx, err := journeys.EnsureFixtures(ctx, client, srv.URL, "soak-pg-test@staging.invalid", "SoakSuperTestPass!2026", 3)
+	fx, err := journeys.EnsureFixtures(ctx, client, srv.URL, "soak-pg-test@staging.invalid", "SoakSuperTestPass!2026", 3, app)
 	if err != nil {
 		t.Fatalf("EnsureFixtures: %v", err)
 	}
@@ -268,7 +268,7 @@ func TestPostgreSQL_ConcurrentLedgerConsistencyAndDrainMatrix(t *testing.T) {
 
 	ctx := context.Background()
 	client := journeys.NewHTTPClient(15 * time.Second)
-	fx, err := journeys.EnsureFixtures(ctx, client, srv.URL, "soak-pg-matrix@staging.invalid", "SoakSuperMatrixPass!2026", 3)
+	fx, err := journeys.EnsureFixtures(ctx, client, srv.URL, "soak-pg-matrix@staging.invalid", "SoakSuperMatrixPass!2026", 3, app)
 	if err != nil {
 		t.Fatalf("EnsureFixtures: %v", err)
 	}
@@ -1078,7 +1078,7 @@ func TestPostgreSQL_FreshClusterBackupRestoreAndRLSRegression(t *testing.T) {
 	defer srv1.Close()
 
 	client := journeys.NewHTTPClient(15 * time.Second)
-	fx, err := journeys.EnsureFixtures(ctx, client, srv1.URL, "soak-restore-reg@staging.invalid", "SoakRestoreRegPass!2026", 2)
+	fx, err := journeys.EnsureFixtures(ctx, client, srv1.URL, "soak-restore-reg@staging.invalid", "SoakRestoreRegPass!2026", 2, app1)
 	if err != nil {
 		t.Fatalf("EnsureFixtures: %v", err)
 	}

@@ -1284,11 +1284,72 @@ type TrendMetrics struct {
 	StandbyStatus          string  `json:"standbyStatus"`
 }
 
+// SSECoverageThresholds defines explicit minimum authenticated SSE subscription,
+// delivery, and reconnect/replay coverage gates that prevent a campaign from passing
+// when realtime security coverage did not actually execute.
+type SSECoverageThresholds struct {
+	MinAuthenticatedSubscriptions int64
+	MinValidEventsReceived        int64
+	MinPlannedReconnects          int64
+	RequireReplayOrResync         bool
+}
+
+// DefaultSSECoverageThresholds derives explicit minimum SSE coverage thresholds
+// for a campaign with expectedClients subscribers, elapsed workload duration, and committed mutations.
+func DefaultSSECoverageThresholds(expectedClients int, elapsed time.Duration, mutationsCommitted int64) SSECoverageThresholds {
+	if expectedClients <= 0 {
+		return SSECoverageThresholds{}
+	}
+	th := SSECoverageThresholds{
+		MinAuthenticatedSubscriptions: int64(expectedClients),
+		MinValidEventsReceived:        1,
+	}
+	if mutationsCommitted >= 50 {
+		th.MinValidEventsReceived = max(int64(expectedClients), 10)
+	}
+	if elapsed >= 15*time.Minute {
+		th.MinPlannedReconnects = 1
+		if mutationsCommitted >= 50 {
+			th.RequireReplayOrResync = true
+		}
+	}
+	return th
+}
+
+// EvaluateSSECoverage enforces fail-closed SSE subscription, live delivery, and replay gates.
+func EvaluateSSECoverage(cp state.Checkpoint, elapsed time.Duration, th SSECoverageThresholds) []string {
+	var reasons []string
+	if cp.ExpectedSSEClients <= 0 && th.MinAuthenticatedSubscriptions <= 0 && th.MinValidEventsReceived <= 0 {
+		return nil
+	}
+	if cp.SSESubSuccess == 0 && cp.SSESubFailures > 0 {
+		reasons = append(reasons, fmt.Sprintf("SSE subscription failure: 0 authenticated subscriptions succeeded (%d failures, classes=%v)", cp.SSESubFailures, cp.SSESubFailuresByClass))
+	}
+	if th.MinAuthenticatedSubscriptions > 0 && cp.SSESubSuccess < th.MinAuthenticatedSubscriptions {
+		reasons = append(reasons, fmt.Sprintf("SSE authenticated subscription coverage insufficient: %d < minimum %d", cp.SSESubSuccess, th.MinAuthenticatedSubscriptions))
+	}
+	if th.MinValidEventsReceived > 0 && cp.SSEEventsRecv < th.MinValidEventsReceived {
+		reasons = append(reasons, fmt.Sprintf("SSE valid application event coverage insufficient: %d < minimum %d", cp.SSEEventsRecv, th.MinValidEventsReceived))
+	}
+	if th.MinPlannedReconnects > 0 && cp.SSEPlannedReconnects < th.MinPlannedReconnects {
+		reasons = append(reasons, fmt.Sprintf("SSE planned reconnect coverage insufficient: %d < minimum %d", cp.SSEPlannedReconnects, th.MinPlannedReconnects))
+	}
+	if th.RequireReplayOrResync && cp.SSEReplayEventsRecv == 0 && cp.SSEResyncRequests == 0 {
+		reasons = append(reasons, "SSE reconnect replay/resync coverage missing: 0 replay events and 0 resync requests observed after planned reconnects")
+	}
+	if cp.SSEEventsRecv == 0 && cp.SSEUnexpectedReconnects > 0 {
+		reasons = append(reasons, fmt.Sprintf("SSE reconnect storm without event delivery: unexpectedReconnects=%d eventsRecv=0", cp.SSEUnexpectedReconnects))
+	}
+	return reasons
+}
+
 // ReconcileOptions parameterizes reconciliation and audit duration/mode validation.
 type ReconcileOptions struct {
-	RequiredHours   float64
-	RequiredSeconds int64
-	ExpectedMode    string // optional: "pilot" or "soak"
+	RequiredHours      float64
+	RequiredSeconds    int64
+	ExpectedMode       string // optional: "pilot" or "soak"
+	RequireSSECoverage bool
+	SSECoverage        *SSECoverageThresholds
 }
 
 // ReconciliationReport is the Phase 11 formal qualification evaluation.
@@ -1316,6 +1377,14 @@ type ReconciliationReport struct {
 	CrossTenantLeaks        int64        `json:"crossTenantLeaks"`
 	HTTPCrossTenantLeaks    int64        `json:"httpCrossTenantLeaks"`
 	SSECrossTenantLeaks     int64        `json:"sseCrossTenantLeaks"`
+	SSECoverageChecked      bool         `json:"sseCoverageChecked,omitempty"`
+	SSECoveragePassed       bool         `json:"sseCoveragePassed,omitempty"`
+	SSESubSuccess           int64        `json:"sseSubSuccess,omitempty"`
+	SSESubFailures          int64        `json:"sseSubFailures,omitempty"`
+	SSEEventsRecv           int64        `json:"sseEventsRecv,omitempty"`
+	SSEReplayEventsRecv     int64        `json:"sseReplayEventsRecv,omitempty"`
+	SSEPlannedReconnects    int64        `json:"ssePlannedReconnects,omitempty"`
+	SSEUnexpectedReconnects int64        `json:"sseUnexpectedReconnects,omitempty"`
 	IntegrityViolations     int64        `json:"integrityViolations"`
 	LedgerPersistErrors     int64        `json:"ledgerPersistErrors"`
 	DisqualifyingInterrupts int          `json:"disqualifyingInterruptions"`
@@ -1620,6 +1689,29 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 	}
 	if cp.IntegrityViolations > 0 {
 		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("CRITICAL: %d integrity violation(s)", cp.IntegrityViolations))
+	}
+	if cp.ExpectedSSEClients > 0 || opts.RequireSSECoverage || opts.SSECoverage != nil {
+		rep.SSECoverageChecked = true
+		rep.SSESubSuccess = cp.SSESubSuccess
+		rep.SSESubFailures = cp.SSESubFailures
+		rep.SSEEventsRecv = cp.SSEEventsRecv
+		rep.SSEReplayEventsRecv = cp.SSEReplayEventsRecv
+		rep.SSEPlannedReconnects = cp.SSEPlannedReconnects
+		rep.SSEUnexpectedReconnects = cp.SSEUnexpectedReconnects
+		var sseElapsed time.Duration
+		if !cp.OfficialStartUTC.IsZero() && !cp.FinalWorkloadHeartbeatUTC.IsZero() {
+			sseElapsed = cp.FinalWorkloadHeartbeatUTC.Sub(cp.OfficialStartUTC)
+		}
+		th := DefaultSSECoverageThresholds(cp.ExpectedSSEClients, sseElapsed, cp.MutationsCommitted)
+		if opts.SSECoverage != nil {
+			th = *opts.SSECoverage
+		}
+		sseReasons := EvaluateSSECoverage(cp, sseElapsed, th)
+		if len(sseReasons) == 0 {
+			rep.SSECoveragePassed = true
+		} else {
+			rep.FailureReasons = append(rep.FailureReasons, sseReasons...)
+		}
 	}
 	if cp.EmergencyStopped {
 		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("emergency stop triggered: %s", cp.EmergencyStopReason))
