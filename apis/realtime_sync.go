@@ -7,6 +7,7 @@ import (
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tools/inflector"
 	"github.com/AbdullahZaher/ruxbase/tools/router"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
 )
@@ -77,13 +78,14 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 				return err
 			}
 		}
+		tableName := inflector.Columnify(col.Name)
 		if col.Fields.GetByName("updated") != nil {
-			q.OrderBy("[[updated]] ASC")
+			q.OrderBy("[[" + tableName + ".updated]] ASC")
 			if !sinceTime.IsZero() {
-				q.AndWhere(dbx.NewExp("[[updated]] >= {:since}", dbx.Params{"since": sinceTime.Format("2006-01-02 15:04:05.000Z07:00")}))
+				q.AndWhere(dbx.NewExp("[["+tableName+".updated]] >= {:since}", dbx.Params{"since": sinceTime.Format("2006-01-02 15:04:05.000Z07:00")}))
 			}
 		} else {
-			q.OrderBy("[[id]] ASC")
+			q.OrderBy("[[" + tableName + ".id]] ASC")
 		}
 		return q.All(&rawRecords)
 	}
@@ -104,24 +106,58 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		accessibleRecords = append(accessibleRecords, rec.PublicExport())
 	}
 
-	// Query deleted record IDs from _realtime_events
+	// Query deleted record IDs from _realtime_events with fail-closed snapshot authorization
+	// so non-superusers never receive cross-tenant or unauthorized deleted record IDs.
 	deletedIds := make([]string, 0)
 	if !sinceTime.IsZero() {
 		var rows []struct {
 			RecordId string `db:"record_id"`
+			Snapshot string `db:"snapshot"`
 		}
-		_ = e.App.DB().NewQuery(`
-			SELECT DISTINCT [[record_id]]
+		_ = e.App.ConcurrentDB().NewQuery(`
+			SELECT [[record_id]], coalesce([[snapshot]]::text, '') AS [[snapshot]]
 			FROM {{_realtime_events}}
 			WHERE [[collection_id]] = {:colId}
 			  AND [[op]] IN ('delete', 'd')
 			  AND [[created]] >= {:since}
+			ORDER BY [[created]] ASC, [[id]] ASC
+			LIMIT 500
 		`).Bind(dbx.Params{
 			"colId": col.Id,
 			"since": sinceTime,
 		}).All(&rows)
 
+		hasTenantField := col.Fields.GetByName(core.TenantIdField) != nil
+		publicUnscoped := col.ListRule != nil && *col.ListRule == "" && !hasTenantField
+		seenDeleted := make(map[string]struct{}, len(rows))
 		for _, row := range rows {
+			if _, dup := seenDeleted[row.RecordId]; dup {
+				continue
+			}
+			if reqInfo.HasSuperuserAuth() || publicUnscoped {
+				seenDeleted[row.RecordId] = struct{}{}
+				deletedIds = append(deletedIds, row.RecordId)
+				continue
+			}
+			// Fail closed: require verifiable delete snapshot for rule-restricted or tenant-scoped collections.
+			if row.Snapshot == "" {
+				continue
+			}
+			withFrom, params := realtimeSnapshotCTE(col.Name, col.Name, row.Snapshot)
+			snapRec := core.NewRecord(col)
+			if err := e.App.RecordQuery(col).PreFragment(withFrom).Bind(params).Limit(1).One(snapRec); err != nil {
+				continue
+			}
+			if snapRec.Id == "" || snapRec.Id != row.RecordId {
+				continue
+			}
+			if hasTenantField && snapRec.GetString(core.TenantIdField) == "" {
+				continue
+			}
+			if !realtimeCanAccessRecordSnapshot(e.App, snapRec, row.Snapshot, reqInfo, col.ListRule) {
+				continue
+			}
+			seenDeleted[row.RecordId] = struct{}{}
 			deletedIds = append(deletedIds, row.RecordId)
 		}
 	}

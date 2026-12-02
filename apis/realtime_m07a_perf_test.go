@@ -103,6 +103,25 @@ func TestPostgreSQL_M07A03_RealtimeSyncNoNPlusOneAndMemoizedIAM(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Insert delete events in _realtime_events to verify fail-closed cross-tenant deletedIds isolation (A11 P1-02):
+	// 1. Tenant A deleted record WITH valid snapshot -> MUST be returned
+	// 2. Tenant B deleted record WITH valid snapshot -> MUST NOT be returned to Tenant A
+	// 3. Tenant A deleted record WITHOUT snapshot -> MUST fail closed (omitted)
+	_, err = testApp.NonconcurrentDB().NewQuery(`
+		INSERT INTO _realtime_events (id, op, collection_id, record_id, snapshot, created)
+		VALUES
+			('del_a_ok', 'delete', {:colId}, 'rec_del_a_00001', {:snapA}::jsonb, NOW()),
+			('del_b_secret', 'delete', {:colId}, 'rec_del_b_00001', {:snapB}::jsonb, NOW()),
+			('del_a_nosnap', 'delete', {:colId}, 'rec_del_a_nosnp', NULL, NOW())
+	`).Bind(map[string]any{
+		"colId": col.Id,
+		"snapA": `{"id":"rec_del_a_00001","tenant_id":"` + tenA.Id + `","title":"DelA"}`,
+		"snapB": `{"id":"rec_del_b_00001","tenant_id":"` + tenB.Id + `","title":"DelB"}`,
+	}).Execute()
+	if err != nil {
+		t.Fatalf("seed _realtime_events deletes: %v", err)
+	}
+
 	since := time.Now().UTC().Add(-5 * time.Minute).Format(time.RFC3339)
 	req := httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection=m07a_sync_items&since="+since, nil)
 	req.Header.Set("Authorization", tokA)
@@ -113,6 +132,7 @@ func TestPostgreSQL_M07A03_RealtimeSyncNoNPlusOneAndMemoizedIAM(t *testing.T) {
 	}
 	var resp struct {
 		Records []map[string]any `json:"records"`
+		Deleted []string         `json:"deleted"`
 	}
 	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
@@ -124,6 +144,9 @@ func TestPostgreSQL_M07A03_RealtimeSyncNoNPlusOneAndMemoizedIAM(t *testing.T) {
 		if r["tenant_id"] != tenA.Id {
 			t.Fatalf("SECURITY LEAK in /api/realtime/sync: got tenant_id=%v want %s", r["tenant_id"], tenA.Id)
 		}
+	}
+	if len(resp.Deleted) != 1 || resp.Deleted[0] != "rec_del_a_00001" {
+		t.Fatalf("SECURITY LEAK or fail-open in /api/realtime/sync deletedIds: got %v, want [rec_del_a_00001]", resp.Deleted)
 	}
 
 	// Verify repeated GetTenantMembership calls succeed with memoized EnsureIAMSystemTables.

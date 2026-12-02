@@ -662,10 +662,10 @@ func checkEntityAgainstDB(ent *ReconstructedEntity, row soakDBRow, exists bool) 
 	return false, false, "op_mismatch"
 }
 
-func checkEntityAgainstDBWithAmbiguous(ent *ReconstructedEntity, ambiguous []state.LedgerEntry, row soakDBRow, exists bool) (matched bool, ambiguousResolved bool, sameOpCorruption bool, conflict string) {
+func checkEntityAgainstDBWithAmbiguous(ent *ReconstructedEntity, ambiguous []state.LedgerEntry, row soakDBRow, exists bool) (matched bool, resolvedEnt *ReconstructedEntity, ambiguousResolved bool, sameOpCorruption bool, conflict string) {
 	matched, sameOpCorruption, conflict = checkEntityAgainstDB(ent, row, exists)
 	if matched || len(ambiguous) == 0 {
-		return matched, false, sameOpCorruption, conflict
+		return matched, ent, false, sameOpCorruption, conflict
 	}
 	// Check only durable client-timeout/transport ambiguous acks (never explicit HTTP rejections).
 	for i := len(ambiguous) - 1; i >= 0; i-- {
@@ -676,7 +676,11 @@ func checkEntityAgainstDBWithAmbiguous(ent *ReconstructedEntity, ambiguous []sta
 		switch amb.Kind {
 		case "record_delete":
 			if !exists {
-				return true, true, false, ""
+				cp := *ent
+				cp.OpID = amb.OpID
+				cp.ExpectedPresent = false
+				cp.Deleted = true
+				return true, &cp, true, false, ""
 			}
 		case "record_update":
 			if exists && row.OpID == amb.OpID {
@@ -690,13 +694,17 @@ func checkEntityAgainstDBWithAmbiguous(ent *ReconstructedEntity, ambiguous []sta
 					(expectedSum == "" || row.Checksum == expectedSum) &&
 					(row.Checksum == "" || row.Checksum == actualComputed || row.Checksum == sha256Hex(ent.EntityID+"|"+row.Title))
 				if valid {
-					return true, true, false, ""
+					cp := *ent
+					cp.OpID = amb.OpID
+					cp.ExpectedText = amb.ExpectedText
+					cp.ExpectedHash = expectedSum
+					return true, &cp, true, false, ""
 				}
-				return false, false, true, "same_op_corruption"
+				return false, ent, false, true, "same_op_corruption"
 			}
 		}
 	}
-	return false, false, sameOpCorruption, conflict
+	return false, ent, false, sameOpCorruption, conflict
 }
 
 func reconcileWithConsistency(
@@ -836,15 +844,15 @@ func reconcileWithConsistency(
 			continue
 		}
 		row, exists := dbRows[ent.EntityID]
-		matched, ambResolved, sameOpCorruption, conflict := checkEntityAgainstDBWithAmbiguous(ent, rec.AmbiguousByEntity[ent.EntityID], row, exists)
+		matched, resolvedEnt, ambResolved, sameOpCorruption, conflict := checkEntityAgainstDBWithAmbiguous(ent, rec.AmbiguousByEntity[ent.EntityID], row, exists)
 		if matched {
 			if ambResolved {
 				rep.AmbiguousOutcomesResolved++
 			}
-			if !ent.ExpectedPresent || ent.Deleted || (ambResolved && !exists) {
+			if !resolvedEnt.ExpectedPresent || resolvedEnt.Deleted || (ambResolved && !exists) {
 				resolvedDeleted[ent.EntityID] = true
 			} else {
-				resolvedPresent[ent.EntityID] = ent
+				resolvedPresent[ent.EntityID] = resolvedEnt
 			}
 			continue
 		}
@@ -1001,15 +1009,15 @@ func reconcileWithConsistency(
 					continue
 				}
 				row2, exists2 := dbRows2[id]
-				matched, ambResolved, sameOpCorruption, conflict := checkEntityAgainstDBWithAmbiguous(ent2, rec2.AmbiguousByEntity[id], row2, exists2)
+				matched, resolvedEnt2, ambResolved, sameOpCorruption, conflict := checkEntityAgainstDBWithAmbiguous(ent2, rec2.AmbiguousByEntity[id], row2, exists2)
 				if matched {
 					if ambResolved {
 						rep.AmbiguousOutcomesResolved++
 					}
-					if !ent2.ExpectedPresent || ent2.Deleted || (ambResolved && !exists2) {
+					if !resolvedEnt2.ExpectedPresent || resolvedEnt2.Deleted || (ambResolved && !exists2) {
 						resolvedDeleted[id] = true
 					} else {
-						resolvedPresent[id] = ent2
+						resolvedPresent[id] = resolvedEnt2
 					}
 					rep.ConcurrentTransitions++
 					continue
@@ -1051,13 +1059,22 @@ func reconcileWithConsistency(
 		}
 	}
 
-	// Final drained FullReconcile MUST have zero remaining unacked intents anywhere in the complete ledger.
+	// Final drained FullReconcile MUST have zero remaining unacked intents of ANY kind
+	// (creates, updates, or deletes) anywhere in the complete ledger.
 	if opts.FullReconcile {
+		countedEntities := make(map[string]bool, len(suspects))
+		for _, id := range suspects {
+			countedEntities[id] = true
+		}
 		extraUnacked := 0
-		for _, ic := range latestRec.InFlightCreateOps {
-			if _, alreadyCounted := scopedPendingCreates[ic.OpID]; !alreadyCounted {
-				extraUnacked++
+		for opID, pending := range latestRec.PendingByOpID {
+			if _, alreadyCounted := scopedPendingCreates[opID]; alreadyCounted {
+				continue
 			}
+			if pending.EntityID != "" && countedEntities[pending.EntityID] {
+				continue
+			}
+			extraUnacked++
 		}
 		if extraUnacked > 0 {
 			rep.UnresolvedInFlightRows += extraUnacked
@@ -1147,6 +1164,31 @@ func verifyRLSAccessSamples(
 						}
 						if !mismatch {
 							rep.ConcurrentTransitions++
+						}
+					}
+					// Also resolve durable client-timed-out ambiguous outcomes during HTTP verification.
+					if mismatch && len(rec2.AmbiguousByEntity[ent.EntityID]) > 0 {
+						for i := len(rec2.AmbiguousByEntity[ent.EntityID]) - 1; i >= 0; i-- {
+							amb := rec2.AmbiguousByEntity[ent.EntityID][i]
+							if !isAmbiguousNonCommitAck(amb) {
+								continue
+							}
+							if amb.Kind == "record_delete" && st == http.StatusNotFound {
+								mismatch = false
+								rep.AmbiguousOutcomesResolved++
+								break
+							}
+							if amb.Kind == "record_update" && st == http.StatusOK && rec.OpID == amb.OpID {
+								expectedSum := amb.ExpectedHash
+								if expectedSum == "" && amb.ExpectedText != "" && amb.OpID != "" {
+									expectedSum = journeys.CanonicalRecordChecksum(amb.OpID, amb.ExpectedText)
+								}
+								if rec.TenantID == amb.TenantID && (expectedSum == "" || rec.Checksum == expectedSum) {
+									mismatch = false
+									rep.AmbiguousOutcomesResolved++
+									break
+								}
+							}
 						}
 					}
 				}
@@ -1817,9 +1859,9 @@ func AuditCampaignWithOptions(dir string, opts ReconcileOptions) (*AuditVerdict,
 	} else {
 		av.Dimensions["timeline_and_workload"] = "NOT_VERIFIED"
 	}
-	if rec.CrossTenantLeaks == 0 && rec.IntegrityViolations == 0 && rec.IntegrityChecksPassed > 0 && rec.IntegrityChecksFailed == 0 {
+	if rec.CrossTenantLeaks == 0 && rec.IntegrityViolations == 0 && rec.IntegrityChecksPassed > 0 && rec.IntegrityChecksFailed == 0 && (!rec.SSECoverageChecked || rec.SSECoveragePassed) {
 		av.Dimensions["security_and_integrity"] = "VERIFIED"
-	} else if rec.CrossTenantLeaks > 0 || rec.IntegrityViolations > 0 || rec.IntegrityChecksFailed > 0 {
+	} else if rec.CrossTenantLeaks > 0 || rec.IntegrityViolations > 0 || rec.IntegrityChecksFailed > 0 || (rec.SSECoverageChecked && !rec.SSECoveragePassed) {
 		av.Dimensions["security_and_integrity"] = "FAILED"
 	} else {
 		av.Dimensions["security_and_integrity"] = "NOT_VERIFIED"

@@ -2,7 +2,10 @@ package verifier
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -497,5 +500,168 @@ func TestM07A02_SSECoverageGatesFailClosed(t *testing.T) {
 	noReplayCP.SSEResyncRequests = 0
 	if got := EvaluateSSECoverage(noReplayCP, 35*time.Minute, th); len(got) == 0 {
 		t.Fatal("expected missing replay/resync coverage over 35m run to fail closed")
+	}
+
+	// 4. P2-03: AuditCampaignWithOptions MUST mark security_and_integrity=FAILED when SSE coverage fails.
+	dirFailSSE := seedCampaignDirWithOpts(t, campaignSeedOpts{
+		Mode:    "pilot",
+		Elapsed: 3600 * time.Second,
+	})
+	rawState, err := os.ReadFile(filepath.Join(dirFailSSE, "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cp state.Checkpoint
+	if err := json.Unmarshal(rawState, &cp); err != nil {
+		t.Fatal(err)
+	}
+	cp.ExpectedSSEClients = 12
+	cp.SSESubSuccess = 0
+	cp.SSESubFailures = 50
+	cp.SSEEventsRecv = 0
+	if err := state.WriteJSON(filepath.Join(dirFailSSE, "state.json"), cp); err != nil {
+		t.Fatal(err)
+	}
+	_, _, _ = state.WriteSHA256Manifest(dirFailSSE)
+	av, err := AuditCampaignWithOptions(dirFailSSE, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if av.Verdict != "PILOT_FAILED" || av.Dimensions["security_and_integrity"] != "FAILED" {
+		t.Fatalf("expected PILOT_FAILED and security_and_integrity=FAILED on failed SSE coverage, got verdict=%s dim=%s", av.Verdict, av.Dimensions["security_and_integrity"])
+	}
+}
+
+// TestM07A01_P101_AmbiguousUpdatePropagatesToHTTPVerifySamples verifies that a
+// client-timed-out update that actually committed on PostgreSQL propagates its
+// resolved OpID/ExpectedHash to activeSamples and passes verifyRLSAccessSamples
+// without false-positive HTTPFailures (A11 P1-01), and that drained FullReconcile
+// catches undrained post-snapshot update intents (A11 P2-01).
+func TestM07A01_P101_AmbiguousUpdatePropagatesToHTTPVerifySamples(t *testing.T) {
+	dir := t.TempDir()
+	st, err := state.Open(dir, "M07A-P101", "dev", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db := newMockSoakDB()
+	appendCommittedCreate(t, st, db, "op-base", "ent-p101", "t0", "OrigTitle")
+
+	// Client-timed-out update actually committed on server:
+	chkU := journeys.CanonicalRecordChecksum("op-timeout-u", "CommittedAfterTimeout")
+	_, _ = st.AppendLedger(state.LedgerEntry{
+		OpID: "op-timeout-u", Phase: "intent", Kind: "record_update",
+		TenantID: "t0", EntityID: "ent-p101", ExpectedText: "CommittedAfterTimeout", ExpectedHash: chkU,
+	})
+	db.put(soakDBRow{ID: "ent-p101", TenantID: "t0", OpID: "op-timeout-u", Title: "CommittedAfterTimeout", Checksum: chkU})
+	okFalse := false
+	_, _ = st.AppendLedger(state.LedgerEntry{
+		OpID: "op-timeout-u", Phase: "ack", Kind: "record_update",
+		TenantID: "t0", EntityID: "ent-p101", ExpectedText: "CommittedAfterTimeout", ExpectedHash: chkU,
+		HTTPStatus: 0, Committed: &okFalse, Error: "context deadline exceeded",
+	})
+
+	entries, _ := state.ReadLedger(dir)
+	rec := ReconstructExpectedLedger(entries)
+	rep := IntegrityCheckReport{Passed: true}
+	failCritical := func(msg string) { rep.Passed = false; rep.Failures = append(rep.Failures, msg) }
+	failIncomplete := func(msg string) {
+		rep.Passed = false
+		rep.VerificationIncomplete = true
+		rep.Failures = append(rep.Failures, msg)
+	}
+
+	samples := reconcileWithConsistency(context.Background(), CheckOptions{
+		EvidenceDir:    dir,
+		CampaignID:     "M07A-P101",
+		FullReconcile:  true,
+		queryByIDsFn:   db.queryByIDs,
+		queryByOpIDsFn: db.queryByOpIDs,
+	}, &rep, rec.OrderedEntities, rec, failCritical, failIncomplete)
+	if !rep.Passed || len(samples) != 1 || samples[0].OpID != "op-timeout-u" || samples[0].ExpectedHash != chkU {
+		t.Fatalf("expected resolved ambiguous sample with post-timeout op/hash, got rep=%+v samples=%+v", rep, samples)
+	}
+
+	// Verify verifyRLSAccessSamples passes against HTTP server serving the committed post-timeout state.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tok := r.Header.Get("Authorization")
+		if tok == "tok-t0" {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"id":        "ent-p101",
+				"tenant_id": "t0",
+				"op_id":     "op-timeout-u",
+				"checksum":  chkU,
+			})
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+
+	fx := &journeys.Fixtures{
+		Users: []journeys.SyntheticUser{
+			{TenantID: "t0", UserID: "u0", Token: "tok-t0"},
+			{TenantID: "t1", UserID: "u1", Token: "tok-t1"},
+		},
+	}
+	verifyRLSAccessSamples(context.Background(), CheckOptions{
+		Client:      srv.Client(),
+		BaseURL:     srv.URL,
+		Fixtures:    fx,
+		EvidenceDir: dir,
+	}, samples, false, &rep, failCritical, failIncomplete)
+	if !rep.Passed || rep.HTTPFailures != 0 || rep.HTTPVerifiedRows != 1 || rep.HTTPCrossTenantDenied != 1 {
+		t.Fatalf("expected verifyRLSAccessSamples to pass cleanly on resolved ambiguous update, got %+v", rep)
+	}
+
+	// Also verify fallback inside verifyRLSAccessSamples when given pre-timeout ent directly.
+	preTimeoutSample := []*ReconstructedEntity{{
+		EntityID:        "ent-p101",
+		TenantID:        "t0",
+		OpID:            "op-base",
+		ExpectedPresent: true,
+		ExpectedHash:    journeys.CanonicalRecordChecksum("op-base", "OrigTitle"),
+	}}
+	repFallback := IntegrityCheckReport{Passed: true}
+	verifyRLSAccessSamples(context.Background(), CheckOptions{
+		Client:      srv.Client(),
+		BaseURL:     srv.URL,
+		Fixtures:    fx,
+		EvidenceDir: dir,
+	}, preTimeoutSample, false, &repFallback, func(msg string) {
+		repFallback.Passed = false
+		repFallback.Failures = append(repFallback.Failures, msg)
+	}, func(msg string) {
+		repFallback.Passed = false
+		repFallback.VerificationIncomplete = true
+		repFallback.Failures = append(repFallback.Failures, msg)
+	})
+	if !repFallback.Passed || repFallback.HTTPFailures != 0 || repFallback.AmbiguousOutcomesResolved != 1 {
+		t.Fatalf("expected verifyRLSAccessSamples ledger fallback to resolve ambiguous update, got %+v", repFallback)
+	}
+
+	// P2-01: Undrained post-snapshot record_update intent MUST fail closed during drained FullReconcile.
+	dirP2 := t.TempDir()
+	stP2, _ := state.Open(dirP2, "M07A-P201", "dev", time.Hour)
+	dbP2 := newMockSoakDB()
+	appendCommittedCreate(t, stP2, dbP2, "op-settled", "ent-settled", "t0", "Settled")
+	_, _ = stP2.AppendLedger(state.LedgerEntry{OpID: "op-init-c", Phase: "intent", Kind: "record_create", TenantID: "t0", ExpectedText: "InitC"})
+
+	repP2 := runScopedReconcile(t, dirP2, dbP2, CheckOptions{
+		CampaignID:              "M07A-P201",
+		FullReconcile:           true,
+		MaxRevalidationAttempts: 2,
+		BeforeSQLVerifyHook: func(round int) {
+			if round == 1 {
+				chkC := journeys.CanonicalRecordChecksum("op-init-c", "InitC")
+				dbP2.put(soakDBRow{ID: "ent-init-c", TenantID: "t0", OpID: "op-init-c", Title: "InitC", Checksum: chkC})
+				ok := true
+				_, _ = stP2.AppendLedger(state.LedgerEntry{OpID: "op-init-c", Phase: "ack", Kind: "record_create", TenantID: "t0", EntityID: "ent-init-c", ExpectedText: "InitC", ExpectedHash: chkC, HTTPStatus: 200, Committed: &ok})
+				// Inject an undrained post-snapshot record_update on already-resolved ent-settled!
+				_, _ = stP2.AppendLedger(state.LedgerEntry{OpID: "op-undrained-upd", Phase: "intent", Kind: "record_update", TenantID: "t0", EntityID: "ent-settled", ExpectedText: "UndrainedUpd"})
+			}
+		},
+	})
+	if repP2.Passed || !repP2.VerificationIncomplete || repP2.StatusLabel != "INTEGRITY_VERIFICATION_INCOMPLETE" || repP2.UnresolvedInFlightRows != 1 {
+		t.Fatalf("expected drained FullReconcile to fail closed on undrained post-snapshot record_update intent, got %+v", repP2)
 	}
 }
