@@ -530,6 +530,7 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	ssePool := journeys.NewSSEPool(*baseURL, fixtures, *sseClients)
 	_ = store.Update(func(c *state.Checkpoint) {
 		c.ExpectedSSEClients = *sseClients
+		c.ExpectedTenants = *tenants
 	})
 
 	var sseWG sync.WaitGroup
@@ -717,46 +718,54 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			}
 			sseSnap := ssePool.Snapshot()
 			if err := store.AppendJSONL("workload.jsonl", map[string]any{
-				"timestampUtc":            sample.TimestampUTC,
-				"attempted":               att,
-				"success":                 ok,
-				"httpRequestsAttempted":   httpAtt,
-				"httpRequestsSuccess":     httpOK,
-				"mutationsAttempted":      mutAtt,
-				"mutationsCommitted":      mutCom,
-				"noOpSkipped":             noOp,
-				"ledgerPersistErrors":     lErr,
-				"failedApp":               appErr,
-				"failedGen":               genErr,
-				"timeouts":                to,
-				"expectedAuthDenials":     expDen,
-				"httpErrorsAuth4xx":       eAuth4xx,
-				"httpErrorsClient4xx":     eClient4xx,
-				"httpErrors4xx":           e4xx,
-				"httpErrors429":           e429,
-				"httpErrors5xx":           e5xx,
-				"httpErrorsTransport":     eTrans,
-				"achievedRps":             achievedRPS,
-				"p50Ms":                   p50,
-				"p95Ms":                   p95,
-				"p99Ms":                   p99,
-				"expectedSseClients":      *sseClients,
-				"activeSseClients":        sseSnap.ActiveClients,
-				"sseConnAttempts":         sseSnap.ConnAttempts,
-				"sseConnSuccess":          sseSnap.ConnSuccess,
-				"sseSubSuccess":           sseSnap.SubSuccess,
-				"sseSubFailures":          sseSnap.SubFailures,
-				"sseSubFailuresByClass":   sseSnap.SubFailuresByClass,
-				"sseDisconnectCauses":     sseSnap.DisconnectCauses,
-				"sseEventsRecv":           sseSnap.EventsRecv,
-				"sseReplayEventsRecv":     sseSnap.ReplayEventsRecv,
-				"sseResyncRequests":       sseSnap.ResyncRequests,
-				"sseReconnects":           sseSnap.Reconnects,
-				"ssePlannedReconnects":    sseSnap.PlannedReconnects,
-				"sseUnexpectedReconnects": sseSnap.UnexpectedReconnects,
-				"crossTenantLeaks":        ctLk,
-				"httpCrossTenantLeaks":    httpLk,
-				"sseCrossTenantLeaks":     sseLk,
+				"timestampUtc":                sample.TimestampUTC,
+				"attempted":                   att,
+				"success":                     ok,
+				"httpRequestsAttempted":       httpAtt,
+				"httpRequestsSuccess":         httpOK,
+				"mutationsAttempted":          mutAtt,
+				"mutationsCommitted":          mutCom,
+				"noOpSkipped":                 noOp,
+				"ledgerPersistErrors":         lErr,
+				"failedApp":                   appErr,
+				"failedGen":                   genErr,
+				"timeouts":                    to,
+				"expectedAuthDenials":         expDen,
+				"httpErrorsAuth4xx":           eAuth4xx,
+				"httpErrorsClient4xx":         eClient4xx,
+				"httpErrors4xx":               e4xx,
+				"httpErrors429":               e429,
+				"httpErrors5xx":               e5xx,
+				"httpErrorsTransport":         eTrans,
+				"achievedRps":                 achievedRPS,
+				"p50Ms":                       p50,
+				"p95Ms":                       p95,
+				"p99Ms":                       p99,
+				"expectedSseClients":          *sseClients,
+				"expectedTenants":             *tenants,
+				"activeSseClients":            sseSnap.ActiveClients,
+				"sseConnAttempts":             sseSnap.ConnAttempts,
+				"sseConnSuccess":              sseSnap.ConnSuccess,
+				"sseSubSuccess":               sseSnap.SubSuccess,
+				"sseDistinctSubscribersBound": sseSnap.DistinctSubscribersBound,
+				"sseDistinctSubscribersDeliv": sseSnap.DistinctSubscribersDeliv,
+				"sseDistinctTenantsDeliv":     sseSnap.DistinctTenantsDeliv,
+				"sseSubFailures":              sseSnap.SubFailures,
+				"sseSubFailuresByClass":       sseSnap.SubFailuresByClass,
+				"sseDisconnectCauses":         sseSnap.DisconnectCauses,
+				"sseEventsRecv":               sseSnap.EventsRecv,
+				"sseReplayEventsRecv":         sseSnap.ReplayEventsRecv,
+				"sseResyncRequests":           sseSnap.ResyncRequests,
+				"sseResyncCompleted":          sseSnap.ResyncCompleted,
+				"sseDuplicateEvents":          sseSnap.DuplicateEvents,
+				"sseMalformedEvents":          sseSnap.MalformedEvents,
+				"sseReconnects":               sseSnap.Reconnects,
+				"ssePlannedReconnects":        sseSnap.PlannedReconnects,
+				"ssePlannedReconnectOverlap":  sseSnap.PlannedReconnectOverlap,
+				"sseUnexpectedReconnects":     sseSnap.UnexpectedReconnects,
+				"crossTenantLeaks":            ctLk,
+				"httpCrossTenantLeaks":        httpLk,
+				"sseCrossTenantLeaks":         sseLk,
 			}); err != nil {
 				triggerEmergencyStop(store, workloadCancel, fmt.Sprintf("workload_write_error: %v", err))
 				return false
@@ -798,19 +807,27 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				c.LastP95Ms = p95
 				c.LastP99Ms = p99
 				c.ExpectedSSEClients = *sseClients
+				c.ExpectedTenants = *tenants
 				c.ActiveSSEClients = int(sseSnap.ActiveClients)
 				c.SSEConnAttempts = sseSnap.ConnAttempts
 				c.SSEConnSuccess = sseSnap.ConnSuccess
 				c.SSESubSuccess = sseSnap.SubSuccess
+				c.SSEDistinctSubscribersBound = sseSnap.DistinctSubscribersBound
+				c.SSEDistinctSubscribersDeliv = sseSnap.DistinctSubscribersDeliv
+				c.SSEDistinctTenantsDeliv = sseSnap.DistinctTenantsDeliv
 				c.SSESubFailures = sseSnap.SubFailures
 				c.SSESubFailuresByClass = sseSnap.SubFailuresByClass
 				c.SSEDisconnectCauses = sseSnap.DisconnectCauses
 				c.SSEReconnectAttempts = sseSnap.Reconnects
 				c.SSEPlannedReconnects = sseSnap.PlannedReconnects
+				c.SSEPlannedReconnectOverlap = sseSnap.PlannedReconnectOverlap
 				c.SSEUnexpectedReconnects = sseSnap.UnexpectedReconnects
 				c.SSEEventsRecv = sseSnap.EventsRecv
 				c.SSEReplayEventsRecv = sseSnap.ReplayEventsRecv
 				c.SSEResyncRequests = sseSnap.ResyncRequests
+				c.SSEResyncCompleted = sseSnap.ResyncCompleted
+				c.SSEDuplicateEvents = sseSnap.DuplicateEvents
+				c.SSEMalformedEvents = sseSnap.MalformedEvents
 				if bStatus != "" {
 					c.LastBackupStatus = bStatus
 					c.LastBackupUTC = bTS
@@ -1035,19 +1052,27 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			c.SSECrossTenantLeaks += remSSELk
 			c.IntegrityViolations += remIntErr
 			c.ExpectedSSEClients = *sseClients
+			c.ExpectedTenants = *tenants
 			c.ActiveSSEClients = int(finalSSESnap.ActiveClients)
 			c.SSEConnAttempts = finalSSESnap.ConnAttempts
 			c.SSEConnSuccess = finalSSESnap.ConnSuccess
 			c.SSESubSuccess = finalSSESnap.SubSuccess
+			c.SSEDistinctSubscribersBound = finalSSESnap.DistinctSubscribersBound
+			c.SSEDistinctSubscribersDeliv = finalSSESnap.DistinctSubscribersDeliv
+			c.SSEDistinctTenantsDeliv = finalSSESnap.DistinctTenantsDeliv
 			c.SSESubFailures = finalSSESnap.SubFailures
 			c.SSESubFailuresByClass = finalSSESnap.SubFailuresByClass
 			c.SSEDisconnectCauses = finalSSESnap.DisconnectCauses
 			c.SSEReconnectAttempts = finalSSESnap.Reconnects
 			c.SSEPlannedReconnects = finalSSESnap.PlannedReconnects
+			c.SSEPlannedReconnectOverlap = finalSSESnap.PlannedReconnectOverlap
 			c.SSEUnexpectedReconnects = finalSSESnap.UnexpectedReconnects
 			c.SSEEventsRecv = finalSSESnap.EventsRecv
 			c.SSEReplayEventsRecv = finalSSESnap.ReplayEventsRecv
 			c.SSEResyncRequests = finalSSESnap.ResyncRequests
+			c.SSEResyncCompleted = finalSSESnap.ResyncCompleted
+			c.SSEDuplicateEvents = finalSSESnap.DuplicateEvents
+			c.SSEMalformedEvents = finalSSESnap.MalformedEvents
 		})
 	}
 

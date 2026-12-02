@@ -1332,38 +1332,49 @@ type TrendMetrics struct {
 }
 
 // SSECoverageThresholds defines explicit minimum authenticated SSE subscription,
-// delivery, and reconnect/replay coverage gates that prevent a campaign from passing
-// when realtime security coverage did not actually execute.
+// per-subscriber/per-tenant delivery, and reconnect/replay coverage gates that prevent a campaign
+// from passing when realtime security coverage did not actually execute across all intended principals.
 type SSECoverageThresholds struct {
 	MinAuthenticatedSubscriptions int64
+	MinDistinctSubscribersBound   int
+	MinDistinctSubscribersDeliv   int
+	MinDistinctTenantsDelivered   int
 	MinValidEventsReceived        int64
 	MinPlannedReconnects          int64
-	RequireReplayOrResync         bool
+	RequireReplay                 bool
+	MaxMalformedEvents            int64
 }
 
 // DefaultSSECoverageThresholds derives explicit minimum SSE coverage thresholds
-// for a campaign with expectedClients subscribers, elapsed workload duration, and committed mutations.
-func DefaultSSECoverageThresholds(expectedClients int, elapsed time.Duration, mutationsCommitted int64) SSECoverageThresholds {
+// for a campaign with expectedClients subscribers, expectedTenants tenants, elapsed workload duration, and committed mutations.
+func DefaultSSECoverageThresholds(expectedClients, expectedTenants int, elapsed time.Duration, mutationsCommitted int64) SSECoverageThresholds {
 	if expectedClients <= 0 {
 		return SSECoverageThresholds{}
 	}
 	th := SSECoverageThresholds{
 		MinAuthenticatedSubscriptions: int64(expectedClients),
+		MinDistinctSubscribersBound:   expectedClients,
 		MinValidEventsReceived:        1,
+		MaxMalformedEvents:            0,
 	}
 	if mutationsCommitted >= 50 {
 		th.MinValidEventsReceived = max(int64(expectedClients), 10)
+		th.MinDistinctSubscribersDeliv = expectedClients
+		if expectedTenants > 0 {
+			th.MinDistinctTenantsDelivered = min(expectedTenants, expectedClients)
+		}
 	}
 	if elapsed >= 15*time.Minute {
 		th.MinPlannedReconnects = 1
 		if mutationsCommitted >= 50 {
-			th.RequireReplayOrResync = true
+			th.RequireReplay = true
 		}
 	}
 	return th
 }
 
-// EvaluateSSECoverage enforces fail-closed SSE subscription, live delivery, and replay gates.
+// EvaluateSSECoverage enforces fail-closed SSE subscription, per-subscriber/tenant delivery,
+// replay, resync-completion, and malformed-event gates.
 func EvaluateSSECoverage(cp state.Checkpoint, elapsed time.Duration, th SSECoverageThresholds) []string {
 	var reasons []string
 	if cp.ExpectedSSEClients <= 0 && th.MinAuthenticatedSubscriptions <= 0 && th.MinValidEventsReceived <= 0 {
@@ -1375,14 +1386,29 @@ func EvaluateSSECoverage(cp state.Checkpoint, elapsed time.Duration, th SSECover
 	if th.MinAuthenticatedSubscriptions > 0 && cp.SSESubSuccess < th.MinAuthenticatedSubscriptions {
 		reasons = append(reasons, fmt.Sprintf("SSE authenticated subscription coverage insufficient: %d < minimum %d", cp.SSESubSuccess, th.MinAuthenticatedSubscriptions))
 	}
+	if th.MinDistinctSubscribersBound > 0 && cp.SSEDistinctSubscribersBound < th.MinDistinctSubscribersBound {
+		reasons = append(reasons, fmt.Sprintf("SSE distinct intended subscribers bound insufficient: %d < minimum %d", cp.SSEDistinctSubscribersBound, th.MinDistinctSubscribersBound))
+	}
 	if th.MinValidEventsReceived > 0 && cp.SSEEventsRecv < th.MinValidEventsReceived {
 		reasons = append(reasons, fmt.Sprintf("SSE valid application event coverage insufficient: %d < minimum %d", cp.SSEEventsRecv, th.MinValidEventsReceived))
+	}
+	if th.MinDistinctSubscribersDeliv > 0 && cp.SSEDistinctSubscribersDeliv < th.MinDistinctSubscribersDeliv {
+		reasons = append(reasons, fmt.Sprintf("SSE distinct subscribers receiving live events insufficient: %d < minimum %d", cp.SSEDistinctSubscribersDeliv, th.MinDistinctSubscribersDeliv))
+	}
+	if th.MinDistinctTenantsDelivered > 0 && cp.SSEDistinctTenantsDeliv < th.MinDistinctTenantsDelivered {
+		reasons = append(reasons, fmt.Sprintf("SSE distinct tenants receiving live events insufficient: %d < minimum %d", cp.SSEDistinctTenantsDeliv, th.MinDistinctTenantsDelivered))
 	}
 	if th.MinPlannedReconnects > 0 && cp.SSEPlannedReconnects < th.MinPlannedReconnects {
 		reasons = append(reasons, fmt.Sprintf("SSE planned reconnect coverage insufficient: %d < minimum %d", cp.SSEPlannedReconnects, th.MinPlannedReconnects))
 	}
-	if th.RequireReplayOrResync && cp.SSEReplayEventsRecv == 0 && cp.SSEResyncRequests == 0 {
-		reasons = append(reasons, "SSE reconnect replay/resync coverage missing: 0 replay events and 0 resync requests observed after planned reconnects")
+	if th.RequireReplay && cp.SSEReplayEventsRecv == 0 {
+		reasons = append(reasons, "SSE reconnect replay coverage missing: 0 authorized replay events received after planned reconnects")
+	}
+	if cp.SSEResyncRequests > 0 && cp.SSEResyncCompleted < cp.SSEResyncRequests {
+		reasons = append(reasons, fmt.Sprintf("SSE resynchronization incomplete: %d resync request(s) but only %d completed recovery", cp.SSEResyncRequests, cp.SSEResyncCompleted))
+	}
+	if cp.SSEMalformedEvents > th.MaxMalformedEvents {
+		reasons = append(reasons, fmt.Sprintf("SSE malformed event payload count %d > allowed %d", cp.SSEMalformedEvents, th.MaxMalformedEvents))
 	}
 	if cp.SSEEventsRecv == 0 && cp.SSEUnexpectedReconnects > 0 {
 		reasons = append(reasons, fmt.Sprintf("SSE reconnect storm without event delivery: unexpectedReconnects=%d eventsRecv=0", cp.SSEUnexpectedReconnects))
@@ -1749,7 +1775,7 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 		if !cp.OfficialStartUTC.IsZero() && !cp.FinalWorkloadHeartbeatUTC.IsZero() {
 			sseElapsed = cp.FinalWorkloadHeartbeatUTC.Sub(cp.OfficialStartUTC)
 		}
-		th := DefaultSSECoverageThresholds(cp.ExpectedSSEClients, sseElapsed, cp.MutationsCommitted)
+		th := DefaultSSECoverageThresholds(cp.ExpectedSSEClients, cp.ExpectedTenants, sseElapsed, cp.MutationsCommitted)
 		if opts.SSECoverage != nil {
 			th = *opts.SSECoverage
 		}

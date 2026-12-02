@@ -335,17 +335,17 @@ func TestM07A02_SSEPoolObservabilityBackoffAndReplayCoverage(t *testing.T) {
 		pool.Run(ctx)
 
 		snap := pool.Snapshot()
-		if snap.SubSuccess < 2 {
-			t.Fatalf("expected >=2 authenticated subscriptions (initial + planned reconnect), got %+v", snap)
+		if snap.SubSuccess < 2 || snap.DistinctSubscribersBound != 1 {
+			t.Fatalf("expected >=2 authenticated subscriptions and DistinctSubscribersBound=1, got %+v", snap)
 		}
 		if snap.PlannedReconnects < 1 || !sawLastEventID.Load() {
 			t.Fatalf("expected planned reconnect with Last-Event-ID header, got snap=%+v sawLastEventID=%v", snap, sawLastEventID.Load())
 		}
-		if snap.EventsRecv < 2 || snap.ReplayEventsRecv < 1 {
-			t.Fatalf("expected >=2 valid record events and >=1 replay event (excluding control messages), got %+v", snap)
+		if snap.EventsRecv < 2 || snap.ReplayEventsRecv < 1 || snap.DistinctSubscribersDeliv != 1 || snap.DistinctTenantsDeliv != 1 {
+			t.Fatalf("expected >=2 valid record events, >=1 replay event, and per-subscriber/tenant delivery=1, got %+v", snap)
 		}
-		if snap.SubFailures != 0 || pool.Leaks.Load() != 0 || snap.ActiveClients != 0 {
-			t.Fatalf("expected 0 subFailures, 0 leaks, and 0 active clients after shutdown, got %+v", snap)
+		if snap.SubFailures != 0 || snap.MalformedEvents != 0 || pool.Leaks.Load() != 0 || snap.ActiveClients != 0 {
+			t.Fatalf("expected 0 subFailures, 0 malformed events, 0 leaks, and 0 active clients after shutdown, got %+v", snap)
 		}
 	})
 }

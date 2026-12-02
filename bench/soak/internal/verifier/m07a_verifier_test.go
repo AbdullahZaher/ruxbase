@@ -466,6 +466,7 @@ func TestM07A02_SSECoverageGatesFailClosed(t *testing.T) {
 	// 1. Zero authenticated subscriptions + 403 failures + reconnect storm MUST FAIL.
 	failedCP := state.Checkpoint{
 		ExpectedSSEClients:      12,
+		ExpectedTenants:         12,
 		MutationsCommitted:      8469,
 		SSESubSuccess:           0,
 		SSESubFailures:          7680,
@@ -473,36 +474,72 @@ func TestM07A02_SSECoverageGatesFailClosed(t *testing.T) {
 		SSEUnexpectedReconnects: 7680,
 		SSEEventsRecv:           0,
 	}
-	th := DefaultSSECoverageThresholds(12, 35*time.Minute, 8469)
+	th := DefaultSSECoverageThresholds(12, 12, 35*time.Minute, 8469)
 	reasons := EvaluateSSECoverage(failedCP, 35*time.Minute, th)
-	if len(reasons) < 4 {
-		t.Fatalf("expected fail-closed SSE coverage gate to flag auth failure, missing subs, 0 events, and missing replay, got: %v", reasons)
+	if len(reasons) < 5 {
+		t.Fatalf("expected fail-closed SSE coverage gate to flag auth failure, missing subs, distinct subs/tenants, 0 events, and missing replay, got: %v", reasons)
 	}
 
-	// 2. Healthy coverage (12 subs, events, planned reconnects, replay) MUST PASS.
+	// 2. 12 cumulative subscriptions/events from ONLY 1 subscriber/tenant MUST FAIL (per-subscriber/per-tenant coverage).
+	singleClientCP := state.Checkpoint{
+		ExpectedSSEClients:          12,
+		ExpectedTenants:             12,
+		MutationsCommitted:          8469,
+		SSESubSuccess:               12,
+		SSEDistinctSubscribersBound: 1,
+		SSEDistinctSubscribersDeliv: 1,
+		SSEDistinctTenantsDeliv:     1,
+		SSEPlannedReconnects:        12,
+		SSEEventsRecv:               100,
+		SSEReplayEventsRecv:         10,
+	}
+	if got := EvaluateSSECoverage(singleClientCP, 35*time.Minute, th); len(got) < 3 {
+		t.Fatalf("expected single-subscriber/single-tenant coverage to fail closed, got: %v", got)
+	}
+
+	// 3. Resync request WITHOUT completed recovery MUST FAIL.
 	healthyCP := state.Checkpoint{
-		ExpectedSSEClients:      12,
-		MutationsCommitted:      8469,
-		SSESubSuccess:           36,
-		SSESubFailures:          0,
-		SSEPlannedReconnects:    24,
-		SSEUnexpectedReconnects: 0,
-		SSEEventsRecv:           1200,
-		SSEReplayEventsRecv:     48,
+		ExpectedSSEClients:          12,
+		ExpectedTenants:             12,
+		MutationsCommitted:          8469,
+		SSESubSuccess:               36,
+		SSEDistinctSubscribersBound: 12,
+		SSEDistinctSubscribersDeliv: 12,
+		SSEDistinctTenantsDeliv:     12,
+		SSESubFailures:              0,
+		SSEPlannedReconnects:        24,
+		SSEUnexpectedReconnects:     0,
+		SSEEventsRecv:               1200,
+		SSEReplayEventsRecv:         48,
 	}
 	if got := EvaluateSSECoverage(healthyCP, 35*time.Minute, th); len(got) != 0 {
 		t.Fatalf("expected healthy SSE coverage to pass, got failures: %v", got)
 	}
 
-	// 3. Subscriptions + live events WITHOUT replay/resync coverage over 15m+ MUST FAIL.
-	noReplayCP := healthyCP
-	noReplayCP.SSEReplayEventsRecv = 0
-	noReplayCP.SSEResyncRequests = 0
-	if got := EvaluateSSECoverage(noReplayCP, 35*time.Minute, th); len(got) == 0 {
-		t.Fatal("expected missing replay/resync coverage over 35m run to fail closed")
+	incompleteResyncCP := healthyCP
+	incompleteResyncCP.SSEResyncRequests = 2
+	incompleteResyncCP.SSEResyncCompleted = 1
+	if got := EvaluateSSECoverage(incompleteResyncCP, 35*time.Minute, th); len(got) == 0 {
+		t.Fatal("expected incomplete resync recovery to fail closed")
 	}
 
-	// 4. P2-03: AuditCampaignWithOptions MUST mark security_and_integrity=FAILED when SSE coverage fails.
+	// 4. Malformed non-control events MUST FAIL.
+	malformedCP := healthyCP
+	malformedCP.SSEMalformedEvents = 1
+	if got := EvaluateSSECoverage(malformedCP, 35*time.Minute, th); len(got) == 0 {
+		t.Fatal("expected malformed SSE event payload to fail closed")
+	}
+
+	// 5. Subscriptions + live events WITHOUT replay coverage over 15m+ MUST FAIL even if resync requested.
+	noReplayCP := healthyCP
+	noReplayCP.SSEReplayEventsRecv = 0
+	noReplayCP.SSEResyncRequests = 1
+	noReplayCP.SSEResyncCompleted = 1
+	if got := EvaluateSSECoverage(noReplayCP, 35*time.Minute, th); len(got) == 0 {
+		t.Fatal("expected missing replay coverage over 35m run to fail closed")
+	}
+
+	// 6. P2-03: AuditCampaignWithOptions MUST mark security_and_integrity=FAILED when SSE coverage fails.
 	dirFailSSE := seedCampaignDirWithOpts(t, campaignSeedOpts{
 		Mode:    "pilot",
 		Elapsed: 3600 * time.Second,

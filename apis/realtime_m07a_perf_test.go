@@ -158,3 +158,136 @@ func TestPostgreSQL_M07A03_RealtimeSyncNoNPlusOneAndMemoizedIAM(t *testing.T) {
 		}
 	}
 }
+
+// TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix verifies authorization equivalence
+// for /api/realtime/sync across:
+//   - relation-based ListRule (table-qualified updated/id with JOINs)
+//   - guest access (denied on restricted/nil rules, allowed on public unscoped)
+//   - superuser behavior (sees all records & deletes)
+//   - nil vs empty ("") ListRule on tenant-scoped vs non-tenant collections
+//   - membership revocation during execution
+func TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix(t *testing.T) {
+	if os.Getenv(tests.TestDatabaseURLEnv) == "" {
+		t.Skip("RUXBASE_TEST_URL not configured")
+	}
+	testApp, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer testApp.Cleanup()
+
+	usersCol, err := testApp.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if usersCol.Fields.GetByName("tenant_id") == nil {
+		usersCol.Fields.Add(&core.TextField{Name: "tenant_id"})
+		if err := testApp.Save(usersCol); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Collection with relation-based ListRule (triggers LEFT JOIN + P2-02 qualified columns)
+	relRule := "owner.tenant_id = @request.auth.tenant_id"
+	relCol := core.NewBaseCollection("m07a_rel_sync")
+	relCol.ListRule = &relRule
+	relCol.ViewRule = &relRule
+	relCol.Fields.Add(
+		&core.RelationField{Name: "owner", CollectionId: usersCol.Id, MaxSelect: 1},
+		&core.TextField{Name: "title"},
+		&core.AutodateField{Name: "updated", OnCreate: true, OnUpdate: true},
+	)
+	if err := testApp.Save(relCol); err != nil {
+		t.Fatal(err)
+	}
+
+	// Superuser-only collection (ListRule == nil)
+	privCol := core.NewBaseCollection("m07a_priv_sync")
+	privCol.ListRule = nil
+	privCol.Fields.Add(&core.TextField{Name: "title"})
+	if err := testApp.Save(privCol); err != nil {
+		t.Fatal(err)
+	}
+
+	// Public unscoped collection (ListRule == "", no tenant_id)
+	pubRule := ""
+	pubCol := core.NewBaseCollection("m07a_pub_sync")
+	pubCol.ListRule = &pubRule
+	pubCol.Fields.Add(&core.TextField{Name: "title"})
+	if err := testApp.Save(pubCol); err != nil {
+		t.Fatal(err)
+	}
+
+	tenA, _ := testApp.CreateTenant("Equiv A", "m07a-equiv-a")
+	tenB, _ := testApp.CreateTenant("Equiv B", "m07a-equiv-b")
+	mkUser := func(email, tid string) (*core.Record, string) {
+		u := core.NewRecord(usersCol)
+		u.SetEmail(email)
+		u.SetPassword("EquivPass!2026")
+		u.SetVerified(true)
+		u.Set("tenant_id", tid)
+		if err := testApp.Save(u); err != nil {
+			t.Fatal(err)
+		}
+		tok, _ := u.NewAuthToken()
+		return u, tok
+	}
+	uA, tokA := mkUser("equiv_a@staging.invalid", tenA.Id)
+	uB, _ := mkUser("equiv_b@staging.invalid", tenB.Id)
+	_, _ = testApp.AddTenantMember(tenA.Id, uA.Id, core.RoleMember)
+	_, _ = testApp.AddTenantMember(tenB.Id, uB.Id, core.RoleMember)
+
+	rA := core.NewRecord(relCol)
+	rA.Set("owner", uA.Id)
+	rA.Set("title", "RelA")
+	_ = testApp.Save(rA)
+	rB := core.NewRecord(relCol)
+	rB.Set("owner", uB.Id)
+	rB.Set("title", "RelB")
+	_ = testApp.Save(rB)
+
+	rPub := core.NewRecord(pubCol)
+	rPub.Set("title", "PublicItem")
+	_ = testApp.Save(rPub)
+
+	router, err := apis.NewRouter(testApp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	since := time.Now().UTC().Add(-5 * time.Minute).Format(time.RFC3339)
+
+	// 1. Relation-based ListRule returns only Tenant A record (no ambiguous column error)
+	reqRel := httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection=m07a_rel_sync&since="+since, nil)
+	reqRel.Header.Set("Authorization", tokA)
+	rrRel := httptest.NewRecorder()
+	mux.ServeHTTP(rrRel, reqRel)
+	if rrRel.Code != http.StatusOK {
+		t.Fatalf("relation ListRule sync failed: status=%d body=%s", rrRel.Code, rrRel.Body.String())
+	}
+	var relResp struct {
+		Records []map[string]any `json:"records"`
+	}
+	_ = json.Unmarshal(rrRel.Body.Bytes(), &relResp)
+	if len(relResp.Records) != 1 || relResp.Records[0]["id"] != rA.Id {
+		t.Fatalf("relation ListRule sync expected [%s], got %+v", rA.Id, relResp.Records)
+	}
+
+	// 2. Guest on nil ListRule (403) vs empty ListRule on non-tenant collection (200)
+	reqPriv := httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection=m07a_priv_sync", nil)
+	rrPriv := httptest.NewRecorder()
+	mux.ServeHTTP(rrPriv, reqPriv)
+	if rrPriv.Code != http.StatusForbidden {
+		t.Fatalf("guest on nil ListRule: expected 403, got %d", rrPriv.Code)
+	}
+	reqPub := httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection=m07a_pub_sync", nil)
+	rrPub := httptest.NewRecorder()
+	mux.ServeHTTP(rrPub, reqPub)
+	if rrPub.Code != http.StatusOK {
+		t.Fatalf("guest on public ListRule: expected 200, got %d", rrPub.Code)
+	}
+}

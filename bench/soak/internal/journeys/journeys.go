@@ -1223,22 +1223,29 @@ func RunExplainProbe(ctx context.Context, pool *pgxpool.Pool, tenantID string) (
 	return plan, rows.Err()
 }
 
-// SSESnapshot holds secret-free cumulative SSE observability counters and breakdowns.
+// SSESnapshot holds secret-free cumulative SSE observability counters and per-subscriber/tenant coverage breakdowns.
 type SSESnapshot struct {
-	ConnAttempts          int64            `json:"connAttempts"`
-	ConnSuccess           int64            `json:"connSuccess"`
-	SubSuccess            int64            `json:"subSuccess"`
-	ActiveClients         int64            `json:"activeSubscribedClients"`
-	SubFailures           int64            `json:"subFailures"`
-	SubFailuresByClass    map[string]int64 `json:"subFailuresByClass,omitempty"`
-	DisconnectCauses      map[string]int64 `json:"disconnectCauses,omitempty"`
-	Reconnects            int64            `json:"reconnectAttempts"`
-	PlannedReconnects     int64            `json:"plannedReconnects"`
-	UnexpectedReconnects  int64            `json:"unexpectedReconnects"`
-	EventsRecv            int64            `json:"eventsRecv"`
-	ReplayEventsRecv      int64            `json:"replayEventsRecv"`
-	ResyncRequests        int64            `json:"resyncRequests"`
-	ConsecutiveAuthErrors int64            `json:"consecutiveAuthErrors"`
+	ConnAttempts             int64            `json:"connAttempts"`
+	ConnSuccess              int64            `json:"connSuccess"`
+	SubSuccess               int64            `json:"subSuccess"`
+	DistinctSubscribersBound int              `json:"distinctSubscribersBound"`
+	DistinctSubscribersDeliv int              `json:"distinctSubscribersDelivered"`
+	DistinctTenantsDeliv     int              `json:"distinctTenantsDelivered"`
+	ActiveClients            int64            `json:"activeSubscribedClients"`
+	SubFailures              int64            `json:"subFailures"`
+	SubFailuresByClass       map[string]int64 `json:"subFailuresByClass,omitempty"`
+	DisconnectCauses         map[string]int64 `json:"disconnectCauses,omitempty"`
+	Reconnects               int64            `json:"reconnectAttempts"`
+	PlannedReconnects        int64            `json:"plannedReconnects"`
+	PlannedReconnectOverlap  int64            `json:"plannedReconnectOverlap"`
+	UnexpectedReconnects     int64            `json:"unexpectedReconnects"`
+	EventsRecv               int64            `json:"eventsRecv"`
+	ReplayEventsRecv         int64            `json:"replayEventsRecv"`
+	ResyncRequests           int64            `json:"resyncRequests"`
+	ResyncCompleted          int64            `json:"resyncCompleted"`
+	DuplicateEvents          int64            `json:"duplicateEvents"`
+	MalformedEvents          int64            `json:"malformedEvents"`
+	ConsecutiveAuthErrors    int64            `json:"consecutiveAuthErrors"`
 }
 
 // SSEPool maintains persistent multi-tenant SSE subscriptions with periodic planned reconnects,
@@ -1255,23 +1262,30 @@ type SSEPool struct {
 	BackoffBase time.Duration
 	BackoffMax  time.Duration
 
-	ConnAttempts          atomic.Int64
-	ConnSuccess           atomic.Int64
-	SubSuccess            atomic.Int64
-	ActiveClients         atomic.Int64 // ONLY authenticated, subscribed clients (after POST 204)
-	SubFailures           atomic.Int64
-	Reconnects            atomic.Int64
-	PlannedReconnects     atomic.Int64
-	UnexpectedReconnects  atomic.Int64
-	EventsRecv            atomic.Int64 // ONLY valid application record events (excludes control messages)
-	ReplayEventsRecv      atomic.Int64
-	ResyncRequests        atomic.Int64
-	ConsecutiveAuthErrors atomic.Int64
-	Leaks                 atomic.Int64
+	ConnAttempts            atomic.Int64
+	ConnSuccess             atomic.Int64
+	SubSuccess              atomic.Int64
+	ActiveClients           atomic.Int64 // ONLY authenticated, subscribed clients (after POST 204)
+	SubFailures             atomic.Int64
+	Reconnects              atomic.Int64
+	PlannedReconnects       atomic.Int64
+	PlannedReconnectOverlap atomic.Int64
+	UnexpectedReconnects    atomic.Int64
+	EventsRecv              atomic.Int64 // ONLY valid application record events (excludes control messages)
+	ReplayEventsRecv        atomic.Int64
+	ResyncRequests          atomic.Int64
+	ResyncCompleted         atomic.Int64
+	DuplicateEvents         atomic.Int64
+	MalformedEvents         atomic.Int64
+	ConsecutiveAuthErrors   atomic.Int64
+	Leaks                   atomic.Int64
 
-	diagMu             sync.Mutex
-	subFailuresByClass map[string]int64
-	disconnectCauses   map[string]int64
+	diagMu               sync.Mutex
+	subFailuresByClass   map[string]int64
+	disconnectCauses     map[string]int64
+	boundSubscribers     map[int]bool
+	deliveredSubscribers map[int]bool
+	deliveredTenants     map[string]bool
 
 	leakMu     sync.Mutex
 	leakEvents []state.LeakEvidence
@@ -1288,24 +1302,49 @@ func (p *SSEPool) Snapshot() SSESnapshot {
 	for k, v := range p.disconnectCauses {
 		discByCause[k] = v
 	}
+	distBound := len(p.boundSubscribers)
+	distDeliv := len(p.deliveredSubscribers)
+	distTenants := len(p.deliveredTenants)
 	p.diagMu.Unlock()
 
 	return SSESnapshot{
-		ConnAttempts:          p.ConnAttempts.Load(),
-		ConnSuccess:           p.ConnSuccess.Load(),
-		SubSuccess:            p.SubSuccess.Load(),
-		ActiveClients:         p.ActiveClients.Load(),
-		SubFailures:           p.SubFailures.Load(),
-		SubFailuresByClass:    subByClass,
-		DisconnectCauses:      discByCause,
-		Reconnects:            p.Reconnects.Load(),
-		PlannedReconnects:     p.PlannedReconnects.Load(),
-		UnexpectedReconnects:  p.UnexpectedReconnects.Load(),
-		EventsRecv:            p.EventsRecv.Load(),
-		ReplayEventsRecv:      p.ReplayEventsRecv.Load(),
-		ResyncRequests:        p.ResyncRequests.Load(),
-		ConsecutiveAuthErrors: p.ConsecutiveAuthErrors.Load(),
+		ConnAttempts:             p.ConnAttempts.Load(),
+		ConnSuccess:              p.ConnSuccess.Load(),
+		SubSuccess:               p.SubSuccess.Load(),
+		DistinctSubscribersBound: distBound,
+		DistinctSubscribersDeliv: distDeliv,
+		DistinctTenantsDeliv:     distTenants,
+		ActiveClients:            p.ActiveClients.Load(),
+		SubFailures:              p.SubFailures.Load(),
+		SubFailuresByClass:       subByClass,
+		DisconnectCauses:         discByCause,
+		Reconnects:               p.Reconnects.Load(),
+		PlannedReconnects:        p.PlannedReconnects.Load(),
+		PlannedReconnectOverlap:  p.PlannedReconnectOverlap.Load(),
+		UnexpectedReconnects:     p.UnexpectedReconnects.Load(),
+		EventsRecv:               p.EventsRecv.Load(),
+		ReplayEventsRecv:         p.ReplayEventsRecv.Load(),
+		ResyncRequests:           p.ResyncRequests.Load(),
+		ResyncCompleted:          p.ResyncCompleted.Load(),
+		DuplicateEvents:          p.DuplicateEvents.Load(),
+		MalformedEvents:          p.MalformedEvents.Load(),
+		ConsecutiveAuthErrors:    p.ConsecutiveAuthErrors.Load(),
 	}
+}
+
+func (p *SSEPool) recordSubscriberBound(idx int) {
+	p.diagMu.Lock()
+	p.boundSubscribers[idx] = true
+	p.diagMu.Unlock()
+}
+
+func (p *SSEPool) recordSubscriberDelivered(idx int, tenantID string) {
+	p.diagMu.Lock()
+	p.deliveredSubscribers[idx] = true
+	if tenantID != "" {
+		p.deliveredTenants[tenantID] = true
+	}
+	p.diagMu.Unlock()
 }
 
 func (p *SSEPool) recordSubFailure(class string) {
@@ -1398,6 +1437,9 @@ func NewSSEPool(baseURL string, fixtures *Fixtures, count int) *SSEPool {
 		BackoffMax:              15 * time.Second,
 		subFailuresByClass:      make(map[string]int64),
 		disconnectCauses:        make(map[string]int64),
+		boundSubscribers:        make(map[int]bool),
+		deliveredSubscribers:    make(map[int]bool),
+		deliveredTenants:        make(map[string]bool),
 	}
 }
 
@@ -1437,6 +1479,8 @@ func (p *SSEPool) nextBackoff(failures int) time.Duration {
 func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 	lastEventID := ""
 	consecFailures := 0
+	pendingResync := false
+	seenEventIDs := make(map[string]struct{})
 	streamClient := &http.Client{Transport: p.client.Transport}
 	for ctx.Err() == nil {
 		p.fixtures.mu.RLock()
@@ -1568,6 +1612,11 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 							p.ConsecutiveAuthErrors.Store(0)
 							p.SubSuccess.Add(1)
 							p.ActiveClients.Add(1)
+							p.recordSubscriberBound(idx)
+							if pendingResync {
+								p.ResyncCompleted.Add(1)
+								pendingResync = false
+							}
 						}
 					}()
 				} else {
@@ -1581,11 +1630,12 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			}
 			if curEvent == "PB_RESYNC_REQUIRED" {
 				p.ResyncRequests.Add(1)
+				pendingResync = true
 				lastEventID = ""
 				hadCursor = false
 				continue
 			}
-			if curEvent == "PB_CONNECT" {
+			if curEvent == "PB_CONNECT" || strings.HasPrefix(curEvent, "PB_") {
 				continue
 			}
 
@@ -1597,32 +1647,61 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 					TenantID string `json:"tenant_id"`
 				} `json:"record"`
 			}
-			if json.Unmarshal([]byte(payload), &evt) == nil && evt.Action != "" && evt.Record.ID != "" {
-				p.EventsRecv.Add(1)
-				if hadCursor && curID != "" && curID != cursorBeforeSub {
-					if evTs, ok := parseSSEEventTimestampMs(curID); ok && subStartMs > 0 && evTs <= subStartMs {
-						p.ReplayEventsRecv.Add(1)
-					} else if !subscribed.Load() {
-						// Arrived before POST /api/realtime returned 204 during cursor replay
-						p.ReplayEventsRecv.Add(1)
+			if uErr := json.Unmarshal([]byte(payload), &evt); uErr != nil || evt.Action == "" || evt.Record.ID == "" {
+				p.MalformedEvents.Add(1)
+				continue
+			}
+			if curID != "" {
+				if _, dup := seenEventIDs[curID]; dup {
+					p.DuplicateEvents.Add(1)
+				} else {
+					if len(seenEventIDs) >= 2000 {
+						clear(seenEventIDs)
 					}
+					seenEventIDs[curID] = struct{}{}
 				}
-				if curID != "" {
-					lastEventID = curID
+			}
+			p.EventsRecv.Add(1)
+			p.recordSubscriberDelivered(idx, evt.Record.TenantID)
+			if pendingResync {
+				p.ResyncCompleted.Add(1)
+				pendingResync = false
+			}
+			if hadCursor && curID != "" && curID != cursorBeforeSub {
+				if evTs, ok := parseSSEEventTimestampMs(curID); ok && subStartMs > 0 && evTs <= subStartMs {
+					p.ReplayEventsRecv.Add(1)
+				} else if !subscribed.Load() {
+					// Arrived before POST /api/realtime returned 204 during cursor replay
+					p.ReplayEventsRecv.Add(1)
 				}
-				if evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
-					p.recordLeak(state.LeakEvidence{
-						TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
-						Channel:        "sse",
-						Operation:      "sse_event",
-						Collection:     SoakItemsCollection,
-						Event:          curEvent,
-						EventID:        curID,
-						ExpectedTenant: user.TenantID,
-						ActualTenant:   evt.Record.TenantID,
-						RecordID:       evt.Record.ID,
-					})
-				}
+			}
+			if curID != "" {
+				lastEventID = curID
+			}
+			if lastEventID != "" && evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
+				p.recordLeak(state.LeakEvidence{
+					TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
+					Channel:        "sse",
+					Operation:      "sse_event",
+					Collection:     SoakItemsCollection,
+					Event:          curEvent,
+					EventID:        curID,
+					ExpectedTenant: user.TenantID,
+					ActualTenant:   evt.Record.TenantID,
+					RecordID:       evt.Record.ID,
+				})
+			} else if evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
+				p.recordLeak(state.LeakEvidence{
+					TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
+					Channel:        "sse",
+					Operation:      "sse_event",
+					Collection:     SoakItemsCollection,
+					Event:          curEvent,
+					EventID:        curID,
+					ExpectedTenant: user.TenantID,
+					ActualTenant:   evt.Record.TenantID,
+					RecordID:       evt.Record.ID,
+				})
 			}
 		}
 
@@ -1660,6 +1739,9 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			p.Reconnects.Add(1)
 			if planned {
 				p.PlannedReconnects.Add(1)
+				if p.ActiveClients.Load() > 0 {
+					p.PlannedReconnectOverlap.Add(1)
+				}
 				// Brief pause before planned reconnect so writes occur during disconnect to exercise Last-Event-ID replay.
 				select {
 				case <-ctx.Done():
