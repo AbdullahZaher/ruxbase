@@ -1167,6 +1167,7 @@ func verifyRLSAccessSamples(
 						}
 					}
 					// Also resolve durable client-timed-out ambiguous outcomes during HTTP verification.
+					ambDeleted := false
 					if mismatch && len(rec2.AmbiguousByEntity[ent.EntityID]) > 0 {
 						for i := len(rec2.AmbiguousByEntity[ent.EntityID]) - 1; i >= 0; i-- {
 							amb := rec2.AmbiguousByEntity[ent.EntityID][i]
@@ -1175,6 +1176,7 @@ func verifyRLSAccessSamples(
 							}
 							if amb.Kind == "record_delete" && st == http.StatusNotFound {
 								mismatch = false
+								ambDeleted = true
 								rep.AmbiguousOutcomesResolved++
 								break
 							}
@@ -1190,6 +1192,9 @@ func verifyRLSAccessSamples(
 								}
 							}
 						}
+					}
+					if ambDeleted {
+						continue
 					}
 				}
 			}

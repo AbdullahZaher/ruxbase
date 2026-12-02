@@ -103,16 +103,17 @@ func TestPostgreSQL_M07A03_RealtimeSyncNoNPlusOneAndMemoizedIAM(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Insert delete events in _realtime_events to verify fail-closed cross-tenant deletedIds isolation (A11 P1-02):
+	// Insert delete events in _realtime_events (including NOT NULL `source` column)
+	// to verify O(1) CTE fail-closed cross-tenant deletedIds isolation (A11 P1-A & P1-B):
 	// 1. Tenant A deleted record WITH valid snapshot -> MUST be returned
 	// 2. Tenant B deleted record WITH valid snapshot -> MUST NOT be returned to Tenant A
 	// 3. Tenant A deleted record WITHOUT snapshot -> MUST fail closed (omitted)
 	_, err = testApp.NonconcurrentDB().NewQuery(`
-		INSERT INTO _realtime_events (id, op, collection_id, record_id, snapshot, created)
+		INSERT INTO _realtime_events (id, op, collection_id, record_id, source, snapshot, created)
 		VALUES
-			('del_a_ok', 'delete', {:colId}, 'rec_del_a_00001', {:snapA}::jsonb, NOW()),
-			('del_b_secret', 'delete', {:colId}, 'rec_del_b_00001', {:snapB}::jsonb, NOW()),
-			('del_a_nosnap', 'delete', {:colId}, 'rec_del_a_nosnp', NULL, NOW())
+			('del_a_ok', 'delete', {:colId}, 'rec_del_a_00001', 'hooks', {:snapA}::jsonb, NOW()),
+			('del_b_secret', 'delete', {:colId}, 'rec_del_b_00001', 'hooks', {:snapB}::jsonb, NOW()),
+			('del_a_nosnap', 'delete', {:colId}, 'rec_del_a_nosnp', 'hooks', NULL, NOW())
 	`).Bind(map[string]any{
 		"colId": col.Id,
 		"snapA": `{"id":"rec_del_a_00001","tenant_id":"` + tenA.Id + `","title":"DelA"}`,
