@@ -539,7 +539,7 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 		ssePool.Run(sseCtx)
 	}()
 
-	var winAttempt, winOK, winHTTPAtt, winHTTPOK, winMutAtt, winMutCom, winNoOp, winLedgerErr, winAppErr, winGenErr, winTimeout, win4xx, win429, win5xx, winTransport, winCTChecks, winCTLeaks, winIntegErr atomic.Int64
+	var winAttempt, winOK, winHTTPAtt, winHTTPOK, winMutAtt, winMutCom, winNoOp, winLedgerErr, winAppErr, winGenErr, winTimeout, winExpectedDenials, winUnexpectedAuth4xx, winUnexpectedClient4xx, win4xx, win429, win5xx, winTransport, winCTChecks, winCTLeaks, winIntegErr atomic.Int64
 	var latMu sync.Mutex
 	var winLats []time.Duration
 
@@ -611,7 +611,17 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 							winTimeout.Add(1)
 						}
 						switch journeys.ClassifyHTTPErrorClass(out) {
-						case "4xx":
+						case "expected_auth_denial":
+							if out.ExpectedAuthDenials > 0 {
+								winExpectedDenials.Add(int64(out.ExpectedAuthDenials))
+							} else {
+								winExpectedDenials.Add(1)
+							}
+						case "unexpected_auth_4xx":
+							winUnexpectedAuth4xx.Add(1)
+							win4xx.Add(1)
+						case "unexpected_client_4xx":
+							winUnexpectedClient4xx.Add(1)
 							win4xx.Add(1)
 						case "429":
 							win429.Add(1)
@@ -671,6 +681,9 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			appErr := winAppErr.Swap(0)
 			genErr := winGenErr.Swap(0)
 			to := winTimeout.Swap(0)
+			expDen := winExpectedDenials.Swap(0)
+			eAuth4xx := winUnexpectedAuth4xx.Swap(0)
+			eClient4xx := winUnexpectedClient4xx.Swap(0)
 			e4xx := win4xx.Swap(0)
 			e429 := win429.Swap(0)
 			e5xx := win5xx.Swap(0)
@@ -716,6 +729,9 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				"failedApp":               appErr,
 				"failedGen":               genErr,
 				"timeouts":                to,
+				"expectedAuthDenials":     expDen,
+				"httpErrorsAuth4xx":       eAuth4xx,
+				"httpErrorsClient4xx":     eClient4xx,
 				"httpErrors4xx":           e4xx,
 				"httpErrors429":           e429,
 				"httpErrors5xx":           e5xx,
@@ -765,6 +781,9 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				c.FailedAppOps += appErr
 				c.FailedGenOps += genErr
 				c.TimedOutOps += to
+				c.ExpectedAuthDenials += expDen
+				c.HTTPUnexpectedAuthErrors += eAuth4xx
+				c.HTTPUnexpectedClientErrors += eClient4xx
 				c.HTTPStatus4xxErrors += e4xx
 				c.HTTPStatus429Errors += e429
 				c.HTTPStatus5xxErrors += e5xx
@@ -974,6 +993,9 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 		remAppErr := winAppErr.Swap(0)
 		remGenErr := winGenErr.Swap(0)
 		remTO := winTimeout.Swap(0)
+		remExpDen := winExpectedDenials.Swap(0)
+		remAuth4xx := winUnexpectedAuth4xx.Swap(0)
+		remClient4xx := winUnexpectedClient4xx.Swap(0)
 		rem4xx := win4xx.Swap(0)
 		rem429 := win429.Swap(0)
 		rem5xx := win5xx.Swap(0)
@@ -1000,6 +1022,9 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			c.FailedAppOps += remAppErr
 			c.FailedGenOps += remGenErr
 			c.TimedOutOps += remTO
+			c.ExpectedAuthDenials += remExpDen
+			c.HTTPUnexpectedAuthErrors += remAuth4xx
+			c.HTTPUnexpectedClientErrors += remClient4xx
 			c.HTTPStatus4xxErrors += rem4xx
 			c.HTTPStatus429Errors += rem429
 			c.HTTPStatus5xxErrors += rem5xx

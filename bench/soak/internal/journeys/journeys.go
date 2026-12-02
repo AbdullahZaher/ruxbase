@@ -111,27 +111,31 @@ const (
 
 // OpOutcome distinguishes HTTP requests, mutations, journeys, no-ops, and failure attribution.
 type OpOutcome struct {
-	Kind               OpKind
-	StatusCode         int
-	Latency            time.Duration
-	HTTPAttempted      int
-	HTTPSucceeded      int
-	MutationsAttempted int
-	MutationsCommitted int
-	NoOpSkipped        int
-	AppFailure         bool
-	GenFailure         bool
-	LedgerPersistErr   bool
-	Timeout            bool
-	TransportErr       bool
-	CrossTenantChk     bool
-	CrossTenantLk      bool
-	Leak               *state.LeakEvidence
-	IntegrityErr       bool
-	Err                error
+	Kind                OpKind
+	StatusCode          int
+	Latency             time.Duration
+	HTTPAttempted       int
+	HTTPSucceeded       int
+	MutationsAttempted  int
+	MutationsCommitted  int
+	NoOpSkipped         int
+	AppFailure          bool
+	GenFailure          bool
+	LedgerPersistErr    bool
+	Timeout             bool
+	TransportErr        bool
+	ExpectedAuthDenial  bool
+	ExpectedAuthDenials int
+	CrossTenantChk      bool
+	CrossTenantLk       bool
+	Leak                *state.LeakEvidence
+	IntegrityErr        bool
+	Err                 error
 }
 
-// ClassifyHTTPErrorClass categorizes a failed operation into a distinct HTTP/transport failure class.
+// ClassifyHTTPErrorClass categorizes an operation outcome into a distinct HTTP/transport/security class.
+// Expected negative-test authorization denials are separated as "expected_auth_denial" and are
+// NEVER counted as unexpected application 4xx defects.
 func ClassifyHTTPErrorClass(out OpOutcome) string {
 	if out.Timeout {
 		return "timeout"
@@ -139,14 +143,27 @@ func ClassifyHTTPErrorClass(out OpOutcome) string {
 	if out.TransportErr {
 		return "transport"
 	}
+	if out.GenFailure {
+		return "gen_failure"
+	}
+	if out.ExpectedAuthDenial && !out.AppFailure && !out.CrossTenantLk && !out.IntegrityErr && out.Err == nil {
+		return "expected_auth_denial"
+	}
 	if out.StatusCode == http.StatusTooManyRequests {
 		return "429"
 	}
 	if out.StatusCode >= 500 && out.StatusCode < 600 {
 		return "5xx"
 	}
+	if out.StatusCode == http.StatusUnauthorized || out.StatusCode == http.StatusForbidden {
+		if out.AppFailure || out.Err != nil {
+			return "unexpected_auth_4xx"
+		}
+	}
 	if out.StatusCode >= 400 && out.StatusCode < 500 {
-		return "4xx"
+		if out.AppFailure || out.Err != nil {
+			return "unexpected_client_4xx"
+		}
 	}
 	if out.AppFailure {
 		return "app_other"
@@ -967,6 +984,7 @@ func (r *Runner) runCrossTenantNegative(ctx context.Context, caller SyntheticUse
 	t0 := time.Now()
 	httpAtt := 0
 	httpOK := 0
+	expectedDenials := 0
 	if foreignID != "" {
 		httpAtt++
 		st, _, err := DoJSON(ctx, r.client, http.MethodGet, r.baseURL+"/api/collections/"+SoakItemsCollection+"/records/"+foreignID, caller.Token, nil)
@@ -994,6 +1012,7 @@ func (r *Runner) runCrossTenantNegative(ctx context.Context, caller SyntheticUse
 			return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, AppFailure: true, Err: fmt.Errorf("cross-tenant get unexpected status=%d", st)}
 		}
 		httpOK++
+		expectedDenials++
 	}
 	httpAtt++
 	st, _, err := DoJSON(ctx, r.client, http.MethodPost, r.baseURL+"/api/collections/"+SoakItemsCollection+"/records", caller.Token, map[string]any{
@@ -1023,7 +1042,17 @@ func (r *Runner) runCrossTenantNegative(ctx context.Context, caller SyntheticUse
 		return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, HTTPSucceeded: httpOK, AppFailure: true, Err: fmt.Errorf("cross-tenant write unexpected status=%d", st)}
 	}
 	httpOK++
-	return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, HTTPSucceeded: httpOK, CrossTenantChk: true}
+	expectedDenials++
+	return OpOutcome{
+		Kind:                OpCrossTenantDeny,
+		StatusCode:          st,
+		Latency:             time.Since(t0),
+		HTTPAttempted:       httpAtt,
+		HTTPSucceeded:       httpOK,
+		CrossTenantChk:      true,
+		ExpectedAuthDenial:  true,
+		ExpectedAuthDenials: expectedDenials,
+	}
 }
 
 func (r *Runner) runFileStorageJourney(ctx context.Context, u SyntheticUser) OpOutcome {

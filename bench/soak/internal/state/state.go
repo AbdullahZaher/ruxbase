@@ -68,66 +68,69 @@ type CandidateManifest struct {
 
 // Checkpoint persists durable campaign clock and cumulative operation counters.
 type Checkpoint struct {
-	CampaignID                string           `json:"campaignId"`
-	Mode                      string           `json:"mode"` // "pilot", "soak", or "dev"
-	Status                    CampaignStatus   `json:"status"`
-	NonQualifyingDevMode      bool             `json:"nonQualifyingDevMode,omitempty"`
-	InitializedAtUTC          time.Time        `json:"initializedAtUtc,omitempty"`
-	OfficialStartUTC          time.Time        `json:"officialStartUtc"`
-	EarliestValidEndUTC       time.Time        `json:"earliestValidEndUtc"`
-	TargetDurationSec         float64          `json:"targetDurationSec"`
-	FinalWorkloadHeartbeatUTC time.Time        `json:"finalWorkloadHeartbeatUtc,omitempty"`
-	DrainingStartedAtUTC      time.Time        `json:"drainingStartedAtUtc,omitempty"`
-	CompletedAtUTC            time.Time        `json:"completedAtUtc,omitempty"`
-	LastHeartbeatUTC          time.Time        `json:"lastHeartbeatUtc"`
-	LastBootID                string           `json:"lastBootId,omitempty"`
-	ProcessStarts             int              `json:"processStarts"`
-	AttemptedOps              int64            `json:"attemptedOps"`
-	SuccessfulOps             int64            `json:"successfulOps"`
-	HTTPRequestsAttempted     int64            `json:"httpRequestsAttempted"`
-	HTTPRequestsSucceeded     int64            `json:"httpRequestsSucceeded"`
-	MutationsAttempted        int64            `json:"mutationsAttempted"`
-	MutationsCommitted        int64            `json:"mutationsCommitted"`
-	JourneysCompleted         int64            `json:"journeysCompleted"`
-	NoOpSkipped               int64            `json:"noOpSkipped"`
-	LedgerPersistErrors       int64            `json:"ledgerPersistErrors"`
-	FailedAppOps              int64            `json:"failedAppOps"`
-	FailedGenOps              int64            `json:"failedGenOps"`
-	TimedOutOps               int64            `json:"timedOutOps"`
-	HTTPStatus4xxErrors       int64            `json:"httpStatus4xxErrors"`
-	HTTPStatus429Errors       int64            `json:"httpStatus429Errors"`
-	HTTPStatus5xxErrors       int64            `json:"httpStatus5xxErrors"`
-	HTTPTransportErrors       int64            `json:"httpTransportErrors"`
-	CrossTenantChecks         int64            `json:"crossTenantChecks"`
-	CrossTenantLeaks          int64            `json:"crossTenantLeaks"`
-	HTTPCrossTenantLeaks      int64            `json:"httpCrossTenantLeaks"`
-	SSECrossTenantLeaks       int64            `json:"sseCrossTenantLeaks"`
-	IntegrityViolations       int64            `json:"integrityViolations"`
-	CriticalAlerts            int64            `json:"criticalAlerts"`
-	EmergencyStopped          bool             `json:"emergencyStopped"`
-	EmergencyStopReason       string           `json:"emergencyStopReason,omitempty"`
-	CurrentTargetRPS          float64          `json:"currentTargetRps"`
-	CurrentAchievedRPS        float64          `json:"currentAchievedRps"`
-	CurrentWindow             string           `json:"currentWindow,omitempty"`
-	LastP50Ms                 float64          `json:"lastP50Ms"`
-	LastP95Ms                 float64          `json:"lastP95Ms"`
-	LastP99Ms                 float64          `json:"lastP99Ms"`
-	ExpectedSSEClients        int              `json:"expectedSseClients,omitempty"`
-	ActiveSSEClients          int              `json:"activeSseClients"`
-	SSEConnAttempts           int64            `json:"sseConnAttempts,omitempty"`
-	SSEConnSuccess            int64            `json:"sseConnSuccess,omitempty"`
-	SSESubSuccess             int64            `json:"sseSubSuccess,omitempty"`
-	SSESubFailures            int64            `json:"sseSubFailures,omitempty"`
-	SSESubFailuresByClass     map[string]int64 `json:"sseSubFailuresByClass,omitempty"`
-	SSEDisconnectCauses       map[string]int64 `json:"sseDisconnectCauses,omitempty"`
-	SSEReconnectAttempts      int64            `json:"sseReconnectAttempts,omitempty"`
-	SSEPlannedReconnects      int64            `json:"ssePlannedReconnects,omitempty"`
-	SSEUnexpectedReconnects   int64            `json:"sseUnexpectedReconnects,omitempty"`
-	SSEEventsRecv             int64            `json:"sseEventsRecv,omitempty"`
-	SSEReplayEventsRecv       int64            `json:"sseReplayEventsRecv,omitempty"`
-	SSEResyncRequests         int64            `json:"sseResyncRequests,omitempty"`
-	LastBackupStatus          string           `json:"lastBackupStatus,omitempty"`
-	LastBackupUTC             string           `json:"lastBackupUtc,omitempty"`
+	CampaignID                 string           `json:"campaignId"`
+	Mode                       string           `json:"mode"` // "pilot", "soak", or "dev"
+	Status                     CampaignStatus   `json:"status"`
+	NonQualifyingDevMode       bool             `json:"nonQualifyingDevMode,omitempty"`
+	InitializedAtUTC           time.Time        `json:"initializedAtUtc,omitempty"`
+	OfficialStartUTC           time.Time        `json:"officialStartUtc"`
+	EarliestValidEndUTC        time.Time        `json:"earliestValidEndUtc"`
+	TargetDurationSec          float64          `json:"targetDurationSec"`
+	FinalWorkloadHeartbeatUTC  time.Time        `json:"finalWorkloadHeartbeatUtc,omitempty"`
+	DrainingStartedAtUTC       time.Time        `json:"drainingStartedAtUtc,omitempty"`
+	CompletedAtUTC             time.Time        `json:"completedAtUtc,omitempty"`
+	LastHeartbeatUTC           time.Time        `json:"lastHeartbeatUtc"`
+	LastBootID                 string           `json:"lastBootId,omitempty"`
+	ProcessStarts              int              `json:"processStarts"`
+	AttemptedOps               int64            `json:"attemptedOps"`
+	SuccessfulOps              int64            `json:"successfulOps"`
+	HTTPRequestsAttempted      int64            `json:"httpRequestsAttempted"`
+	HTTPRequestsSucceeded      int64            `json:"httpRequestsSucceeded"`
+	MutationsAttempted         int64            `json:"mutationsAttempted"`
+	MutationsCommitted         int64            `json:"mutationsCommitted"`
+	JourneysCompleted          int64            `json:"journeysCompleted"`
+	NoOpSkipped                int64            `json:"noOpSkipped"`
+	LedgerPersistErrors        int64            `json:"ledgerPersistErrors"`
+	FailedAppOps               int64            `json:"failedAppOps"`
+	FailedGenOps               int64            `json:"failedGenOps"`
+	TimedOutOps                int64            `json:"timedOutOps"`
+	ExpectedAuthDenials        int64            `json:"expectedAuthDenials"`
+	HTTPUnexpectedAuthErrors   int64            `json:"httpUnexpectedAuthErrors"`
+	HTTPUnexpectedClientErrors int64            `json:"httpUnexpectedClientErrors"`
+	HTTPStatus4xxErrors        int64            `json:"httpStatus4xxErrors"`
+	HTTPStatus429Errors        int64            `json:"httpStatus429Errors"`
+	HTTPStatus5xxErrors        int64            `json:"httpStatus5xxErrors"`
+	HTTPTransportErrors        int64            `json:"httpTransportErrors"`
+	CrossTenantChecks          int64            `json:"crossTenantChecks"`
+	CrossTenantLeaks           int64            `json:"crossTenantLeaks"`
+	HTTPCrossTenantLeaks       int64            `json:"httpCrossTenantLeaks"`
+	SSECrossTenantLeaks        int64            `json:"sseCrossTenantLeaks"`
+	IntegrityViolations        int64            `json:"integrityViolations"`
+	CriticalAlerts             int64            `json:"criticalAlerts"`
+	EmergencyStopped           bool             `json:"emergencyStopped"`
+	EmergencyStopReason        string           `json:"emergencyStopReason,omitempty"`
+	CurrentTargetRPS           float64          `json:"currentTargetRps"`
+	CurrentAchievedRPS         float64          `json:"currentAchievedRps"`
+	CurrentWindow              string           `json:"currentWindow,omitempty"`
+	LastP50Ms                  float64          `json:"lastP50Ms"`
+	LastP95Ms                  float64          `json:"lastP95Ms"`
+	LastP99Ms                  float64          `json:"lastP99Ms"`
+	ExpectedSSEClients         int              `json:"expectedSseClients,omitempty"`
+	ActiveSSEClients           int              `json:"activeSseClients"`
+	SSEConnAttempts            int64            `json:"sseConnAttempts,omitempty"`
+	SSEConnSuccess             int64            `json:"sseConnSuccess,omitempty"`
+	SSESubSuccess              int64            `json:"sseSubSuccess,omitempty"`
+	SSESubFailures             int64            `json:"sseSubFailures,omitempty"`
+	SSESubFailuresByClass      map[string]int64 `json:"sseSubFailuresByClass,omitempty"`
+	SSEDisconnectCauses        map[string]int64 `json:"sseDisconnectCauses,omitempty"`
+	SSEReconnectAttempts       int64            `json:"sseReconnectAttempts,omitempty"`
+	SSEPlannedReconnects       int64            `json:"ssePlannedReconnects,omitempty"`
+	SSEUnexpectedReconnects    int64            `json:"sseUnexpectedReconnects,omitempty"`
+	SSEEventsRecv              int64            `json:"sseEventsRecv,omitempty"`
+	SSEReplayEventsRecv        int64            `json:"sseReplayEventsRecv,omitempty"`
+	SSEResyncRequests          int64            `json:"sseResyncRequests,omitempty"`
+	LastBackupStatus           string           `json:"lastBackupStatus,omitempty"`
+	LastBackupUTC              string           `json:"lastBackupUtc,omitempty"`
 }
 
 // LeakEvidence records a secret-free diagnostic entry for any cross-tenant leak.
@@ -761,7 +764,10 @@ func (s *Store) MetricsHandler() http.Handler {
 		writeMetric("ruxbase_soak_ops_failed_app_total", "counter", "Total failed operations attributed to application/DB.", cp.FailedAppOps)
 		writeMetric("ruxbase_soak_ops_failed_gen_total", "counter", "Total failed operations attributed to load generator.", cp.FailedGenOps)
 		writeMetric("ruxbase_soak_ops_timeout_total", "counter", "Total timed-out soak operations.", cp.TimedOutOps)
-		writeMetric("ruxbase_soak_http_errors_4xx_total", "counter", "Total HTTP 4xx (excluding 429) application failures.", cp.HTTPStatus4xxErrors)
+		writeMetric("ruxbase_soak_expected_auth_denials_total", "counter", "Total expected negative-test cross-tenant HTTP authorization denials (security test evidence, not application errors).", cp.ExpectedAuthDenials)
+		writeMetric("ruxbase_soak_http_errors_auth_4xx_total", "counter", "Total unexpected HTTP 401/403 authorization failures on positive journeys.", cp.HTTPUnexpectedAuthErrors)
+		writeMetric("ruxbase_soak_http_errors_client_4xx_total", "counter", "Total unexpected HTTP 4xx client errors (excluding 401/403/429 and expected negative-test denials).", cp.HTTPUnexpectedClientErrors)
+		writeMetric("ruxbase_soak_http_errors_4xx_total", "counter", "Total unexpected HTTP 4xx (excluding 429 and expected negative-test denials) application failures.", cp.HTTPStatus4xxErrors)
 		writeMetric("ruxbase_soak_http_errors_429_total", "counter", "Total HTTP 429 rate-limit failures.", cp.HTTPStatus429Errors)
 		writeMetric("ruxbase_soak_http_errors_5xx_total", "counter", "Total HTTP 5xx server failures.", cp.HTTPStatus5xxErrors)
 		writeMetric("ruxbase_soak_http_errors_transport_total", "counter", "Total HTTP transport/connection failures (non-timeout).", cp.HTTPTransportErrors)
