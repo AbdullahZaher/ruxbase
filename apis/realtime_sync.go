@@ -73,10 +73,17 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 				ruleErr = err
 				return err
 			}
-			q.AndWhere(expr)
-			if err := resolver.UpdateQuery(q); err != nil {
-				ruleErr = err
-				return err
+			// In strict RLS mode, PostgreSQL's SECURITY DEFINER policy function already enforces
+			// relation-based ListRules as the table owner; pushing a JOIN-based ListRule into the
+			// outer ruxbase_api query can fail-closed to 0 rows if a joined collection (e.g. users)
+			// has ListRule == nil. Scalar ListRules (0 joins, e.g. tenant_id = @request.auth.tenant_id)
+			// are still pushed for B-Tree index usage.
+			if !strict || !resolver.HasJoins() {
+				q.AndWhere(expr)
+				if err := resolver.UpdateQuery(q); err != nil {
+					ruleErr = err
+					return err
+				}
 			}
 		}
 		tableName := inflector.Columnify(col.Name)

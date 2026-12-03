@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -357,5 +358,192 @@ func TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix(t *testing.T) {
 	_ = json.Unmarshal(rrRev.Body.Bytes(), &revResp)
 	if len(revResp.Deleted) != 0 {
 		t.Fatalf("expected 0 deletedIds after membership revocation, got %v", revResp.Deleted)
+	}
+}
+
+// TestPostgreSQL_M07A03_RealtimeSyncStrictRLSTenantIsolation verifies /api/realtime/sync
+// under explicit RLSStrict=true with users.ListRule == nil (the default):
+//   - Tenant A sees only Tenant A's 10 records (zero Tenant B leakage)
+//   - Tenant B sees only Tenant B's 10 records (zero Tenant A leakage)
+//   - Unauthenticated guest is rejected (403)
+//   - Revoked token is rejected (guest fallback -> 403 / 0 records)
+//   - Concurrent Tenant A and Tenant B sync requests remain strictly isolated
+func TestPostgreSQL_M07A03_RealtimeSyncStrictRLSTenantIsolation(t *testing.T) {
+	if os.Getenv(tests.TestDatabaseURLEnv) == "" {
+		t.Skip("RUXBASE_TEST_URL not configured")
+	}
+
+	testApp, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+		EncryptionEnv: "pb_test_env",
+		RLSStrict:     true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer testApp.Cleanup()
+
+	usersCol, err := testApp.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if usersCol.Fields.GetByName("tenant_id") == nil {
+		usersCol.Fields.Add(&core.TextField{Name: "tenant_id"})
+		if err := testApp.Save(usersCol); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rule := "tenant_id = @request.auth.tenant_id"
+	col := core.NewBaseCollection("m07a_strict_sync_items")
+	col.ListRule = &rule
+	col.ViewRule = &rule
+	col.Fields.Add(
+		&core.TextField{Name: "tenant_id", Required: true},
+		&core.TextField{Name: "title"},
+		&core.AutodateField{Name: "updated", OnCreate: true, OnUpdate: true},
+	)
+	if err := testApp.Save(col); err != nil {
+		t.Fatal(err)
+	}
+
+	tenA, err := testApp.CreateTenant("Strict Sync Tenant A", "m07a-strict-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenB, err := testApp.CreateTenant("Strict Sync Tenant B", "m07a-strict-b")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	mkUser := func(email, tid string) (*core.Record, string) {
+		u := core.NewRecord(usersCol)
+		u.SetEmail(email)
+		u.SetPassword("StrictPass!2026")
+		u.SetVerified(true)
+		u.Set("tenant_id", tid)
+		if err := testApp.Save(u); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := testApp.AddTenantMember(tid, u.Id, core.RoleMember); err != nil {
+			t.Fatal(err)
+		}
+		tok, err := u.NewAuthToken()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u, tok
+	}
+
+	userA, tokA := mkUser("strict_a@staging.invalid", tenA.Id)
+	_, tokB := mkUser("strict_b@staging.invalid", tenB.Id)
+
+	for i := range 10 {
+		rA := core.NewRecord(col)
+		rA.Set("tenant_id", tenA.Id)
+		rA.Set("title", "A")
+		if err := testApp.Save(rA); err != nil {
+			t.Fatalf("save A %d: %v", i, err)
+		}
+
+		rB := core.NewRecord(col)
+		rB.Set("tenant_id", tenB.Id)
+		rB.Set("title", "B")
+		if err := testApp.Save(rB); err != nil {
+			t.Fatalf("save B %d: %v", i, err)
+		}
+	}
+
+	router, err := apis.NewRouter(testApp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	since := time.Now().UTC().Add(-5 * time.Minute).Format(time.RFC3339)
+	syncPath := "/api/realtime/sync?collection=m07a_strict_sync_items&since=" + since
+
+	// 1. Unauthenticated guest gets 0 records (tenant_id = NULL is false).
+	reqGuest := httptest.NewRequest(http.MethodGet, syncPath, nil)
+	rrGuest := httptest.NewRecorder()
+	mux.ServeHTTP(rrGuest, reqGuest)
+	if rrGuest.Code == http.StatusOK {
+		var guestResp struct {
+			Records []map[string]any `json:"records"`
+		}
+		_ = json.Unmarshal(rrGuest.Body.Bytes(), &guestResp)
+		if len(guestResp.Records) != 0 {
+			t.Fatalf("guest leaked %d records under strict RLS", len(guestResp.Records))
+		}
+	}
+
+	// 2. Concurrent Tenant A & Tenant B strict-RLS sync requests remain strictly isolated.
+	var wg sync.WaitGroup
+	errs := make(chan error, 16)
+	for i := range 8 {
+		tok, wantTenant := tokA, tenA.Id
+		if i%2 == 1 {
+			tok, wantTenant = tokB, tenB.Id
+		}
+		wg.Add(1)
+		go func(token, expectedTenant string) {
+			defer wg.Done()
+			req := httptest.NewRequest(http.MethodGet, syncPath, nil)
+			req.Header.Set("Authorization", token)
+			rr := httptest.NewRecorder()
+			mux.ServeHTTP(rr, req)
+			if rr.Code != http.StatusOK {
+				errs <- os.ErrInvalid
+				t.Errorf("concurrent strict sync status=%d body=%s", rr.Code, rr.Body.String())
+				return
+			}
+			var resp struct {
+				Records []map[string]any `json:"records"`
+			}
+			if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+				errs <- err
+				return
+			}
+			if len(resp.Records) != 10 {
+				t.Errorf("expected 10 records for tenant %s, got %d", expectedTenant, len(resp.Records))
+				errs <- os.ErrInvalid
+				return
+			}
+			for _, rec := range resp.Records {
+				if rec["tenant_id"] != expectedTenant {
+					t.Errorf("SECURITY LEAK: got tenant_id=%v want %s", rec["tenant_id"], expectedTenant)
+					errs <- os.ErrPermission
+					return
+				}
+			}
+		}(tok, wantTenant)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent strict-RLS isolation check failed: %v", err)
+		}
+	}
+
+	// 3. Revoking userA's tokenKey immediately prevents Tenant A record access.
+	userA.RefreshTokenKey()
+	if err := testApp.Save(userA); err != nil {
+		t.Fatal(err)
+	}
+	reqRevoked := httptest.NewRequest(http.MethodGet, syncPath, nil)
+	reqRevoked.Header.Set("Authorization", tokA)
+	rrRevoked := httptest.NewRecorder()
+	mux.ServeHTTP(rrRevoked, reqRevoked)
+	if rrRevoked.Code == http.StatusOK {
+		var revResp struct {
+			Records []map[string]any `json:"records"`
+		}
+		_ = json.Unmarshal(rrRevoked.Body.Bytes(), &revResp)
+		if len(revResp.Records) != 0 {
+			t.Fatalf("revoked token still received %d records", len(revResp.Records))
+		}
 	}
 }
