@@ -65,32 +65,44 @@ func TestHookLength(t *testing.T) {
 	}
 }
 
-func TestHookHasHandlersExcluding(t *testing.T) {
-	h := Hook[*Event]{}
+func TestHookHasApplicableHandlersExcludingPtrs(t *testing.T) {
+	mainHook := &Hook[*Event]{}
+	taggedAll := NewTaggedHook(mainHook)
+	taggedPosts := NewTaggedHook(mainHook, "posts")
+	taggedLogs := NewTaggedHook(mainHook, "_logs")
 
-	if h.HasHandlersExcluding("sys1") {
+	if taggedAll.HasApplicableHandlersExcludingPtrs([]string{"_logs"}) {
 		t.Fatal("Expected false for empty hook")
 	}
 
-	h.Bind(&Handler[*Event]{Id: "sys1", Func: func(e *Event) error { return e.Next() }})
-	if h.HasHandlersExcluding("sys1", "sys2") {
-		t.Fatal("Expected false when only excluded handlers are registered")
+	sysHandler := &Handler[*Event]{Id: "__pbCollectionSystemHook__", Func: func(e *Event) error { return e.Next() }}
+	taggedAll.Bind(sysHandler)
+	if taggedAll.HasApplicableHandlersExcludingPtrs([]string{"_logs"}, sysHandler) {
+		t.Fatal("Expected false when only excluded system pointer is registered")
 	}
 
-	idCustom := h.Bind(&Handler[*Event]{Id: "custom", Func: func(e *Event) error { return e.Next() }})
-	if !h.HasHandlersExcluding("sys1", "sys2") {
-		t.Fatal("Expected true when a non-excluded handler is registered")
+	// Colliding string ID with a different Handler pointer must NOT be excluded.
+	colliding := &Handler[*Event]{Id: "__pbCollectionSystemHook__", Func: func(e *Event) error { return e.Next() }}
+	taggedAll.Bind(colliding)
+	if !taggedAll.HasApplicableHandlersExcludingPtrs([]string{"_logs"}, sysHandler) {
+		t.Fatal("Expected true when handler with colliding ID has different pointer")
+	}
+	taggedAll.Unbind(colliding.Id)
+
+	// Re-bind sysHandler and test tag applicability.
+	taggedAll.Bind(sysHandler)
+	postsID := taggedPosts.BindFunc(func(e *Event) error { return e.Next() })
+	if taggedAll.HasApplicableHandlersExcludingPtrs([]string{"_logs"}, sysHandler) {
+		t.Fatal("Expected false when custom handler is tagged only for 'posts'")
 	}
 
-	h.Unbind(idCustom)
-	if h.HasHandlersExcluding("sys1", "sys2") {
-		t.Fatal("Expected false after unbinding non-excluded handler")
+	logsID := taggedLogs.BindFunc(func(e *Event) error { return e.Next() })
+	if !taggedAll.HasApplicableHandlersExcludingPtrs([]string{"_logs"}, sysHandler) {
+		t.Fatal("Expected true when custom handler is tagged for '_logs'")
 	}
 
-	h.BindFunc(func(e *Event) error { return e.Next() })
-	if !h.HasHandlersExcluding("sys1", "sys2") {
-		t.Fatal("Expected true when an anonymous handler (auto-generated ID) is registered")
-	}
+	taggedLogs.Unbind(logsID)
+	taggedPosts.Unbind(postsID)
 }
 
 func TestHookUnbind(t *testing.T) {

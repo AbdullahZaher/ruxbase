@@ -32,7 +32,7 @@ const systemHookIdCollection = "__pbCollectionSystemHook__"
 const defaultLowercaseRecordIdPattern = "^[a-z0-9]+$"
 
 func (app *BaseApp) registerCollectionHooks() {
-	app.OnModelValidate().Bind(&hook.Handler[*ModelEvent]{
+	hValidate := &hook.Handler[*ModelEvent]{
 		Id: systemHookIdCollection,
 		Func: func(me *ModelEvent) error {
 			if ce, ok := newCollectionEventFromModelEvent(me); ok {
@@ -48,9 +48,11 @@ func (app *BaseApp) registerCollectionHooks() {
 			return me.Next()
 		},
 		Priority: -99,
-	})
+	}
+	app.OnModelValidate().Bind(hValidate)
+	app.internalModelHooks = append(app.internalModelHooks, hValidate)
 
-	app.OnModelCreate().Bind(&hook.Handler[*ModelEvent]{
+	hCreate := &hook.Handler[*ModelEvent]{
 		Id: systemHookIdCollection,
 		Func: func(me *ModelEvent) error {
 			if ce, ok := newCollectionEventFromModelEvent(me); ok {
@@ -66,9 +68,11 @@ func (app *BaseApp) registerCollectionHooks() {
 			return me.Next()
 		},
 		Priority: -99,
-	})
+	}
+	app.OnModelCreate().Bind(hCreate)
+	app.internalModelHooks = append(app.internalModelHooks, hCreate)
 
-	app.OnModelCreateExecute().Bind(&hook.Handler[*ModelEvent]{
+	hCreateExec := &hook.Handler[*ModelEvent]{
 		Id: systemHookIdCollection,
 		Func: func(me *ModelEvent) error {
 			if ce, ok := newCollectionEventFromModelEvent(me); ok {
@@ -84,7 +88,9 @@ func (app *BaseApp) registerCollectionHooks() {
 			return me.Next()
 		},
 		Priority: -99,
-	})
+	}
+	app.OnModelCreateExecute().Bind(hCreateExec)
+	app.internalModelHooks = append(app.internalModelHooks, hCreateExec)
 
 	app.OnModelAfterCreateSuccess().Bind(&hook.Handler[*ModelEvent]{
 		Id: systemHookIdCollection,

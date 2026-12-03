@@ -26,6 +26,8 @@ type TestApp struct {
 	// (and how many times) were triggered.
 	EventCalls map[string]int
 
+	modelEventCallHookIds []string
+
 	TestMailer *TestMailer
 
 	// ruxbase: each test app uses its own temporary Postgres database
@@ -67,6 +69,18 @@ func (t *TestApp) ResetEventCalls() {
 	defer t.mux.Unlock()
 
 	t.EventCalls = make(map[string]int)
+}
+
+// UnbindModelEventCallHooks removes the passive model create/validate EventCalls
+// observers so tests can exercise the production fast-batch logger path.
+func (t *TestApp) UnbindModelEventCallHooks() {
+	if len(t.modelEventCallHookIds) == 0 {
+		return
+	}
+	t.OnModelCreate().Unbind(t.modelEventCallHookIds...)
+	t.OnModelCreateExecute().Unbind(t.modelEventCallHookIds...)
+	t.OnModelValidate().Unbind(t.modelEventCallHookIds...)
+	t.modelEventCallHookIds = nil
 }
 
 func (t *TestApp) registerEventCall(name string) {
@@ -268,23 +282,22 @@ func newTestApp(config core.BaseAppConfig) (*TestApp, error) {
 		Priority: -99999,
 	})
 
-	t.OnModelCreate().Bind(&hook.Handler[*core.ModelEvent]{
-		Id: core.TestAppEventHookId,
-		Func: func(e *core.ModelEvent) error {
-			t.registerEventCall("OnModelCreate")
-			return e.Next()
-		},
-		Priority: -99999,
-	})
-
-	t.OnModelCreateExecute().Bind(&hook.Handler[*core.ModelEvent]{
-		Id: core.TestAppEventHookId,
-		Func: func(e *core.ModelEvent) error {
-			t.registerEventCall("OnModelCreateExecute")
-			return e.Next()
-		},
-		Priority: -99999,
-	})
+	t.modelEventCallHookIds = append(t.modelEventCallHookIds,
+		t.OnModelCreate().Bind(&hook.Handler[*core.ModelEvent]{
+			Func: func(e *core.ModelEvent) error {
+				t.registerEventCall("OnModelCreate")
+				return e.Next()
+			},
+			Priority: -99999,
+		}),
+		t.OnModelCreateExecute().Bind(&hook.Handler[*core.ModelEvent]{
+			Func: func(e *core.ModelEvent) error {
+				t.registerEventCall("OnModelCreateExecute")
+				return e.Next()
+			},
+			Priority: -99999,
+		}),
+	)
 
 	t.OnModelAfterCreateSuccess().Bind(&hook.Handler[*core.ModelEvent]{
 		Func: func(e *core.ModelEvent) error {
@@ -334,14 +347,15 @@ func newTestApp(config core.BaseAppConfig) (*TestApp, error) {
 		Priority: -99999,
 	})
 
-	t.OnModelValidate().Bind(&hook.Handler[*core.ModelEvent]{
-		Id: core.TestAppEventHookId,
-		Func: func(e *core.ModelEvent) error {
-			t.registerEventCall("OnModelValidate")
-			return e.Next()
-		},
-		Priority: -99999,
-	})
+	t.modelEventCallHookIds = append(t.modelEventCallHookIds,
+		t.OnModelValidate().Bind(&hook.Handler[*core.ModelEvent]{
+			Func: func(e *core.ModelEvent) error {
+				t.registerEventCall("OnModelValidate")
+				return e.Next()
+			},
+			Priority: -99999,
+		}),
+	)
 
 	t.OnModelDelete().Bind(&hook.Handler[*core.ModelEvent]{
 		Func: func(e *core.ModelEvent) error {

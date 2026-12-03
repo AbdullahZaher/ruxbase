@@ -34,10 +34,6 @@ import (
 )
 
 const (
-	// TestAppEventHookId identifies internal TestApp event-tracking hooks that do
-	// not intercept or mutate model validation/creation.
-	TestAppEventHookId = "__pbTestAppEventCall__"
-
 	// ruxbase: smaller Postgres pools and the connections max lifetime
 	// note: Postgres defaults to max_connections = 100 shared by all
 	// clients (and app instances), so the default pools are kept small.
@@ -210,6 +206,7 @@ type BaseApp struct {
 	onBackupRestore  *hook.Hook[*BackupEvent]
 
 	// db model hooks
+	internalModelHooks        []*hook.Handler[*ModelEvent]
 	onModelValidate           *hook.Hook[*ModelEvent]
 	onModelCreate             *hook.Hook[*ModelEvent]
 	onModelCreateExecute      *hook.Hook[*ModelEvent]
@@ -1847,12 +1844,13 @@ func (app *BaseApp) initLogger() error {
 		}
 
 		// ruxbase: batch-insert logs in one multi-row INSERT per chunk when no
-		// custom model validation/create hooks need per-row interception, while
-		// ignoring internal Collection/Record/TestApp hooks and preserving
+		// custom model validation/create hooks apply to "_logs", ignoring only
+		// verified internal Collection/Record handler pointers while preserving
 		// post-commit OnModelAfterCreateSuccess/Error hooks and tx safety.
-		useFastBatch := !app.OnModelValidate().HasHandlersExcluding(systemHookIdCollection, systemHookIdRecord, TestAppEventHookId) &&
-			!app.OnModelCreate().HasHandlersExcluding(systemHookIdCollection, systemHookIdRecord, TestAppEventHookId) &&
-			!app.OnModelCreateExecute().HasHandlersExcluding(systemHookIdCollection, systemHookIdRecord, TestAppEventHookId)
+		logTags := []string{LogsTableName}
+		useFastBatch := !app.OnModelValidate().HasApplicableHandlersExcludingPtrs(logTags, app.internalModelHooks...) &&
+			!app.OnModelCreate().HasApplicableHandlersExcludingPtrs(logTags, app.internalModelHooks...) &&
+			!app.OnModelCreateExecute().HasApplicableHandlersExcludingPtrs(logTags, app.internalModelHooks...)
 
 		err := app.AuxRunInTransaction(func(txApp App) error {
 			models := make([]*Log, 0, len(logs))
