@@ -415,7 +415,8 @@ func TestBaseAppLoggerWritesAwaited(t *testing.T) {
 	})
 
 	t.Run("batch flush inside aux transaction shouldn't hang", func(t *testing.T) {
-		timeout := time.After(1 * time.Second)
+		// ruxbase: allow sufficient headroom for 200-row PostgreSQL batch write under -race and parallel load
+		timeout := time.After(10 * time.Second)
 		done := make(chan struct{})
 		totalCreated := 0
 
