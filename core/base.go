@@ -1774,7 +1774,8 @@ func (app *BaseApp) initLogger() error {
 
 	var stopped atomic.Bool
 	var writeMu sync.Mutex
-	var writeWg sync.WaitGroup
+	var activeWrites int
+	var writesDrained chan struct{}
 	var stopOnce sync.Once
 
 	duration := 3 * time.Second
@@ -1958,11 +1959,23 @@ func (app *BaseApp) initLogger() error {
 					writeMu.Unlock()
 					return nil
 				}
-				writeWg.Add(1)
+				activeWrites++
 				writeMu.Unlock()
 
 				routine.FireAndForget(func() {
-					defer writeWg.Done()
+					defer func() {
+						writeMu.Lock()
+						activeWrites--
+						var ch chan struct{}
+						if activeWrites == 0 && writesDrained != nil {
+							ch = writesDrained
+							writesDrained = nil
+						}
+						writeMu.Unlock()
+						if ch != nil {
+							close(ch)
+						}
+					}()
 					runLogsWrite(logs)
 				})
 			}
@@ -2011,7 +2024,18 @@ func (app *BaseApp) initLogger() error {
 
 			// ruxbase: drain in-flight background log writes before ClearBootstrap closes DB pools
 			if !isTx {
-				writeWg.Wait()
+				writeMu.Lock()
+				var drainCh chan struct{}
+				if activeWrites > 0 {
+					if writesDrained == nil {
+						writesDrained = make(chan struct{})
+					}
+					drainCh = writesDrained
+				}
+				writeMu.Unlock()
+				if drainCh != nil {
+					<-drainCh
+				}
 			}
 
 			return e.Next()
