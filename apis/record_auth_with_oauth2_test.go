@@ -5,18 +5,26 @@ import (
 	"errors"
 	"image"
 	"image/png"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/AbdullahZaher/ruxbase/tools/auth"
 	"github.com/AbdullahZaher/ruxbase/tools/dbutils"
 	"golang.org/x/oauth2"
 )
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (fn roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return fn(req)
+}
 
 var _ auth.Provider = (*oauth2MockProvider)(nil)
 
@@ -1388,6 +1396,24 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 				}
 			}`),
 			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
+				restoreClient := apis.SetOAuth2SafeHTTPClientFactoryForTest(func() *http.Client {
+					return &http.Client{
+						Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+							if req.URL.String() == externalImageURL {
+								svg := `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>`
+								return &http.Response{
+									StatusCode: http.StatusOK,
+									Header:     http.Header{"Content-Type": []string{"image/svg+xml"}},
+									Body:       io.NopCloser(strings.NewReader(svg)),
+									Request:    req,
+								}, nil
+							}
+							return http.DefaultTransport.RoundTrip(req)
+						}),
+					}
+				})
+				t.Cleanup(restoreClient)
+
 				usersCol, err := app.FindCollectionByNameOrId("users")
 				if err != nil {
 					t.Fatal(err)

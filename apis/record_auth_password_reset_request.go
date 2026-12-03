@@ -63,7 +63,7 @@ func recordRequestPasswordReset(e *core.RequestEvent) error {
 			if err := app.Cluster().KV().Set(resendKey, "", 2*time.Minute); err != nil {
 				app.Logger().Error("Failed to store the password reset resend timeout", "error", err)
 			}
-		})
+		}, appBackgroundWaitGroup(app))
 
 		return execAfterSuccessTx(true, e.App, func() error {
 			return e.NoContent(http.StatusNoContent)

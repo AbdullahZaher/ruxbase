@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sync"
 
 	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"ganigeorgiev.com/pocketbase/ozzo-validation/v4/is"
@@ -105,7 +106,7 @@ func recordRequestOTP(e *core.RequestEvent) error {
 				if err != nil {
 					originalApp.Logger().Error("Failed to send OTP email", "error", errors.Join(err, originalApp.Delete(otp)))
 				}
-			})
+			}, appBackgroundWaitGroup(originalApp))
 		}
 
 		return execAfterSuccessTx(true, e.App, func() error {
@@ -115,6 +116,13 @@ func recordRequestOTP(e *core.RequestEvent) error {
 }
 
 // -------------------------------------------------------------------
+
+func appBackgroundWaitGroup(app core.App) *sync.WaitGroup {
+	if tracker, ok := app.(interface{ BackgroundWaitGroup() *sync.WaitGroup }); ok {
+		return tracker.BackgroundWaitGroup()
+	}
+	return nil
+}
 
 type createOTPForm struct {
 	Email string `form:"email" json:"email"`

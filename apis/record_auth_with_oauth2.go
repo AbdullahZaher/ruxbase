@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -480,6 +481,11 @@ func safeHTTPClient() *http.Client {
 	}
 }
 
+var (
+	oauth2HTTPClientMu      sync.RWMutex
+	oauth2HTTPClientFactory = safeHTTPClient
+)
+
 // safeFileFromURL downloads the file from the specified url (using safeHTTPClient)
 // and creates a new filesystem.File value from its content (limited to DefaultMaxBodySize).
 //
@@ -490,7 +496,10 @@ func safeFileFromURL(ctx context.Context, url string) (*filesystem.File, error) 
 		return nil, err
 	}
 
-	client := safeHTTPClient()
+	oauth2HTTPClientMu.RLock()
+	factory := oauth2HTTPClientFactory
+	oauth2HTTPClientMu.RUnlock()
+	client := factory()
 
 	res, err := client.Do(req)
 	if err != nil {

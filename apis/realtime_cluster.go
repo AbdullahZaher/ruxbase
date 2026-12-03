@@ -372,9 +372,14 @@ func realtimeFindClusterCollection(app core.App, collectionId string, collection
 
 // realtimeRecordSnapshot returns the json representation of the stored record row.
 func realtimeRecordSnapshot(app core.App, collection *core.Collection, pk any) (string, error) {
+	db := app.DB()
+	if db == nil {
+		return "", errors.New("app database is closed")
+	}
+
 	var snapshot string
 
-	err := app.DB().NewQuery(fmt.Sprintf(
+	err := db.NewQuery(fmt.Sprintf(
 		"SELECT to_jsonb([[t]])::text FROM {{%s}} [[t]] WHERE [[t.id]] = {:id}",
 		inflector.Columnify(collection.Name),
 	)).Bind(dbx.Params{"id": fmt.Sprint(pk)}).Row(&snapshot)
@@ -384,8 +389,12 @@ func realtimeRecordSnapshot(app core.App, collection *core.Collection, pk any) (
 
 // realtimeStoreHookEvent records an event in _realtime_events for cursor-based replay.
 func realtimeStoreHookEvent(app core.App, op string, collectionId string, recordId string) string {
+	db := app.DB()
+	if db == nil {
+		return ""
+	}
 	eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
-	_, err := app.DB().NewQuery(`
+	_, err := db.NewQuery(`
 		INSERT INTO {{_realtime_events}} ([[id]], [[source]], [[op]], [[collection_id]], [[record_id]])
 		VALUES ({:id}, {:source}, {:op}, {:collectionId}, {:recordId})
 		ON CONFLICT ([[id]]) DO NOTHING
@@ -408,7 +417,11 @@ func realtimeStoreDeleteEvent(app core.App, collectionId string, pk any, snapsho
 
 	// note: app is expected to be the main app instance and not the
 	// (already committed) delete transaction app
-	_, err := app.NonconcurrentDB().NewQuery(`
+	db := app.NonconcurrentDB()
+	if db == nil {
+		return "", nil
+	}
+	_, err := db.NewQuery(`
 		INSERT INTO {{_realtime_events}} ([[id]], [[source]], [[op]], [[collection_id]], [[record_id]], [[snapshot]])
 		VALUES ({:id}, {:source}, 'delete', {:collectionId}, {:recordId}, {:snapshot}::jsonb)
 	`).Bind(dbx.Params{

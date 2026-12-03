@@ -188,6 +188,7 @@ type BaseApp struct {
 	dataDB              dbx.Builder          // the main data pool (it is not replaced in the transaction app clones)
 	clusterFingerprints *clusterFingerprints // shared with the transaction app clones
 	systemTablesOnce    *systemTablesState   // ruxbase: memoizes once-per-lifecycle IAM/RBAC/service-account DDL checks
+	bgTasks             *sync.WaitGroup      // ruxbase: tracks background request tasks for graceful drain on ClearBootstrap
 	logger              *slog.Logger
 	logPrinter          func(*logger.Log) // ruxbase: per-app printer for isolated tests
 	concurrentDB        dbx.Builder
@@ -331,6 +332,7 @@ func NewBaseApp(config BaseAppConfig) *BaseApp {
 		config:              &config,
 		clusterFingerprints: &clusterFingerprints{},
 		systemTablesOnce:    &systemTablesState{},
+		bgTasks:             &sync.WaitGroup{},
 		modules:             newModuleRegistry(),
 	}
 
@@ -688,6 +690,9 @@ func (app *BaseApp) ClearBootstrap() error {
 			Close() error
 		}
 
+		// ruxbase: drain background request tasks before stopping cluster and closing database pools.
+		app.WaitBackgroundTasks()
+
 		// ruxbase: drain cluster reloads before closing their database pools.
 		app.clusterFingerprints.enableReloads(false)
 		app.cluster.StopReplication()
@@ -730,6 +735,19 @@ func (app *BaseApp) ClearBootstrap() error {
 
 		return nil
 	})
+}
+
+// BackgroundWaitGroup returns the WaitGroup tracking background request tasks
+// so they can be drained cleanly before ClearBootstrap closes database pools.
+func (app *BaseApp) BackgroundWaitGroup() *sync.WaitGroup {
+	return app.bgTasks
+}
+
+// WaitBackgroundTasks waits for all tracked background request tasks to finish.
+func (app *BaseApp) WaitBackgroundTasks() {
+	if app.bgTasks != nil {
+		app.bgTasks.Wait()
+	}
 }
 
 // DB returns the default app data.db builder instance.
