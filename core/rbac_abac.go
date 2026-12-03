@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"ganigeorgiev.com/pocketbase/dbx"
+	"github.com/AbdullahZaher/ruxbase/core/cluster"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
 )
@@ -115,6 +116,11 @@ func (app *BaseApp) EnsureRBACSystemTables() error {
 	}
 
 	err := app.RunInTransaction(func(txApp App) error {
+		// ruxbase: serialize concurrent DDL across nodes/apps to prevent pg_type_typname_nsp_index races
+		if err := cluster.XactLock(txApp.NonconcurrentDB(), "rbac:system_tables"); err != nil {
+			return err
+		}
+
 		_, err := txApp.NonconcurrentDB().NewQuery(`
 			CREATE TABLE IF NOT EXISTS _roles (
 				id VARCHAR(15) PRIMARY KEY,

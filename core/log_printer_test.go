@@ -2,14 +2,12 @@ package core
 
 import (
 	"context"
-	"database/sql"
 	"log/slog"
 	"slices"
 	"sync"
 	"testing"
 	"time"
 
-	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/logger"
 )
 
@@ -63,14 +61,13 @@ func TestBaseAppLoggerLevelDevPrint(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			// silence query logs
-			app.concurrentDB.(*dbx.DB).ExecLogFunc = func(ctx context.Context, t time.Duration, sql string, result sql.Result, err error) {}
-			app.concurrentDB.(*dbx.DB).QueryLogFunc = func(ctx context.Context, t time.Duration, sql string, rows *sql.Rows, err error) {}
-			app.nonconcurrentDB.(*dbx.DB).ExecLogFunc = func(ctx context.Context, t time.Duration, sql string, result sql.Result, err error) {}
-			app.nonconcurrentDB.(*dbx.DB).QueryLogFunc = func(ctx context.Context, t time.Duration, sql string, rows *sql.Rows, err error) {}
-
-			app.Settings().Logs.MinLevel = testLogLevel
-			if err := app.Save(app.Settings()); err != nil {
+			// ruxbase: edit a detached copy rather than mutating shared Settings or dbx log funcs after Bootstrap starts cluster resync.
+			settings, err := app.Settings().Clone()
+			if err != nil {
+				t.Fatal(err)
+			}
+			settings.Logs.MinLevel = testLogLevel
+			if err := app.Save(settings); err != nil {
 				t.Fatal(err)
 			}
 
@@ -110,5 +107,78 @@ func TestBaseAppLoggerLevelDevPrint(t *testing.T) {
 				t.Fatalf("Expected printed levels %v, got %v", s.printedLevels, printedLevels)
 			}
 		})
+	}
+}
+
+// TestBaseAppLoggerConcurrentSettingsAndResync verifies that concurrent dev-mode
+// logging, settings updates via Clone+Save, and cluster resync reloads do not
+// race and that ClearBootstrap drains background reloads cleanly.
+func TestBaseAppLoggerConcurrentSettingsAndResync(t *testing.T) {
+	app := NewBaseApp(BaseAppConfig{
+		DataDir: t.TempDir(),
+		IsDev:   true,
+	})
+	app.logPrinter = func(*logger.Log) {}
+	defer app.ClearBootstrap()
+
+	if err := app.Bootstrap(); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func(worker int) {
+			defer wg.Done()
+			for j := 0; j < 25; j++ {
+				if ctx.Err() != nil {
+					return
+				}
+				app.Logger().Debug("concurrent-resync-log", slog.Int("worker", worker), slog.Int("iter", j))
+			}
+		}(i)
+	}
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for j := 0; j < 5; j++ {
+			if ctx.Err() != nil {
+				return
+			}
+			settings, err := app.Settings().Clone()
+			if err != nil {
+				t.Errorf("Clone failed: %v", err)
+				return
+			}
+			settings.Logs.MinLevel = j % 2
+			if err := app.Save(settings); err != nil {
+				t.Errorf("Save failed: %v", err)
+				return
+			}
+		}
+	}()
+
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for j := 0; j < 5; j++ {
+			if ctx.Err() != nil {
+				return
+			}
+			if err := app.ReloadSettings(); err != nil {
+				t.Errorf("ReloadSettings failed: %v", err)
+				return
+			}
+		}
+	}()
+
+	wg.Wait()
+
+	if err := app.ClearBootstrap(); err != nil {
+		t.Fatalf("ClearBootstrap failed: %v", err)
 	}
 }

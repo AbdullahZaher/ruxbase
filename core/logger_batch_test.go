@@ -1,0 +1,226 @@
+package core_test
+
+import (
+	"errors"
+	"fmt"
+	"sync"
+	"sync/atomic"
+	"testing"
+
+	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tests"
+	"github.com/AbdullahZaher/ruxbase/tools/hook"
+	"github.com/AbdullahZaher/ruxbase/tools/logger"
+)
+
+func enableLogPersistence(t *testing.T, app core.App) {
+	t.Helper()
+
+	settings, err := app.Settings().Clone()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings.Logs.MaxDays = 1
+	if err := app.Save(settings); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func countLogs(t *testing.T, app core.App) int {
+	t.Helper()
+
+	var total int
+	if err := app.AuxModelQuery(&core.Log{}).Select("COUNT(*)").Row(&total); err != nil {
+		t.Fatal(err)
+	}
+	return total
+}
+
+func TestLoggerBatchSemanticEquivalenceAndBoundaries(t *testing.T) {
+	boundaries := []int{1, 199, 200, 201, 405}
+
+	for _, total := range boundaries {
+		t.Run(fmt.Sprintf("count_%d", total), func(t *testing.T) {
+			app, _ := tests.NewTestApp()
+			defer app.Cleanup()
+			enableLogPersistence(t, app)
+
+			var afterSuccessCount atomic.Int64
+			var seenIDs sync.Map
+			app.OnModelAfterCreateSuccess().BindFunc(func(e *core.ModelEvent) error {
+				if logModel, ok := e.Model.(*core.Log); ok {
+					afterSuccessCount.Add(1)
+					if logModel.Id == "" {
+						t.Errorf("expected non-empty log ID in OnModelAfterCreateSuccess")
+					}
+					if logModel.IsNew() {
+						t.Errorf("expected log model to be marked not new in OnModelAfterCreateSuccess")
+					}
+					seenIDs.Store(logModel.Id, struct{}{})
+				}
+				return e.Next()
+			})
+
+			for i := 0; i < total; i++ {
+				app.Logger().Error("boundary-msg", "seq", i)
+			}
+
+			// Flush via ClearBootstrap and re-bootstrap to query persisted logs.
+			if err := app.ClearBootstrap(); err != nil {
+				t.Fatalf("ClearBootstrap failed: %v", err)
+			}
+			if err := app.Bootstrap(); err != nil {
+				t.Fatalf("re-Bootstrap failed: %v", err)
+			}
+
+			got := countLogs(t, app)
+			if got != total {
+				t.Fatalf("expected %d persisted logs, got %d", total, got)
+			}
+			if afterSuccessCount.Load() != int64(total) {
+				t.Fatalf("expected %d OnModelAfterCreateSuccess calls, got %d", total, afterSuccessCount.Load())
+			}
+		})
+	}
+}
+
+func TestLoggerBatchFailingHooksFallbackAndPartialFailure(t *testing.T) {
+	app, _ := tests.NewTestApp()
+	defer app.Cleanup()
+	enableLogPersistence(t, app)
+
+	// Register a validation hook that rejects even-indexed logs; this must force
+	// the per-row AuxSave path so valid odd-indexed logs still persist.
+	var validateCalls atomic.Int64
+	app.OnModelValidate().BindFunc(func(e *core.ModelEvent) error {
+		if logModel, ok := e.Model.(*core.Log); ok {
+			validateCalls.Add(1)
+			if logModel.Message == "reject-me" {
+				return errors.New("rejected by validate hook")
+			}
+		}
+		return e.Next()
+	})
+
+	var afterErrCalls atomic.Int64
+	app.OnModelAfterCreateError().BindFunc(func(e *core.ModelErrorEvent) error {
+		if _, ok := e.Model.(*core.Log); ok {
+			afterErrCalls.Add(1)
+			if !e.Model.IsNew() {
+				t.Errorf("expected failed log model to be reset to IsNew()=true")
+			}
+		}
+		return e.Next()
+	})
+
+	app.Logger().Error("reject-me")
+	app.Logger().Error("keep-me-1")
+	app.Logger().Error("reject-me")
+	app.Logger().Error("keep-me-2")
+
+	if err := app.ClearBootstrap(); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Bootstrap(); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := countLogs(t, app); got != 2 {
+		t.Fatalf("expected 2 valid logs persisted via AuxSave fallback, got %d", got)
+	}
+	if validateCalls.Load() != 4 {
+		t.Fatalf("expected 4 OnModelValidate calls, got %d", validateCalls.Load())
+	}
+	if afterErrCalls.Load() != 2 {
+		t.Fatalf("expected 2 OnModelAfterCreateError calls, got %d", afterErrCalls.Load())
+	}
+}
+
+func TestLoggerBatchRollbackTriggersAfterCreateError(t *testing.T) {
+	app, _ := tests.NewTestApp()
+	defer app.Cleanup()
+	enableLogPersistence(t, app)
+
+	// Inject a non-marshalable value in Data so Log.DBExport fails inside writeLogsBatch,
+	// forcing AuxRunInTransaction to roll back and invoke OnModelAfterCreateError.
+	var afterErrCount atomic.Int64
+	var afterSuccessCount atomic.Int64
+	app.OnModelAfterCreateError().BindFunc(func(e *core.ModelErrorEvent) error {
+		if logModel, ok := e.Model.(*core.Log); ok {
+			afterErrCount.Add(1)
+			if !logModel.IsNew() {
+				t.Errorf("expected rolled-back log model to be reset to IsNew()=true")
+			}
+		}
+		return e.Next()
+	})
+	app.OnModelAfterCreateSuccess().BindFunc(func(e *core.ModelEvent) error {
+		if _, ok := e.Model.(*core.Log); ok {
+			afterSuccessCount.Add(1)
+		}
+		return e.Next()
+	})
+
+	app.Logger().Error("good-log-in-failing-batch")
+	app.Logger().Error("bad-log-in-failing-batch", "bad", make(chan int))
+
+	if err := app.ClearBootstrap(); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Bootstrap(); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := countLogs(t, app); got != 0 {
+		t.Fatalf("expected 0 persisted logs after batch rollback, got %d", got)
+	}
+	if afterSuccessCount.Load() != 0 {
+		t.Fatalf("expected 0 OnModelAfterCreateSuccess calls on rollback, got %d", afterSuccessCount.Load())
+	}
+	if afterErrCount.Load() != 2 {
+		t.Fatalf("expected 2 OnModelAfterCreateError calls on rollback, got %d", afterErrCount.Load())
+	}
+}
+
+func TestLoggerConcurrentShutdownAndRepeatedBootstrap(t *testing.T) {
+	dataDir := t.TempDir()
+	app := core.NewBaseApp(core.BaseAppConfig{
+		DataDir: dataDir,
+	})
+	app.OnBootstrap().Bind(&hook.Handler[*core.BootstrapEvent]{
+		Func: func(e *core.BootstrapEvent) error {
+			return e.Next()
+		},
+	})
+
+	for cycle := 0; cycle < 3; cycle++ {
+		if err := app.Bootstrap(); err != nil {
+			t.Fatalf("cycle %d Bootstrap failed: %v", cycle, err)
+		}
+		enableLogPersistence(t, app)
+
+		var wg sync.WaitGroup
+		for w := 0; w < 4; w++ {
+			wg.Add(1)
+			go func(worker int) {
+				defer wg.Done()
+				for i := 0; i < 60; i++ {
+					app.Logger().Error("concurrent-shutdown-log", "cycle", cycle, "worker", worker, "iter", i)
+				}
+			}(w)
+		}
+
+		// Concurrently trigger ClearBootstrap while goroutines are logging past BatchSize (200).
+		if err := app.ClearBootstrap(); err != nil {
+			t.Fatalf("cycle %d ClearBootstrap failed: %v", cycle, err)
+		}
+		// Calling ClearBootstrap a second time must be a safe no-op.
+		if err := app.ClearBootstrap(); err != nil {
+			t.Fatalf("cycle %d second ClearBootstrap failed: %v", cycle, err)
+		}
+
+		wg.Wait()
+	}
+
+	_ = logger.BlockKey
+}

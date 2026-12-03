@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -926,15 +927,16 @@ func (app *BaseApp) NewMailClient() mailer.Mailer {
 	var client mailer.Mailer
 
 	// init mailer client
-	if app.Settings().SMTP.Enabled {
+	smtp := app.Settings().smtpConfig()
+	if smtp.Enabled {
 		client = &mailer.SMTPClient{
-			Host:       app.Settings().SMTP.Host,
-			Port:       app.Settings().SMTP.Port,
-			Username:   app.Settings().SMTP.Username,
-			Password:   app.Settings().SMTP.Password,
-			TLS:        app.Settings().SMTP.TLS,
-			AuthMethod: app.Settings().SMTP.AuthMethod,
-			LocalName:  app.Settings().SMTP.LocalName,
+			Host:       smtp.Host,
+			Port:       smtp.Port,
+			Username:   smtp.Username,
+			Password:   smtp.Password,
+			TLS:        smtp.TLS,
+			AuthMethod: smtp.AuthMethod,
+			LocalName:  smtp.LocalName,
 		}
 	} else {
 		client = &mailer.Sendmail{}
@@ -1771,23 +1773,83 @@ func (app *BaseApp) initLogger() error {
 	}
 
 	var stopped atomic.Bool
+	var writeMu sync.Mutex
+	var writeWg sync.WaitGroup
+	var stopOnce sync.Once
 
 	duration := 3 * time.Second
 	ticker := time.NewTicker(duration)
 
-	done := make(chan struct{}, 1)
+	done := make(chan struct{})
+	tickerDone := make(chan struct{})
+
+	writeLogsBatch := func(txApp App, batch []*Log) error {
+		const chunkSize = 200
+		for start := 0; start < len(batch); start += chunkSize {
+			end := start + chunkSize
+			if end > len(batch) {
+				end = len(batch)
+			}
+			chunk := batch[start:end]
+
+			var valuesSQL strings.Builder
+			params := dbx.Params{}
+			for i, model := range chunk {
+				data, err := model.DBExport(txApp)
+				if err != nil {
+					return err
+				}
+				if _, ok := data[idColumn]; !ok {
+					data[idColumn] = model.PK()
+				}
+				if cast.ToString(data[idColumn]) == "" {
+					return errors.New("empty primary key is not allowed when using the DBExporter interface")
+				}
+				if i > 0 {
+					valuesSQL.WriteByte(',')
+				}
+				suffix := strconv.Itoa(i)
+				valuesSQL.WriteString("({:id" + suffix + "},{:created" + suffix + "},{:level" + suffix + "},{:message" + suffix + "},{:data" + suffix + "})")
+				params["id"+suffix] = data["id"]
+				params["created"+suffix] = data["created"]
+				params["level"+suffix] = data["level"]
+				params["message"+suffix] = data["message"]
+				params["data"+suffix] = data["data"]
+			}
+
+			q := txApp.AuxNonconcurrentDB().NewQuery(
+				"INSERT INTO {{" + LogsTableName + "}} ([[id]], [[created]], [[level]], [[message]], [[data]]) VALUES " + valuesSQL.String(),
+			).Bind(params)
+
+			if err := baseLockRetry(func(attempt int) error {
+				_, err := q.Execute()
+				return err
+			}, defaultMaxLockRetries); err != nil {
+				return err
+			}
+
+			for _, model := range chunk {
+				model.MarkAsNotNew()
+			}
+		}
+
+		return nil
+	}
 
 	runLogsWrite := func(logs []*logger.Log) {
-		if !app.IsBootstrapped() || app.Settings().logsConfig().MaxDays == 0 {
+		if !app.IsBootstrapped() || app.Settings().logsConfig().MaxDays == 0 || len(logs) == 0 {
 			return
 		}
 
-		// write the accumulated logs
-		//
-		// note: based on several local tests there is no
-		// significant performance difference between small number
-		// of separate write queries vs 1 big INSERT
-		app.AuxRunInTransaction(func(txApp App) error {
+		// ruxbase: batch-insert logs in one multi-row INSERT per chunk when no
+		// model validation/create hooks need per-row interception, while still
+		// preserving post-commit OnModelAfterCreateSuccess/Error hooks and tx safety.
+		useFastBatch := app.OnModelValidate().Length() == 0 &&
+			app.OnModelCreate().Length() == 0 &&
+			app.OnModelCreateExecute().Length() == 0
+
+		err := app.AuxRunInTransaction(func(txApp App) error {
+			models := make([]*Log, 0, len(logs))
 			for _, l := range logs {
 				// ruxbase: post-commit hooks must retain each saved log's identity.
 				model := &Log{}
@@ -1797,14 +1859,68 @@ func (app *BaseApp) initLogger() error {
 				model.Message = l.Message
 				model.Data = l.Data
 				model.Created, _ = types.ParseDateTime(l.Time)
-
-				if err := txApp.AuxSave(model); err != nil {
-					log.Println("Failed to write log", model, err)
-				}
+				models = append(models, model)
 			}
 
-			return nil
+			if !useFastBatch {
+				for _, model := range models {
+					if err := txApp.AuxSave(model); err != nil {
+						log.Println("Failed to write log", model, err)
+					}
+				}
+				return nil
+			}
+
+			if txBaseApp, ok := txApp.(*BaseApp); ok && txBaseApp.txInfo != nil {
+				txBaseApp.txInfo.OnComplete(func(txErr error) error {
+					rootApp := txBaseApp.rootNonTransactionalApp()
+					if txErr != nil {
+						var hookErrs []error
+						for _, model := range models {
+							model.MarkAsNew()
+							if rootApp.OnModelAfterCreateError().Length() > 0 {
+								errEvent := &ModelErrorEvent{
+									ModelEvent: ModelEvent{
+										App:     rootApp,
+										Context: context.Background(),
+										Type:    ModelEventTypeCreate,
+										Model:   model,
+									},
+									Error: txErr,
+								}
+								if err := rootApp.OnModelAfterCreateError().Trigger(errEvent); err != nil {
+									hookErrs = append(hookErrs, err)
+								}
+							}
+						}
+						return errors.Join(hookErrs...)
+					}
+
+					if rootApp.OnModelAfterCreateSuccess().Length() == 0 {
+						return nil
+					}
+
+					var hookErrs []error
+					for _, model := range models {
+						event := &ModelEvent{
+							App:     rootApp,
+							Context: context.Background(),
+							Type:    ModelEventTypeCreate,
+							Model:   model,
+						}
+						if err := rootApp.OnModelAfterCreateSuccess().Trigger(event); err != nil {
+							hookErrs = append(hookErrs, err)
+						}
+					}
+					return errors.Join(hookErrs...)
+				})
+			}
+
+			return writeLogsBatch(txApp, models)
 		})
+		if err != nil {
+			log.Println("Failed to write logs batch", err)
+		}
 	}
 
 	handler := logger.NewBatchHandler(logger.BatchOptions{
@@ -1837,7 +1953,18 @@ func (app *BaseApp) initLogger() error {
 			if shouldBlock {
 				runLogsWrite(logs)
 			} else {
-				routine.FireAndForget(func() { runLogsWrite(logs) })
+				writeMu.Lock()
+				if stopped.Load() {
+					writeMu.Unlock()
+					return nil
+				}
+				writeWg.Add(1)
+				writeMu.Unlock()
+
+				routine.FireAndForget(func() {
+					defer writeWg.Done()
+					runLogsWrite(logs)
+				})
 			}
 
 			return nil
@@ -1845,6 +1972,7 @@ func (app *BaseApp) initLogger() error {
 	})
 
 	routine.FireAndForget(func() {
+		defer close(tickerDone)
 		ctx := context.Background()
 
 		for {
@@ -1863,18 +1991,27 @@ func (app *BaseApp) initLogger() error {
 	app.OnBootstrapClear().Bind(&hook.Handler[*BootstrapEvent]{
 		Id: "__pbAppLoggerFlushBeforeStop__",
 		Func: func(e *BootstrapEvent) error {
+			// ruxbase: stop the ticker and prevent new async write admission before
+			// flushing queued logs and draining in-flight writes.
+			stopOnce.Do(func() {
+				stopped.Store(true)
+				ticker.Stop()
+				close(done)
+			})
+			<-tickerDone
+
+			// Synchronize with any WriteFunc currently between stopped.Load() and writeWg.Add(1).
+			writeMu.Lock()
+			writeMu.Unlock()
+
 			// extra precaution in case the hook was manually triggered while inside aux db transaction
 			_, isTx := e.App.AuxNonconcurrentDB().(*dbx.Tx)
 			ctx := context.WithValue(context.Background(), logger.BlockKey, !isTx)
 			handler.WriteAll(ctx)
 
-			stopped.Store(true)
-			ticker.Stop()
-
-			// don't block in case the hook is triggered more than once
-			select {
-			case done <- struct{}{}:
-			default:
+			// ruxbase: drain in-flight background log writes before ClearBootstrap closes DB pools
+			if !isTx {
+				writeWg.Wait()
 			}
 
 			return e.Next()
@@ -1925,7 +2062,7 @@ func (app *BaseApp) initLogger() error {
 
 	// cleanup old logs
 	app.Cron().Add("__pbLogsCleanup__", "0 */6 * * *", func() {
-		deleteErr := app.DeleteOldLogs(time.Now().AddDate(0, 0, -1*app.Settings().Logs.MaxDays))
+		deleteErr := app.DeleteOldLogs(time.Now().AddDate(0, 0, -1*app.Settings().logsConfig().MaxDays))
 		if deleteErr != nil {
 			app.Logger().Warn("Failed to delete old logs", "error", deleteErr)
 		}
