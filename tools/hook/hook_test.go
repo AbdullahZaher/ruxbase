@@ -66,7 +66,7 @@ func TestHookLength(t *testing.T) {
 }
 
 func TestHookHasApplicableHandlersExcludingPtrs(t *testing.T) {
-	mainHook := &Hook[*Event]{}
+	mainHook := &Hook[*mockTagsEvent]{}
 	taggedAll := NewTaggedHook(mainHook)
 	taggedPosts := NewTaggedHook(mainHook, "posts")
 	taggedLogs := NewTaggedHook(mainHook, "_logs")
@@ -75,14 +75,14 @@ func TestHookHasApplicableHandlersExcludingPtrs(t *testing.T) {
 		t.Fatal("Expected false for empty hook")
 	}
 
-	sysHandler := &Handler[*Event]{Id: "__pbCollectionSystemHook__", Func: func(e *Event) error { return e.Next() }}
+	sysHandler := &Handler[*mockTagsEvent]{Id: "__pbCollectionSystemHook__", Func: func(e *mockTagsEvent) error { return e.Next() }}
 	taggedAll.Bind(sysHandler)
 	if taggedAll.HasApplicableHandlersExcludingPtrs([]string{"_logs"}, sysHandler) {
 		t.Fatal("Expected false when only excluded system pointer is registered")
 	}
 
 	// Colliding string ID with a different Handler pointer must NOT be excluded.
-	colliding := &Handler[*Event]{Id: "__pbCollectionSystemHook__", Func: func(e *Event) error { return e.Next() }}
+	colliding := &Handler[*mockTagsEvent]{Id: "__pbCollectionSystemHook__", Func: func(e *mockTagsEvent) error { return e.Next() }}
 	taggedAll.Bind(colliding)
 	if !taggedAll.HasApplicableHandlersExcludingPtrs([]string{"_logs"}, sysHandler) {
 		t.Fatal("Expected true when handler with colliding ID has different pointer")
@@ -91,12 +91,12 @@ func TestHookHasApplicableHandlersExcludingPtrs(t *testing.T) {
 
 	// Re-bind sysHandler and test tag applicability.
 	taggedAll.Bind(sysHandler)
-	postsID := taggedPosts.BindFunc(func(e *Event) error { return e.Next() })
+	postsID := taggedPosts.BindFunc(func(e *mockTagsEvent) error { return e.Next() })
 	if taggedAll.HasApplicableHandlersExcludingPtrs([]string{"_logs"}, sysHandler) {
 		t.Fatal("Expected false when custom handler is tagged only for 'posts'")
 	}
 
-	logsID := taggedLogs.BindFunc(func(e *Event) error { return e.Next() })
+	logsID := taggedLogs.BindFunc(func(e *mockTagsEvent) error { return e.Next() })
 	if !taggedAll.HasApplicableHandlersExcludingPtrs([]string{"_logs"}, sysHandler) {
 		t.Fatal("Expected true when custom handler is tagged for '_logs'")
 	}

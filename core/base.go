@@ -1844,9 +1844,10 @@ func (app *BaseApp) initLogger() error {
 		}
 
 		// ruxbase: batch-insert logs in one multi-row INSERT per chunk when no
-		// custom model validation/create hooks apply to "_logs", ignoring only
-		// verified internal Collection/Record handler pointers while preserving
-		// post-commit OnModelAfterCreateSuccess/Error hooks and tx safety.
+		// custom model validation/create hooks apply to "_logs" at batch admission
+		// (point-in-time snapshot; hook locks are never held across DB tx/callbacks),
+		// ignoring only verified internal Collection/Record handler pointers while
+		// preserving post-commit OnModelAfterCreateSuccess/Error hooks and tx safety.
 		logTags := []string{LogsTableName}
 		useFastBatch := !app.OnModelValidate().HasApplicableHandlersExcludingPtrs(logTags, app.internalModelHooks...) &&
 			!app.OnModelCreate().HasApplicableHandlersExcludingPtrs(logTags, app.internalModelHooks...) &&
