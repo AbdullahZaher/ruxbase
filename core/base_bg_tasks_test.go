@@ -80,13 +80,11 @@ func TestBaseAppBackgroundTaskConcurrentAdmissionRace(t *testing.T) {
 		go func() {
 			defer callers.Done()
 			for range 10 {
-				if app.RunBackgroundTask(func(ctx context.Context) {
+				app.RunBackgroundTask(func(ctx context.Context) {
 					admitted.Add(1)
 					time.Sleep(time.Millisecond)
 					completed.Add(1)
-				}) {
-					// admitted
-				}
+				})
 			}
 		}()
 	}
