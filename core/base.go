@@ -34,6 +34,10 @@ import (
 )
 
 const (
+	// TestAppEventHookId identifies internal TestApp event-tracking hooks that do
+	// not intercept or mutate model validation/creation.
+	TestAppEventHookId = "__pbTestAppEventCall__"
+
 	// ruxbase: smaller Postgres pools and the connections max lifetime
 	// note: Postgres defaults to max_connections = 100 shared by all
 	// clients (and app instances), so the default pools are kept small.
@@ -1843,11 +1847,12 @@ func (app *BaseApp) initLogger() error {
 		}
 
 		// ruxbase: batch-insert logs in one multi-row INSERT per chunk when no
-		// model validation/create hooks need per-row interception, while still
-		// preserving post-commit OnModelAfterCreateSuccess/Error hooks and tx safety.
-		useFastBatch := app.OnModelValidate().Length() == 0 &&
-			app.OnModelCreate().Length() == 0 &&
-			app.OnModelCreateExecute().Length() == 0
+		// custom model validation/create hooks need per-row interception, while
+		// ignoring internal Collection/Record/TestApp hooks and preserving
+		// post-commit OnModelAfterCreateSuccess/Error hooks and tx safety.
+		useFastBatch := !app.OnModelValidate().HasHandlersExcluding(systemHookIdCollection, systemHookIdRecord, TestAppEventHookId) &&
+			!app.OnModelCreate().HasHandlersExcluding(systemHookIdCollection, systemHookIdRecord, TestAppEventHookId) &&
+			!app.OnModelCreateExecute().HasHandlersExcluding(systemHookIdCollection, systemHookIdRecord, TestAppEventHookId)
 
 		err := app.AuxRunInTransaction(func(txApp App) error {
 			models := make([]*Log, 0, len(logs))

@@ -65,6 +65,34 @@ func TestHookLength(t *testing.T) {
 	}
 }
 
+func TestHookHasHandlersExcluding(t *testing.T) {
+	h := Hook[*Event]{}
+
+	if h.HasHandlersExcluding("sys1") {
+		t.Fatal("Expected false for empty hook")
+	}
+
+	h.Bind(&Handler[*Event]{Id: "sys1", Func: func(e *Event) error { return e.Next() }})
+	if h.HasHandlersExcluding("sys1", "sys2") {
+		t.Fatal("Expected false when only excluded handlers are registered")
+	}
+
+	idCustom := h.Bind(&Handler[*Event]{Id: "custom", Func: func(e *Event) error { return e.Next() }})
+	if !h.HasHandlersExcluding("sys1", "sys2") {
+		t.Fatal("Expected true when a non-excluded handler is registered")
+	}
+
+	h.Unbind(idCustom)
+	if h.HasHandlersExcluding("sys1", "sys2") {
+		t.Fatal("Expected false after unbinding non-excluded handler")
+	}
+
+	h.BindFunc(func(e *Event) error { return e.Next() })
+	if !h.HasHandlersExcluding("sys1", "sys2") {
+		t.Fatal("Expected true when an anonymous handler (auto-generated ID) is registered")
+	}
+}
+
 func TestHookUnbind(t *testing.T) {
 	h := Hook[*Event]{}
 

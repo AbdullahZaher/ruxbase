@@ -143,6 +143,31 @@ func (h *Hook[T]) Length() int {
 	return len(h.handlers)
 }
 
+// HasHandlersExcluding reports whether any registered handler has an ID
+// not present in excludedIds (handlers with an empty ID are always counted).
+func (h *Hook[T]) HasHandlersExcluding(excludedIds ...string) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	for _, handler := range h.handlers {
+		if handler.Id == "" {
+			return true
+		}
+		excluded := false
+		for _, id := range excludedIds {
+			if handler.Id == id {
+				excluded = true
+				break
+			}
+		}
+		if !excluded {
+			return true
+		}
+	}
+
+	return false
+}
+
 // Trigger executes all registered hook handlers one by one
 // with the specified event as an argument.
 //

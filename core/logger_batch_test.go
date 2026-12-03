@@ -182,6 +182,52 @@ func TestLoggerBatchRollbackTriggersAfterCreateError(t *testing.T) {
 	}
 }
 
+func TestLoggerBatchFastPathAtomicRollbackOnBootstrappedBaseApp(t *testing.T) {
+	app := core.NewBaseApp(core.BaseAppConfig{
+		DataDir: t.TempDir(),
+	})
+	if err := app.Bootstrap(); err != nil {
+		t.Fatalf("Bootstrap failed: %v", err)
+	}
+	defer app.ResetBootstrapState()
+	enableLogPersistence(t, app)
+
+	var afterErrCount atomic.Int64
+	var afterSuccessCount atomic.Int64
+	app.OnModelAfterCreateError().BindFunc(func(e *core.ModelErrorEvent) error {
+		if _, ok := e.Model.(*core.Log); ok {
+			afterErrCount.Add(1)
+		}
+		return e.Next()
+	})
+	app.OnModelAfterCreateSuccess().BindFunc(func(e *core.ModelEvent) error {
+		if _, ok := e.Model.(*core.Log); ok {
+			afterSuccessCount.Add(1)
+		}
+		return e.Next()
+	})
+
+	app.Logger().Error("good-log-on-baseapp")
+	app.Logger().Error("bad-log-on-baseapp", "bad", make(chan int))
+
+	if err := app.ClearBootstrap(); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Bootstrap(); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := countLogs(t, app); got != 0 {
+		t.Fatalf("expected 0 persisted logs after fast-batch rollback on BaseApp, got %d", got)
+	}
+	if afterSuccessCount.Load() != 0 {
+		t.Fatalf("expected 0 OnModelAfterCreateSuccess calls on rollback, got %d", afterSuccessCount.Load())
+	}
+	if afterErrCount.Load() != 2 {
+		t.Fatalf("expected 2 OnModelAfterCreateError calls on rollback, got %d", afterErrCount.Load())
+	}
+}
+
 func TestLoggerConcurrentShutdownAndRepeatedBootstrap(t *testing.T) {
 	dataDir := t.TempDir()
 	app := core.NewBaseApp(core.BaseAppConfig{

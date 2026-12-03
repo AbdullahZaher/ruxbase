@@ -269,6 +269,7 @@ func newTestApp(config core.BaseAppConfig) (*TestApp, error) {
 	})
 
 	t.OnModelCreate().Bind(&hook.Handler[*core.ModelEvent]{
+		Id: core.TestAppEventHookId,
 		Func: func(e *core.ModelEvent) error {
 			t.registerEventCall("OnModelCreate")
 			return e.Next()
@@ -277,6 +278,7 @@ func newTestApp(config core.BaseAppConfig) (*TestApp, error) {
 	})
 
 	t.OnModelCreateExecute().Bind(&hook.Handler[*core.ModelEvent]{
+		Id: core.TestAppEventHookId,
 		Func: func(e *core.ModelEvent) error {
 			t.registerEventCall("OnModelCreateExecute")
 			return e.Next()
@@ -333,6 +335,7 @@ func newTestApp(config core.BaseAppConfig) (*TestApp, error) {
 	})
 
 	t.OnModelValidate().Bind(&hook.Handler[*core.ModelEvent]{
+		Id: core.TestAppEventHookId,
 		Func: func(e *core.ModelEvent) error {
 			t.registerEventCall("OnModelValidate")
 			return e.Next()
