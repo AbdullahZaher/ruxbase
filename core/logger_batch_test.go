@@ -484,6 +484,83 @@ func TestLoggerConcurrentApplicableLogsHookRegistration(t *testing.T) {
 	}
 }
 
+func TestLoggerBatchDeterministicHookContract(t *testing.T) {
+	app := core.NewBaseApp(core.BaseAppConfig{DataDir: t.TempDir()})
+	if err := app.Bootstrap(); err != nil {
+		t.Fatal(err)
+	}
+	defer app.ResetBootstrapState()
+	enableLogPersistence(t, app)
+
+	var validateCalls atomic.Int64
+	var createCalls atomic.Int64
+	var afterSuccessCount atomic.Int64
+	var afterErrCount atomic.Int64
+
+	app.OnModelAfterCreateSuccess("_logs").BindFunc(func(e *core.ModelEvent) error {
+		afterSuccessCount.Add(1)
+		return e.Next()
+	})
+	app.OnModelAfterCreateError("_logs").BindFunc(func(e *core.ModelErrorEvent) error {
+		afterErrCount.Add(1)
+		return e.Next()
+	})
+
+	// Phase 1: Batch 1 admitted before custom _logs hooks are registered -> fast-batch path.
+	app.Logger().Error("batch1-before-hook")
+	if err := app.ClearBootstrap(); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Bootstrap(); err != nil {
+		t.Fatal(err)
+	}
+	if got := countLogs(t, app); got != 1 {
+		t.Fatalf("expected 1 persisted log from batch 1, got %d", got)
+	}
+	if afterSuccessCount.Load() != 1 {
+		t.Fatalf("expected 1 OnModelAfterCreateSuccess from batch 1, got %d", afterSuccessCount.Load())
+	}
+
+	// Phase 2: Register applicable _logs validation + create hooks (happens-before Batch 2 admission).
+	app.OnModelValidate("_logs").BindFunc(func(e *core.ModelEvent) error {
+		validateCalls.Add(1)
+		if l, ok := e.Model.(*core.Log); ok && l.Message == "reject-me" {
+			return errors.New("rejected by _logs validate hook")
+		}
+		return e.Next()
+	})
+	app.OnModelCreate("_logs").BindFunc(func(e *core.ModelEvent) error {
+		createCalls.Add(1)
+		return e.Next()
+	})
+
+	app.Logger().Error("keep-1")
+	app.Logger().Error("reject-me")
+	app.Logger().Error("keep-2")
+	if err := app.ClearBootstrap(); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Bootstrap(); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := countLogs(t, app); got != 3 {
+		t.Fatalf("expected 3 total persisted logs (1 + 2), got %d", got)
+	}
+	if validateCalls.Load() != 3 {
+		t.Fatalf("expected 3 OnModelValidate('_logs') calls on batch 2, got %d", validateCalls.Load())
+	}
+	if createCalls.Load() != 2 {
+		t.Fatalf("expected 2 OnModelCreate('_logs') calls on batch 2, got %d", createCalls.Load())
+	}
+	if afterSuccessCount.Load() != 3 {
+		t.Fatalf("expected 3 total OnModelAfterCreateSuccess calls, got %d", afterSuccessCount.Load())
+	}
+	if afterErrCount.Load() != 1 {
+		t.Fatalf("expected 1 OnModelAfterCreateError call for rejected log, got %d", afterErrCount.Load())
+	}
+}
+
 func TestLoggerBatchFastPathAtomicRollbackOnBootstrappedBaseApp(t *testing.T) {
 	app := core.NewBaseApp(core.BaseAppConfig{
 		DataDir: t.TempDir(),

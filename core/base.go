@@ -1843,11 +1843,12 @@ func (app *BaseApp) initLogger() error {
 			return
 		}
 
-		// ruxbase: batch-insert logs in one multi-row INSERT per chunk when no
-		// custom model validation/create hooks apply to "_logs" at batch admission
-		// (point-in-time snapshot; hook locks are never held across DB tx/callbacks),
-		// ignoring only verified internal Collection/Record handler pointers while
-		// preserving post-commit OnModelAfterCreateSuccess/Error hooks and tx safety.
+		// ruxbase: batch-insert logs in one multi-row INSERT per chunk when none of
+		// the three sequential hook checks (OnModelValidate, OnModelCreate,
+		// OnModelCreateExecute) finds an applicable "_logs" handler other than
+		// verified internal Collection/Record pointers. Hook registry locks are
+		// never held across DB transactions or user callbacks; any applicable
+		// hook registered before runLogsWrite begins is guaranteed to be observed.
 		logTags := []string{LogsTableName}
 		useFastBatch := !app.OnModelValidate().HasApplicableHandlersExcludingPtrs(logTags, app.internalModelHooks...) &&
 			!app.OnModelCreate().HasApplicableHandlersExcludingPtrs(logTags, app.internalModelHooks...) &&
@@ -2008,18 +2009,16 @@ func (app *BaseApp) initLogger() error {
 	app.OnBootstrapClear().Bind(&hook.Handler[*BootstrapEvent]{
 		Id: "__pbAppLoggerFlushBeforeStop__",
 		Func: func(e *BootstrapEvent) error {
-			// ruxbase: stop the ticker and prevent new async write admission before
-			// flushing queued logs and draining in-flight writes.
+			// ruxbase: serialize stopped.Store(true) under writeMu so no WriteFunc
+			// can pass stopped.Load() without already having incremented activeWrites.
 			stopOnce.Do(func() {
+				writeMu.Lock()
 				stopped.Store(true)
+				writeMu.Unlock()
 				ticker.Stop()
 				close(done)
 			})
 			<-tickerDone
-
-			// Synchronize with any WriteFunc currently between stopped.Load() and writeWg.Add(1).
-			writeMu.Lock()
-			writeMu.Unlock()
 
 			// extra precaution in case the hook was manually triggered while inside aux db transaction
 			_, isTx := e.App.AuxNonconcurrentDB().(*dbx.Tx)

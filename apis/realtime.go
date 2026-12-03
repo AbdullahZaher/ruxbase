@@ -910,10 +910,6 @@ func newRealtimeBroadcastLookupCache() *realtimeBroadcastLookupCache {
 	}
 }
 
-func realtimeRefreshClientAuth(app core.App, client subscriptions.Client) *core.Record {
-	return realtimeRefreshClientAuthCached(app, client, nil)
-}
-
 func realtimeRefreshClientAuthCached(app core.App, client subscriptions.Client, cache *realtimeBroadcastLookupCache) *core.Record {
 	clientAuth, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
 	// ruxbase: verify client auth freshness and instant token revocation (including superusers)
@@ -946,10 +942,6 @@ func realtimeRefreshClientAuthCached(app core.App, client subscriptions.Client, 
 		return currentAuth
 	}
 	return nil
-}
-
-func realtimeClientCanAccessTenant(app core.App, client subscriptions.Client, clientAuth *core.Record, record *core.Record) bool {
-	return realtimeClientCanAccessTenantCached(app, client, clientAuth, record.GetString(core.TenantIdField), nil)
 }
 
 func realtimeClientCanAccessTenantCached(app core.App, client subscriptions.Client, clientAuth *core.Record, recordTenant string, cache *realtimeBroadcastLookupCache) bool {

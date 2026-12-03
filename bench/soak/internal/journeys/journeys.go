@@ -88,7 +88,7 @@ func NewCoreTenantProvisioner(dbURL, dataDir string) (TenantMembershipProvisione
 		return nil, nil, fmt.Errorf("bootstrap core IAM provisioner: %w", err)
 	}
 	cleanup := func() {
-		_ = app.ResetBootstrapState()
+		_ = app.ClearBootstrap()
 	}
 	return app, cleanup, nil
 }
