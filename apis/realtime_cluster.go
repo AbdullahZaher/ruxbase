@@ -232,9 +232,10 @@ func bindRealtimeClusterEvents(app core.App) {
 	app.OnModelAfterCreateSuccess().Bind(&hook.Handler[*core.ModelEvent]{
 		Func: func(e *core.ModelEvent) error {
 			if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
-				realtimeStoreHookEvent(e.App, "create", collection.Id, fmt.Sprint(e.Model.PK()))
-				if app.Cluster().Enabled() && !realtimeFromReplication(app) {
-					notify(clusterTopicRealtimeRecord, realtimeRecordPayload("create", collection, e.Model.PK()))
+				if eventId, err := realtimeStoreHookEvent(e.App, "create", collection.Id, fmt.Sprint(e.Model.PK())); err == nil && eventId != "" {
+					if app.Cluster().Enabled() && !realtimeFromReplication(app) {
+						notify(clusterTopicRealtimeRecord, realtimeRecordPayload("create", collection, e.Model.PK()))
+					}
 				}
 			}
 			return e.Next()
@@ -245,9 +246,10 @@ func bindRealtimeClusterEvents(app core.App) {
 	app.OnModelAfterUpdateSuccess().Bind(&hook.Handler[*core.ModelEvent]{
 		Func: func(e *core.ModelEvent) error {
 			if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
-				realtimeStoreHookEvent(e.App, "update", collection.Id, fmt.Sprint(e.Model.PK()))
-				if app.Cluster().Enabled() && !realtimeFromReplication(app) {
-					notify(clusterTopicRealtimeRecord, realtimeRecordPayload("update", collection, e.Model.PK()))
+				if eventId, err := realtimeStoreHookEvent(e.App, "update", collection.Id, fmt.Sprint(e.Model.PK())); err == nil && eventId != "" {
+					if app.Cluster().Enabled() && !realtimeFromReplication(app) {
+						notify(clusterTopicRealtimeRecord, realtimeRecordPayload("update", collection, e.Model.PK()))
+					}
 				}
 			}
 			return e.Next()
@@ -294,7 +296,7 @@ func bindRealtimeClusterEvents(app core.App) {
 							slog.String("collectionName", collection.Name),
 							slog.String("error", err.Error()),
 						)
-					} else if app.Cluster().Enabled() {
+					} else if eventId != "" && app.Cluster().Enabled() {
 						notify(clusterTopicRealtimeRecord, "delete|"+eventId+"|"+collection.Name)
 					}
 				}
@@ -388,10 +390,10 @@ func realtimeRecordSnapshot(app core.App, collection *core.Collection, pk any) (
 }
 
 // realtimeStoreHookEvent records an event in _realtime_events for cursor-based replay.
-func realtimeStoreHookEvent(app core.App, op string, collectionId string, recordId string) string {
+func realtimeStoreHookEvent(app core.App, op string, collectionId string, recordId string) (string, error) {
 	db := app.DB()
 	if db == nil {
-		return ""
+		return "", errors.New("app database is closed")
 	}
 	eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
 	_, err := db.NewQuery(`
@@ -407,8 +409,9 @@ func realtimeStoreHookEvent(app core.App, op string, collectionId string, record
 	}).Execute()
 	if err != nil {
 		app.Logger().Warn("Failed to store realtime hook event", slog.String("error", err.Error()))
+		return "", err
 	}
-	return eventId
+	return eventId, nil
 }
 
 // realtimeStoreDeleteEvent stores the deleted record snapshot and returns the new event id.
@@ -419,7 +422,7 @@ func realtimeStoreDeleteEvent(app core.App, collectionId string, pk any, snapsho
 	// (already committed) delete transaction app
 	db := app.NonconcurrentDB()
 	if db == nil {
-		return "", nil
+		return "", errors.New("app database is closed")
 	}
 	_, err := db.NewQuery(`
 		INSERT INTO {{_realtime_events}} ([[id]], [[source]], [[op]], [[collection_id]], [[record_id]], [[snapshot]])

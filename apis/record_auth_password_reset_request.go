@@ -1,6 +1,7 @@
 package apis
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -10,7 +11,6 @@ import (
 	"ganigeorgiev.com/pocketbase/ozzo-validation/v4/is"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/mails"
-	"github.com/AbdullahZaher/ruxbase/tools/routine"
 )
 
 func recordRequestPasswordReset(e *core.RequestEvent) error {
@@ -53,7 +53,7 @@ func recordRequestPasswordReset(e *core.RequestEvent) error {
 	return e.App.OnRecordRequestPasswordResetRequest().Trigger(event, func(e *core.RecordRequestPasswordResetRequestEvent) error {
 		// run in background because we don't need to show the result to the client
 		app := e.App
-		routine.FireAndForget(func() {
+		runAppBackgroundTask(app, func(context.Context) {
 			if err := mails.SendRecordPasswordReset(app, e.Record); err != nil {
 				app.Logger().Error("Failed to send password reset email", "error", err)
 				return
@@ -63,7 +63,7 @@ func recordRequestPasswordReset(e *core.RequestEvent) error {
 			if err := app.Cluster().KV().Set(resendKey, "", 2*time.Minute); err != nil {
 				app.Logger().Error("Failed to store the password reset resend timeout", "error", err)
 			}
-		}, appBackgroundWaitGroup(app))
+		})
 
 		return execAfterSuccessTx(true, e.App, func() error {
 			return e.NoContent(http.StatusNoContent)

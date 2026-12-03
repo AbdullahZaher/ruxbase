@@ -1,25 +1,30 @@
 package apis
 
-import "net/http"
+import (
+	"io"
+	"net/http"
+	"strings"
+)
 
 // FindOrCreateInstallerSuperuser exports findOrCreateInstallerSuperuser for the tests.
 var FindOrCreateInstallerSuperuser = findOrCreateInstallerSuperuser
 
-// SetOAuth2SafeHTTPClientFactoryForTest overrides the HTTP client factory used by
-// safeFileFromURL during tests and returns a restore function.
-func SetOAuth2SafeHTTPClientFactoryForTest(fn func() *http.Client) func() {
-	oauth2HTTPClientMu.Lock()
-	prev := oauth2HTTPClientFactory
-	if fn != nil {
-		oauth2HTTPClientFactory = fn
-	} else {
-		oauth2HTTPClientFactory = safeHTTPClient
+// RegisterOAuth2AvatarFixtureForTest registers an exact-URL in-memory HTTP response
+// for safeFileFromURL during tests without affecting any other URLs or safeHTTPClient.
+func RegisterOAuth2AvatarFixtureForTest(rawURL string, contentType string, body string) func() {
+	oauth2AvatarFixturesMu.Lock()
+	oauth2AvatarFixtures[rawURL] = func() (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": []string{contentType}},
+			Body:       io.NopCloser(strings.NewReader(body)),
+		}, nil
 	}
-	oauth2HTTPClientMu.Unlock()
+	oauth2AvatarFixturesMu.Unlock()
 
 	return func() {
-		oauth2HTTPClientMu.Lock()
-		oauth2HTTPClientFactory = prev
-		oauth2HTTPClientMu.Unlock()
+		oauth2AvatarFixturesMu.Lock()
+		delete(oauth2AvatarFixtures, rawURL)
+		oauth2AvatarFixturesMu.Unlock()
 	}
 }

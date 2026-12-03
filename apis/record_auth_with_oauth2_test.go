@@ -5,7 +5,6 @@ import (
 	"errors"
 	"image"
 	"image/png"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,12 +18,6 @@ import (
 	"github.com/AbdullahZaher/ruxbase/tools/dbutils"
 	"golang.org/x/oauth2"
 )
-
-type roundTripFunc func(*http.Request) (*http.Response, error)
-
-func (fn roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
-	return fn(req)
-}
 
 var _ auth.Provider = (*oauth2MockProvider)(nil)
 
@@ -60,7 +53,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 	}))
 	defer localServer.Close()
 
-	externalImageURL := "https://pocketbase.io/images/logo.svg"
+	externalImageURL := "https://oauth2-avatar-fixture.invalid/logo.svg"
 
 	scenarios := []tests.ApiScenario{
 		{
@@ -1396,23 +1389,12 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 				}
 			}`),
 			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
-				restoreClient := apis.SetOAuth2SafeHTTPClientFactoryForTest(func() *http.Client {
-					return &http.Client{
-						Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
-							if req.URL.String() == externalImageURL {
-								svg := `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>`
-								return &http.Response{
-									StatusCode: http.StatusOK,
-									Header:     http.Header{"Content-Type": []string{"image/svg+xml"}},
-									Body:       io.NopCloser(strings.NewReader(svg)),
-									Request:    req,
-								}, nil
-							}
-							return http.DefaultTransport.RoundTrip(req)
-						}),
-					}
-				})
-				t.Cleanup(restoreClient)
+				restoreFixture := apis.RegisterOAuth2AvatarFixtureForTest(
+					externalImageURL,
+					"image/svg+xml",
+					`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>`,
+				)
+				t.Cleanup(restoreFixture)
 
 				usersCol, err := app.FindCollectionByNameOrId("users")
 				if err != nil {

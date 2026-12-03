@@ -1,6 +1,7 @@
 package apis
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -10,7 +11,6 @@ import (
 	"ganigeorgiev.com/pocketbase/ozzo-validation/v4/is"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/mails"
-	"github.com/AbdullahZaher/ruxbase/tools/routine"
 )
 
 func recordRequestVerification(e *core.RequestEvent) error {
@@ -57,7 +57,7 @@ func recordRequestVerification(e *core.RequestEvent) error {
 
 		// run in background because we don't need to show the result to the client
 		app := e.App
-		routine.FireAndForget(func() {
+		runAppBackgroundTask(app, func(context.Context) {
 			if err := mails.SendRecordVerification(app, e.Record); err != nil {
 				app.Logger().Error("Failed to send verification email", "error", err)
 			}

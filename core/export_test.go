@@ -1,5 +1,7 @@
 package core
 
+import "github.com/AbdullahZaher/ruxbase/tools/types"
+
 // SetTestDatabaseURLFunc sets the tests only hook that provides a new
 // database for the apps created without a connection string.
 func SetTestDatabaseURLFunc(f func() string) {
@@ -63,6 +65,7 @@ type OutboxFaultHooksForTest struct {
 	BeforeClaim    func() error
 	AfterClaim     func(events []*OutboxEvent) error
 	BeforeRenew    func(evt *OutboxEvent) error
+	AfterRenew     func(evt *OutboxEvent, refreshedUntil types.DateTime)
 	BeforeMarkPub  func(evt *OutboxEvent) error
 	AfterMarkPub   func(evt *OutboxEvent, affected int64) error
 	BeforeMarkFail func(evt *OutboxEvent) error
@@ -80,6 +83,7 @@ func SetOutboxFaultHooksForTest(jm *JobsManager, h *OutboxFaultHooksForTest) {
 		beforeClaim:    h.BeforeClaim,
 		afterClaim:     h.AfterClaim,
 		beforeRenew:    h.BeforeRenew,
+		afterRenew:     h.AfterRenew,
 		beforeMarkPub:  h.BeforeMarkPub,
 		afterMarkPub:   h.AfterMarkPub,
 		beforeMarkFail: h.BeforeMarkFail,

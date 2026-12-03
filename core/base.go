@@ -188,7 +188,7 @@ type BaseApp struct {
 	dataDB              dbx.Builder          // the main data pool (it is not replaced in the transaction app clones)
 	clusterFingerprints *clusterFingerprints // shared with the transaction app clones
 	systemTablesOnce    *systemTablesState   // ruxbase: memoizes once-per-lifecycle IAM/RBAC/service-account DDL checks
-	bgTasks             *sync.WaitGroup      // ruxbase: tracks background request tasks for graceful drain on ClearBootstrap
+	bgTasks             *bgTaskScope         // ruxbase: atomic admission & drain scope for background request tasks
 	logger              *slog.Logger
 	logPrinter          func(*logger.Log) // ruxbase: per-app printer for isolated tests
 	concurrentDB        dbx.Builder
@@ -332,7 +332,7 @@ func NewBaseApp(config BaseAppConfig) *BaseApp {
 		config:              &config,
 		clusterFingerprints: &clusterFingerprints{},
 		systemTablesOnce:    &systemTablesState{},
-		bgTasks:             &sync.WaitGroup{},
+		bgTasks:             newBgTaskScope(),
 		modules:             newModuleRegistry(),
 	}
 
@@ -580,6 +580,10 @@ func (app *BaseApp) Bootstrap() error {
 			return err
 		}
 
+		if app.bgTasks != nil {
+			app.bgTasks.reopen()
+		}
+
 		// ensure that data dir exist
 		if err := os.MkdirAll(app.DataDir(), os.ModePerm); err != nil {
 			return err
@@ -737,16 +741,97 @@ func (app *BaseApp) ClearBootstrap() error {
 	})
 }
 
-// BackgroundWaitGroup returns the WaitGroup tracking background request tasks
-// so they can be drained cleanly before ClearBootstrap closes database pools.
-func (app *BaseApp) BackgroundWaitGroup() *sync.WaitGroup {
-	return app.bgTasks
+type bgTaskScope struct {
+	mu      sync.Mutex
+	closing bool
+	wg      sync.WaitGroup
+	ctx     context.Context
+	cancel  context.CancelFunc
 }
 
-// WaitBackgroundTasks waits for all tracked background request tasks to finish.
+func newBgTaskScope() *bgTaskScope {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &bgTaskScope{
+		ctx:    ctx,
+		cancel: cancel,
+	}
+}
+
+func (s *bgTaskScope) reopen() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cancel != nil {
+		s.cancel()
+	}
+	s.ctx, s.cancel = context.WithCancel(context.Background())
+	s.closing = false
+}
+
+func (s *bgTaskScope) admit(fn func(ctx context.Context)) bool {
+	s.mu.Lock()
+	if s.closing {
+		s.mu.Unlock()
+		return false
+	}
+	taskCtx := s.ctx
+	s.wg.Add(1)
+	s.mu.Unlock()
+
+	routine.FireAndForget(func() {
+		defer s.wg.Done()
+		fn(taskCtx)
+	})
+	return true
+}
+
+func (s *bgTaskScope) drain(timeout time.Duration) {
+	s.mu.Lock()
+	s.closing = true
+	cancel := s.cancel
+	s.mu.Unlock()
+
+	done := make(chan struct{})
+	go func() {
+		s.wg.Wait()
+		close(done)
+	}()
+
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+
+	select {
+	case <-done:
+		if cancel != nil {
+			cancel()
+		}
+		return
+	case <-timer.C:
+		if cancel != nil {
+			cancel()
+		}
+		grace := time.NewTimer(2 * time.Second)
+		defer grace.Stop()
+		select {
+		case <-done:
+		case <-grace.C:
+		}
+	}
+}
+
+// RunBackgroundTask atomically admits and runs fn in a tracked background goroutine
+// unless ClearBootstrap/shutdown has already begun, returning false if rejected.
+func (app *BaseApp) RunBackgroundTask(fn func(ctx context.Context)) bool {
+	if fn == nil || app.bgTasks == nil {
+		return false
+	}
+	return app.bgTasks.admit(fn)
+}
+
+// WaitBackgroundTasks closes background task admission and drains all admitted tasks
+// (canceling their context if they exceed the bounded drain timeout).
 func (app *BaseApp) WaitBackgroundTasks() {
 	if app.bgTasks != nil {
-		app.bgTasks.Wait()
+		app.bgTasks.drain(15 * time.Second)
 	}
 }
 
