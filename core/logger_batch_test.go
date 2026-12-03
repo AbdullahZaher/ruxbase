@@ -494,6 +494,7 @@ func TestLoggerBatchDeterministicHookContract(t *testing.T) {
 
 	var validateCalls atomic.Int64
 	var createCalls atomic.Int64
+	var createExecuteCalls atomic.Int64
 	var afterSuccessCount atomic.Int64
 	var afterErrCount atomic.Int64
 
@@ -533,6 +534,10 @@ func TestLoggerBatchDeterministicHookContract(t *testing.T) {
 		createCalls.Add(1)
 		return e.Next()
 	})
+	app.OnModelCreateExecute("_logs").BindFunc(func(e *core.ModelEvent) error {
+		createExecuteCalls.Add(1)
+		return e.Next()
+	})
 
 	app.Logger().Error("keep-1")
 	app.Logger().Error("reject-me")
@@ -550,14 +555,30 @@ func TestLoggerBatchDeterministicHookContract(t *testing.T) {
 	if validateCalls.Load() != 3 {
 		t.Fatalf("expected 3 OnModelValidate('_logs') calls on batch 2, got %d", validateCalls.Load())
 	}
-	if createCalls.Load() != 2 {
-		t.Fatalf("expected 2 OnModelCreate('_logs') calls on batch 2, got %d", createCalls.Load())
+	if createCalls.Load() != 3 {
+		t.Fatalf("expected 3 OnModelCreate('_logs') calls on batch 2 (before validation), got %d", createCalls.Load())
+	}
+	if createExecuteCalls.Load() != 2 {
+		t.Fatalf("expected 2 OnModelCreateExecute('_logs') calls on batch 2 (after validation), got %d", createExecuteCalls.Load())
 	}
 	if afterSuccessCount.Load() != 3 {
 		t.Fatalf("expected 3 total OnModelAfterCreateSuccess calls, got %d", afterSuccessCount.Load())
 	}
 	if afterErrCount.Load() != 1 {
 		t.Fatalf("expected 1 OnModelAfterCreateError call for rejected log, got %d", afterErrCount.Load())
+	}
+
+	var persisted []string
+	if err := app.AuxModelQuery(&core.Log{}).Select("message").OrderBy("created ASC", "id ASC").Column(&persisted); err != nil {
+		t.Fatal(err)
+	}
+	for _, msg := range persisted {
+		if msg == "reject-me" {
+			t.Fatalf("rejected log 'reject-me' must not be persisted")
+		}
+	}
+	if len(persisted) != 3 {
+		t.Fatalf("expected 3 persisted messages, got %v", persisted)
 	}
 }
 
