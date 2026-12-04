@@ -258,3 +258,52 @@ tombstone visibility, schema lifecycle, retention and restore/failover
 generation management still need implementation. No migrations, bootstrap,
 public routes, existing timestamp protocol or automatic capture behavior
 were changed by this stage.
+
+### Experimental tenant visibility and removal manifests (not enabled)
+
+Do not expose raw journal deletion IDs. A deletion record does not establish
+that its former contents were visible to a particular principal. Persisting
+complete deleted record snapshots would introduce additional sensitive-data
+retention and authorization problems.
+
+The internal visibility manifest prototype instead reconciles a complete,
+previously authorized and acknowledged identifier set with a fresh bounded
+authorized set. It returns the current visible IDs and the set difference
+of prior IDs absent from that set. A removal means "remove from the local
+view", not necessarily a physical delete; it can also be a tenant transfer.
+An identifier never delivered to that scope cannot become a removal.
+The manifest copies its IDs, rejects duplicates or oversized IDs, and
+requires the same generation, principal, tenant, collection and policy
+revision. Scope mismatch returns a reset error without either set.
+
+The experimental core reader is deliberately restricted to authenticated
+users of the canonical users collection and explicitly registered,
+non-system base collections with a text tenant_id field and an empty
+ListRule. Other principal types, arbitrary ListRules, auth collections,
+custom list/enrichment hooks and record bodies are outside its supported
+contract. Unsupported rules fail closed, not by approximating authorization.
+The caller must authenticate the user for every request, supply the
+authoritative generation and external policy revision, and use this reader
+only for disposable qualification. The reader refreshes collection and
+auth metadata, verifies the current auth token key and token secret against
+the authenticated record, uses central tenant authorization, and checks
+active membership and tenant status. Identity metadata and the visible IDs
+are read in the same read-only repeatable-read transaction. Strict RLS
+executes the record-ID query using the existing RLS API-role path; a
+nontranslatable strict policy is denied. A bounded authorization fingerprint
+includes current membership identity/role, tenant and collection revisions
+and credential revisions. The fingerprint does not replace the required
+authoritative policy-generation lifecycle.
+
+This uses full bounded re-evaluation (at most 5000 IDs) rather than filtering
+historical tombstones. It is not a production-scale incremental changefeed.
+The previous manifest must be retained only after the authorized response
+was acknowledged; it must never be reconstructed from client-supplied IDs.
+There is no durable server-side manifest store, acknowledgment protocol,
+cursor/manifest transport integration, or public full-record endpoint yet.
+A read reflects authorization at its transaction snapshot, not an
+instantaneous revocation guarantee after that snapshot. Schema replacement,
+capture integrity, authorization dependencies beyond this supported subset,
+retention, restore/failover invalidation and large-baseline pagination
+remain separate qualification gates. No existing HTTP routes, migrations,
+bootstrap behavior or live production sync semantics have changed.
