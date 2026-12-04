@@ -2,7 +2,6 @@ package apis
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -17,7 +16,6 @@ import (
 	"github.com/AbdullahZaher/ruxbase/tools/inflector"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
-	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
 )
 
 // Realtime events between the app instances (nodes) that share the same database
