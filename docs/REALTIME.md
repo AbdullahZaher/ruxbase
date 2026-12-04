@@ -218,3 +218,43 @@ changed. Native replication/import pathways, upgrade and recovery semantics,
 and measured write amplification still require qualification. Before a
 versioned public cursor API is enabled, complete the baseline, cursor binding,
 authorization, tombstone and retention contracts described above.
+
+### Experimental versioned cursor and baseline primitives (not enabled)
+
+The internal cursor codec encrypts and authenticates version-1 cursor state
+using AES-256-GCM with a fresh random nonce. Its associated data binds the
+cursor to the server-derived database generation, principal, tenant,
+collection and policy revision. A wrong key, altered cursor, unknown
+version or scope mismatch fails closed. Cursor payloads are opaque to
+clients; the codec does not authenticate the user or authorize any rows.
+
+The prototype bounds a snapshot to 4096 bytes, a serialized cursor to
+16 KiB, and the validity window to at most 15 minutes. The original expiry
+is preserved during page advancement. These are experimental safety
+defaults, not measured product limits. An oversized snapshot or expired
+cursor requires resynchronization rather than silent truncation. The
+caller must supply a dedicated random 256-bit key, authoritative scope and
+clock; key storage/rotation and generation/policy-revision lifecycle
+remain unimplemented.
+
+A checkpoint starts a fixed upper/lower MVCC window. Continuations retain
+both boundaries and progress in numeric xid/sequence order. The upper
+boundary is promoted only after the trusted reader reports the final page
+and the authorized response has been prepared. Replay of an unexpired
+cursor is not prevented; a future client must process responses idempotently.
+
+The baseline helper runs its reads and captures the initial snapshot in
+one read-only REPEATABLE READ PostgreSQL transaction, publishing a
+checkpoint only after the transaction succeeds. The test-only
+ReadBaselineIDs helper materializes at most 5000 identifiers, each at most
+256 bytes, from an explicitly registered source relation. It rejects
+overflow instead of returning a partial checkpoint. No transaction or
+exported database snapshot is held open across HTTP requests.
+
+This is an internal identifier-only fixture, not an authorized full-record
+baseline or a public cursor API. Do not send its IDs, raw snapshots or
+journal rows to a client. Durable baseline pagination, authorization,
+tombstone visibility, schema lifecycle, retention and restore/failover
+generation management still need implementation. No migrations, bootstrap,
+public routes, existing timestamp protocol or automatic capture behavior
+were changed by this stage.

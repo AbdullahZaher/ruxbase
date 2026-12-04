@@ -194,9 +194,9 @@ func TestPostgreSQL_SyncJournalPageBoundary(t *testing.T) {
 		// the secondary sequence key and not only transaction identity.
 		if _, err := txApp.DB().NewQuery(`
 			INSERT INTO {{_sync_journal}} ([[transaction_id]], [[collection_id]], [[record_id]], [[operation]])
-			SELECT pg_current_xact_id(), 'docs', i::text, 'update'
-			FROM generate_series(1, 501) AS i
-			ORDER BY i
+			SELECT pg_current_xact_id(), 'docs', series.n::text, 'update'
+			FROM generate_series(1, 501) AS series(n)
+			ORDER BY series.n
 		`).WithContext(ctx).Execute(); err != nil {
 			return err
 		}
