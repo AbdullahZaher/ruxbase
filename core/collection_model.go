@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"encoding/json/v2"
 	"fmt"
 	"slices"
@@ -8,6 +9,7 @@ import (
 	"strings"
 
 	"ganigeorgiev.com/pocketbase/dbx"
+	"github.com/AbdullahZaher/ruxbase/internal/syncjournal"
 	"github.com/AbdullahZaher/ruxbase/tools/dbutils"
 	"github.com/AbdullahZaher/ruxbase/tools/hook"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
@@ -32,7 +34,7 @@ const systemHookIdCollection = "__pbCollectionSystemHook__"
 const defaultLowercaseRecordIdPattern = "^[a-z0-9]+$"
 
 func (app *BaseApp) registerCollectionHooks() {
-	app.OnModelValidate().Bind(&hook.Handler[*ModelEvent]{
+	hValidate := &hook.Handler[*ModelEvent]{
 		Id: systemHookIdCollection,
 		Func: func(me *ModelEvent) error {
 			if ce, ok := newCollectionEventFromModelEvent(me); ok {
@@ -48,9 +50,11 @@ func (app *BaseApp) registerCollectionHooks() {
 			return me.Next()
 		},
 		Priority: -99,
-	})
+	}
+	app.OnModelValidate().Bind(hValidate)
+	app.internalModelHooks = append(app.internalModelHooks, hValidate)
 
-	app.OnModelCreate().Bind(&hook.Handler[*ModelEvent]{
+	hCreate := &hook.Handler[*ModelEvent]{
 		Id: systemHookIdCollection,
 		Func: func(me *ModelEvent) error {
 			if ce, ok := newCollectionEventFromModelEvent(me); ok {
@@ -66,9 +70,11 @@ func (app *BaseApp) registerCollectionHooks() {
 			return me.Next()
 		},
 		Priority: -99,
-	})
+	}
+	app.OnModelCreate().Bind(hCreate)
+	app.internalModelHooks = append(app.internalModelHooks, hCreate)
 
-	app.OnModelCreateExecute().Bind(&hook.Handler[*ModelEvent]{
+	hCreateExec := &hook.Handler[*ModelEvent]{
 		Id: systemHookIdCollection,
 		Func: func(me *ModelEvent) error {
 			if ce, ok := newCollectionEventFromModelEvent(me); ok {
@@ -84,7 +90,9 @@ func (app *BaseApp) registerCollectionHooks() {
 			return me.Next()
 		},
 		Priority: -99,
-	})
+	}
+	app.OnModelCreateExecute().Bind(hCreateExec)
+	app.internalModelHooks = append(app.internalModelHooks, hCreateExec)
 
 	app.OnModelAfterCreateSuccess().Bind(&hook.Handler[*ModelEvent]{
 		Id: systemHookIdCollection,
@@ -718,6 +726,11 @@ func onCollectionDeleteExecute(e *CollectionEvent) error {
 	txErr := e.App.RunInTransaction(withDDLLockTimeout(func(txApp App) error {
 		e.App = txApp
 
+		// ruxbase: captured collections must be detached before destructive DDL.
+		if err := syncjournal.GuardCollectionChange(context.Background(), txApp.DB(), e.Collection.Id, e.Collection.Name); err != nil {
+			return err
+		}
+
 		// delete the related view or records table
 		if e.Collection.IsView() {
 			if err := txApp.DeleteView(e.Collection.Name); err != nil {
@@ -884,6 +897,11 @@ func onCollectionSaveExecute(e *CollectionEvent) error {
 	// ruxbase: the table locks are waited at most CollectionDDLLockTimeout
 	txErr := e.App.RunInTransaction(withDDLLockTimeout(func(txApp App) error {
 		e.App = txApp
+
+		// ruxbase: protect registered capture relations and collection identity.
+		if err := syncjournal.GuardCollectionChange(context.Background(), txApp.DB(), e.Collection.Id, e.Collection.Name); err != nil {
+			return err
+		}
 
 		isView := e.Collection.IsView()
 

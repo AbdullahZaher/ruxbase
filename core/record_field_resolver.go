@@ -129,6 +129,11 @@ func NewRecordFieldResolver(
 	return r
 }
 
+// HasJoins reports whether the resolver registered any table joins.
+func (r *RecordFieldResolver) HasJoins() bool {
+	return len(r.joins) > 0 || len(r.listRuleJoins) > 0
+}
+
 // @todo think of a better a way how to call it automatically after BuildExpr
 //
 // UpdateQuery implements `search.FieldResolver` interface.

@@ -146,11 +146,24 @@ type Settings struct {
 	isNew    bool
 }
 
-// ruxbase: logger callbacks can run concurrently with a settings reload.
-func (s *Settings) logsConfig() LogsConfig {
+// LogsConfig returns a synchronized snapshot of the logs settings.
+//
+// ruxbase: logger and middleware callbacks can run concurrently with a settings reload.
+func (s *Settings) LogsConfig() LogsConfig {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.Logs
+}
+
+func (s *Settings) logsConfig() LogsConfig {
+	return s.LogsConfig()
+}
+
+// smtpConfig returns a synchronized snapshot of the SMTP settings.
+func (s *Settings) smtpConfig() SMTPConfig {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.SMTP
 }
 
 func newDefaultSettings() *Settings {
@@ -327,7 +340,7 @@ func (s *Settings) Merge(other *Settings) error {
 // Clone creates a new deep copy of the current settings.
 func (s *Settings) Clone() (*Settings, error) {
 	clone := &Settings{
-		isNew: s.isNew,
+		isNew: s.IsNew(),
 	}
 
 	if err := clone.Merge(s); err != nil {

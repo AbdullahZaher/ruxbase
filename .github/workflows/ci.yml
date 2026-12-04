@@ -69,6 +69,12 @@ jobs:
       - name: Run Python governance unit tests
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
 
+      - name: Check dedicated-host diagnostic runner syntax
+        run: |
+          bash -n scripts/audit10-vps-diagnostics.sh
+          python3 -m py_compile scripts/verify-audit10-vps-evidence.py
+          python3 scripts/test_verify_audit10_vps_evidence.py
+
       - name: No SQLite only SQL
         run: ./scripts/check-sql-patterns.sh
 
@@ -263,21 +269,144 @@ jobs:
         env:
           RUXBASE_TEST_URL: postgres://ruxbase_app:${{ env.APP_PASSWORD }}@localhost:5432/ruxbase_test?sslmode=disable
           RUXBASE_TEST_WAL_URL: postgres://ruxbase_ci_wal:ci-ruxbase-wal@localhost:5432/ruxbase_test?sslmode=disable
-        run: ./scripts/ci-test.sh
+        run: |
+          bash scripts/test-check-recovered-panics.sh
+          ./scripts/ci-test.sh
 
       # the list and view rules enforced by the RLS policies (RUXBASE_RLS_STRICT)
       - name: Test the RLS strict mode
         env:
           RUXBASE_TEST_URL: postgres://ruxbase_app:${{ env.APP_PASSWORD }}@localhost:5432/ruxbase_test?sslmode=disable
           RUXBASE_RLS_STRICT: 'true'
-        run: go test -count=1 -p 4 -timeout 20m ./apis/... ./tests/...
+        run: |
+          status=0
+          go test -count=1 -p 4 -timeout 20m -json ./apis/... ./tests/... > strict-test-output.jsonl || status=$?
+          bash scripts/check-recovered-panics.sh strict-test-output.jsonl || status=1
+          if [ "$status" -ne 0 ]; then
+            jq -r 'select(.Action == "fail") | [.Package, (.Test // "package")] | @tsv' strict-test-output.jsonl
+            exit "$status"
+          fi
+
+      - name: Focused race regression
+        env:
+          RUXBASE_TEST_URL: postgres://ruxbase_app:${{ env.APP_PASSWORD }}@localhost:5432/ruxbase_test?sslmode=disable
+        run: |
+          status=0
+          go test -race -count=1 -p 4 -timeout 20m -json -run '^(TestRealtimeAuthorization.*|TestRealtimeSyncAudit.*|TestBackgroundScope.*|TestPostgreSQL_IAMColdInitializationLockOrdering|TestRunInTransactionWithContext_SavepointFailureForcesRollback|TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix|TestJobsManager_Outbox_LongRunningWithHeartbeatRenewal|TestSMTPContext.*|TestMailerSendContextPreCanceled|TestSendmailContextTerminatesProcess|TestAuthMailCommitBoundary|TestAuthMailAdmissionRejectedAndRetry|TestRealtimeClusterLiveDeliveryWithJournalFailure|TestPostgreSQL_SyncJournalSnapshotWindows|TestPostgreSQL_SyncJournalPageBoundary|TestPostgreSQL_SyncJournalTransactionalCapture|TestPostgreSQL_SyncJournalCapturePrivileges|TestPostgreSQL_SyncJournalConsistentBaseline|TestSyncCursorScopeAndTamper|TestSyncCursorWindowLifecycle|TestSyncCursorBounds|TestSyncVisibilityReconciliation|TestPostgreSQL_SyncJournalTenantVisibility|TestPostgreSQL_SyncJournalSchemaLifecycle|TestPostgreSQL_SyncJournalProvisionRollback|TestPostgreSQL_SyncJournalHistoryReset|TestPostgreSQL_SyncJournalManifestAcknowledgment|TestExperimentalSyncVisibilityV1|TestExperimentalSyncVisibilityV1NodeRecovery|TestExperimentalSyncVisibilityV1TransactionalCohort|TestPostgreSQL_SyncJournalBackendTermination|TestPostgreSQL_SyncJournalBoundedLoad)$' ./apis ./core ./tools/mailer ./internal/syncjournal > race-regression.jsonl || status=$?
+          bash scripts/check-recovered-panics.sh race-regression.jsonl || status=1
+          for test in TestRealtimeAuthorizationShortCircuitsForeignTenants TestRealtimeAuthorizationRevocationWithinBroadcast TestRealtimeAuthorizationRechecksPreparedDelivery TestRealtimeSyncAuditAuthorization TestRealtimeSyncAuditOverflowDoesNotAdvanceCursor TestRealtimeSyncAuditEnrichment TestBackgroundScopeAwaitDoesNotCloseAdmission TestBackgroundScopeDrainTimeoutKeepsAdmissionClosed TestPostgreSQL_IAMColdInitializationLockOrdering TestRunInTransactionWithContext_SavepointFailureForcesRollback TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix TestJobsManager_Outbox_LongRunningWithHeartbeatRenewal TestSMTPContextCancelsBlockedGreeting TestSMTPContextPreservesEnvelopeAndMIME TestMailerSendContextPreCanceled TestSendmailContextTerminatesProcess TestBackgroundScopeRejectsOverCapacity TestSMTPContextRejectsUntrustedTLS TestSMTPContextRejectsInsecureRemoteAuth TestSMTPContextBoundsBufferedInput TestSMTPContextCancelsProtocolStages TestAuthMailCommitBoundary TestAuthMailAdmissionRejectedAndRetry TestRealtimeClusterLiveDeliveryWithJournalFailure TestRealtimeSyncAuditPublicDeleteRetry TestPostgreSQL_SyncJournalSnapshotWindows TestPostgreSQL_SyncJournalPageBoundary TestPostgreSQL_SyncJournalTransactionalCapture TestPostgreSQL_SyncJournalCapturePrivileges TestPostgreSQL_SyncJournalConsistentBaseline TestSyncCursorScopeAndTamper TestSyncCursorWindowLifecycle TestSyncCursorBounds TestSyncVisibilityReconciliation TestPostgreSQL_SyncJournalTenantVisibility TestPostgreSQL_SyncJournalSchemaLifecycle TestPostgreSQL_SyncJournalProvisionRollback TestPostgreSQL_SyncJournalHistoryReset TestPostgreSQL_SyncJournalManifestAcknowledgment TestExperimentalSyncVisibilityV1 TestExperimentalSyncVisibilityV1NodeRecovery TestExperimentalSyncVisibilityV1TransactionalCohort TestPostgreSQL_SyncJournalBackendTermination TestPostgreSQL_SyncJournalBoundedLoad; do
+            jq -e -s --arg test "$test" 'any(.[]; .Action == "pass" and .Test == $test)' race-regression.jsonl >/dev/null || status=1
+          done
+          if [ "$status" -ne 0 ]; then
+            jq -r 'select(.Action == "fail") | [.Package, (.Test // "package")] | @tsv' race-regression.jsonl
+            exit "$status"
+          fi
+
+      - name: Isolated PostgreSQL physical crash recovery
+        env:
+          RUXBASE_TEST_PHYSICAL_CRASH_MAJOR: ${{ matrix.postgres }}
+        run: |
+          status=0
+          go test -count=1 -timeout 6m -json -run '^TestPostgreSQL_SyncJournalPhysicalCrash$' ./core > physical-crash.jsonl || status=$?
+          bash scripts/check-recovered-panics.sh physical-crash.jsonl || status=1
+          jq -e -s 'any(.[]; .Action == "pass" and .Test == "TestPostgreSQL_SyncJournalPhysicalCrash")' physical-crash.jsonl >/dev/null || status=1
+          if [ "$status" -ne 0 ]; then
+            cat physical-crash.jsonl
+            exit "$status"
+          fi
+
+      - name: Isolated PostgreSQL standby promotion
+        env:
+          RUXBASE_TEST_STANDBY_PROMOTION_MAJOR: ${{ matrix.postgres }}
+        run: |
+          status=0
+          go test -count=1 -timeout 7m -json -run '^TestPostgreSQL_SyncJournalStandbyPromotion$' ./core > standby-promotion.jsonl || status=$?
+          bash scripts/check-recovered-panics.sh standby-promotion.jsonl || status=1
+          jq -e -s 'any(.[]; .Action == "pass" and .Test == "TestPostgreSQL_SyncJournalStandbyPromotion")' standby-promotion.jsonl >/dev/null || status=1
+          if [ "$status" -ne 0 ]; then
+            cat standby-promotion.jsonl
+            exit "$status"
+          fi
+
+      - name: Matched PostgreSQL capture performance diagnostics
+        env:
+          RUXBASE_TEST_MATCHED_PERF_MAJOR: ${{ matrix.postgres }}
+        run: |
+          status=0
+          go test -count=1 -timeout 7m -json -run '^TestPostgreSQL_SyncJournalMatchedPerformance$' ./core > matched-perf.jsonl || status=$?
+          bash scripts/check-recovered-panics.sh matched-perf.jsonl || status=1
+          jq -e -s 'any(.[]; .Action == "pass" and .Test == "TestPostgreSQL_SyncJournalMatchedPerformance")' matched-perf.jsonl >/dev/null || status=1
+          jq -r 'select(.Action == "output" and .Test == "TestPostgreSQL_SyncJournalMatchedPerformance") | .Output' matched-perf.jsonl
+          if [ "$status" -ne 0 ]; then
+            cat matched-perf.jsonl
+            exit "$status"
+          fi
+
+      - name: Matched authenticated realtime revision diagnostics
+        env:
+          RUXBASE_TEST_MATCHED_FANOUT: '1'
+          RUXBASE_TEST_URL: postgres://ruxbase_app:${{ env.APP_PASSWORD }}@localhost:5432/ruxbase_test?sslmode=disable
+        run: |
+          set -euo pipefail
+          baseline=80fdc2be8cd00cbc3ccab199bed691284ce72285
+          candidate=$(git rev-parse HEAD)
+          scratch=$(mktemp -d "$RUNNER_TEMP/matched-fanout.XXXXXX")
+          trap 'git worktree remove --force "$scratch/baseline" 2>/dev/null || true; rm -rf "$scratch"' EXIT
+          git fetch --no-tags --depth=1 origin "$baseline"
+          git worktree add --detach "$scratch/baseline" "$baseline"
+          test "$(git -C "$scratch/baseline" rev-parse HEAD)" = "$baseline"
+          fixture=apis/realtime_matched_fanout_test.go
+          test ! -e "$scratch/baseline/$fixture"
+          cp "$fixture" "$scratch/baseline/$fixture"
+          cmp "$fixture" "$scratch/baseline/$fixture"
+          printf 'baseline=%s\ncandidate=%s\n' "$baseline" "$candidate" > matched-fanout-provenance.txt
+          sha256sum "$fixture" >> matched-fanout-provenance.txt
+          run_arm() {
+            local arm="$1" round="$2" path="$3" output="$PWD/matched-fanout-$1-$2.jsonl"
+            local status=0
+            (cd "$path" && go test -count=1 -timeout 4m -json -run '^TestRealtimeMatchedAuthenticatedFanout$' ./apis) > "$output" || status=$?
+            bash scripts/check-recovered-panics.sh "$output" || status=1
+            jq -e -s 'any(.[]; .Action == "pass" and .Test == "TestRealtimeMatchedAuthenticatedFanout")' "$output" >/dev/null || status=1
+            jq -r 'select(.Action == "output" and .Test == "TestRealtimeMatchedAuthenticatedFanout") | .Output' "$output"
+            if [ "$status" -ne 0 ]; then
+              cat "$output"
+              return "$status"
+            fi
+          }
+          run_arm baseline 1 "$scratch/baseline"
+          run_arm candidate 1 "$PWD"
+          run_arm candidate 2 "$PWD"
+          run_arm baseline 2 "$scratch/baseline"
+
+      - name: Concurrent authenticated fanout preflight
+        env:
+          RUXBASE_AUDIT10_CONCURRENT_PROFILE: preflight
+          RUXBASE_TEST_URL: postgres://ruxbase_app:${{ env.APP_PASSWORD }}@localhost:5432/ruxbase_test?sslmode=disable
+        run: |
+          status=0
+          go test -count=1 -timeout 4m -json -run '^TestRealtimeConcurrentTenantFanout$' ./apis > concurrent-fanout.jsonl || status=$?
+          bash scripts/check-recovered-panics.sh concurrent-fanout.jsonl || status=1
+          jq -e -s 'any(.[]; .Action == "pass" and .Test == "TestRealtimeConcurrentTenantFanout")' concurrent-fanout.jsonl >/dev/null || status=1
+          if [ "$status" -ne 0 ]; then
+            cat concurrent-fanout.jsonl
+            exit "$status"
+          fi
 
       - name: Upload the test output
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-output-pg${{ matrix.postgres }}
-          path: test-output.jsonl
+          path: |
+            test-output.jsonl
+            strict-test-output.jsonl
+            race-regression.jsonl
+            physical-crash.jsonl
+            standby-promotion.jsonl
+            matched-perf.jsonl
+            matched-fanout-*.jsonl
+            matched-fanout-provenance.txt
+            concurrent-fanout.jsonl
           if-no-files-found: ignore
 
       - name: Leftover test databases

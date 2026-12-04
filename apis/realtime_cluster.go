@@ -2,7 +2,6 @@ package apis
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -17,7 +16,6 @@ import (
 	"github.com/AbdullahZaher/ruxbase/tools/inflector"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
-	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
 )
 
 // Realtime events between the app instances (nodes) that share the same database
@@ -106,59 +104,7 @@ func bindRealtimeClusterEvents(app core.App) {
 		}
 	})
 
-	app.Cluster().SubscribeData(clusterTopicRealtimeBroadcast, func(msg cluster.Message) {
-		if msg.NodeId == app.Cluster().NodeId() {
-			return // already handled locally
-		}
-
-		parts := strings.SplitN(msg.Payload, "|", 5)
-		if len(parts) == 5 {
-			channel := parts[0]
-			event := parts[1]
-			sender := parts[2]
-			tenantId := parts[3]
-			rawPayload := parts[4]
-			var payload any
-			_ = json.Unmarshal([]byte(rawPayload), &payload)
-
-			dataBytes, err := json.Marshal(map[string]any{
-				"event":   event,
-				"channel": channel,
-				"payload": payload,
-				"sender":  sender,
-			})
-			if err == nil {
-				topic := "broadcast:" + channel
-				eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
-				outMsg := subscriptions.Message{
-					Id:   eventId,
-					Name: topic,
-					Data: dataBytes,
-				}
-				_ = realtimeDispatchToTopic(app, topic, tenantId, outMsg)
-			}
-		}
-	})
-
-	app.Cluster().SubscribeData(clusterTopicRealtimePresence, func(msg cluster.Message) {
-		if msg.NodeId == app.Cluster().NodeId() {
-			return // already handled locally
-		}
-
-		parts := strings.SplitN(msg.Payload, "|", 2)
-		if len(parts) == 2 {
-			channel := parts[0]
-			dataBytes := []byte(parts[1])
-			topic := "presence:" + channel
-			eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
-			outMsg := subscriptions.Message{
-				Id:   eventId,
-				Name: topic,
-				Data: dataBytes,
-			}
-			_ = realtimeDispatchToTopic(app, topic, "", outMsg)
-		}
-	})
+	bindRealtimeEphemeralCluster(app)
 
 	// the replication events (published by the replication leader, eg. the current node)
 	dedup := cluster.NewEventsDeduplicator(10000)
@@ -232,7 +178,12 @@ func bindRealtimeClusterEvents(app core.App) {
 	app.OnModelAfterCreateSuccess().Bind(&hook.Handler[*core.ModelEvent]{
 		Func: func(e *core.ModelEvent) error {
 			if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
-				realtimeStoreHookEvent(e.App, "create", collection.Id, fmt.Sprint(e.Model.PK()))
+				if eventId, err := realtimeStoreHookEvent(e.App, "create", collection.Id, fmt.Sprint(e.Model.PK())); err != nil || eventId == "" {
+					// Live delivery can still load the committed record.
+					app.Cluster().AddRealtimeFailure()
+					app.Logger().Warn("Realtime replay gap after committed create", slog.String("collectionId", collection.Id))
+					realtimeRecordReplayGap(app, collection.Id)
+				}
 				if app.Cluster().Enabled() && !realtimeFromReplication(app) {
 					notify(clusterTopicRealtimeRecord, realtimeRecordPayload("create", collection, e.Model.PK()))
 				}
@@ -245,7 +196,12 @@ func bindRealtimeClusterEvents(app core.App) {
 	app.OnModelAfterUpdateSuccess().Bind(&hook.Handler[*core.ModelEvent]{
 		Func: func(e *core.ModelEvent) error {
 			if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
-				realtimeStoreHookEvent(e.App, "update", collection.Id, fmt.Sprint(e.Model.PK()))
+				if eventId, err := realtimeStoreHookEvent(e.App, "update", collection.Id, fmt.Sprint(e.Model.PK())); err != nil || eventId == "" {
+					// Live delivery can still load the committed record.
+					app.Cluster().AddRealtimeFailure()
+					app.Logger().Warn("Realtime replay gap after committed update", slog.String("collectionId", collection.Id))
+					realtimeRecordReplayGap(app, collection.Id)
+				}
 				if app.Cluster().Enabled() && !realtimeFromReplication(app) {
 					notify(clusterTopicRealtimeRecord, realtimeRecordPayload("update", collection, e.Model.PK()))
 				}
@@ -288,15 +244,22 @@ func bindRealtimeClusterEvents(app core.App) {
 				if collection != nil {
 					eventId, err := realtimeStoreDeleteEvent(app, collection.Id, e.Model.PK(), snapshot.(string))
 					if err != nil {
+						app.Cluster().AddRealtimeFailure()
+						realtimeRecordReplayGap(app, collection.Id)
 						app.Logger().Warn(
 							"Failed to store the cluster realtime delete event",
 							slog.Any("id", e.Model.PK()),
 							slog.String("collectionName", collection.Name),
 							slog.String("error", err.Error()),
 						)
-					} else if app.Cluster().Enabled() {
+					} else if eventId != "" && app.Cluster().Enabled() {
 						notify(clusterTopicRealtimeRecord, "delete|"+eventId+"|"+collection.Name)
 					}
+				}
+			} else if !realtimeFromReplication(app) {
+				if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
+					app.Cluster().AddRealtimeFailure()
+					realtimeRecordReplayGap(app, collection.Id)
 				}
 			}
 
@@ -372,9 +335,14 @@ func realtimeFindClusterCollection(app core.App, collectionId string, collection
 
 // realtimeRecordSnapshot returns the json representation of the stored record row.
 func realtimeRecordSnapshot(app core.App, collection *core.Collection, pk any) (string, error) {
+	db := app.DB()
+	if db == nil {
+		return "", errors.New("app database is closed")
+	}
+
 	var snapshot string
 
-	err := app.DB().NewQuery(fmt.Sprintf(
+	err := db.NewQuery(fmt.Sprintf(
 		"SELECT to_jsonb([[t]])::text FROM {{%s}} [[t]] WHERE [[t.id]] = {:id}",
 		inflector.Columnify(collection.Name),
 	)).Bind(dbx.Params{"id": fmt.Sprint(pk)}).Row(&snapshot)
@@ -383,9 +351,13 @@ func realtimeRecordSnapshot(app core.App, collection *core.Collection, pk any) (
 }
 
 // realtimeStoreHookEvent records an event in _realtime_events for cursor-based replay.
-func realtimeStoreHookEvent(app core.App, op string, collectionId string, recordId string) string {
+func realtimeStoreHookEvent(app core.App, op string, collectionId string, recordId string) (string, error) {
+	db := app.DB()
+	if db == nil {
+		return "", errors.New("app database is closed")
+	}
 	eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
-	_, err := app.DB().NewQuery(`
+	result, err := db.NewQuery(`
 		INSERT INTO {{_realtime_events}} ([[id]], [[source]], [[op]], [[collection_id]], [[record_id]])
 		VALUES ({:id}, {:source}, {:op}, {:collectionId}, {:recordId})
 		ON CONFLICT ([[id]]) DO NOTHING
@@ -398,8 +370,13 @@ func realtimeStoreHookEvent(app core.App, op string, collectionId string, record
 	}).Execute()
 	if err != nil {
 		app.Logger().Warn("Failed to store realtime hook event", slog.String("error", err.Error()))
+		return "", err
 	}
-	return eventId
+	affected, err := result.RowsAffected()
+	if err != nil || affected != 1 {
+		return "", fmt.Errorf("realtime hook event insert did not write one row")
+	}
+	return eventId, nil
 }
 
 // realtimeStoreDeleteEvent stores the deleted record snapshot and returns the new event id.
@@ -408,7 +385,11 @@ func realtimeStoreDeleteEvent(app core.App, collectionId string, pk any, snapsho
 
 	// note: app is expected to be the main app instance and not the
 	// (already committed) delete transaction app
-	_, err := app.NonconcurrentDB().NewQuery(`
+	db := app.NonconcurrentDB()
+	if db == nil {
+		return "", errors.New("app database is closed")
+	}
+	_, err := db.NewQuery(`
 		INSERT INTO {{_realtime_events}} ([[id]], [[source]], [[op]], [[collection_id]], [[record_id]], [[snapshot]])
 		VALUES ({:id}, {:source}, 'delete', {:collectionId}, {:recordId}, {:snapshot}::jsonb)
 	`).Bind(dbx.Params{

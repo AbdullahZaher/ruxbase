@@ -1007,3 +1007,19 @@ func TestFailedBackupsMissingMetricsAndIncompleteRestoreCannotPass(t *testing.T)
 		}
 	})
 }
+
+func TestRequiredSSECoverageRejectsEmptyEvidence(t *testing.T) {
+	if reasons := EvaluateSSECoverage(state.Checkpoint{}, time.Minute, SSECoverageThresholds{}); len(reasons) == 0 {
+		t.Fatal("empty SSE coverage accepted")
+	}
+	dir := seedCampaignDirWithOpts(t, campaignSeedOpts{Mode: "pilot", Elapsed: time.Hour})
+	for _, opts := range []ReconcileOptions{
+		{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds, RequireSSECoverage: true},
+		{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds, SSECoverage: &SSECoverageThresholds{}},
+	} {
+		rep, err := ReconcileWithOptions(dir, opts)
+		if err != nil || rep.Verdict != "FAIL" || !rep.SSECoverageChecked || rep.SSECoveragePassed {
+			t.Fatalf("required empty coverage must fail: err=%v report=%+v", err, rep)
+		}
+	}
+}

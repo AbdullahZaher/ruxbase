@@ -1,10 +1,12 @@
 package apis
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"ganigeorgiev.com/pocketbase/ozzo-validation/v4/is"
@@ -100,11 +102,23 @@ func recordRequestOTP(e *core.RequestEvent) error {
 			// send OTP email
 			// (in the background as a very basic timing attacks and emails enumeration protection)
 			// ---
-			routine.FireAndForget(func() {
-				err = mails.SendRecordOTP(originalApp, e.Record, otp.Id, e.Password)
-				if err != nil {
-					originalApp.Logger().Error("Failed to send OTP email", "error", errors.Join(err, originalApp.Delete(otp)))
+			authRecord, password, otpID := e.Record.Clone(), e.Password, otp.Id
+			// ruxbase: external mail must not start before the enclosing
+			// transaction commits. The task uses the original application.
+			return execAfterSuccessTx(true, e.App, func() error {
+				responseID := otpID
+				if !runAppBackgroundTask(originalApp, func(ctx context.Context) {
+					if sendErr := mails.SendRecordOTPContext(ctx, originalApp, authRecord, otpID, password); sendErr != nil {
+						originalApp.Logger().Error("Failed to send OTP email", "error", errors.Join(sendErr, originalApp.Delete(otp)))
+					}
+				}) {
+					// Rejected admission must not expose account existence.
+					responseID = core.GenerateDefaultRandomId()
+					if cleanupErr := originalApp.Delete(otp); cleanupErr != nil {
+						originalApp.Logger().Error("Failed to discard undeliverable OTP", "error", cleanupErr)
+					}
 				}
+				return e.JSON(http.StatusOK, map[string]string{"otpId": responseID})
 			})
 		}
 
@@ -115,6 +129,30 @@ func recordRequestOTP(e *core.RequestEvent) error {
 }
 
 // -------------------------------------------------------------------
+
+// Bound normal authentication deliveries independently of shutdown.
+const authMailTimeout = 30 * time.Second
+
+func runAppBackgroundTask(app core.App, fn func(context.Context)) bool {
+	bounded := func(parent context.Context) {
+		ctx, cancel := context.WithTimeout(parent, authMailTimeout)
+		defer cancel()
+		fn(ctx)
+	}
+	if tracker, ok := app.(interface {
+		RunBackgroundTask(func(context.Context)) bool
+	}); ok {
+		if !tracker.RunBackgroundTask(bounded) {
+			app.Logger().Warn("Rejected background task admission (closing or capacity reached)")
+			return false
+		}
+		return true
+	}
+	routine.FireAndForget(func() {
+		bounded(context.Background())
+	})
+	return true
+}
 
 type createOTPForm struct {
 	Email string `form:"email" json:"email"`

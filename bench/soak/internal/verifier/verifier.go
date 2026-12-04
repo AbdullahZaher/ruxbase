@@ -29,7 +29,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const VerifierVersion = "w11-05-verifier-v2.1.0"
+const VerifierVersion = "w11-05-verifier-v2.2.0"
 
 // ReconciliationTimeoutForCount computes a justified, bounded final reconciliation timeout
 // based on durable ledger entry count (scaling above the fixed 30s limit for 7-day ledgers).
@@ -61,6 +61,10 @@ type CheckOptions struct {
 	// Deterministic synchronization hooks for integration testing (nil in production).
 	BeforeSQLVerifyHook  func(round int)
 	BeforeHTTPVerifyHook func(entityID string)
+
+	// Optional internal query seams for deterministic unit tests (nil in production; defaults to opts.Pool SQL queries).
+	queryByIDsFn   func(ctx context.Context, ids []string) (map[string]soakDBRow, error)
+	queryByOpIDsFn func(ctx context.Context, opIDs []string) (map[string]soakDBRow, error)
 }
 
 // ReconstructedEntity represents the reconstructed lifecycle of one synthetic record from ledger.jsonl.
@@ -79,18 +83,22 @@ type ReconstructedEntity struct {
 
 // LedgerReconstruction summarizes reconstructed committed, deleted, and in-flight operations.
 type LedgerReconstruction struct {
-	TotalEntries      int
-	MaxSeq            int64
-	OrderedEntities   []*ReconstructedEntity
-	ByEntity          map[string]*ReconstructedEntity
-	ByOpID            map[string]*ReconstructedEntity
-	InFlightCreateOps []state.LedgerEntry
-	Malformations     []string
-	UnackedIntents    int
-	CommittedCreates  int
-	CommittedUpdates  int
-	CommittedDeletes  int
-	RejectedMutations int
+	TotalEntries       int
+	MaxSeq             int64
+	OrderedEntities    []*ReconstructedEntity
+	ByEntity           map[string]*ReconstructedEntity
+	ByOpID             map[string]*ReconstructedEntity
+	PendingByOpID      map[string]state.LedgerEntry
+	AckedByOpID        map[string]state.LedgerEntry
+	AmbiguousByEntity  map[string][]state.LedgerEntry
+	AmbiguousCreateOps []state.LedgerEntry
+	InFlightCreateOps  []state.LedgerEntry
+	Malformations      []string
+	UnackedIntents     int
+	CommittedCreates   int
+	CommittedUpdates   int
+	CommittedDeletes   int
+	RejectedMutations  int
 }
 
 // IntegrityCheckReport captures one independent reconciliation pass with explicit
@@ -112,7 +120,11 @@ type IntegrityCheckReport struct {
 	RuntimeRoleRestricted       bool     `json:"runtimeRoleRestricted"`
 	ReleaseBlockersPassed       bool     `json:"releaseBlockersPassed"`
 	WorkerCampaignMatch         bool     `json:"workerCampaignMatch"`
+	InitialSnapshotSeq          int64    `json:"initialSnapshotSeq,omitempty"`
 	LedgerSnapshotSeq           int64    `json:"ledgerSnapshotSeq,omitempty"`
+	ScopedPendingCreates        int      `json:"scopedPendingCreates,omitempty"`
+	PostSnapshotCreatesObserved int      `json:"postSnapshotCreatesObserved,omitempty"`
+	AmbiguousOutcomesResolved   int      `json:"ambiguousOutcomesResolved,omitempty"`
 	BatchCount                  int      `json:"batchCount,omitempty"`
 	LedgerChecked               int      `json:"ledgerChecked"`
 	PhysicallyPresent           int      `json:"physicallyPresent"`
@@ -142,6 +154,16 @@ type IntegrityCheckReport struct {
 	Failures                    []string `json:"failures,omitempty"`
 }
 
+// isAmbiguousNonCommitAck reports whether a non-committed ack represents an ambiguous
+// client-side timeout/transport outcome where the server commit state is uncertain,
+// as opposed to an explicit server HTTP rejection (4xx/5xx).
+func isAmbiguousNonCommitAck(e state.LedgerEntry) bool {
+	if e.Committed != nil && *e.Committed {
+		return false
+	}
+	return e.HTTPStatus == 0 && e.Error != ""
+}
+
 // ReconstructExpectedLedger replays intent, ack, and legacy ledger entries into canonical
 // per-entity expected state.
 func ReconstructExpectedLedger(entries []state.LedgerEntry) LedgerReconstruction {
@@ -150,7 +172,11 @@ func ReconstructExpectedLedger(entries []state.LedgerEntry) LedgerReconstruction
 
 	byEntity := make(map[string]*ReconstructedEntity)
 	byOpID := make(map[string]*ReconstructedEntity)
+	ackedByOpID := make(map[string]state.LedgerEntry)
+	ambiguousByEntity := make(map[string][]state.LedgerEntry)
+	entityPendingOps := make(map[string]map[string]string) // entityID -> opID -> kind
 	var order []string
+	var pendingOrder []string
 	pendingIntents := make(map[string]state.LedgerEntry) // opId -> intent
 
 	ensureEntity := func(id string) *ReconstructedEntity {
@@ -161,6 +187,31 @@ func ReconstructExpectedLedger(entries []state.LedgerEntry) LedgerReconstruction
 			order = append(order, id)
 		}
 		return ent
+	}
+
+	clearEntityPendingOp := func(entityID, opID string, seq int64) {
+		if entityID == "" {
+			return
+		}
+		if ops := entityPendingOps[entityID]; ops != nil {
+			delete(ops, opID)
+			if len(ops) == 0 {
+				delete(entityPendingOps, entityID)
+			}
+		}
+		if ent, ok := byEntity[entityID]; ok {
+			if ops := entityPendingOps[entityID]; len(ops) == 0 {
+				ent.InFlight = false
+				ent.InFlightKind = ""
+			} else {
+				ent.InFlight = true
+				for _, k := range ops {
+					ent.InFlightKind = k
+					break
+				}
+			}
+			ent.LastSeq = seq
+		}
 	}
 
 	for idx, e := range entries {
@@ -174,23 +225,32 @@ func ReconstructExpectedLedger(entries []state.LedgerEntry) LedgerReconstruction
 
 		switch e.Phase {
 		case "intent":
+			if _, exists := pendingIntents[e.OpID]; !exists {
+				pendingOrder = append(pendingOrder, e.OpID)
+			}
 			pendingIntents[e.OpID] = e
 			if e.EntityID != "" {
 				ent := ensureEntity(e.EntityID)
+				if entityPendingOps[e.EntityID] == nil {
+					entityPendingOps[e.EntityID] = make(map[string]string)
+				}
+				entityPendingOps[e.EntityID][e.OpID] = e.Kind
 				ent.InFlight = true
 				ent.InFlightKind = e.Kind
 				ent.LastSeq = e.Seq
 			}
 		case "ack":
 			delete(pendingIntents, e.OpID)
+			ackedByOpID[e.OpID] = e
 			committed := e.Committed != nil && *e.Committed
 			if !committed {
 				out.RejectedMutations++
-				if e.EntityID != "" {
-					if ent, ok := byEntity[e.EntityID]; ok {
-						ent.InFlight = false
-						ent.InFlightKind = ""
-						ent.LastSeq = e.Seq
+				clearEntityPendingOp(e.EntityID, e.OpID, e.Seq)
+				if isAmbiguousNonCommitAck(e) {
+					if e.EntityID != "" {
+						ambiguousByEntity[e.EntityID] = append(ambiguousByEntity[e.EntityID], e)
+					} else if e.Kind == "record_create" {
+						out.AmbiguousCreateOps = append(out.AmbiguousCreateOps, e)
 					}
 				}
 				continue
@@ -200,8 +260,8 @@ func ReconstructExpectedLedger(entries []state.LedgerEntry) LedgerReconstruction
 				continue
 			}
 			ent := ensureEntity(e.EntityID)
-			ent.InFlight = false
-			ent.InFlightKind = ""
+			clearEntityPendingOp(e.EntityID, e.OpID, e.Seq)
+			delete(ambiguousByEntity, e.EntityID)
 			ent.TenantID = e.TenantID
 			ent.OpID = e.OpID
 			ent.LastSeq = e.Seq
@@ -258,7 +318,14 @@ func ReconstructExpectedLedger(entries []state.LedgerEntry) LedgerReconstruction
 	}
 
 	out.UnackedIntents = len(pendingIntents)
-	for _, intent := range pendingIntents {
+	out.PendingByOpID = pendingIntents
+	out.AckedByOpID = ackedByOpID
+	out.AmbiguousByEntity = ambiguousByEntity
+	for _, opID := range pendingOrder {
+		intent, ok := pendingIntents[opID]
+		if !ok {
+			continue
+		}
 		if intent.Kind == "record_create" && intent.EntityID == "" {
 			out.InFlightCreateOps = append(out.InFlightCreateOps, intent)
 		}
@@ -531,6 +598,42 @@ func querySoakItemsBatch(ctx context.Context, pool *pgxpool.Pool, ids []string, 
 	return res, nil
 }
 
+func querySoakItemsByOpIDBatch(ctx context.Context, pool *pgxpool.Pool, opIDs []string, batchSize int, rep *IntegrityCheckReport) (map[string]soakDBRow, error) {
+	res := make(map[string]soakDBRow, len(opIDs))
+	if len(opIDs) == 0 || pool == nil {
+		return res, nil
+	}
+	if batchSize <= 0 {
+		batchSize = 1000
+	}
+	for start := 0; start < len(opIDs); start += batchSize {
+		end := min(start+batchSize, len(opIDs))
+		chunk := opIDs[start:end]
+		rep.BatchCount++
+		rows, err := pool.Query(ctx, "SELECT id, tenant_id, op_id, title, checksum FROM soak_items WHERE op_id = ANY($1::text[])", chunk)
+		if err != nil {
+			classifySQLError(rep, fmt.Sprintf("batch query soak_items by op_id (%d op_ids)", len(chunk)), err)
+			return res, err
+		}
+		for rows.Next() {
+			var r soakDBRow
+			if sErr := rows.Scan(&r.ID, &r.TenantID, &r.OpID, &r.Title, &r.Checksum); sErr != nil {
+				rows.Close()
+				classifySQLError(rep, "scan soak_items by op_id batch row", sErr)
+				return res, sErr
+			}
+			res[r.OpID] = r
+		}
+		if rErr := rows.Err(); rErr != nil {
+			rows.Close()
+			classifySQLError(rep, "iterate soak_items by op_id batch", rErr)
+			return res, rErr
+		}
+		rows.Close()
+	}
+	return res, nil
+}
+
 func checkEntityAgainstDB(ent *ReconstructedEntity, row soakDBRow, exists bool) (matched bool, sameOpCorruption bool, conflict string) {
 	if !ent.ExpectedPresent || ent.Deleted {
 		if !exists {
@@ -559,6 +662,51 @@ func checkEntityAgainstDB(ent *ReconstructedEntity, row soakDBRow, exists bool) 
 	return false, false, "op_mismatch"
 }
 
+func checkEntityAgainstDBWithAmbiguous(ent *ReconstructedEntity, ambiguous []state.LedgerEntry, row soakDBRow, exists bool) (matched bool, resolvedEnt *ReconstructedEntity, ambiguousResolved bool, sameOpCorruption bool, conflict string) {
+	matched, sameOpCorruption, conflict = checkEntityAgainstDB(ent, row, exists)
+	if matched || len(ambiguous) == 0 {
+		return matched, ent, false, sameOpCorruption, conflict
+	}
+	// Check only durable client-timeout/transport ambiguous acks (never explicit HTTP rejections).
+	for i := len(ambiguous) - 1; i >= 0; i-- {
+		amb := ambiguous[i]
+		if !isAmbiguousNonCommitAck(amb) {
+			continue
+		}
+		switch amb.Kind {
+		case "record_delete":
+			if !exists {
+				cp := *ent
+				cp.OpID = amb.OpID
+				cp.ExpectedPresent = false
+				cp.Deleted = true
+				return true, &cp, true, false, ""
+			}
+		case "record_update":
+			if exists && row.OpID == amb.OpID {
+				expectedSum := amb.ExpectedHash
+				if expectedSum == "" && amb.ExpectedText != "" && amb.OpID != "" {
+					expectedSum = journeys.CanonicalRecordChecksum(amb.OpID, amb.ExpectedText)
+				}
+				actualComputed := expectedChecksumForRow(row.OpID, ent.EntityID, row.Title)
+				valid := row.TenantID == amb.TenantID &&
+					(amb.ExpectedText == "" || row.Title == amb.ExpectedText) &&
+					(expectedSum == "" || row.Checksum == expectedSum) &&
+					(row.Checksum == "" || row.Checksum == actualComputed || row.Checksum == sha256Hex(ent.EntityID+"|"+row.Title))
+				if valid {
+					cp := *ent
+					cp.OpID = amb.OpID
+					cp.ExpectedText = amb.ExpectedText
+					cp.ExpectedHash = expectedSum
+					return true, &cp, true, false, ""
+				}
+				return false, ent, false, true, "same_op_corruption"
+			}
+		}
+	}
+	return false, ent, false, sameOpCorruption, conflict
+}
+
 func reconcileWithConsistency(
 	ctx context.Context,
 	opts CheckOptions,
@@ -577,16 +725,39 @@ func reconcileWithConsistency(
 		batchSize = 1000
 	}
 
+	queryByIDs := opts.queryByIDsFn
+	if queryByIDs == nil {
+		queryByIDs = func(ctx context.Context, ids []string) (map[string]soakDBRow, error) {
+			return querySoakItemsBatch(ctx, opts.Pool, ids, batchSize, rep)
+		}
+	}
+	queryByOpIDs := opts.queryByOpIDsFn
+	if queryByOpIDs == nil {
+		queryByOpIDs = func(ctx context.Context, opIDs []string) (map[string]soakDBRow, error) {
+			return querySoakItemsByOpIDBatch(ctx, opts.Pool, opIDs, batchSize, rep)
+		}
+	}
+
+	// Freeze the explicit round-0 ledger high-water mark and scoped pending create identities.
+	// Periodic live verification MUST revalidate the original scoped operations without
+	// admitting brand-new post-snapshot operations into the running verification scope.
+	initialHighWaterSeq := rec.MaxSeq
+	rep.InitialSnapshotSeq = initialHighWaterSeq
+
 	resolvedPresent := make(map[string]*ReconstructedEntity, len(targets))
 	resolvedDeleted := make(map[string]bool)
 	settledOrder := make([]string, 0, len(targets))
+	settledOrderSet := make(map[string]bool, len(targets))
 	suspectSet := make(map[string]bool)
 	var suspects []string
 	round0Seq := make(map[string]int64, len(targets))
 
 	queryIDs := make([]string, 0, len(targets))
 	for _, ent := range targets {
-		settledOrder = append(settledOrder, ent.EntityID)
+		if !settledOrderSet[ent.EntityID] {
+			settledOrderSet[ent.EntityID] = true
+			settledOrder = append(settledOrder, ent.EntityID)
+		}
 		round0Seq[ent.EntityID] = ent.LastSeq
 		if ent.InFlight {
 			if !suspectSet[ent.EntityID] {
@@ -598,7 +769,7 @@ func reconcileWithConsistency(
 		queryIDs = append(queryIDs, ent.EntityID)
 	}
 
-	dbRows, qErr := querySoakItemsBatch(ctx, opts.Pool, queryIDs, batchSize, rep)
+	dbRows, qErr := queryByIDs(ctx, queryIDs)
 	if qErr != nil {
 		return nil
 	}
@@ -621,17 +792,67 @@ func reconcileWithConsistency(
 		}
 	}
 
+	verifyNonCommittedCreateOutcomes := func(entries []state.LedgerEntry) bool {
+		if len(entries) == 0 {
+			return true
+		}
+		opIDs := make([]string, 0, len(entries))
+		for _, e := range entries {
+			opIDs = append(opIDs, e.OpID)
+		}
+		byOp, err := queryByOpIDs(ctx, opIDs)
+		if err != nil {
+			return false
+		}
+		for _, ack := range entries {
+			row, exists := byOp[ack.OpID]
+			if !isAmbiguousNonCommitAck(ack) {
+				// Explicit HTTP rejection (4xx/5xx): MUST NOT exist in PostgreSQL.
+				if exists {
+					rep.CorruptedChecksumRows++
+					failCritical(fmt.Sprintf("explicitly rejected create op %s (status=%d) unexpectedly persisted as row %s", ack.OpID, ack.HTTPStatus, row.ID))
+				}
+				continue
+			}
+			// Ambiguous timeout/transport create: either rolled back (!exists) or committed cleanly with valid checksum/tenant.
+			if !exists {
+				rep.AmbiguousOutcomesResolved++
+				continue
+			}
+			expectedSum := ack.ExpectedHash
+			if expectedSum == "" && ack.ExpectedText != "" && ack.OpID != "" {
+				expectedSum = journeys.CanonicalRecordChecksum(ack.OpID, ack.ExpectedText)
+			}
+			actualComputed := expectedChecksumForRow(row.OpID, row.ID, row.Title)
+			valid := row.TenantID == ack.TenantID &&
+				(ack.ExpectedText == "" || row.Title == ack.ExpectedText) &&
+				(expectedSum == "" || row.Checksum == expectedSum) &&
+				(row.Checksum == "" || row.Checksum == actualComputed || row.Checksum == sha256Hex(row.ID+"|"+row.Title))
+			if !valid {
+				rep.CorruptedChecksumRows++
+				failCritical(fmt.Sprintf("ambiguous timed-out create op %s persisted with mismatched data on row %s: db=(tenant=%s,title=%q,chk=%s) expected=(tenant=%s,title=%q,chk=%s)",
+					ack.OpID, row.ID, row.TenantID, row.Title, row.Checksum, ack.TenantID, ack.ExpectedText, expectedSum))
+				continue
+			}
+			rep.AmbiguousOutcomesResolved++
+		}
+		return true
+	}
+
 	for _, ent := range targets {
 		if ent.InFlight {
 			continue
 		}
 		row, exists := dbRows[ent.EntityID]
-		matched, sameOpCorruption, conflict := checkEntityAgainstDB(ent, row, exists)
+		matched, resolvedEnt, ambResolved, sameOpCorruption, conflict := checkEntityAgainstDBWithAmbiguous(ent, rec.AmbiguousByEntity[ent.EntityID], row, exists)
 		if matched {
-			if !ent.ExpectedPresent || ent.Deleted {
+			if ambResolved {
+				rep.AmbiguousOutcomesResolved++
+			}
+			if !resolvedEnt.ExpectedPresent || resolvedEnt.Deleted || (ambResolved && !exists) {
 				resolvedDeleted[ent.EntityID] = true
 			} else {
-				resolvedPresent[ent.EntityID] = ent
+				resolvedPresent[ent.EntityID] = resolvedEnt
 			}
 			continue
 		}
@@ -645,21 +866,44 @@ func reconcileWithConsistency(
 		}
 	}
 
-	pendingCreates := make([]state.LedgerEntry, len(rec.InFlightCreateOps))
-	copy(pendingCreates, rec.InFlightCreateOps)
+	// Verify any already-acked ambiguous creates in scope (for FullReconcile check all; for periodic check bounded recent window).
+	if len(rec.AmbiguousCreateOps) > 0 {
+		ambCreates := rec.AmbiguousCreateOps
+		if !opts.FullReconcile && len(ambCreates) > 50 {
+			ambCreates = ambCreates[len(ambCreates)-50:]
+		}
+		if !verifyNonCommittedCreateOutcomes(ambCreates) {
+			return nil
+		}
+	}
+
+	// Freeze ONLY the round-0 pending create op IDs into the active verification scope.
+	scopedPendingCreates := make(map[string]state.LedgerEntry, len(rec.InFlightCreateOps))
+	scopedPendingOrder := make([]string, 0, len(rec.InFlightCreateOps))
+	for _, ic := range rec.InFlightCreateOps {
+		if _, dup := scopedPendingCreates[ic.OpID]; !dup {
+			scopedPendingCreates[ic.OpID] = ic
+			scopedPendingOrder = append(scopedPendingOrder, ic.OpID)
+		}
+	}
+	rep.ScopedPendingCreates = len(scopedPendingCreates)
 	latestRec := rec
 
-	if len(suspects) > 0 || len(pendingCreates) > 0 {
+	if len(suspects) > 0 || len(scopedPendingCreates) > 0 {
 		maxRounds := opts.MaxRevalidationAttempts
 		if maxRounds <= 0 {
-			maxRounds = 5
+			if opts.BeforeSQLVerifyHook != nil {
+				maxRounds = 5
+			} else {
+				maxRounds = 10
+			}
 		}
 		delay := opts.RevalidationDelay
 		if delay == 0 && opts.BeforeSQLVerifyHook == nil {
-			delay = 150 * time.Millisecond
+			delay = 200 * time.Millisecond
 		}
 
-		for round := 1; round <= maxRounds && (len(suspects) > 0 || len(pendingCreates) > 0); round++ {
+		for round := 1; round <= maxRounds && (len(suspects) > 0 || len(scopedPendingCreates) > 0); round++ {
 			rep.RevalidationAttemptsUsed = round
 			if delay > 0 {
 				select {
@@ -688,16 +932,60 @@ func reconcileWithConsistency(
 				break
 			}
 
-			for _, ic := range pendingCreates {
-				if ent2, ok := rec2.ByOpID[ic.OpID]; ok {
+			// Track newer post-snapshot in-flight creates strictly for observability;
+			// they are covered by subsequent periodic checkpoints and final drained reconciliation.
+			postSnapCreates := 0
+			for _, ic := range rec2.InFlightCreateOps {
+				if ic.Seq > initialHighWaterSeq {
+					postSnapCreates++
+				}
+			}
+			if postSnapCreates > rep.PostSnapshotCreatesObserved {
+				rep.PostSnapshotCreatesObserved = postSnapCreates
+			}
+
+			// Evaluate ONLY the frozen initial scoped pending creates.
+			nextScopedPending := make(map[string]state.LedgerEntry, len(scopedPendingCreates))
+			nextScopedOrder := make([]string, 0, len(scopedPendingOrder))
+			var settledNonCommitCreates []state.LedgerEntry
+			for _, opID := range scopedPendingOrder {
+				ic, ok := scopedPendingCreates[opID]
+				if !ok {
+					continue
+				}
+				if ent2, committed := rec2.ByOpID[opID]; committed {
+					// Acknowledged create -> associate with resulting entity and verify against PostgreSQL.
 					if !suspectSet[ent2.EntityID] {
 						suspectSet[ent2.EntityID] = true
 						suspects = append(suspects, ent2.EntityID)
+					}
+					if !settledOrderSet[ent2.EntityID] {
+						settledOrderSet[ent2.EntityID] = true
 						settledOrder = append(settledOrder, ent2.EntityID)
 					}
+					round0Seq[ent2.EntityID] = ent2.LastSeq
+					continue
 				}
+				if ack, acked := rec2.AckedByOpID[opID]; acked {
+					// Explicit failure or ambiguous timeout ack arrived for this scoped create.
+					settledNonCommitCreates = append(settledNonCommitCreates, ack)
+					continue
+				}
+				if _, stillPending := rec2.PendingByOpID[opID]; stillPending {
+					nextScopedPending[opID] = ic
+					nextScopedOrder = append(nextScopedOrder, opID)
+					continue
+				}
+				// Intent vanished from append-only ledger without an ack -> critical ledger inconsistency.
+				rep.LedgerInconsistencies++
+				failCritical(fmt.Sprintf("scoped pending create op %s disappeared from ledger without acknowledgment", opID))
 			}
-			pendingCreates = rec2.InFlightCreateOps
+			scopedPendingCreates = nextScopedPending
+			scopedPendingOrder = nextScopedOrder
+
+			if !verifyNonCommittedCreateOutcomes(settledNonCommitCreates) {
+				return nil
+			}
 
 			// Re-query only non-in-flight suspects
 			reQueryIDs := make([]string, 0, len(suspects))
@@ -706,7 +994,7 @@ func reconcileWithConsistency(
 					reQueryIDs = append(reQueryIDs, id)
 				}
 			}
-			dbRows2, rQErr := querySoakItemsBatch(ctx, opts.Pool, reQueryIDs, batchSize, rep)
+			dbRows2, rQErr := queryByIDs(ctx, reQueryIDs)
 			if rQErr != nil {
 				return nil
 			}
@@ -721,12 +1009,15 @@ func reconcileWithConsistency(
 					continue
 				}
 				row2, exists2 := dbRows2[id]
-				matched, sameOpCorruption, conflict := checkEntityAgainstDB(ent2, row2, exists2)
+				matched, resolvedEnt2, ambResolved, sameOpCorruption, conflict := checkEntityAgainstDBWithAmbiguous(ent2, rec2.AmbiguousByEntity[id], row2, exists2)
 				if matched {
-					if !ent2.ExpectedPresent || ent2.Deleted {
+					if ambResolved {
+						rep.AmbiguousOutcomesResolved++
+					}
+					if !resolvedEnt2.ExpectedPresent || resolvedEnt2.Deleted || (ambResolved && !exists2) {
 						resolvedDeleted[id] = true
 					} else {
-						resolvedPresent[id] = ent2
+						resolvedPresent[id] = resolvedEnt2
 					}
 					rep.ConcurrentTransitions++
 					continue
@@ -749,8 +1040,8 @@ func reconcileWithConsistency(
 			suspectSet = nextSuspectSet
 		}
 
-		// Evaluate any remaining suspects/in-flight creates after revalidation budget is exhausted
-		if len(suspects) > 0 || len(pendingCreates) > 0 {
+		// Evaluate any remaining scoped suspects/in-flight creates after revalidation budget is exhausted
+		if len(suspects) > 0 || len(scopedPendingCreates) > 0 {
 			for _, id := range suspects {
 				ent := latestRec.ByEntity[id]
 				if ent != nil && !ent.InFlight {
@@ -760,11 +1051,35 @@ func reconcileWithConsistency(
 				}
 				rep.UnresolvedInFlightRows++
 			}
-			rep.UnresolvedInFlightRows += len(pendingCreates)
+			rep.UnresolvedInFlightRows += len(scopedPendingCreates)
 			if rep.UnresolvedInFlightRows > 0 {
 				rep.RevalidationBudgetExhausted = true
 				failIncomplete(fmt.Sprintf("INTEGRITY_VERIFICATION_INCOMPLETE: %d unresolved or concurrent in-flight operation(s) after revalidation budget", rep.UnresolvedInFlightRows))
 			}
+		}
+	}
+
+	// Final drained FullReconcile MUST have zero remaining unacked intents of ANY kind
+	// (creates, updates, or deletes) anywhere in the complete ledger.
+	if opts.FullReconcile {
+		countedEntities := make(map[string]bool, len(suspects))
+		for _, id := range suspects {
+			countedEntities[id] = true
+		}
+		extraUnacked := 0
+		for opID, pending := range latestRec.PendingByOpID {
+			if _, alreadyCounted := scopedPendingCreates[opID]; alreadyCounted {
+				continue
+			}
+			if pending.EntityID != "" && countedEntities[pending.EntityID] {
+				continue
+			}
+			extraUnacked++
+		}
+		if extraUnacked > 0 {
+			rep.UnresolvedInFlightRows += extraUnacked
+			rep.RevalidationBudgetExhausted = true
+			failIncomplete(fmt.Sprintf("INTEGRITY_VERIFICATION_INCOMPLETE: %d unacked post-snapshot operation(s) detected during drained full reconciliation", extraUnacked))
 		}
 	}
 
@@ -850,6 +1165,36 @@ func verifyRLSAccessSamples(
 						if !mismatch {
 							rep.ConcurrentTransitions++
 						}
+					}
+					// Also resolve durable client-timed-out ambiguous outcomes during HTTP verification.
+					ambDeleted := false
+					if mismatch && len(rec2.AmbiguousByEntity[ent.EntityID]) > 0 {
+						for i := len(rec2.AmbiguousByEntity[ent.EntityID]) - 1; i >= 0; i-- {
+							amb := rec2.AmbiguousByEntity[ent.EntityID][i]
+							if !isAmbiguousNonCommitAck(amb) {
+								continue
+							}
+							if amb.Kind == "record_delete" && st == http.StatusNotFound {
+								mismatch = false
+								ambDeleted = true
+								rep.AmbiguousOutcomesResolved++
+								break
+							}
+							if amb.Kind == "record_update" && st == http.StatusOK && rec.OpID == amb.OpID {
+								expectedSum := amb.ExpectedHash
+								if expectedSum == "" && amb.ExpectedText != "" && amb.OpID != "" {
+									expectedSum = journeys.CanonicalRecordChecksum(amb.OpID, amb.ExpectedText)
+								}
+								if rec.TenantID == amb.TenantID && (expectedSum == "" || rec.Checksum == expectedSum) {
+									mismatch = false
+									rep.AmbiguousOutcomesResolved++
+									break
+								}
+							}
+						}
+					}
+					if ambDeleted {
+						continue
 					}
 				}
 			}
@@ -986,11 +1331,103 @@ type TrendMetrics struct {
 	StandbyStatus          string  `json:"standbyStatus"`
 }
 
+// SSECoverageThresholds defines explicit minimum authenticated SSE subscription,
+// per-subscriber/per-tenant delivery, and reconnect/replay coverage gates that prevent a campaign
+// from passing when realtime security coverage did not actually execute across all intended principals.
+type SSECoverageThresholds struct {
+	MinAuthenticatedSubscriptions int64
+	MinDistinctSubscribersBound   int
+	MinDistinctSubscribersDeliv   int
+	MinDistinctTenantsDelivered   int
+	MinValidEventsReceived        int64
+	MinPlannedReconnects          int64
+	RequireReplay                 bool
+	MaxMalformedEvents            int64
+}
+
+// DefaultSSECoverageThresholds derives explicit minimum SSE coverage thresholds
+// for a campaign with expectedClients subscribers, expectedTenants tenants, elapsed workload duration, and committed mutations.
+func DefaultSSECoverageThresholds(expectedClients, expectedTenants int, elapsed time.Duration, mutationsCommitted int64) SSECoverageThresholds {
+	if expectedClients <= 0 {
+		return SSECoverageThresholds{}
+	}
+	th := SSECoverageThresholds{
+		MinAuthenticatedSubscriptions: int64(expectedClients),
+		MinDistinctSubscribersBound:   expectedClients,
+		MinValidEventsReceived:        1,
+		MaxMalformedEvents:            0,
+	}
+	if mutationsCommitted >= 50 {
+		th.MinValidEventsReceived = max(int64(expectedClients), 10)
+		th.MinDistinctSubscribersDeliv = expectedClients
+		if expectedTenants > 0 {
+			th.MinDistinctTenantsDelivered = min(expectedTenants, expectedClients)
+		}
+	}
+	if elapsed >= 15*time.Minute {
+		th.MinPlannedReconnects = 1
+		if mutationsCommitted >= 50 {
+			th.RequireReplay = true
+		}
+	}
+	return th
+}
+
+// EvaluateSSECoverage enforces fail-closed SSE subscription, per-subscriber/tenant delivery,
+// replay, resync-completion, and malformed-event gates.
+func EvaluateSSECoverage(cp state.Checkpoint, elapsed time.Duration, th SSECoverageThresholds) []string {
+	var reasons []string
+	// Evaluation is only called when SSE coverage is required.
+	if cp.ExpectedSSEClients <= 0 {
+		reasons = append(reasons, "SSE coverage requires a positive expected client count")
+	}
+	th.MinAuthenticatedSubscriptions = max(th.MinAuthenticatedSubscriptions, int64(max(cp.ExpectedSSEClients, 1)))
+	th.MinDistinctSubscribersBound = max(th.MinDistinctSubscribersBound, max(cp.ExpectedSSEClients, 1))
+	th.MinValidEventsReceived = max(th.MinValidEventsReceived, 1)
+	th.MinDistinctSubscribersDeliv = max(th.MinDistinctSubscribersDeliv, 1)
+	if cp.SSESubSuccess == 0 && cp.SSESubFailures > 0 {
+		reasons = append(reasons, fmt.Sprintf("SSE subscription failure: 0 authenticated subscriptions succeeded (%d failures, classes=%v)", cp.SSESubFailures, cp.SSESubFailuresByClass))
+	}
+	if th.MinAuthenticatedSubscriptions > 0 && cp.SSESubSuccess < th.MinAuthenticatedSubscriptions {
+		reasons = append(reasons, fmt.Sprintf("SSE authenticated subscription coverage insufficient: %d < minimum %d", cp.SSESubSuccess, th.MinAuthenticatedSubscriptions))
+	}
+	if th.MinDistinctSubscribersBound > 0 && cp.SSEDistinctSubscribersBound < th.MinDistinctSubscribersBound {
+		reasons = append(reasons, fmt.Sprintf("SSE distinct intended subscribers bound insufficient: %d < minimum %d", cp.SSEDistinctSubscribersBound, th.MinDistinctSubscribersBound))
+	}
+	if th.MinValidEventsReceived > 0 && cp.SSEEventsRecv < th.MinValidEventsReceived {
+		reasons = append(reasons, fmt.Sprintf("SSE valid application event coverage insufficient: %d < minimum %d", cp.SSEEventsRecv, th.MinValidEventsReceived))
+	}
+	if th.MinDistinctSubscribersDeliv > 0 && cp.SSEDistinctSubscribersDeliv < th.MinDistinctSubscribersDeliv {
+		reasons = append(reasons, fmt.Sprintf("SSE distinct subscribers receiving live events insufficient: %d < minimum %d", cp.SSEDistinctSubscribersDeliv, th.MinDistinctSubscribersDeliv))
+	}
+	if th.MinDistinctTenantsDelivered > 0 && cp.SSEDistinctTenantsDeliv < th.MinDistinctTenantsDelivered {
+		reasons = append(reasons, fmt.Sprintf("SSE distinct tenants receiving live events insufficient: %d < minimum %d", cp.SSEDistinctTenantsDeliv, th.MinDistinctTenantsDelivered))
+	}
+	if th.MinPlannedReconnects > 0 && cp.SSEPlannedReconnects < th.MinPlannedReconnects {
+		reasons = append(reasons, fmt.Sprintf("SSE planned reconnect coverage insufficient: %d < minimum %d", cp.SSEPlannedReconnects, th.MinPlannedReconnects))
+	}
+	if th.RequireReplay && cp.SSEReplayEventsRecv == 0 {
+		reasons = append(reasons, "SSE reconnect replay coverage missing: 0 authorized replay events received after planned reconnects")
+	}
+	if cp.SSEResyncRequests > 0 && cp.SSEResyncCompleted < cp.SSEResyncRequests {
+		reasons = append(reasons, fmt.Sprintf("SSE resynchronization incomplete: %d resync request(s) but only %d completed recovery", cp.SSEResyncRequests, cp.SSEResyncCompleted))
+	}
+	if cp.SSEMalformedEvents > th.MaxMalformedEvents {
+		reasons = append(reasons, fmt.Sprintf("SSE malformed event payload count %d > allowed %d", cp.SSEMalformedEvents, th.MaxMalformedEvents))
+	}
+	if cp.SSEEventsRecv == 0 && cp.SSEUnexpectedReconnects > 0 {
+		reasons = append(reasons, fmt.Sprintf("SSE reconnect storm without event delivery: unexpectedReconnects=%d eventsRecv=0", cp.SSEUnexpectedReconnects))
+	}
+	return reasons
+}
+
 // ReconcileOptions parameterizes reconciliation and audit duration/mode validation.
 type ReconcileOptions struct {
-	RequiredHours   float64
-	RequiredSeconds int64
-	ExpectedMode    string // optional: "pilot" or "soak"
+	RequiredHours      float64
+	RequiredSeconds    int64
+	ExpectedMode       string // optional: "pilot" or "soak"
+	RequireSSECoverage bool
+	SSECoverage        *SSECoverageThresholds
 }
 
 // ReconciliationReport is the Phase 11 formal qualification evaluation.
@@ -1018,6 +1455,14 @@ type ReconciliationReport struct {
 	CrossTenantLeaks        int64        `json:"crossTenantLeaks"`
 	HTTPCrossTenantLeaks    int64        `json:"httpCrossTenantLeaks"`
 	SSECrossTenantLeaks     int64        `json:"sseCrossTenantLeaks"`
+	SSECoverageChecked      bool         `json:"sseCoverageChecked,omitempty"`
+	SSECoveragePassed       bool         `json:"sseCoveragePassed,omitempty"`
+	SSESubSuccess           int64        `json:"sseSubSuccess,omitempty"`
+	SSESubFailures          int64        `json:"sseSubFailures,omitempty"`
+	SSEEventsRecv           int64        `json:"sseEventsRecv,omitempty"`
+	SSEReplayEventsRecv     int64        `json:"sseReplayEventsRecv,omitempty"`
+	SSEPlannedReconnects    int64        `json:"ssePlannedReconnects,omitempty"`
+	SSEUnexpectedReconnects int64        `json:"sseUnexpectedReconnects,omitempty"`
 	IntegrityViolations     int64        `json:"integrityViolations"`
 	LedgerPersistErrors     int64        `json:"ledgerPersistErrors"`
 	DisqualifyingInterrupts int          `json:"disqualifyingInterruptions"`
@@ -1323,6 +1768,36 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 	if cp.IntegrityViolations > 0 {
 		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("CRITICAL: %d integrity violation(s)", cp.IntegrityViolations))
 	}
+	if cp.ExpectedSSEClients > 0 || opts.RequireSSECoverage || opts.SSECoverage != nil {
+		rep.SSECoverageChecked = true
+		rep.SSESubSuccess = cp.SSESubSuccess
+		rep.SSESubFailures = cp.SSESubFailures
+		rep.SSEEventsRecv = cp.SSEEventsRecv
+		rep.SSEReplayEventsRecv = cp.SSEReplayEventsRecv
+		rep.SSEPlannedReconnects = cp.SSEPlannedReconnects
+		rep.SSEUnexpectedReconnects = cp.SSEUnexpectedReconnects
+		var sseElapsed time.Duration
+		if !cp.OfficialStartUTC.IsZero() && !cp.FinalWorkloadHeartbeatUTC.IsZero() {
+			sseElapsed = cp.FinalWorkloadHeartbeatUTC.Sub(cp.OfficialStartUTC)
+		}
+		th := DefaultSSECoverageThresholds(cp.ExpectedSSEClients, cp.ExpectedTenants, sseElapsed, cp.MutationsCommitted)
+		if custom := opts.SSECoverage; custom != nil {
+			th.MinAuthenticatedSubscriptions = max(th.MinAuthenticatedSubscriptions, custom.MinAuthenticatedSubscriptions)
+			th.MinDistinctSubscribersBound = max(th.MinDistinctSubscribersBound, custom.MinDistinctSubscribersBound)
+			th.MinDistinctSubscribersDeliv = max(th.MinDistinctSubscribersDeliv, custom.MinDistinctSubscribersDeliv)
+			th.MinDistinctTenantsDelivered = max(th.MinDistinctTenantsDelivered, custom.MinDistinctTenantsDelivered)
+			th.MinValidEventsReceived = max(th.MinValidEventsReceived, custom.MinValidEventsReceived)
+			th.MinPlannedReconnects = max(th.MinPlannedReconnects, custom.MinPlannedReconnects)
+			th.RequireReplay = th.RequireReplay || custom.RequireReplay
+			th.MaxMalformedEvents = min(th.MaxMalformedEvents, custom.MaxMalformedEvents)
+		}
+		sseReasons := EvaluateSSECoverage(cp, sseElapsed, th)
+		if len(sseReasons) == 0 {
+			rep.SSECoveragePassed = true
+		} else {
+			rep.FailureReasons = append(rep.FailureReasons, sseReasons...)
+		}
+	}
 	if cp.EmergencyStopped {
 		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("emergency stop triggered: %s", cp.EmergencyStopReason))
 	}
@@ -1427,9 +1902,9 @@ func AuditCampaignWithOptions(dir string, opts ReconcileOptions) (*AuditVerdict,
 	} else {
 		av.Dimensions["timeline_and_workload"] = "NOT_VERIFIED"
 	}
-	if rec.CrossTenantLeaks == 0 && rec.IntegrityViolations == 0 && rec.IntegrityChecksPassed > 0 && rec.IntegrityChecksFailed == 0 {
+	if rec.CrossTenantLeaks == 0 && rec.IntegrityViolations == 0 && rec.IntegrityChecksPassed > 0 && rec.IntegrityChecksFailed == 0 && (!rec.SSECoverageChecked || rec.SSECoveragePassed) {
 		av.Dimensions["security_and_integrity"] = "VERIFIED"
-	} else if rec.CrossTenantLeaks > 0 || rec.IntegrityViolations > 0 || rec.IntegrityChecksFailed > 0 {
+	} else if rec.CrossTenantLeaks > 0 || rec.IntegrityViolations > 0 || rec.IntegrityChecksFailed > 0 || (rec.SSECoverageChecked && !rec.SSECoveragePassed) {
 		av.Dimensions["security_and_integrity"] = "FAILED"
 	} else {
 		av.Dimensions["security_and_integrity"] = "NOT_VERIFIED"
