@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "graphify": {
+      "command": "python3",
+      "args": ["-m", "graphify.serve", "graphify-out/graph.json"],
+      "cwd": ".",
+      "exposure": "codemode",
+      "toolExposure": {
+        "list_prs": "hidden",
+        "get_pr_impact": "hidden",
+        "triage_prs": "hidden"
+      },
+      "description": "Read-only access to the qualified repository Graphify graph. Query nodes and source-backed relationships; cite source_file and source_location from results."
+    }
+  }
+}

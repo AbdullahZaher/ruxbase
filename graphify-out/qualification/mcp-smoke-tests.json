@@ -1,0 +1,61 @@
+{
+  "mcp_protocol_version": "2025-11-25",
+  "server_name": "graphify",
+  "server_version": "1.30.0",
+  "tools": [
+    "query_graph",
+    "get_node",
+    "get_neighbors",
+    "get_community",
+    "god_nodes",
+    "graph_stats",
+    "shortest_path",
+    "list_prs",
+    "get_pr_impact",
+    "triage_prs"
+  ],
+  "representative_source_lookups": {
+    "backend_api": {
+      "expected_source_file": "apis/record_crud_rls.go",
+      "isError": false,
+      "text": "Node: record_crud_rls.go\n  ID: apis::record_crud_rls_go\n  Source: apis/record_crud_rls.go L1\n  Type: code\n  Community: 96\n  Degree: 1"
+    },
+    "dashboard_frontend": {
+      "expected_source_file": "ui/src/pb.js",
+      "isError": false,
+      "text": "Node: pb.js\n  ID: ui::src_pb_js\n  Source: ui/src/pb.js L1\n  Type: code\n  Community: 1047\n  Degree: 7"
+    },
+    "database_contract": {
+      "expected_source_file": "docs/contracts/openapi.json",
+      "isError": false,
+      "text": "Node: openapi.json\n  ID: docs::contracts_openapi_json\n  Source: docs/contracts/openapi.json L1\n  Type: code\n  Community: 84\n  Degree: 121"
+    },
+    "security_test": {
+      "expected_source_file": "tests/e2e/rls_test.go",
+      "isError": false,
+      "text": "Node: rls_test.go\n  ID: tests_e2e::rls_test_go\n  Source: tests/e2e/rls_test.go L1\n  Type: code\n  Community: 80\n  Degree: 13"
+    },
+    "infrastructure_ci": {
+      "expected_source_file": ".github/workflows/ci.yml",
+      "isError": false,
+      "text": "Node: ci.yml\n  ID: github::file_b803fcb7f17ed923\n  Source: .github/workflows/ci.yml None\n  Type: code\n  Community: 372\n  Degree: 6"
+    },
+    "documentation": {
+      "expected_source_file": "docs/COMPATIBILITY.md",
+      "isError": false,
+      "text": "Node: COMPATIBILITY.md\n  ID: docs::compatibility_md\n  Source: docs/COMPATIBILITY.md L1\n  Type: document\n  Community: 100\n  Degree: 42"
+    },
+    "deployment_config": {
+      "expected_source_file": "docker-compose.dev.yml",
+      "isError": false,
+      "text": "Node: docker-compose.dev.yml\n  ID: root::file_9542f82d64bbeebd\n  Source: docker-compose.dev.yml None\n  Type: code\n  Community: 684\n  Degree: 7"
+    }
+  },
+  "focused_query": {
+    "question": "TestRLSStrictMode",
+    "isError": false,
+    "text": "Traversal: BFS depth=2 | Start: ['TestRLSStrictMode()'] | 1 nodes found\n\nNODE TestRLSStrictMode() [src=tests/e2e/rls_test.go loc=L489 community=80]"
+  },
+  "graph_stats": "Nodes: 19701\nEdges: 35476\nCommunities: 1528\nEXTRACTED: 94%\nINFERRED: 6%\nAMBIGUOUS: 0%\n",
+  "github_tools_called": false
+}

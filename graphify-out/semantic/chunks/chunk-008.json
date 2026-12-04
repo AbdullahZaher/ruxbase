@@ -1,0 +1,118 @@
+{
+  "nodes": [
+    {
+      "id": "ruxbase_contributing_api_compatibility",
+      "label": "REST API, JSON response, and official SDK compatibility",
+      "file_type": "concept",
+      "source_file": "CONTRIBUTING.md",
+      "source_location": "119-122,144-146",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_contributing_postgresql_support",
+      "label": "PostgreSQL 17 and 18 support constraint",
+      "file_type": "concept",
+      "source_file": "CONTRIBUTING.md",
+      "source_location": "147-148",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_contributing_sql_safety_rules",
+      "label": "SQL placeholder and parameterization rules",
+      "file_type": "concept",
+      "source_file": "CONTRIBUTING.md",
+      "source_location": "149-153",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_contributing_sqlite_import_constraint",
+      "label": "SQLite driver import restricted to cmd/ruxbase-import",
+      "file_type": "concept",
+      "source_file": "CONTRIBUTING.md",
+      "source_location": "154-155",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_contributing_shared_instance_state",
+      "label": "Shared state for multiple instances",
+      "file_type": "concept",
+      "source_file": "CONTRIBUTING.md",
+      "source_location": "156-158",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_contributing_post_commit_instance_events",
+      "label": "Inter-instance events published after commit",
+      "file_type": "concept",
+      "source_file": "CONTRIBUTING.md",
+      "source_location": "158-159",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_contributing_notify_payload_constraint",
+      "label": "NOTIFY payloads carry only ids and have an 8 KB limit",
+      "file_type": "concept",
+      "source_file": "CONTRIBUTING.md",
+      "source_location": "159-160",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_contributing_background_goroutine_error_handling",
+      "label": "Background goroutine error handling",
+      "file_type": "concept",
+      "source_file": "CONTRIBUTING.md",
+      "source_location": "161-162",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_license_mit_license_terms",
+      "label": "MIT License grant and notice condition",
+      "file_type": "concept",
+      "source_file": "LICENSE.md",
+      "source_location": "1-11",
+      "source_url": null,
+      "captured_at": null,
+      "author": "Gani Georgiev",
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_license_warranty_and_liability_disclaimer",
+      "label": "Warranty and liability disclaimer",
+      "file_type": "concept",
+      "source_file": "LICENSE.md",
+      "source_location": "13-17",
+      "source_url": null,
+      "captured_at": null,
+      "author": "Gani Georgiev",
+      "contributor": null
+    }
+  ],
+  "edges": [],
+  "hyperedges": [],
+  "input_tokens": 1540,
+  "output_tokens": 900
+}

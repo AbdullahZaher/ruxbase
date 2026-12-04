@@ -1,0 +1,161 @@
+{
+  "nodes": [
+    {
+      "id": "architecture_enterprise_stress_testing_and_scalability_report_connection_pool_sizing_limit",
+      "label": "Connection pool sizing rule for high concurrency",
+      "file_type": "concept",
+      "source_file": "docs/architecture/ENTERPRISE-STRESS-TESTING-AND-SCALABILITY-REPORT.md",
+      "source_location": "60-62",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_enterprise_stress_testing_and_scalability_report_strict_rls_throughput_limit",
+      "label": "Strict RLS mode throughput limit and operational rule",
+      "file_type": "concept",
+      "source_file": "docs/architecture/ENTERPRISE-STRESS-TESTING-AND-SCALABILITY-REPORT.md",
+      "source_location": "64-66",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_enterprise_stress_testing_and_scalability_report_large_dataset_pagination_rule",
+      "label": "Large-dataset pagination and counting rule",
+      "file_type": "concept",
+      "source_file": "docs/architecture/ENTERPRISE-STRESS-TESTING-AND-SCALABILITY-REPORT.md",
+      "source_location": "68-70",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_enterprise_stress_testing_and_scalability_report_multipart_upload_race",
+      "label": "Multipart upload metadata race and sequential-upload rule",
+      "file_type": "concept",
+      "source_file": "docs/architecture/ENTERPRISE-STRESS-TESTING-AND-SCALABILITY-REPORT.md",
+      "source_location": "72-74",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_enterprise_stress_testing_and_scalability_report_outbox_concurrency",
+      "label": "Transactional outbox concurrent-claim risk and idempotency rule",
+      "file_type": "concept",
+      "source_file": "docs/architecture/ENTERPRISE-STRESS-TESTING-AND-SCALABILITY-REPORT.md",
+      "source_location": "76-78",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_enterprise_stress_testing_and_scalability_report_release_gate_governance",
+      "label": "Separate staging-soak release gate",
+      "file_type": "concept",
+      "source_file": "docs/architecture/ENTERPRISE-STRESS-TESTING-AND-SCALABILITY-REPORT.md",
+      "source_location": "80-81",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_independent_certification_modular_monolith_architecture",
+      "label": "Single Go modular monolith with external PostgreSQL architecture",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-INDEPENDENT-CERTIFICATION.md",
+      "source_location": "32-35",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_independent_certification_scoped_transaction_role_separation",
+      "label": "Transaction-local role and request-context enforcement",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-INDEPENDENT-CERTIFICATION.md",
+      "source_location": "36-38",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_independent_certification_tenant_isolation_policy",
+      "label": "Fail-closed tenant isolation policy",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-INDEPENDENT-CERTIFICATION.md",
+      "source_location": "40-42",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_independent_certification_durable_jobs_contract",
+      "label": "Durable job enqueue deduplication and lease-recovery contract",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-INDEPENDENT-CERTIFICATION.md",
+      "source_location": "44-46",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_independent_certification_release_blockers",
+      "label": "Release blocker checks and operational telemetry",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-INDEPENDENT-CERTIFICATION.md",
+      "source_location": "48-50",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_independent_certification_pending_production_go_gates",
+      "label": "Pending staging evidence and owner authorization gates",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-INDEPENDENT-CERTIFICATION.md",
+      "source_location": "14-20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "architecture_enterprise_stress_testing_and_scalability_report_multipart_upload_race",
+      "target": "architecture_enterprise_stress_testing_and_scalability_report_multipart_upload_race",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/ENTERPRISE-STRESS-TESTING-AND-SCALABILITY-REPORT.md",
+      "source_location": "72-74",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_final_independent_certification_pending_production_go_gates",
+      "target": "architecture_final_independent_certification_pending_production_go_gates",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/FINAL-INDEPENDENT-CERTIFICATION.md",
+      "source_location": "14-20",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 5300,
+  "output_tokens": 1050
+}

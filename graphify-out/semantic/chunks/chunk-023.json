@@ -1,0 +1,318 @@
+{
+  "nodes": [
+    {
+      "id": "architecture_w11_05_staging_soak_evidence_168_hour_continuous_soak",
+      "label": "168-hour continuous staging soak requirement",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md",
+      "source_location": "18-20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w11_05_staging_soak_evidence_staging_isolation_boundary",
+      "label": "Dedicated isolated staging boundary",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md",
+      "source_location": "19-20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w11_05_staging_soak_evidence_pending_staging_evidence",
+      "label": "W11-05 pending staging evidence",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md",
+      "source_location": "15-20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w11_05_staging_soak_evidence_pending_owner_authorization",
+      "label": "W11-08 pending owner authorization",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md",
+      "source_location": "20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w11_05_staging_soak_evidence_production_no_go",
+      "label": "Production NO-GO",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md",
+      "source_location": "20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w11_05_staging_soak_evidence_rls_aware_verifier",
+      "label": "RLS-aware verifier remediation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md",
+      "source_location": "62",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w11_06_matched_supabase_benchmark_matched_comparison_contract",
+      "label": "Matched benchmark comparison contract",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W11-06-MATCHED-SUPABASE-BENCHMARK.md",
+      "source_location": "12-18",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w11_06_matched_supabase_benchmark_supabase_self_hosted_v084",
+      "label": "Supabase Self-Hosted v0.8.4 benchmark target",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W11-06-MATCHED-SUPABASE-BENCHMARK.md",
+      "source_location": "15-18",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w11_06_matched_supabase_benchmark_ruxbase_three_node_cluster",
+      "label": "Ruxbase three-node HA cluster",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W11-06-MATCHED-SUPABASE-BENCHMARK.md",
+      "source_location": "46-50",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w11_06_matched_supabase_benchmark_verified_gate",
+      "label": "W11-06, W00-08, and JOURNEY-11 verified",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W11-06-MATCHED-SUPABASE-BENCHMARK.md",
+      "source_location": "126-129",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w11_08_production_go_nogo_production_no_go",
+      "label": "Production NO-GO — release blocked",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W11-08-PRODUCTION-GO-NOGO.md",
+      "source_location": "12-19",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w11_08_production_go_nogo_pending_soak_gate",
+      "label": "W11-05 pending staging evidence gate",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W11-08-PRODUCTION-GO-NOGO.md",
+      "source_location": "25-36",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w11_08_production_go_nogo_pending_owner_authorization",
+      "label": "W11-08 pending human owner authorization",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W11-08-PRODUCTION-GO-NOGO.md",
+      "source_location": "19,25-36",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w11_08_production_go_nogo_matched_benchmark_pass",
+      "label": "Matched Supabase benchmark gate PASS",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W11-08-PRODUCTION-GO-NOGO.md",
+      "source_location": "25-35",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave00_baseline_assessment_modular_monolith_external_postgresql",
+      "label": "Go modular monolith with external PostgreSQL as default",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE00-BASELINE-ASSESSMENT.md",
+      "source_location": "22-28",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave00_baseline_assessment_optional_workers_control_plane",
+      "label": "Workers and control plane are optional for small projects",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE00-BASELINE-ASSESSMENT.md",
+      "source_location": "24-28",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave00_baseline_assessment_runtime_authority_separation",
+      "label": "Separate provisioning or migration authority from runtime",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE00-BASELINE-ASSESSMENT.md",
+      "source_location": "47-50",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave00_baseline_assessment_benchmark_admission_contract",
+      "label": "Benchmark admission contract",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE00-BASELINE-ASSESSMENT.md",
+      "source_location": "83-91",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave00_baseline_assessment_release_no_go",
+      "label": "New production authority or release NO-GO",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE00-BASELINE-ASSESSMENT.md",
+      "source_location": "93-97",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "architecture_w11_05_staging_soak_evidence_168_hour_continuous_soak",
+      "target": "architecture_w11_05_staging_soak_evidence_pending_staging_evidence",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md",
+      "source_location": "18-20",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_w11_05_staging_soak_evidence_staging_isolation_boundary",
+      "target": "architecture_w11_05_staging_soak_evidence_pending_staging_evidence",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md",
+      "source_location": "19-20",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_w11_05_staging_soak_evidence_pending_staging_evidence",
+      "target": "architecture_w11_05_staging_soak_evidence_production_no_go",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md",
+      "source_location": "20",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_w11_05_staging_soak_evidence_pending_owner_authorization",
+      "target": "architecture_w11_05_staging_soak_evidence_production_no_go",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md",
+      "source_location": "20",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_w11_06_matched_supabase_benchmark_matched_comparison_contract",
+      "target": "architecture_w11_06_matched_supabase_benchmark_supabase_self_hosted_v084",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W11-06-MATCHED-SUPABASE-BENCHMARK.md",
+      "source_location": "14-18",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_w11_06_matched_supabase_benchmark_matched_comparison_contract",
+      "target": "architecture_w11_06_matched_supabase_benchmark_ruxbase_three_node_cluster",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W11-06-MATCHED-SUPABASE-BENCHMARK.md",
+      "source_location": "17-18,46-50",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_w11_08_production_go_nogo_pending_soak_gate",
+      "target": "architecture_w11_08_production_go_nogo_production_no_go",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W11-08-PRODUCTION-GO-NOGO.md",
+      "source_location": "17-20,33",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_w11_08_production_go_nogo_pending_owner_authorization",
+      "target": "architecture_w11_08_production_go_nogo_production_no_go",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W11-08-PRODUCTION-GO-NOGO.md",
+      "source_location": "17-20,36",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_w11_08_production_go_nogo_matched_benchmark_pass",
+      "target": "architecture_w11_06_matched_supabase_benchmark_verified_gate",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W11-08-PRODUCTION-GO-NOGO.md",
+      "source_location": "33-35",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave00_baseline_assessment_optional_workers_control_plane",
+      "target": "architecture_wave00_baseline_assessment_modular_monolith_external_postgresql",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE00-BASELINE-ASSESSMENT.md",
+      "source_location": "22-28",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 3550,
+  "output_tokens": 2220
+}

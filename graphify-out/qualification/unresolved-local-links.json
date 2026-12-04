@@ -1,0 +1,117 @@
+[
+  {
+    "source_file": "AGENTS.md",
+    "line": 23,
+    "target": "go.mod"
+  },
+  {
+    "source_file": "AGENTS.md",
+    "line": 60,
+    "target": "[excluded sensitive path]"
+  },
+  {
+    "source_file": "AGENTS.md",
+    "line": 80,
+    "target": "[excluded sensitive path]"
+  },
+  {
+    "source_file": "assets/brand/brand-guidelines.md",
+    "line": 5,
+    "target": "brand-tokens.json"
+  },
+  {
+    "source_file": "docs/public/integrations/overview.md",
+    "line": 36,
+    "target": "/ruxbase/llms-integrations.txt"
+  },
+  {
+    "source_file": "docs/public/integrations/overview.md",
+    "line": 36,
+    "target": "/ruxbase/llms.txt"
+  },
+  {
+    "source_file": "docs/public/integrations/overview.md",
+    "line": 36,
+    "target": "/ruxbase/version.json"
+  },
+  {
+    "source_file": "docs/public/integrations/rest.md",
+    "line": 61,
+    "target": "/ruxbase/api-coverage.json"
+  },
+  {
+    "source_file": "docs/public/reference/api.md",
+    "line": 144,
+    "target": "/ruxbase/api-coverage.json"
+  },
+  {
+    "source_file": "docs/public/reference/features.md",
+    "line": 8,
+    "target": "/ruxbase/feature-manifest.json"
+  },
+  {
+    "source_file": "docs/public/using-ai.md",
+    "line": 10,
+    "target": "/ruxbase/llms.txt"
+  },
+  {
+    "source_file": "docs/public/using-ai.md",
+    "line": 11,
+    "target": "/ruxbase/llms-full.txt"
+  },
+  {
+    "source_file": "docs/public/using-ai.md",
+    "line": 12,
+    "target": "/ruxbase/version.json"
+  },
+  {
+    "source_file": "docs/public/using-ai.md",
+    "line": 19,
+    "target": "/ruxbase/llms-integrations.txt"
+  },
+  {
+    "source_file": "docs/public/using-ai.md",
+    "line": 23,
+    "target": "/ruxbase/llms-concepts.txt"
+  },
+  {
+    "source_file": "docs/public/using-ai.md",
+    "line": 24,
+    "target": "/ruxbase/llms-integrations.txt"
+  },
+  {
+    "source_file": "docs/public/using-ai.md",
+    "line": 25,
+    "target": "/ruxbase/llms-api.txt"
+  },
+  {
+    "source_file": "docs/public/using-ai.md",
+    "line": 26,
+    "target": "/ruxbase/llms-extensions.txt"
+  },
+  {
+    "source_file": "docs/public/using-ai.md",
+    "line": 27,
+    "target": "/ruxbase/llms-operations.txt"
+  },
+  {
+    "source_file": "docs/public/using-ai.md",
+    "line": 41,
+    "target": "/ruxbase/feature-manifest.json"
+  },
+  {
+    "source_file": "docs/public/using-ai.md",
+    "line": 41,
+    "target": "/ruxbase/cli-reference.json"
+  },
+  {
+    "source_file": "docs/public/using-ai.md",
+    "line": 41,
+    "target": "/ruxbase/configuration-reference.json"
+  },
+  {
+    "source_file": "ui/index.html",
+    "line": 14,
+    "target": "/libs/uplot/uplot.css"
+  }
+]

@@ -1,0 +1,280 @@
+{
+  "nodes": [
+    {
+      "id": "architecture_wave07_storage_function_runtime_postgres_storage_metadata",
+      "label": "PostgreSQL-native storage metadata",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE07-STORAGE-AND-FUNCTION-RUNTIME.md",
+      "source_location": "13-41",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave07_storage_function_runtime_storage_authorization_boundaries",
+      "label": "Storage authorization boundaries",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE07-STORAGE-AND-FUNCTION-RUNTIME.md",
+      "source_location": "44-48",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave07_storage_function_runtime_function_secrets_isolation",
+      "label": "Function secrets and host isolation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE07-STORAGE-AND-FUNCTION-RUNTIME.md",
+      "source_location": "72-75",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave07_storage_function_runtime_execution_deadlines",
+      "label": "Per-invocation execution deadlines",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE07-STORAGE-AND-FUNCTION-RUNTIME.md",
+      "source_location": "73-75",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave07_audit_wave07_certification",
+      "label": "Wave 07 restricted-scope certification and production no-go",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE07-AUDIT.md",
+      "source_location": "14-26",
+      "source_url": "",
+      "captured_at": "",
+      "author": "Agent 11",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave08_production_reliability_operations_private_installation",
+      "label": "Private-by-default self-hosted installation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE08-PRODUCTION-RELIABILITY-AND-OPERATIONS.md",
+      "source_location": "9-14",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave08_production_reliability_operations_backup_integrity",
+      "label": "Coordinated database and storage backup integrity",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE08-PRODUCTION-RELIABILITY-AND-OPERATIONS.md",
+      "source_location": "18-25",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave08_production_reliability_operations_superuser_observability",
+      "label": "Superuser-authenticated operational telemetry and alerts",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE08-PRODUCTION-RELIABILITY-AND-OPERATIONS.md",
+      "source_location": "39-49",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave08_production_reliability_operations_capacity_budget",
+      "label": "PostgreSQL connection budget and node profiles",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE08-PRODUCTION-RELIABILITY-AND-OPERATIONS.md",
+      "source_location": "53-63",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave08_production_reliability_operations_release_blockers",
+      "label": "Release-blocking P0 conditions",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE08-PRODUCTION-RELIABILITY-AND-OPERATIONS.md",
+      "source_location": "77-83",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave08_audit_wave08_certification",
+      "label": "Wave 08 restricted-scope certification and production no-go",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE08-AUDIT.md",
+      "source_location": "14-22",
+      "source_url": "",
+      "captured_at": "",
+      "author": "Agent 11",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave09_control_plane_studio_embedded_studio",
+      "label": "Embedded Ruxbase Studio operational views",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE09-CONTROL-PLANE-AND-STUDIO.md",
+      "source_location": "8-13",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave09_control_plane_studio_admin_audit_ledger",
+      "label": "Superuser enforcement and immutable administrative audit ledger",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE09-CONTROL-PLANE-AND-STUDIO.md",
+      "source_location": "17-20",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave09_control_plane_studio_project_isolation",
+      "label": "Multi-project control-plane isolation invariant",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE09-CONTROL-PLANE-AND-STUDIO.md",
+      "source_location": "24-29",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave09_audit_wave09_certification",
+      "label": "Wave 09 restricted-scope certification and production no-go",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE09-AUDIT.md",
+      "source_location": "14-22",
+      "source_url": "",
+      "captured_at": "",
+      "author": "Agent 11",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave10_ai_native_platform_mcp_tool_discovery",
+      "label": "Opt-in MCP and policy-conforming agent tool discovery",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE10-AI-NATIVE-PLATFORM.md",
+      "source_location": "8-13",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave10_ai_native_platform_agent_identity_auditing",
+      "label": "Scoped AI agent identity and least-privilege auditing",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE10-AI-NATIVE-PLATFORM.md",
+      "source_location": "16-21",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave10_ai_native_platform_human_approval",
+      "label": "Single-use human approval for sensitive and destructive actions",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE10-AI-NATIVE-PLATFORM.md",
+      "source_location": "24-28",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave10_ai_native_platform_tenant_isolated_knowledge",
+      "label": "Tenant-isolated knowledge search",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE10-AI-NATIVE-PLATFORM.md",
+      "source_location": "32-34",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave10_ai_native_platform_plugin_lifecycle_isolation",
+      "label": "Versioned plugin lifecycle and capability isolation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE10-AI-NATIVE-PLATFORM.md",
+      "source_location": "38-42",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave10_audit_wave10_certification",
+      "label": "Wave 10 restricted-scope certification and production no-go",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE10-AUDIT.md",
+      "source_location": "14-22",
+      "source_url": "",
+      "captured_at": "",
+      "author": "Agent 11",
+      "contributor": ""
+    }
+  ],
+  "edges": [
+    {
+      "source": "architecture_wave07_audit_wave07_certification",
+      "target": "architecture_wave07_storage_function_runtime_postgres_storage_metadata",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE07-AUDIT.md",
+      "source_location": "32-35",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave08_audit_wave08_certification",
+      "target": "architecture_wave08_production_reliability_operations_release_blockers",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE08-AUDIT.md",
+      "source_location": "31-37",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave09_audit_wave09_certification",
+      "target": "architecture_wave09_control_plane_studio_project_isolation",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE09-AUDIT.md",
+      "source_location": "33-35",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave10_audit_wave10_certification",
+      "target": "architecture_wave10_ai_native_platform_plugin_lifecycle_isolation",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE10-AUDIT.md",
+      "source_location": "30-35",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 3490,
+  "output_tokens": 2300
+}

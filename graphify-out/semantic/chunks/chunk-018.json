@@ -1,0 +1,390 @@
+{
+  "nodes": [
+    {
+      "id": "docs_realtime_realtime_event_sources",
+      "label": "Realtime event sources",
+      "file_type": "concept",
+      "source_file": "docs/REALTIME.md",
+      "source_location": "3-19",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_realtime_hooks_source",
+      "label": "Hooks realtime source",
+      "file_type": "concept",
+      "source_file": "docs/REALTIME.md",
+      "source_location": "6-9",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_realtime_replication_source",
+      "label": "Logical replication realtime source",
+      "file_type": "concept",
+      "source_file": "docs/REALTIME.md",
+      "source_location": "6-14,21-46",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_realtime_replication_leader_and_slot",
+      "label": "Replication leader and logical slot",
+      "file_type": "concept",
+      "source_file": "docs/REALTIME.md",
+      "source_location": "23-32",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_realtime_bounded_cursor_replay",
+      "label": "Bounded cursor replay",
+      "file_type": "concept",
+      "source_file": "docs/REALTIME.md",
+      "source_location": "84-95",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_realtime_replay_authorization",
+      "label": "Replay and live-broadcast authorization",
+      "file_type": "concept",
+      "source_file": "docs/REALTIME.md",
+      "source_location": "88-90",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_realtime_resync_required",
+      "label": "Fail-closed resynchronization",
+      "file_type": "concept",
+      "source_file": "docs/REALTIME.md",
+      "source_location": "91-95",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_rls_collection_rules_to_rls_policies",
+      "label": "Collection rules compiled to PostgreSQL RLS policies",
+      "file_type": "concept",
+      "source_file": "docs/RLS.md",
+      "source_location": "3-5,102-130",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_rls_restricted_serving_role_contract",
+      "label": "Restricted serving-role contract",
+      "file_type": "concept",
+      "source_file": "docs/RLS.md",
+      "source_location": "7-15,32-51,185-190",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_rls_external_client_tokens",
+      "label": "External-client RLS token verification",
+      "file_type": "concept",
+      "source_file": "docs/RLS.md",
+      "source_location": "65-100",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_rls_strict_mode",
+      "label": "Strict mode API queries",
+      "file_type": "concept",
+      "source_file": "docs/RLS.md",
+      "source_location": "163-178",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_rls_relation_rule_security_definer",
+      "label": "Relation-based rule evaluation",
+      "file_type": "concept",
+      "source_file": "docs/RLS.md",
+      "source_location": "120-126",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_search_search_field_generated_column",
+      "label": "Generated full-text search field",
+      "file_type": "concept",
+      "source_file": "docs/SEARCH.md",
+      "source_location": "3-9,37-53",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_search_search_field_constraints",
+      "label": "Search field configuration constraints",
+      "file_type": "concept",
+      "source_file": "docs/SEARCH.md",
+      "source_location": "13-17,46-53",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_search_search_filter_and_relevance",
+      "label": "Full-text search filtering and relevance ranking",
+      "file_type": "concept",
+      "source_file": "docs/SEARCH.md",
+      "source_location": "55-106",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_upstream_ancestry_reconstruction",
+      "label": "Reviewed PocketBase ancestry reconstruction",
+      "file_type": "concept",
+      "source_file": "docs/UPSTREAM-ANCESTRY.md",
+      "source_location": "5-16,44-65,71-89",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_upstream_selective_port_policy",
+      "label": "Selective upstream port policy",
+      "file_type": "concept",
+      "source_file": "docs/UPSTREAM-ANCESTRY.md",
+      "source_location": "13-16,77-89",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_vector_pgvector_requirement",
+      "label": "pgvector extension requirement",
+      "file_type": "concept",
+      "source_file": "docs/VECTOR.md",
+      "source_location": "10-21",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_vector_vector_field",
+      "label": "Vector field",
+      "file_type": "concept",
+      "source_file": "docs/VECTOR.md",
+      "source_location": "23-33",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_vector_vector_search_endpoint",
+      "label": "Vector search endpoint",
+      "file_type": "concept",
+      "source_file": "docs/VECTOR.md",
+      "source_location": "48-72",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_vector_vector_distance_sort",
+      "label": "Vector distance sorting",
+      "file_type": "concept",
+      "source_file": "docs/VECTOR.md",
+      "source_location": "81-88",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "docs_realtime_realtime_event_sources",
+      "target": "docs_realtime_hooks_source",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/REALTIME.md",
+      "source_location": "3-9",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_realtime_realtime_event_sources",
+      "target": "docs_realtime_replication_source",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/REALTIME.md",
+      "source_location": "3-14",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_realtime_replication_source",
+      "target": "docs_realtime_replication_leader_and_slot",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/REALTIME.md",
+      "source_location": "21-32",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_realtime_replication_source",
+      "target": "docs_realtime_replay_authorization",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/REALTIME.md",
+      "source_location": "33-36,88-90",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_realtime_bounded_cursor_replay",
+      "target": "docs_realtime_resync_required",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/REALTIME.md",
+      "source_location": "90-95",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_realtime_replay_authorization",
+      "target": "docs_realtime_bounded_cursor_replay",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/REALTIME.md",
+      "source_location": "88-91",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_rls_collection_rules_to_rls_policies",
+      "target": "docs_rls_relation_rule_security_definer",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/RLS.md",
+      "source_location": "120-126",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_rls_strict_mode",
+      "target": "docs_rls_collection_rules_to_rls_policies",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/RLS.md",
+      "source_location": "165-173",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_rls_restricted_serving_role_contract",
+      "target": "docs_rls_collection_rules_to_rls_policies",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/RLS.md",
+      "source_location": "7-15,185-190",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_search_search_field_generated_column",
+      "target": "docs_search_search_field_constraints",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/SEARCH.md",
+      "source_location": "37-53",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_search_search_field_generated_column",
+      "target": "docs_search_search_filter_and_relevance",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/SEARCH.md",
+      "source_location": "55-68,89-93",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_upstream_ancestry_reconstruction",
+      "target": "docs_upstream_selective_port_policy",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/UPSTREAM-ANCESTRY.md",
+      "source_location": "13-16,77-89",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_vector_vector_field",
+      "target": "docs_vector_pgvector_requirement",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/VECTOR.md",
+      "source_location": "10-33",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_vector_vector_search_endpoint",
+      "target": "docs_vector_vector_field",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/VECTOR.md",
+      "source_location": "48-65",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_vector_vector_search_endpoint",
+      "target": "docs_vector_vector_distance_sort",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/VECTOR.md",
+      "source_location": "64-88",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 3650,
+  "output_tokens": 2050
+}

@@ -1,0 +1,108 @@
+{
+  "nodes": [
+    {
+      "id": "ruxbase_changelog_23_39_pocketbase_v023_internal_refactor",
+      "label": "PocketBase v0.23.0 internal refactor",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_23_39.md",
+      "source_location": "1129-1130",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "The stated overall goal was to make PocketBase an easier-to-use Go framework."
+    },
+    {
+      "id": "ruxbase_changelog_23_39_easier_to_use_go_framework_goal",
+      "label": "Easier-to-use Go framework goal",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_23_39.md",
+      "source_location": "1130-1130",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_23_39_net_http_mux_router",
+      "label": "Router built on Go 1.22 net/http mux enhancements",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_23_39.md",
+      "source_location": "1135-1135",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_23_39_core_app_database_operations",
+      "label": "Database operations merged into core.App",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_23_39.md",
+      "source_location": "1136-1136",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_23_39_custom_db_connect_configuration",
+      "label": "Custom DBConnect app configuration",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_23_39.md",
+      "source_location": "1137-1138",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_23_39_hook_execution_chain",
+      "label": "Hooks for execution-chain and error-handling control",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_23_39.md",
+      "source_location": "1139-1139",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_23_39_hidden_fields",
+      "label": "Hidden collection fields",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_23_39.md",
+      "source_location": "1142-1142",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_23_39_superusers_auth_records",
+      "label": "Superusers as system auth records",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_23_39.md",
+      "source_location": "1144-1144",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "ruxbase_changelog_23_39_pocketbase_v023_internal_refactor",
+      "target": "ruxbase_changelog_23_39_easier_to_use_go_framework_goal",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "CHANGELOG_23_39.md",
+      "source_location": "1130-1130",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 14700,
+  "output_tokens": 760
+}

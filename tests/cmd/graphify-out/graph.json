@@ -1,0 +1,345 @@
+{
+  "directed": false,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "label": "main.go",
+      "file_type": "code",
+      "source_file": "tests/cmd/testclean/main.go",
+      "source_location": "L1",
+      "id": "testclean_main_go",
+      "community": 3,
+      "norm_label": "main.go"
+    },
+    {
+      "label": "main()",
+      "file_type": "code",
+      "source_file": "tests/cmd/testclean/main.go",
+      "source_location": "L14",
+      "id": "testclean_main_main",
+      "community": 3,
+      "norm_label": "main()"
+    },
+    {
+      "label": "main.go",
+      "file_type": "code",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L1",
+      "id": "parity_main_go",
+      "community": 0,
+      "norm_label": "main.go"
+    },
+    {
+      "label": "testEvent",
+      "file_type": "code",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L49",
+      "id": "parity_testevent",
+      "community": 0,
+      "norm_label": "testevent"
+    },
+    {
+      "label": "main()",
+      "file_type": "code",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L56",
+      "id": "parity_main_main",
+      "community": 0,
+      "norm_label": "main()"
+    },
+    {
+      "label": "renamedTest",
+      "file_type": "code",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L141",
+      "id": "parity_renamedtest",
+      "community": 2,
+      "norm_label": "renamedtest"
+    },
+    {
+      "label": ".removed()",
+      "file_type": "code",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L146",
+      "id": "parity_renamedtest_removed",
+      "community": 2,
+      "norm_label": ".removed()"
+    },
+    {
+      "label": "readRenamed()",
+      "file_type": "code",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L152",
+      "id": "parity_main_readrenamed",
+      "community": 0,
+      "norm_label": "readrenamed()"
+    },
+    {
+      "label": "readReference()",
+      "file_type": "code",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L188",
+      "id": "parity_main_readreference",
+      "community": 0,
+      "norm_label": "readreference()"
+    },
+    {
+      "label": "readResults()",
+      "file_type": "code",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L206",
+      "id": "parity_main_readresults",
+      "community": 1,
+      "norm_label": "readresults()"
+    },
+    {
+      "label": "skipReason()",
+      "file_type": "code",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L245",
+      "id": "parity_main_skipreason",
+      "community": 0,
+      "norm_label": "skipreason()"
+    },
+    {
+      "label": "normalizePackage()",
+      "file_type": "code",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L261",
+      "id": "parity_main_normalizepackage",
+      "community": 1,
+      "norm_label": "normalizepackage()"
+    },
+    {
+      "label": "normalizeName()",
+      "file_type": "code",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L270",
+      "id": "parity_main_normalizename",
+      "community": 1,
+      "norm_label": "normalizename()"
+    },
+    {
+      "label": "fail()",
+      "file_type": "code",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L277",
+      "id": "parity_main_fail",
+      "community": 0,
+      "norm_label": "fail()"
+    }
+  ],
+  "links": [
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/testclean/main.go",
+      "source_location": "L14",
+      "weight": 1.0,
+      "source": "testclean_main_go",
+      "target": "testclean_main_main",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L49",
+      "weight": 1.0,
+      "source": "parity_main_go",
+      "target": "parity_testevent",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L56",
+      "weight": 1.0,
+      "source": "parity_main_go",
+      "target": "parity_main_main",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L141",
+      "weight": 1.0,
+      "source": "parity_main_go",
+      "target": "parity_renamedtest",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L152",
+      "weight": 1.0,
+      "source": "parity_main_go",
+      "target": "parity_main_readrenamed",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L188",
+      "weight": 1.0,
+      "source": "parity_main_go",
+      "target": "parity_main_readreference",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L206",
+      "weight": 1.0,
+      "source": "parity_main_go",
+      "target": "parity_main_readresults",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L245",
+      "weight": 1.0,
+      "source": "parity_main_go",
+      "target": "parity_main_skipreason",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L261",
+      "weight": 1.0,
+      "source": "parity_main_go",
+      "target": "parity_main_normalizepackage",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L270",
+      "weight": 1.0,
+      "source": "parity_main_go",
+      "target": "parity_main_normalizename",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L277",
+      "weight": 1.0,
+      "source": "parity_main_go",
+      "target": "parity_main_fail",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L74",
+      "weight": 1.0,
+      "source": "parity_main_main",
+      "target": "parity_main_fail",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L80",
+      "weight": 1.0,
+      "source": "parity_main_main",
+      "target": "parity_main_readreference",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L85",
+      "weight": 1.0,
+      "source": "parity_main_main",
+      "target": "parity_main_readrenamed",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L90",
+      "weight": 1.0,
+      "source": "parity_main_main",
+      "target": "parity_main_readresults",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L102",
+      "weight": 1.0,
+      "source": "parity_main_main",
+      "target": "parity_renamedtest_removed",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L111",
+      "weight": 1.0,
+      "source": "parity_main_main",
+      "target": "parity_main_skipreason",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L146",
+      "weight": 1.0,
+      "source": "parity_renamedtest",
+      "target": "parity_renamedtest_removed",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L220",
+      "weight": 1.0,
+      "source": "parity_main_readresults",
+      "target": "parity_main_normalizepackage",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/cmd/parity/main.go",
+      "source_location": "L220",
+      "weight": 1.0,
+      "source": "parity_main_readresults",
+      "target": "parity_main_normalizename",
+      "confidence_score": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "built_at_commit": "4ad12ecd0d1382ac07224a6f724a586efa41ffea"
+}

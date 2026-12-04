@@ -1,0 +1,94 @@
+{
+  "nodes": [
+    {
+      "id": "assets_brand_ruxbase_construction_grid_image",
+      "label": "Ruxbase construction grid image",
+      "file_type": "image",
+      "source_file": "assets/brand/ruxbase-construction-grid.png",
+      "source_location": null
+    },
+    {
+      "id": "assets_brand_ruxbase_construction_grid_black_geometric_mark",
+      "label": "Large black geometric mark with rounded and diagonal edges",
+      "file_type": "concept",
+      "source_file": "assets/brand/ruxbase-construction-grid.png",
+      "source_location": null
+    },
+    {
+      "id": "assets_brand_ruxbase_construction_grid_blue_construction_grid",
+      "label": "Fine blue construction grid with dashed guides",
+      "file_type": "concept",
+      "source_file": "assets/brand/ruxbase-construction-grid.png",
+      "source_location": null
+    },
+    {
+      "id": "assets_brand_ruxbase_construction_grid_dimension_annotations",
+      "label": "Dimension annotations: 700 × 780, counter 200 × 210, diagonal 47.4°",
+      "file_type": "concept",
+      "source_file": "assets/brand/ruxbase-construction-grid.png",
+      "source_location": null
+    },
+    {
+      "id": "assets_brand_ruxbase_construction_grid_title",
+      "label": "RUXBASE / CONSTRUCTION",
+      "file_type": "concept",
+      "source_file": "assets/brand/ruxbase-construction-grid.png",
+      "source_location": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "assets_brand_ruxbase_construction_grid_image",
+      "target": "assets_brand_ruxbase_construction_grid_black_geometric_mark",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "assets/brand/ruxbase-construction-grid.png",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_ruxbase_construction_grid_image",
+      "target": "assets_brand_ruxbase_construction_grid_blue_construction_grid",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "assets/brand/ruxbase-construction-grid.png",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_ruxbase_construction_grid_image",
+      "target": "assets_brand_ruxbase_construction_grid_dimension_annotations",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "assets/brand/ruxbase-construction-grid.png",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_ruxbase_construction_grid_image",
+      "target": "assets_brand_ruxbase_construction_grid_title",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "assets/brand/ruxbase-construction-grid.png",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_ruxbase_construction_grid_black_geometric_mark",
+      "target": "assets_brand_ruxbase_construction_grid_blue_construction_grid",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "assets/brand/ruxbase-construction-grid.png",
+      "source_location": null,
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

@@ -1,0 +1,108 @@
+{
+  "nodes": [
+    {
+      "id": "ruxbase_changelog_08_15_user_profile_merge",
+      "label": "Users and profiles model merge",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_08_15.md",
+      "source_location": "730-732",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "The merge is stated to simplify user management and allow multiple auth collections with their own custom fields and authentication options."
+    },
+    {
+      "id": "ruxbase_changelog_08_15_view_collection",
+      "label": "View collection",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_08_15.md",
+      "source_location": "179-186",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_08_15_protected_files",
+      "label": "Protected files",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_08_15.md",
+      "source_location": "45-48",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_08_15_unique_indexes",
+      "label": "Unique constraints managed via indexes",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_08_15.md",
+      "source_location": "106-111",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_08_15_split_db_connections",
+      "label": "Split concurrent and nonconcurrent DB connections pool",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_08_15.md",
+      "source_location": "520-521",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_08_15_automigrations",
+      "label": "Migration automations",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_08_15.md",
+      "source_location": "658-665",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_08_15_oauth2_all_in_one_flow",
+      "label": "OAuth2 all-in-one authentication flow",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_08_15.md",
+      "source_location": "40-43",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_08_15_oauth2_sdk_version_requirement",
+      "label": "OAuth2 SDK version requirement",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_08_15.md",
+      "source_location": "41-42",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "ruxbase_changelog_08_15_oauth2_all_in_one_flow",
+      "target": "ruxbase_changelog_08_15_oauth2_sdk_version_requirement",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "CHANGELOG_08_15.md",
+      "source_location": "40-43",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 13800,
+  "output_tokens": 565
+}

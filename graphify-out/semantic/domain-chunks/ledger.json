@@ -1,0 +1,9 @@
+{
+  "input_files": 25,
+  "chunks": 5,
+  "successful_chunks": 5,
+  "failed_chunks": 0,
+  "nodes": 77,
+  "edges": 38,
+  "failed": []
+}

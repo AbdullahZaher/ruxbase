@@ -1,0 +1,913 @@
+{
+  "directed": false,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "label": "LICENSE-3RD-PARTY.md",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1",
+      "id": "modernc_sqlite_v1_62_0_license_3rd_party_md",
+      "community": 2,
+      "norm_label": "license-3rd-party.md"
+    },
+    {
+      "label": "Third-Party Licenses",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1",
+      "id": "v1_62_0_license_3rd_party_third_party_licenses",
+      "community": 2,
+      "norm_label": "third-party licenses"
+    },
+    {
+      "label": "1. Components linked into your program",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L32",
+      "id": "v1_62_0_license_3rd_party_1_components_linked_into_your_program",
+      "community": 2,
+      "norm_label": "1. components linked into your program"
+    },
+    {
+      "label": "2. Components used only by the test suite",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L59",
+      "id": "v1_62_0_license_3rd_party_2_components_used_only_by_the_test_suite",
+      "community": 2,
+      "norm_label": "2. components used only by the test suite"
+    },
+    {
+      "label": "3. Components in the module graph, not compiled into anything",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L69",
+      "id": "v1_62_0_license_3rd_party_3_components_in_the_module_graph_not_compiled_into_anything",
+      "community": 2,
+      "norm_label": "3. components in the module graph, not compiled into anything"
+    },
+    {
+      "label": "4. Third-party material in the repository, outside any build",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L101",
+      "id": "v1_62_0_license_3rd_party_4_third_party_material_in_the_repository_outside_any_build",
+      "community": 2,
+      "norm_label": "4. third-party material in the repository, outside any build"
+    },
+    {
+      "label": "Appendix A: license texts",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L120",
+      "id": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "community": 0,
+      "norm_label": "appendix a: license texts"
+    },
+    {
+      "label": "L1: MIT",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L128",
+      "id": "v1_62_0_license_3rd_party_l1_mit",
+      "community": 3,
+      "norm_label": "l1: mit"
+    },
+    {
+      "label": "code:text (Copyright (c) 2005-2008  Dustin Sallings <dustin@spy.net>)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L134",
+      "id": "v1_62_0_license_3rd_party_codeblock_1",
+      "community": 3,
+      "norm_label": "code:text (copyright (c) 2005-2008  dustin sallings <dustin@spy.net>)"
+    },
+    {
+      "label": "L2: BSD-3-Clause",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L160",
+      "id": "v1_62_0_license_3rd_party_l2_bsd_3_clause",
+      "community": 7,
+      "norm_label": "l2: bsd-3-clause"
+    },
+    {
+      "label": "code:text (Copyright (c) 2009,2014 Google Inc. All rights reserved.)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L170",
+      "id": "v1_62_0_license_3rd_party_codeblock_2",
+      "community": 7,
+      "norm_label": "code:text (copyright (c) 2009,2014 google inc. all rights reserved.)"
+    },
+    {
+      "label": "L3: BSD-3-Clause",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L205",
+      "id": "v1_62_0_license_3rd_party_l3_bsd_3_clause",
+      "community": 8,
+      "norm_label": "l3: bsd-3-clause"
+    },
+    {
+      "label": "code:text (Copyright 2009 The Go Authors.)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L214",
+      "id": "v1_62_0_license_3rd_party_codeblock_3",
+      "community": 8,
+      "norm_label": "code:text (copyright 2009 the go authors.)"
+    },
+    {
+      "label": "L4: BSD-3-Clause",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L246",
+      "id": "v1_62_0_license_3rd_party_l4_bsd_3_clause",
+      "community": 12,
+      "norm_label": "l4: bsd-3-clause"
+    },
+    {
+      "label": "code:text (Copyright (c) 2014 The CC Authors. All rights reserved.)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L261",
+      "id": "v1_62_0_license_3rd_party_codeblock_4",
+      "community": 12,
+      "norm_label": "code:text (copyright (c) 2014 the cc authors. all rights reserved.)"
+    },
+    {
+      "label": "L5: attribution reference",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L302",
+      "id": "v1_62_0_license_3rd_party_l5_attribution_reference",
+      "community": 0,
+      "norm_label": "l5: attribution reference"
+    },
+    {
+      "label": "code:text (https://commons.wikimedia.org/wiki/File:Memory_infra_logo.pn)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L308",
+      "id": "v1_62_0_license_3rd_party_codeblock_5",
+      "community": 0,
+      "norm_label": "code:text (https://commons.wikimedia.org/wiki/file:memory_infra_logo.pn)"
+    },
+    {
+      "label": "L6: BSD-3-Clause",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L314",
+      "id": "v1_62_0_license_3rd_party_l6_bsd_3_clause",
+      "community": 9,
+      "norm_label": "l6: bsd-3-clause"
+    },
+    {
+      "label": "code:text (Copyright (c) 2011, Evan Shaw <edsrzf@gmail.com>)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L320",
+      "id": "v1_62_0_license_3rd_party_codeblock_6",
+      "community": 9,
+      "norm_label": "code:text (copyright (c) 2011, evan shaw <edsrzf@gmail.com>)"
+    },
+    {
+      "label": "L7: public domain",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L349",
+      "id": "v1_62_0_license_3rd_party_l7_public_domain",
+      "community": 13,
+      "norm_label": "l7: public domain"
+    },
+    {
+      "label": "code:text (SQLite Is Public Domain)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L357",
+      "id": "v1_62_0_license_3rd_party_codeblock_7",
+      "community": 13,
+      "norm_label": "code:text (sqlite is public domain)"
+    },
+    {
+      "label": "L8: MIT",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L387",
+      "id": "v1_62_0_license_3rd_party_l8_mit",
+      "community": 10,
+      "norm_label": "l8: mit"
+    },
+    {
+      "label": "code:text (MIT License)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L394",
+      "id": "v1_62_0_license_3rd_party_codeblock_8",
+      "community": 10,
+      "norm_label": "code:text (mit license)"
+    },
+    {
+      "label": "L9: Apache-2.0",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L421",
+      "id": "v1_62_0_license_3rd_party_l9_apache_2_0",
+      "community": 14,
+      "norm_label": "l9: apache-2.0"
+    },
+    {
+      "label": "code:text (Apache License)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L427",
+      "id": "v1_62_0_license_3rd_party_codeblock_9",
+      "community": 14,
+      "norm_label": "code:text (apache license)"
+    },
+    {
+      "label": "L10: BSD-3-Clause",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L633",
+      "id": "v1_62_0_license_3rd_party_l10_bsd_3_clause",
+      "community": 0,
+      "norm_label": "l10: bsd-3-clause"
+    },
+    {
+      "label": "code:text (Copyright 2009-2017 Andrea Leofreddi <a.leofreddi@vleo.net>.)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L639",
+      "id": "v1_62_0_license_3rd_party_codeblock_10",
+      "community": 0,
+      "norm_label": "code:text (copyright 2009-2017 andrea leofreddi <a.leofreddi@vleo.net>.)"
+    },
+    {
+      "label": "L11: BSD-3-Clause",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L671",
+      "id": "v1_62_0_license_3rd_party_l11_bsd_3_clause",
+      "community": 11,
+      "norm_label": "l11: bsd-3-clause"
+    },
+    {
+      "label": "code:text (Copyright (c) 2011 CZ.NIC z.s.p.o. All rights reserved.)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L679",
+      "id": "v1_62_0_license_3rd_party_codeblock_11",
+      "community": 11,
+      "norm_label": "code:text (copyright (c) 2011 cz.nic z.s.p.o. all rights reserved.)"
+    },
+    {
+      "label": "L12: MIT",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L711",
+      "id": "v1_62_0_license_3rd_party_l12_mit",
+      "community": 0,
+      "norm_label": "l12: mit"
+    },
+    {
+      "label": "code:text (The MIT License (MIT))",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L717",
+      "id": "v1_62_0_license_3rd_party_codeblock_12",
+      "community": 0,
+      "norm_label": "code:text (the mit license (mit))"
+    },
+    {
+      "label": "L13: MPL-2.0",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L743",
+      "id": "v1_62_0_license_3rd_party_l13_mpl_2_0",
+      "community": 4,
+      "norm_label": "l13: mpl-2.0"
+    },
+    {
+      "label": "code:text (Copyright (c) 2014 HashiCorp, Inc.)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L749",
+      "id": "v1_62_0_license_3rd_party_codeblock_13",
+      "community": 4,
+      "norm_label": "code:text (copyright (c) 2014 hashicorp, inc.)"
+    },
+    {
+      "label": "L14: BSD-3-Clause",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1118",
+      "id": "v1_62_0_license_3rd_party_l14_bsd_3_clause",
+      "community": 5,
+      "norm_label": "l14: bsd-3-clause"
+    },
+    {
+      "label": "code:text (This license applies to simplelru/list.go)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1124",
+      "id": "v1_62_0_license_3rd_party_codeblock_14",
+      "community": 5,
+      "norm_label": "code:text (this license applies to simplelru/list.go)"
+    },
+    {
+      "label": "L15: MIT",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1158",
+      "id": "v1_62_0_license_3rd_party_l15_mit",
+      "community": 6,
+      "norm_label": "l15: mit"
+    },
+    {
+      "label": "code:text (Copyright (c) Yasuhiro MATSUMOTO <mattn.jp@gmail.com>)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1164",
+      "id": "v1_62_0_license_3rd_party_codeblock_15",
+      "community": 6,
+      "norm_label": "code:text (copyright (c) yasuhiro matsumoto <mattn.jp@gmail.com>)"
+    },
+    {
+      "label": "L16: BSD-3-Clause",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1178",
+      "id": "v1_62_0_license_3rd_party_l16_bsd_3_clause",
+      "community": 0,
+      "norm_label": "l16: bsd-3-clause"
+    },
+    {
+      "label": "code:text (------------------------------------------------------------)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1185",
+      "id": "v1_62_0_license_3rd_party_codeblock_16",
+      "community": 0,
+      "norm_label": "code:text (------------------------------------------------------------)"
+    },
+    {
+      "label": "L17: BSD-3-Clause",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1259",
+      "id": "v1_62_0_license_3rd_party_l17_bsd_3_clause",
+      "community": 0,
+      "norm_label": "l17: bsd-3-clause"
+    },
+    {
+      "label": "code:text (Copyright (c) 2025 The goabi0 Authors. All rights reserved.)",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1265",
+      "id": "v1_62_0_license_3rd_party_codeblock_17",
+      "community": 0,
+      "norm_label": "code:text (copyright (c) 2025 the goabi0 authors. all rights reserved.)"
+    },
+    {
+      "label": "Appendix B: inherited third-party notices",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1294",
+      "id": "v1_62_0_license_3rd_party_appendix_b_inherited_third_party_notices",
+      "community": 1,
+      "norm_label": "appendix b: inherited third-party notices"
+    },
+    {
+      "label": "N1: `LICENSE-3RD-PARTY.md` from modernc.org/libc",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1302",
+      "id": "v1_62_0_license_3rd_party_n1_license_3rd_party_md_from_modernc_org_libc",
+      "community": 1,
+      "norm_label": "n1: `license-3rd-party.md` from modernc.org/libc"
+    },
+    {
+      "label": "Third-Party Software Notices",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1308",
+      "id": "v1_62_0_license_3rd_party_third_party_software_notices",
+      "community": 1,
+      "norm_label": "third-party software notices"
+    },
+    {
+      "label": "Go",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1321",
+      "id": "v1_62_0_license_3rd_party_go",
+      "community": 1,
+      "norm_label": "go"
+    },
+    {
+      "label": "musl libc",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1356",
+      "id": "v1_62_0_license_3rd_party_musl_libc",
+      "community": 1,
+      "norm_label": "musl libc"
+    },
+    {
+      "label": "go-netdb",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1558",
+      "id": "v1_62_0_license_3rd_party_go_netdb",
+      "community": 1,
+      "norm_label": "go-netdb"
+    },
+    {
+      "label": "NixOS/nixpkgs",
+      "file_type": "document",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1587",
+      "id": "v1_62_0_license_3rd_party_nixos_nixpkgs",
+      "community": 1,
+      "norm_label": "nixos/nixpkgs"
+    }
+  ],
+  "links": [
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "modernc_sqlite_v1_62_0_license_3rd_party_md",
+      "target": "v1_62_0_license_3rd_party_third_party_licenses",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L32",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_third_party_licenses",
+      "target": "v1_62_0_license_3rd_party_1_components_linked_into_your_program",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L59",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_third_party_licenses",
+      "target": "v1_62_0_license_3rd_party_2_components_used_only_by_the_test_suite",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L69",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_third_party_licenses",
+      "target": "v1_62_0_license_3rd_party_3_components_in_the_module_graph_not_compiled_into_anything",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L101",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_third_party_licenses",
+      "target": "v1_62_0_license_3rd_party_4_third_party_material_in_the_repository_outside_any_build",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L120",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_third_party_licenses",
+      "target": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1294",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_third_party_licenses",
+      "target": "v1_62_0_license_3rd_party_appendix_b_inherited_third_party_notices",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L128",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l1_mit",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L160",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l2_bsd_3_clause",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L205",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l3_bsd_3_clause",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L246",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l4_bsd_3_clause",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L302",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l5_attribution_reference",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L314",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l6_bsd_3_clause",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L349",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l7_public_domain",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L387",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l8_mit",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L421",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l9_apache_2_0",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L633",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l10_bsd_3_clause",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L671",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l11_bsd_3_clause",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L711",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l12_mit",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L743",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l13_mpl_2_0",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1118",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l14_bsd_3_clause",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1158",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l15_mit",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1178",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l16_bsd_3_clause",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1259",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_a_license_texts",
+      "target": "v1_62_0_license_3rd_party_l17_bsd_3_clause",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L134",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l1_mit",
+      "target": "v1_62_0_license_3rd_party_codeblock_1",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L170",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l2_bsd_3_clause",
+      "target": "v1_62_0_license_3rd_party_codeblock_2",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L214",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l3_bsd_3_clause",
+      "target": "v1_62_0_license_3rd_party_codeblock_3",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L261",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l4_bsd_3_clause",
+      "target": "v1_62_0_license_3rd_party_codeblock_4",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L308",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l5_attribution_reference",
+      "target": "v1_62_0_license_3rd_party_codeblock_5",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L320",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l6_bsd_3_clause",
+      "target": "v1_62_0_license_3rd_party_codeblock_6",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L357",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l7_public_domain",
+      "target": "v1_62_0_license_3rd_party_codeblock_7",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L394",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l8_mit",
+      "target": "v1_62_0_license_3rd_party_codeblock_8",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L427",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l9_apache_2_0",
+      "target": "v1_62_0_license_3rd_party_codeblock_9",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L639",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l10_bsd_3_clause",
+      "target": "v1_62_0_license_3rd_party_codeblock_10",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L679",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l11_bsd_3_clause",
+      "target": "v1_62_0_license_3rd_party_codeblock_11",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L717",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l12_mit",
+      "target": "v1_62_0_license_3rd_party_codeblock_12",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L749",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l13_mpl_2_0",
+      "target": "v1_62_0_license_3rd_party_codeblock_13",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1124",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l14_bsd_3_clause",
+      "target": "v1_62_0_license_3rd_party_codeblock_14",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1164",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l15_mit",
+      "target": "v1_62_0_license_3rd_party_codeblock_15",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1185",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l16_bsd_3_clause",
+      "target": "v1_62_0_license_3rd_party_codeblock_16",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1265",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_l17_bsd_3_clause",
+      "target": "v1_62_0_license_3rd_party_codeblock_17",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1302",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_appendix_b_inherited_third_party_notices",
+      "target": "v1_62_0_license_3rd_party_n1_license_3rd_party_md_from_modernc_org_libc",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1308",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_n1_license_3rd_party_md_from_modernc_org_libc",
+      "target": "v1_62_0_license_3rd_party_third_party_software_notices",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1321",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_third_party_software_notices",
+      "target": "v1_62_0_license_3rd_party_go",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1356",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_third_party_software_notices",
+      "target": "v1_62_0_license_3rd_party_musl_libc",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1558",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_third_party_software_notices",
+      "target": "v1_62_0_license_3rd_party_go_netdb",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "L1587",
+      "weight": 1.0,
+      "source": "v1_62_0_license_3rd_party_third_party_software_notices",
+      "target": "v1_62_0_license_3rd_party_nixos_nixpkgs",
+      "confidence_score": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "built_at_commit": "4ad12ecd0d1382ac07224a6f724a586efa41ffea"
+}

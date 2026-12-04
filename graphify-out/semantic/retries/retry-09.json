@@ -1,0 +1,117 @@
+{
+  "nodes": [
+    {
+      "id": "docker_compose_dev_ruxbase_dev_project",
+      "label": "ruxbase-dev Compose project",
+      "file_type": "code",
+      "source_file": "docker-compose.dev.yml",
+      "source_location": "10"
+    },
+    {
+      "id": "docker_compose_dev_postgres_service",
+      "label": "postgres service",
+      "file_type": "code",
+      "source_file": "docker-compose.dev.yml",
+      "source_location": "12-20"
+    },
+    {
+      "id": "docker_compose_dev_pgvector_image",
+      "label": "pgvector/pgvector:0.8.7-pg18-trixie",
+      "file_type": "code",
+      "source_file": "docker-compose.dev.yml",
+      "source_location": "14"
+    },
+    {
+      "id": "docker_compose_dev_ruxbase_database",
+      "label": "ruxbase database",
+      "file_type": "code",
+      "source_file": "docker-compose.dev.yml",
+      "source_location": "20"
+    },
+    {
+      "id": "docker_compose_dev_logical_replication",
+      "label": "logical replication configuration",
+      "file_type": "concept",
+      "source_file": "docker-compose.dev.yml",
+      "source_location": "1-2,24-30"
+    },
+    {
+      "id": "docker_compose_dev_loopback_port_binding",
+      "label": "127.0.0.1:5433 to container port 5432",
+      "file_type": "code",
+      "source_file": "docker-compose.dev.yml",
+      "source_location": "8-9,31-32"
+    },
+    {
+      "id": "docker_compose_dev_ruxbase_pgdata_volume",
+      "label": "ruxbase_pgdata volume",
+      "file_type": "code",
+      "source_file": "docker-compose.dev.yml",
+      "source_location": "33-35,42-43"
+    }
+  ],
+  "edges": [
+    {
+      "source": "docker_compose_dev_ruxbase_dev_project",
+      "target": "docker_compose_dev_postgres_service",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.dev.yml",
+      "source_location": "10-13",
+      "weight": 1.0
+    },
+    {
+      "source": "docker_compose_dev_postgres_service",
+      "target": "docker_compose_dev_pgvector_image",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.dev.yml",
+      "source_location": "13-14",
+      "weight": 1.0
+    },
+    {
+      "source": "docker_compose_dev_postgres_service",
+      "target": "docker_compose_dev_ruxbase_database",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.dev.yml",
+      "source_location": "17-20",
+      "weight": 1.0
+    },
+    {
+      "source": "docker_compose_dev_postgres_service",
+      "target": "docker_compose_dev_logical_replication",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.dev.yml",
+      "source_location": "21-30",
+      "weight": 1.0
+    },
+    {
+      "source": "docker_compose_dev_postgres_service",
+      "target": "docker_compose_dev_loopback_port_binding",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.dev.yml",
+      "source_location": "31-32",
+      "weight": 1.0
+    },
+    {
+      "source": "docker_compose_dev_postgres_service",
+      "target": "docker_compose_dev_ruxbase_pgdata_volume",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.dev.yml",
+      "source_location": "33-35"
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

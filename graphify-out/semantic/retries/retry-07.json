@@ -1,0 +1,77 @@
+{
+  "nodes": [
+    {
+      "id": "ruxbase_compose_quickstart_deployment",
+      "label": "Disposable local Quickstart deployment",
+      "file_type": "concept",
+      "source_file": "compose.yaml",
+      "source_location": "1-4"
+    },
+    {
+      "id": "ruxbase_compose_postgresql",
+      "label": "PostgreSQL",
+      "file_type": "code",
+      "source_file": "compose.yaml",
+      "source_location": "7-23"
+    },
+    {
+      "id": "ruxbase_compose_pgvector",
+      "label": "pgvector",
+      "file_type": "code",
+      "source_file": "compose.yaml",
+      "source_location": "8"
+    },
+    {
+      "id": "ruxbase_compose_ruxbase",
+      "label": "Ruxbase",
+      "file_type": "code",
+      "source_file": "compose.yaml",
+      "source_location": "25-55"
+    }
+  ],
+  "edges": [
+    {
+      "source": "ruxbase_compose_quickstart_deployment",
+      "target": "ruxbase_compose_postgresql",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "compose.yaml",
+      "source_location": "1-2,6-23",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_compose_quickstart_deployment",
+      "target": "ruxbase_compose_ruxbase",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "compose.yaml",
+      "source_location": "1-2,25-55",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_compose_postgresql",
+      "target": "ruxbase_compose_pgvector",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "compose.yaml",
+      "source_location": "7-8",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_compose_ruxbase",
+      "target": "ruxbase_compose_postgresql",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "compose.yaml",
+      "source_location": "33-36",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 230,
+  "output_tokens": 200
+}

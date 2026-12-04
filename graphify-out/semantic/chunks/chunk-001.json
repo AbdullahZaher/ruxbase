@@ -1,0 +1,258 @@
+{
+  "nodes": [
+    {
+      "id": "issue_template_bug_report_private_security_reporting",
+      "label": "Security problems must use the private vulnerability report rather than a public issue",
+      "file_type": "concept",
+      "source_file": ".github/ISSUE_TEMPLATE/bug_report.yml",
+      "source_location": "8",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "issue_template_bug_report_reproduction_details",
+      "label": "Bug reports require reproduction steps describing relevant requests, collection settings, hooks, or SQL",
+      "file_type": "concept",
+      "source_file": ".github/ISSUE_TEMPLATE/bug_report.yml",
+      "source_location": "18-28",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "issue_template_bug_report_setup_diagnostics",
+      "label": "Bug reports can specify deployment and feature settings including cluster, replication realtime, strict RLS, embedded Postgres, Go framework use, JS hooks, and PocketBase import",
+      "file_type": "concept",
+      "source_file": ".github/ISSUE_TEMPLATE/bug_report.yml",
+      "source_location": "53-66",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "issue_template_config_private_security_channel",
+      "label": "Security vulnerabilities should be reported privately, not in a public issue",
+      "file_type": "concept",
+      "source_file": ".github/ISSUE_TEMPLATE/config.yml",
+      "source_location": "3-5",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "issue_template_config_pocketbase_documentation_qualification",
+      "label": "PocketBase documentation applies to ruxbase except for differences listed in the compatibility notes",
+      "file_type": "concept",
+      "source_file": ".github/ISSUE_TEMPLATE/config.yml",
+      "source_location": "9-11",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "issue_template_feature_request_pocketbase_api_compatibility",
+      "label": "Feature proposals must preserve existing PocketBase API responses or explain why a change is necessary",
+      "file_type": "concept",
+      "source_file": ".github/ISSUE_TEMPLATE/feature_request.yml",
+      "source_location": "27-34",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "github_security_supported_versions_and_fixes",
+      "label": "Version 1.0.x is supported, versions below 1.0 are unsupported, and security fixes are released as patch versions of the latest minor version",
+      "file_type": "concept",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "3-10",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "github_security_private_vulnerability_reporting",
+      "label": "Security problems must not be reported in public issues, discussions, or pull requests; reports are submitted privately through GitHub",
+      "file_type": "concept",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "12-28",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "github_security_ruxbase_vulnerability_scope",
+      "label": "Ruxbase security scope includes inherited PocketBase code and identifies RLS policy compilation, realtime replication and cluster events, MCP tools, and the importer as especially relevant areas",
+      "file_type": "concept",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "40-55",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "github_security_non_vulnerability_boundaries",
+      "label": "The policy excludes raw-SQL calls with untrusted input, unsandboxed JS hooks, stored XSS requiring client-side escaping or sanitization, and superuser or database credentials with intentional full access",
+      "file_type": "concept",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "57-67",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "github_dependabot_monthly_actions_and_docker_updates",
+      "label": "Dependabot checks GitHub Actions and Docker dependencies monthly; Go and npm receive security updates only",
+      "file_type": "concept",
+      "source_file": ".github/dependabot.yml",
+      "source_location": "1-26",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "github_pull_request_template_compatibility_checklist",
+      "label": "Pull requests must preserve PocketBase API responses and SDK compatibility or document differences in the compatibility notes",
+      "file_type": "concept",
+      "source_file": ".github/pull_request_template.md",
+      "source_location": "9-16",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "github_pull_request_template_sql_and_shared_state_constraints",
+      "label": "Pull requests must use parameterized Postgres SQL compatible with PostgreSQL 17 and support multiple instances sharing a database without shared in-memory or local-disk state",
+      "file_type": "concept",
+      "source_file": ".github/pull_request_template.md",
+      "source_location": "14-15",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_benchmark_baseline_ruxbase_smoke_evidence",
+      "label": "The benchmark smoke workflow checks fresh evidence for reads, writes, and realtime scenarios, including error, request, and delivery assertions",
+      "file_type": "concept",
+      "source_file": ".github/workflows/benchmark-baseline.yml",
+      "source_location": "46-104",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_ci_postgres_test_matrix",
+      "label": "The CI test job runs against PostgreSQL 17 and 18",
+      "file_type": "concept",
+      "source_file": ".github/workflows/ci.yml",
+      "source_location": "199-205",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_ci_sqlite_importer_boundary",
+      "label": "CI checks that SQLite dependencies are restricted to the importer and that the main binary does not link SQLite",
+      "file_type": "concept",
+      "source_file": ".github/workflows/ci.yml",
+      "source_location": "72-81,288-293",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_ci_embedded_postgres_platform_tests",
+      "label": "CI tests embedded Postgres dev mode on Linux, Windows, and macOS",
+      "file_type": "concept",
+      "source_file": ".github/workflows/ci.yml",
+      "source_location": "83-100",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_ci_official_pocketbase_js_sdk_test",
+      "label": "CI runs the official PocketBase JavaScript SDK against a ruxbase server",
+      "file_type": "concept",
+      "source_file": ".github/workflows/ci.yml",
+      "source_location": "162-197",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_ci_rls_strict_mode_test",
+      "label": "CI runs API and test suites with RUXBASE_RLS_STRICT enabled",
+      "file_type": "concept",
+      "source_file": ".github/workflows/ci.yml",
+      "source_location": "268-273",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "issue_template_bug_report_private_security_reporting",
+      "target": "github_security_private_vulnerability_reporting",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/ISSUE_TEMPLATE/bug_report.yml",
+      "source_location": "8",
+      "weight": 1.0
+    },
+    {
+      "source": "issue_template_config_private_security_channel",
+      "target": "github_security_private_vulnerability_reporting",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/ISSUE_TEMPLATE/config.yml",
+      "source_location": "3-5",
+      "weight": 1.0
+    },
+    {
+      "source": "issue_template_feature_request_pocketbase_api_compatibility",
+      "target": "github_pull_request_template_compatibility_checklist",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/ISSUE_TEMPLATE/feature_request.yml",
+      "source_location": "27-34",
+      "weight": 1.0
+    },
+    {
+      "source": "workflows_ci_official_pocketbase_js_sdk_test",
+      "target": "github_pull_request_template_compatibility_checklist",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/ci.yml",
+      "source_location": "162-197",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 3450,
+  "output_tokens": 1730
+}

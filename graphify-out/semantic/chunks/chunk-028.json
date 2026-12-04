@@ -1,0 +1,357 @@
+{
+  "nodes": [
+    {
+      "id": "architecture_wave04_normalized_api_contract_normalized_authorization_error_contract",
+      "label": "Normalized Authorization and Error Contract",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-NORMALIZED-API-CONTRACT.md",
+      "source_location": "14-16",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_normalized_api_contract_standard_error_envelope",
+      "label": "Standardized Error Envelope",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-NORMALIZED-API-CONTRACT.md",
+      "source_location": "20-31",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_normalized_api_contract_normalized_principal_resolution",
+      "label": "Normalized Principal Resolution",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-NORMALIZED-API-CONTRACT.md",
+      "source_location": "50-58",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_normalized_api_contract_scoped_transaction_execution",
+      "label": "Scoped Transaction Execution",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-NORMALIZED-API-CONTRACT.md",
+      "source_location": "59-60",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_openapi_contract_openapi_3_1_contract_architecture",
+      "label": "OpenAPI 3.1 Contract Architecture",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-OPENAPI-CONTRACT.md",
+      "source_location": "14-21",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_openapi_contract_deterministic_route_coverage",
+      "label": "Deterministic Route Coverage",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-OPENAPI-CONTRACT.md",
+      "source_location": "17-20",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_openapi_contract_administrative_superuser_security_rule",
+      "label": "Administrative Superuser Security Rule",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-OPENAPI-CONTRACT.md",
+      "source_location": "36-46",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_openapi_contract_api_error_envelope",
+      "label": "ApiErrorEnvelope Schema",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-OPENAPI-CONTRACT.md",
+      "source_location": "21",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_sql_api_and_bulk_ops_exposed_table_rest_interface",
+      "label": "Exposed Table REST Interface",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-SQL-API-AND-BULK-OPS.md",
+      "source_location": "14-15,21-32",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_sql_api_and_bulk_ops_authorized_sql_rpc",
+      "label": "Authorized SQL RPC",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-SQL-API-AND-BULK-OPS.md",
+      "source_location": "14-16",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_sql_api_and_bulk_ops_bounded_bulk_operations",
+      "label": "Bounded Bulk Operations",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-SQL-API-AND-BULK-OPS.md",
+      "source_location": "14-17,36-47",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_starters_and_compose_react_starter_security_boundary",
+      "label": "React Starter Security Boundary",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-STARTERS-AND-COMPOSE.md",
+      "source_location": "14-16,22-27",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_starters_and_compose_nextjs_starter_security_boundary",
+      "label": "Next.js Starter Security Boundary",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-STARTERS-AND-COMPOSE.md",
+      "source_location": "14-17,22-27",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_starters_and_compose_safe_scaffolding_engine",
+      "label": "Safe Scaffolding Engine",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-STARTERS-AND-COMPOSE.md",
+      "source_location": "29-35",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_typed_sdks_and_client_compatibility_pocketbase_sdk_compatibility_contract",
+      "label": "PocketBase SDK Compatibility Contract",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-TYPED-SDKS-AND-CLIENT-COMPATIBILITY.md",
+      "source_location": "14-20",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave04_typed_sdks_and_client_compatibility_sdk_compatibility_matrix",
+      "label": "SDK Compatibility Test Matrix",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-TYPED-SDKS-AND-CLIENT-COMPATIBILITY.md",
+      "source_location": "24-33",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave05_audit_at_least_once_delivery_guarantee",
+      "label": "At-Least-Once Delivery Guarantee",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-AUDIT.md",
+      "source_location": "29-34",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave05_audit_exactly_once_delivery_non_claim",
+      "label": "Exactly-Once Delivery Non-Claim",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-AUDIT.md",
+      "source_location": "31-34",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave05_audit_committed_transaction_event_boundary",
+      "label": "Committed Transaction Event Boundary",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-AUDIT.md",
+      "source_location": "34",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave05_event_boundaries_and_ordering_realtime_event_propagation_contract",
+      "label": "Realtime Event Propagation Contract",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-EVENT-BOUNDARIES-AND-ORDERING.md",
+      "source_location": "14-20",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave05_event_boundaries_and_ordering_committed_event_boundary",
+      "label": "Committed-Event Boundary",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-EVENT-BOUNDARIES-AND-ORDERING.md",
+      "source_location": "16-20,41-50",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave05_event_boundaries_and_ordering_transactional_event_ordering",
+      "label": "Transactional Event Ordering",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-EVENT-BOUNDARIES-AND-ORDERING.md",
+      "source_location": "18,52-56",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave05_event_boundaries_and_ordering_realtime_source_switching",
+      "label": "Realtime Source Switching",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-EVENT-BOUNDARIES-AND-ORDERING.md",
+      "source_location": "19,24-37",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave05_event_boundaries_and_ordering_replication_slot_gap_recovery",
+      "label": "Replication Slot Gap Recovery",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-EVENT-BOUNDARIES-AND-ORDERING.md",
+      "source_location": "20,65-68",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave05_failover_and_reconnect_advisory_lock_leader_election",
+      "label": "Advisory Lock Leader Election",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-FAILOVER-AND-RECONNECT.md",
+      "source_location": "13-20",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave05_failover_and_reconnect_listen_reconnection_backoff",
+      "label": "LISTEN Reconnection with Exponential Backoff",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-FAILOVER-AND-RECONNECT.md",
+      "source_location": "22-27",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave05_failover_and_reconnect_replication_slot_recovery",
+      "label": "Replication Slot Recovery",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-FAILOVER-AND-RECONNECT.md",
+      "source_location": "29-35",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    },
+    {
+      "id": "architecture_wave05_failover_and_reconnect_event_deduplication",
+      "label": "Event Deduplication",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-FAILOVER-AND-RECONNECT.md",
+      "source_location": "37-40",
+      "source_url": "",
+      "captured_at": "",
+      "author": "",
+      "contributor": ""
+    }
+  ],
+  "edges": [
+    {
+      "source": "architecture_wave05_audit_at_least_once_delivery_guarantee",
+      "target": "architecture_wave05_event_boundaries_and_ordering_realtime_event_propagation_contract",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE05-AUDIT.md",
+      "source_location": "19,31-32",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave05_audit_committed_transaction_event_boundary",
+      "target": "architecture_wave05_event_boundaries_and_ordering_committed_event_boundary",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE05-AUDIT.md",
+      "source_location": "19,34",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave05_audit_at_least_once_delivery_guarantee",
+      "target": "architecture_wave05_failover_and_reconnect_event_deduplication",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE05-AUDIT.md",
+      "source_location": "22,31-32",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave05_audit_exactly_once_delivery_non_claim",
+      "target": "architecture_wave05_event_boundaries_and_ordering_realtime_event_propagation_contract",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE05-AUDIT.md",
+      "source_location": "19,33",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 3700,
+  "output_tokens": 3070
+}

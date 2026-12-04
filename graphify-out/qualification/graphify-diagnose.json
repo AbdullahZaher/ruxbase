@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "summary": {
+    "node_count": 19701,
+    "raw_edge_count": 35476,
+    "non_object_edges": 0,
+    "missing_endpoint_edges": 0,
+    "dangling_endpoint_edges": 0,
+    "self_loop_edges": 0,
+    "valid_candidate_edges": 35476,
+    "exact_duplicate_edges": 0,
+    "directed_unique_endpoint_pairs": 35476,
+    "directed_same_endpoint_collapsed_edges": 0,
+    "undirected_unique_endpoint_pairs": 35476,
+    "undirected_same_endpoint_collapsed_edges": 0,
+    "same_endpoint_group_count": 0,
+    "relation_variant_groups": 0,
+    "source_file_variant_groups": 0,
+    "source_location_variant_groups": 0,
+    "context_variant_groups": 0,
+    "post_build_graph_type": "Graph",
+    "post_build_node_count": 19701,
+    "post_build_edge_count": 35476,
+    "post_build_error": "",
+    "input_path": "graphify-out/graph.json",
+    "effective_directed": false
+  },
+  "examples": [],
+  "producer_suppression": {
+    "total_sites": 45,
+    "details_omitted": "Third-party Graphify extractor source snippets and installation paths are not included."
+  },
+  "notes": [
+    "Diagnostics are read-only.",
+    "A normal graph.json is already post-build and cannot recover raw producer edges.",
+    "Producer suppression sites are heuristic source-code evidence."
+  ]
+}

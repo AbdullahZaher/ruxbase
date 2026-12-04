@@ -1,0 +1,299 @@
+{
+  "eligible_input_files": 257,
+  "chunks": 48,
+  "sensitive_files_excluded": 104,
+  "successful_chunks": 44,
+  "failed_chunks": 4,
+  "nodes": 854,
+  "edges": 351,
+  "results": [
+    {
+      "chunk": 1,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 2,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 3,
+      "files": 5,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 4,
+      "files": 1,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 5,
+      "files": 1,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 6,
+      "files": 1,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 7,
+      "files": 1,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 8,
+      "files": 2,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 9,
+      "files": 1,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 10,
+      "files": 2,
+      "status": "FAIL",
+      "error": "invalid node provenance/type/id"
+    },
+    {
+      "chunk": 11,
+      "files": 1,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 12,
+      "files": 1,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 13,
+      "files": 2,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 14,
+      "files": 3,
+      "status": "FAIL",
+      "error": "invalid node provenance/type/id"
+    },
+    {
+      "chunk": 15,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 16,
+      "files": 7,
+      "status": "FAIL",
+      "error": "invalid node provenance/type/id"
+    },
+    {
+      "chunk": 17,
+      "files": 6,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 18,
+      "files": 5,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 19,
+      "files": 2,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 20,
+      "files": 3,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 21,
+      "files": 5,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 22,
+      "files": 7,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 23,
+      "files": 4,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 24,
+      "files": 4,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 25,
+      "files": 5,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 26,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 27,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 28,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 29,
+      "files": 7,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 30,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 31,
+      "files": 4,
+      "status": "FAIL",
+      "error": "JSON parse: Expecting ':' delimiter: line 1 column 7361 (char 7360); output={\"nodes\":[{\"id\":\"architecture_wave11_audit_release_disposition\",\"label\":\"Wave 11 release disposition: NO-GO pending human GA gates\",\"file_type\":\"concept\",\"source_file\":\"docs/architecture/WAVE11-AUDIT.md\",\"source_location\":\"1"
+    },
+    {
+      "chunk": 32,
+      "files": 5,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 33,
+      "files": 4,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 34,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 35,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 36,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 37,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 38,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 39,
+      "files": 5,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 40,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 41,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 42,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 43,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 44,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 45,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 46,
+      "files": 5,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 47,
+      "files": 8,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "chunk": 48,
+      "files": 6,
+      "status": "PASS",
+      "error": null
+    }
+  ]
+}

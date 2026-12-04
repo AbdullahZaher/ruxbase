@@ -1,0 +1,274 @@
+{
+  "nodes": [
+    {
+      "id": "bench_docker_compose_benchmark_topology",
+      "label": "Benchmark Docker environment",
+      "file_type": "concept",
+      "source_file": "bench/docker-compose.yml",
+      "source_location": "3-11",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "soak_readme_isolation_boundaries",
+      "label": "Soak staging isolation boundaries",
+      "file_type": "concept",
+      "source_file": "bench/soak/README.md",
+      "source_location": "9-19",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "The dedicated, isolated staging host, loopback-only exposure, least-privilege roles, persistent volumes, and separate restore target are specified to isolate the soak from production and protect the running staging database."
+    },
+    {
+      "id": "soak_readme_qualification_rules",
+      "label": "W11-05 qualification rules",
+      "file_type": "concept",
+      "source_file": "bench/soak/README.md",
+      "source_location": "82-89",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "soak_readme_backup_restore_scope",
+      "label": "Backup and restore verification scope",
+      "file_type": "concept",
+      "source_file": "bench/soak/README.md",
+      "source_location": "91-96",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "deploy_docker_compose_staging_topology",
+      "label": "Persistent staging topology",
+      "file_type": "concept",
+      "source_file": "bench/soak/deploy/docker-compose.staging.yml",
+      "source_location": "1-6,14-30",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "deploy_docker_compose_staging_restore_target",
+      "label": "Isolated PostgreSQL restore target",
+      "file_type": "concept",
+      "source_file": "bench/soak/deploy/docker-compose.staging.yml",
+      "source_location": "67-80",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "deploy_docker_compose_staging_ruxbase_service",
+      "label": "Ruxbase staging service",
+      "file_type": "concept",
+      "source_file": "bench/soak/deploy/docker-compose.staging.yml",
+      "source_location": "95-139",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "deploy_docker_compose_staging_soak_worker",
+      "label": "Soak worker service",
+      "file_type": "concept",
+      "source_file": "bench/soak/deploy/docker-compose.staging.yml",
+      "source_location": "141-180",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "deploy_docker_compose_staging_soak_engine",
+      "label": "Soak engine service",
+      "file_type": "concept",
+      "source_file": "bench/soak/deploy/docker-compose.staging.yml",
+      "source_location": "182-234",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "alerts_alerts_critical_safety_rules",
+      "label": "W11-05 critical safety alerts",
+      "file_type": "concept",
+      "source_file": "bench/soak/monitoring/alerts.yml",
+      "source_location": "1-112",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "monitoring_prometheus_scrape_targets",
+      "label": "Prometheus scrape configuration",
+      "file_type": "concept",
+      "source_file": "bench/soak/monitoring/prometheus.yml",
+      "source_location": "1-39",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "datasources_prometheus_datasource",
+      "label": "Grafana Prometheus datasource",
+      "file_type": "concept",
+      "source_file": "bench/soak/monitoring/grafana/provisioning/datasources/prometheus.yml",
+      "source_location": "1-10",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "stress_readme_stress_harness_safety",
+      "label": "Stress harness isolation and safety rules",
+      "file_type": "concept",
+      "source_file": "bench/stress/README.md",
+      "source_location": "7-12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "stress_readme_endurance_scope",
+      "label": "Stress endurance test scope boundary",
+      "file_type": "concept",
+      "source_file": "bench/stress/README.md",
+      "source_location": "53-56",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "soak_readme_isolation_boundaries",
+      "target": "deploy_docker_compose_staging_topology",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/README.md",
+      "source_location": "27-30",
+      "weight": 1.0
+    },
+    {
+      "source": "soak_readme_isolation_boundaries",
+      "target": "deploy_docker_compose_staging_restore_target",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/README.md",
+      "source_location": "19,27",
+      "weight": 1.0
+    },
+    {
+      "source": "soak_readme_backup_restore_scope",
+      "target": "deploy_docker_compose_staging_restore_target",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/README.md",
+      "source_location": "93-96",
+      "weight": 1.0
+    },
+    {
+      "source": "deploy_docker_compose_staging_soak_worker",
+      "target": "deploy_docker_compose_staging_ruxbase_service",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/deploy/docker-compose.staging.yml",
+      "source_location": "158-163",
+      "weight": 1.0
+    },
+    {
+      "source": "deploy_docker_compose_staging_soak_engine",
+      "target": "deploy_docker_compose_staging_ruxbase_service",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/deploy/docker-compose.staging.yml",
+      "source_location": "205-207",
+      "weight": 1.0
+    },
+    {
+      "source": "deploy_docker_compose_staging_soak_engine",
+      "target": "deploy_docker_compose_staging_soak_worker",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/deploy/docker-compose.staging.yml",
+      "source_location": "208-209",
+      "weight": 1.0
+    },
+    {
+      "source": "monitoring_prometheus_scrape_targets",
+      "target": "deploy_docker_compose_staging_soak_engine",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/monitoring/prometheus.yml",
+      "source_location": "33-35",
+      "weight": 1.0
+    },
+    {
+      "source": "monitoring_prometheus_scrape_targets",
+      "target": "deploy_docker_compose_staging_soak_worker",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/monitoring/prometheus.yml",
+      "source_location": "37-39",
+      "weight": 1.0
+    },
+    {
+      "source": "alerts_alerts_critical_safety_rules",
+      "target": "soak_readme_qualification_rules",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/monitoring/alerts.yml",
+      "source_location": "4-22,104-112",
+      "weight": 1.0
+    },
+    {
+      "source": "datasources_prometheus_datasource",
+      "target": "monitoring_prometheus_scrape_targets",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/monitoring/grafana/provisioning/datasources/prometheus.yml",
+      "source_location": "3-9",
+      "weight": 1.0
+    },
+    {
+      "source": "stress_readme_endurance_scope",
+      "target": "soak_readme_qualification_rules",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/stress/README.md",
+      "source_location": "53-56",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 4990,
+  "output_tokens": 1782
+}

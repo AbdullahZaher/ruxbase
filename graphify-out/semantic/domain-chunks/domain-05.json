@@ -1,0 +1,99 @@
+{
+  "nodes": [
+    {
+      "id": "migrations_1762300000_ruxbase_realtime_events_index_realtime_events_collection_created_index",
+      "label": "Composite index idx__realtime_events_collection_created on collection_id, created, and id",
+      "file_type": "code",
+      "source_file": "migrations/1762300000_ruxbase_realtime_events_index.go",
+      "source_location": "L7-L13"
+    },
+    {
+      "id": "migrations_1762300000_ruxbase_realtime_events_index_realtime_events_table",
+      "label": "Realtime events table _realtime_events",
+      "file_type": "code",
+      "source_file": "migrations/1762300000_ruxbase_realtime_events_index.go",
+      "source_location": "L11-L13"
+    },
+    {
+      "id": "scripts_ci_db_setup_ruxbase_app_role",
+      "label": "PostgreSQL role ruxbase_app",
+      "file_type": "code",
+      "source_file": "scripts/ci-db-setup.sql",
+      "source_location": "L13-L25"
+    },
+    {
+      "id": "scripts_ci_db_setup_test_databases",
+      "label": "Databases ruxbase and ruxbase_test, owned by ruxbase_app",
+      "file_type": "code",
+      "source_file": "scripts/ci-db-setup.sql",
+      "source_location": "L27-L33"
+    },
+    {
+      "id": "scripts_ci_db_setup_database_extensions",
+      "label": "vector and pgcrypto extensions in both databases",
+      "file_type": "code",
+      "source_file": "scripts/ci-db-setup.sql",
+      "source_location": "L35-L41"
+    },
+    {
+      "id": "starters_ai_model_tasks_allowlisted_action_scope",
+      "label": "Model-task scope: choose an allowlisted repository starter action; compilation and disposable PostgreSQL/Chromium integration are separate",
+      "file_type": "concept",
+      "source_file": "starters/ai-model-tasks.json",
+      "source_location": "L2-L4"
+    },
+    {
+      "id": "starters_ai_tasks_frontend_acceptance_contract",
+      "label": "Frontend starter acceptance contract",
+      "file_type": "concept",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L24-L30"
+    },
+    {
+      "id": "starters_ai_tasks_real_model_benchmark_limitation",
+      "label": "Real-model tool-choice benchmark is separate and opt-in; arbitrary model source is not run",
+      "file_type": "concept",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L38-L38"
+    },
+    {
+      "id": "starters_nextjs_package_nextjs_starter",
+      "label": "Next.js starter package using Next.js, React, React DOM, and PocketBase",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L2-L16"
+    },
+    {
+      "id": "starters_react_package_react_starter",
+      "label": "React starter package using React, React DOM, PocketBase, and Vite",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L2-L18"
+    }
+  ],
+  "edges": [
+    {
+      "source": "migrations_1762300000_ruxbase_realtime_events_index_realtime_events_collection_created_index",
+      "target": "migrations_1762300000_ruxbase_realtime_events_index_realtime_events_table",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "migrations/1762300000_ruxbase_realtime_events_index.go",
+      "source_location": "L11-L13",
+      "weight": 1.0
+    },
+    {
+      "source": "starters_ai_tasks_real_model_benchmark_limitation",
+      "target": "starters_ai_model_tasks_allowlisted_action_scope",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L38-L38",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 1100,
+  "output_tokens": 750
+}

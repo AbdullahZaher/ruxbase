@@ -1,0 +1,203 @@
+{
+  "nodes": [
+    {
+      "id": "architecture_wave00_governance_and_closure_branch_governance_rules",
+      "label": "Branch governance ruleset #27761929",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE00-GOVERNANCE-AND-CLOSURE.md",
+      "source_location": "12-25",
+      "source_url": null,
+      "captured_at": "2026-11-22T00:49:30+03:00",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave00_governance_and_closure_production_release_no_go",
+      "label": "Production release NO-GO",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE00-GOVERNANCE-AND-CLOSURE.md",
+      "source_location": "52",
+      "source_url": null,
+      "captured_at": "2026-11-22T00:49:30+03:00",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave00_governance_and_closure_release_prerequisites",
+      "label": "Wave 11 release prerequisites",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE00-GOVERNANCE-AND-CLOSURE.md",
+      "source_location": "52",
+      "source_url": null,
+      "captured_at": "2026-11-22T00:49:30+03:00",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_audit_platform_kernel_contracts",
+      "label": "Platform kernel contracts",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-AUDIT.md",
+      "source_location": "38-43",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_audit_strict_no_go",
+      "label": "Wave 01 strict production NO-GO",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-AUDIT.md",
+      "source_location": "76-78",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_audit_subsequent_wave_prerequisite",
+      "label": "Subsequent waves required before general production serving",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-AUDIT.md",
+      "source_location": "76-78",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_authorization_matrix_unified_authorization_contract",
+      "label": "Unified cross-path authorization contract",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-AUTHORIZATION-MATRIX.md",
+      "source_location": "7-16",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_authorization_matrix_fail_closed_invariants",
+      "label": "Fail-closed authorization invariants",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-AUTHORIZATION-MATRIX.md",
+      "source_location": "18-23",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_authorization_matrix_strict_authority_separation",
+      "label": "Strict database authority separation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-AUTHORIZATION-MATRIX.md",
+      "source_location": "23",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_cluster_revocation_rls_zero_staleness",
+      "label": "Engine-level RLS zero-staleness",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-CLUSTER-REVOCATION.md",
+      "source_location": "31-35",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_cluster_revocation_cluster_bus_invalidation",
+      "label": "Cluster bus cache invalidation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-CLUSTER-REVOCATION.md",
+      "source_location": "37-44",
+      "source_url": null,
+      "author": null,
+      "contributor": null,
+      "captured_at": null
+    },
+    {
+      "id": "architecture_wave01_cluster_revocation_disconnected_cache_fallback",
+      "label": "Disconnected-node live database fallback",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-CLUSTER-REVOCATION.md",
+      "source_location": "46-54",
+      "source_url": null,
+      "author": null,
+      "contributor": null,
+      "captured_at": null
+    },
+    {
+      "id": "architecture_wave01_cluster_revocation_stale_cache_access_safety",
+      "label": "Prevention of stale-cache authorization grants",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-CLUSTER-REVOCATION.md",
+      "source_location": "46-54",
+      "source_url": null,
+      "author": null,
+      "contributor": null,
+      "captured_at": null
+    },
+    {
+      "id": "architecture_wave01_cluster_revocation_reconnect_resynchronization",
+      "label": "Reconnect and cache resynchronization",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-CLUSTER-REVOCATION.md",
+      "source_location": "56-62",
+      "source_url": null,
+      "author": null,
+      "contributor": null,
+      "captured_at": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "architecture_wave00_governance_and_closure_production_release_no_go",
+      "target": "architecture_wave00_governance_and_closure_release_prerequisites",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE00-GOVERNANCE-AND-CLOSURE.md",
+      "source_location": "52",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave01_audit_strict_no_go",
+      "target": "architecture_wave01_audit_subsequent_wave_prerequisite",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE01-AUDIT.md",
+      "source_location": "76-78",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave01_cluster_revocation_disconnected_cache_fallback",
+      "target": "architecture_wave01_cluster_revocation_stale_cache_access_safety",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE01-CLUSTER-REVOCATION.md",
+      "source_location": "50-54",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave01_cluster_revocation_rls_zero_staleness",
+      "target": "architecture_wave01_cluster_revocation_stale_cache_access_safety",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE01-CLUSTER-REVOCATION.md",
+      "source_location": "34-35",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 4350,
+  "output_tokens": 1300
+}
