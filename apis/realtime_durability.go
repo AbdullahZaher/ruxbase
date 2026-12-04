@@ -52,7 +52,7 @@ func syncDeleteReceiptIdentity(app core.App, auth *core.Record, tenant string, c
 		return "", "", errors.New("invalid delete receipt identity")
 	}
 	for _, c := range m.MutationId {
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '-' && c != '_' {
 			return "", "", errors.New("invalid mutation id")
 		}
 	}

@@ -93,7 +93,7 @@ func TestRealtime_ScopedDeleteReceiptAcrossNodes(t *testing.T) {
 		t.Helper()
 		res := ephemeralPost(t, mux, "/api/realtime/sync", tenant, user, map[string]any{
 			"collection": col.Id,
-			"mutations": []map[string]any{{"action": "delete", "id": id, "mutationId": key}},
+			"mutations":  []map[string]any{{"action": "delete", "id": id, "mutationId": key}},
 		}, http.StatusOK)
 		var payload struct {
 			Applied   []map[string]any
@@ -132,7 +132,7 @@ func TestRealtime_ScopedDeleteReceiptAcrossNodes(t *testing.T) {
 	}
 	ephemeralPost(t, muxes[1], "/api/realtime/sync", alpha.Id, u, map[string]any{
 		"collection": col.Id,
-		"mutations": []map[string]any{{"action": "delete", "id": id, "mutationId": key}},
+		"mutations":  []map[string]any{{"action": "delete", "id": id, "mutationId": key}},
 	}, http.StatusForbidden)
 	if _, err := a.AddTenantMember(alpha.Id, u.Id, core.RoleMember); err != nil {
 		t.Fatal(err)
