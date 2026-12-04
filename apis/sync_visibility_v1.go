@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -124,6 +125,18 @@ func experimentalSyncVisibilityRequest(ctx context.Context, e *core.RequestEvent
 		delivery, err := syncjournal.StageManifest(ctx, db, input.Stream, input.AckID, visible)
 		if err != nil {
 			return syncVisibilityError(e, err)
+		}
+		// Staging may wait on a manifest lock. Recheck the authorization
+		// snapshot before returning identifiers from the earlier read.
+		fresh, err := core.ReadExperimentalSyncVisibility(ctx, e.App, auth, tenant, config.CollectionID, config.DeploymentEpoch, config.PolicyRevision)
+		if err != nil {
+			if errors.Is(err, core.ErrTenantAccessDenied) {
+				return e.ForbiddenError("Sync access denied.", nil)
+			}
+			return syncVisibilityError(e, err)
+		}
+		if _, err := syncjournal.ReconcileVisibility(visible, fresh); err != nil || !slices.Equal(delivery.Delta.Visible, fresh.IDs()) {
+			return syncVisibilityError(e, syncjournal.ErrVisibilityReset)
 		}
 		ids := delivery.Delta.Visible
 		if ids == nil {

@@ -805,3 +805,12 @@ and verifies the original table remains UNLOGGED, the preexisting row
 survives, and the gap table was not partially installed before retrying
 successfully. This is transactional DDL rollback, not approval of a
 production downgrade after deployment.
+
+The explicitly bound visibility V1 adapter re-reads the authorized snapshot
+after staging a pull and before returning identifiers. Scope or visible-set
+changes fail closed. This reduces the stale snapshot window while waiting
+on a manifest lock, but cannot atomically fence an HTTP response against
+concurrent revocation. The restricted cohort regression compares exact
+journal windows and authenticated visibility across direct SQL writes,
+inverted commit order, rollback and explicit capture reattachment. No
+default route or global legacy capture is enabled by these changes.
