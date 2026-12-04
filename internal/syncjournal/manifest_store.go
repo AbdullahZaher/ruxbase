@@ -13,13 +13,16 @@ import (
 )
 
 const (
-	maxManifestPayload = 8 * 1024 * 1024
-	MaxManifestCleanup = 1000
+	maxManifestPayload  = 8 * 1024 * 1024
+	MaxManifestCleanup  = 1000
+	MaxManifestStreams  = 64
+	MaxPrincipalStreams = 4
 )
 
 var (
 	ErrManifestReset    = errors.New("sync manifest stream unavailable; new baseline required")
 	ErrManifestConflict = errors.New("sync manifest acknowledgment conflict")
+	ErrManifestCapacity = errors.New("sync manifest capacity reached")
 )
 
 // installManifestStore is part of explicit disposable provisioning only.
@@ -28,6 +31,7 @@ func installManifestStore(ctx context.Context, tx *dbx.Tx) error {
 		CREATE TABLE public._sync_manifest_streams (
 			stream_id text PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid()::text,
 			scope_hash text NOT NULL CHECK (length(scope_hash) = 64),
+			principal_hash text NOT NULL CHECK (length(principal_hash) = 64),
 			expires_at timestamptz NOT NULL DEFAULT (clock_timestamp() + interval '15 minutes'),
 			ack_id text NOT NULL DEFAULT '',
 			ack_payload text NOT NULL DEFAULT '',
@@ -98,18 +102,43 @@ type manifestRow struct {
 
 // OpenManifestStream allocates a server-generated independent client stream.
 // Scope must come from fresh server authentication and authorization. The
-// fixed lifetime is 15 minutes; no request extends it. Admission quotas and
-// external recovery epoch management belong to the future API integration.
+// fixed lifetime is 15 minutes; no request extends it. Admission is bounded
+// across all scopes of the same principal and across the database.
 func OpenManifestStream(ctx context.Context, db *dbx.DB, scope CursorScope) (string, error) {
 	hash, err := manifestScopeHash(scope)
 	if err != nil || db == nil {
 		return "", ErrManifestReset
 	}
+	principal := sha256.Sum256([]byte("ruxbase:syncjournal:principal:v1:" + scope.Principal))
+	principalHash := hex.EncodeToString(principal[:])
 	var id string
-	err = db.NewQuery(`
-		INSERT INTO public._sync_manifest_streams (scope_hash)
-		VALUES ({:scope}) RETURNING stream_id
-	`).Bind(dbx.Params{"scope": hash}).WithContext(ctx).Row(&id)
+	err = db.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
+		// EXCLUSIVE also conflicts with row-locking readers. Acquire it before
+		// touching rows, so concurrent opens cannot overrun admission quotas.
+		if _, err := tx.NewQuery("LOCK TABLE public._sync_manifest_streams IN EXCLUSIVE MODE").WithContext(ctx).Execute(); err != nil {
+			return err
+		}
+		if _, err := tx.NewQuery("DELETE FROM public._sync_manifest_streams WHERE expires_at <= clock_timestamp()").WithContext(ctx).Execute(); err != nil {
+			return err
+		}
+		var count struct {
+			Total     int `db:"total"`
+			Principal int `db:"principal"`
+		}
+		if err := tx.NewQuery(`
+			SELECT count(*) AS total, count(*) FILTER (WHERE principal_hash = {:principal}) AS principal
+			FROM public._sync_manifest_streams
+		`).Bind(dbx.Params{"principal": principalHash}).WithContext(ctx).One(&count); err != nil {
+			return err
+		}
+		if count.Total >= MaxManifestStreams || count.Principal >= MaxPrincipalStreams {
+			return ErrManifestCapacity
+		}
+		return tx.NewQuery(`
+			INSERT INTO public._sync_manifest_streams (scope_hash, principal_hash)
+			VALUES ({:scope}, {:principal}) RETURNING stream_id
+		`).Bind(dbx.Params{"scope": hash, "principal": principalHash}).WithContext(ctx).Row(&id)
+	})
 	if err != nil {
 		return "", err
 	}

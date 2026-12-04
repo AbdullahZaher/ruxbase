@@ -388,10 +388,42 @@ received the response. The caller must derive fresh scope on every request
 and must not use client-supplied visibility, scope or snapshots.
 
 Streams expire 15 minutes after creation without sliding renewal. Explicit
-bounded cleanup removes expired rows and skips locked rows. There is no
-automatic cleanup, per-principal admission quota, durable record-body
-response replay, or public acknowledgment route. A later API integration
-must enforce those operational limits, use fresh authorization, bind a
-non-restored deployment epoch, and handle client reset and lost responses.
+bounded cleanup removes expired rows and skips locked rows. The initial store had no automatic cleanup or per-principal quota; the
+qualification adapter below adds bounded admission. Durable record-body
+response replay and default public routes remain unavailable. Future
+production integration must use fresh authorization, bind a non-restored
+deployment epoch, and handle client reset and lost responses.
 The prototype provides transactional acknowledgment, not exactly-once
 delivery or instantaneous post-snapshot revocation.
+
+### Explicit qualification-only visibility HTTP adapter (V1)
+
+BindExperimentalSyncVisibilityV1 registers three POST routes under
+/api/realtime/sync/v1/visibility: open, pull and ack. NewRouter and the
+normal server do not register them. A disposable harness must explicitly
+bind one server-approved collection and external deployment/policy
+revisions. Every request reauthenticates the actual user token and
+rechecks tenant access and visibility; the X-Tenant-Id header is required.
+Bodies are restricted to 4096 bytes and known fields. Responses are
+non-cacheable. No raw snapshots, journal rows or record bodies are exposed.
+The opaque stream and acknowledgment UUIDs are server-side state handles,
+not a stateless encrypted cursor or proof of actual client receipt.
+
+Open accepts an empty JSON object and returns a stream. Pull accepts
+stream and the last acknowledged ackId (empty initially), returns
+ackId, visible and removed. Ack accepts stream and the pending ackId.
+A repeated pull is stable only while the authorized ID set remains
+unchanged. Conflict or expiry requires a reset and replacement baseline.
+The client must apply the entire identifier set before acknowledging.
+This is NOT an incremental full-record sync API.
+
+Admission is bounded to 4 streams per principal across scopes and 64
+streams per database, enforced by a serialized PostgreSQL open operation.
+Expired streams are removed during admission; the explicit bounded cleanup
+helper also remains available. Each bound router permits 8 concurrent
+requests with 15-second context deadlines. These are experimental limits,
+not measured production capacity. No general per-request cluster rate
+quota, background cleanup scheduler, encrypted snapshot cursor transport,
+SDK contract, public default route or automatic migration is enabled.
+Custom authorization/enrichment hooks, arbitrary policies, restore/failover
+epoch orchestration and full-record consistency require separate work.
