@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tests"
 )
 
 func TestRealtime_ObservedReplayGapAcrossNodes(t *testing.T) {
@@ -60,7 +62,27 @@ func TestRealtime_ObservedReplayGapAcrossNodes(t *testing.T) {
 	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "expired") {
 		t.Fatalf("expired history accepted: %d %s", rr.Code, rr.Body.String())
 	}
-	server := httptest.NewServer(muxes[1])
+	// The cluster notification is asynchronous and remains deliberately
+	// independent of replay persistence. A delayed live notification on
+	// node B can race this assertion. Probe the same durable replay state
+	// from an isolated non-cluster reader so live fanout cannot masquerade
+	// as replay. The cross-node delta and durable gap checks above remain.
+	replayNode, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+		DatabaseURL: a.DatabaseURL(), EncryptionEnv: "pb_test_env",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer replayNode.Cleanup()
+	router, err := apis.NewRouter(replayNode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayMux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(replayMux)
 	defer server.Close()
 	lines := readSSEReplayAfterSubscribe(t, server.URL, fmt.Sprintf("%d_gapcursor0", cursor.UnixMilli()), "", "", []string{col.Id + "/*"})
 	joined := strings.Join(lines, "\n")
