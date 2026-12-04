@@ -1,10 +1,12 @@
 package apis
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/AbdullahZaher/ruxbase/core"
@@ -17,6 +19,11 @@ import (
 // A separate topic prevents older nodes from interpreting scoped messages
 // as unscoped legacy events.
 const clusterTopicRealtimeEphemeralV2 = "rt_ephemeral_v2"
+const ephemeralPayloadLimit = 6000
+
+// Serialize prospective presence snapshots and local mutation. This protects
+// only the local node; presence remains a node-local best-effort roster.
+var ephemeralPresenceMu sync.Mutex
 
 func bindRealtimeBroadcastPresence(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	sub := rg.Group("/realtime")
@@ -104,15 +111,23 @@ func dispatchEphemeral(app core.App, event ephemeralEnvelope) {
 	}
 }
 
-func publishEphemeral(app core.App, event ephemeralEnvelope) error {
+func encodeEphemeral(event ephemeralEnvelope) ([]byte, error) {
 	data, err := json.Marshal(event)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > ephemeralPayloadLimit {
+		return nil, fmt.Errorf("ephemeral payload exceeds %d bytes", ephemeralPayloadLimit)
+	}
+	return data, nil
+}
+
+func publishEphemeral(app core.App, event ephemeralEnvelope) error {
+	data, err := encodeEphemeral(event)
 	if err != nil {
 		return err
 	}
 	if app.Cluster().Enabled() {
-		if len(data) > 6000 {
-			return fmt.Errorf("ephemeral cluster payload exceeds size limit")
-		}
 		if err := app.Cluster().Notify(clusterTopicRealtimeEphemeralV2, string(data)); err != nil {
 			return err
 		}
@@ -127,7 +142,7 @@ func bindRealtimeEphemeralCluster(app core.App) {
 			return
 		}
 		var event ephemeralEnvelope
-		if err := json.Unmarshal([]byte(msg.Payload), &event); err != nil {
+		if len(msg.Payload) > ephemeralPayloadLimit || json.Unmarshal([]byte(msg.Payload), &event) != nil {
 			return
 		}
 		dispatchEphemeral(app, event)
@@ -161,7 +176,11 @@ func realtimeBroadcast(e *core.RequestEvent) error {
 	if err != nil {
 		return e.BadRequestError("Invalid broadcast payload", err)
 	}
-	if err := publishEphemeral(e.App, ephemeralEnvelope{Kind: "broadcast", Channel: form.Channel, Tenant: tenant, Data: data}); err != nil {
+	event := ephemeralEnvelope{Kind: "broadcast", Channel: form.Channel, Tenant: tenant, Data: data}
+	if _, err := encodeEphemeral(event); err != nil {
+		return e.BadRequestError("Broadcast payload too large", err)
+	}
+	if err := publishEphemeral(e.App, event); err != nil {
 		return e.InternalServerError("Broadcast delivery failed", err)
 	}
 	return e.JSON(http.StatusOK, map[string]any{"sent": true, "channel": form.Channel})
@@ -178,6 +197,16 @@ func presenceScope(tenant, channel string) string {
 	return tenant + "\x00" + channel
 }
 
+// Bind stored state to the exact auth collection, record and token generation.
+// The binding is never sent to clients or over the cluster transport.
+func ephemeralOwnerBinding(auth *core.Record) string {
+	if auth == nil {
+		return ""
+	}
+	stamp := realtimeSessionStamp(auth)
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(stamp.collection+"\x00"+stamp.id+"\x00"+stamp.tokenKey)))
+}
+
 func scopedPresence(app core.App, tenant, channel string) []*core.PresenceSession {
 	out := make([]*core.PresenceSession, 0)
 	for _, session := range app.Presence().ListForTenant(presenceScope(tenant, channel), tenant) {
@@ -186,19 +215,24 @@ func scopedPresence(app core.App, tenant, channel string) []*core.PresenceSessio
 			continue
 		}
 		auth, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
-		if auth != nil && auth.Id == session.UserId {
+		if auth != nil && auth.Id == session.UserId && session.OwnerBinding != "" && session.OwnerBinding == ephemeralOwnerBinding(auth) {
 			out = append(out, session)
 		}
 	}
 	return out
 }
 
-func publishPresence(app core.App, tenant, channel string, sessions []*core.PresenceSession) error {
+func presenceEnvelope(tenant, channel string, sessions []*core.PresenceSession) (ephemeralEnvelope, error) {
 	data, err := json.Marshal(map[string]any{"event": "sync", "channel": channel, "presence": sessions})
+	return ephemeralEnvelope{Kind: "presence", Channel: channel, Tenant: tenant, Data: data}, err
+}
+
+func publishPresence(app core.App, tenant, channel string, sessions []*core.PresenceSession) error {
+	event, err := presenceEnvelope(tenant, channel, sessions)
 	if err != nil {
 		return err
 	}
-	return publishEphemeral(app, ephemeralEnvelope{Kind: "presence", Channel: channel, Tenant: tenant, Data: data})
+	return publishEphemeral(app, event)
 }
 
 func realtimePresence(e *core.RequestEvent) error {
@@ -231,16 +265,50 @@ func realtimePresence(e *core.RequestEvent) error {
 	if realtimeSessionStamp(bound) != realtimeSessionStamp(e.Auth) || !ephemeralClientAllowed(e.App, client, tenant, "presence:"+form.Channel, true) {
 		return e.ForbiddenError("The presence session is not owned by this authorization.", nil)
 	}
+	ephemeralPresenceMu.Lock()
+	defer ephemeralPresenceMu.Unlock()
 	scope := presenceScope(tenant, form.Channel)
+	// Construct the prospective roster without altering stored state.
+	list := scopedPresence(e.App, tenant, form.Channel)
+	next := make([]*core.PresenceSession, 0, len(list)+1)
+	for _, session := range list {
+		if session.SessionId != form.ClientId {
+			next = append(next, session)
+		}
+	}
+	var pending *core.PresenceSession
 	if form.Action == "track" {
-		e.App.Presence().Track(scope, form.ClientId, e.Auth.Id, tenant, form.State)
+		pending = &core.PresenceSession{
+			SessionId:    form.ClientId,
+			UserId:       e.Auth.Id,
+			TenantId:     tenant,
+			State:        form.State,
+			UpdatedAt:    time.Now(),
+			OwnerBinding: ephemeralOwnerBinding(e.Auth),
+		}
+		next = append(next, pending)
+	}
+	event, err := presenceEnvelope(tenant, form.Channel, next)
+	if err != nil {
+		return e.BadRequestError("Invalid presence state", err)
+	}
+	if _, err := encodeEphemeral(event); err != nil {
+		return e.BadRequestError("Presence snapshot too large", err)
+	}
+	// Revalidate after waiting for the mutation lock. Failed publication
+	// leaves the local roster unchanged.
+	if !ephemeralClientAllowed(e.App, client, tenant, "presence:"+form.Channel, true) {
+		return e.ForbiddenError("Presence authorization changed.", nil)
+	}
+	if err := publishEphemeral(e.App, event); err != nil {
+		return e.InternalServerError("Presence synchronization failed", err)
+	}
+	if pending != nil {
+		e.App.Presence().Put(scope, pending)
 	} else {
 		e.App.Presence().Untrack(scope, form.ClientId)
 	}
-	list := scopedPresence(e.App, tenant, form.Channel)
-	if err := publishPresence(e.App, tenant, form.Channel, list); err != nil {
-		return e.InternalServerError("Presence synchronization failed", err)
-	}
+	list = next
 	return e.JSON(http.StatusOK, map[string]any{"channel": form.Channel, "presence": list})
 }
 
@@ -253,6 +321,8 @@ func realtimeCleanupClientPresence(app core.App, clientId string) {
 	mu := realtimeGetClientLock(clientId)
 	mu.Lock()
 	defer mu.Unlock()
+	ephemeralPresenceMu.Lock()
+	defer ephemeralPresenceMu.Unlock()
 	for _, scope := range app.Presence().UntrackSession(clientId) {
 		tenant, channel, ok := strings.Cut(scope, "\x00")
 		if ok && validEphemeralName(channel) {

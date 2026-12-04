@@ -697,3 +697,13 @@ This is a bounded in-process broker diagnostic, not an SSE/network SLO
 or a maximum-throughput test. A separate disposable hosted-runner workflow
 executes the complete preflight wrapper on both PostgreSQL majors before
 any owner VPS run. Its result is not a dedicated VPS qualification.
+
+Presence state is bound to a private digest of the exact authentication
+collection, record and token generation; the digest is never serialized.
+A previously tracked state is excluded after token rotation and subsequent
+reauthentication unless tracked again. The local presence mutation path
+serializes prospective snapshots and rejects oversized envelopes (6,000
+bytes, including framing) before changing stored state. Both local and
+cluster broadcast use the same limit. A rejected request leaves the local
+roster intact. Cluster delivery remains best-effort, not an atomic
+cross-node transaction or a globally merged presence view.
