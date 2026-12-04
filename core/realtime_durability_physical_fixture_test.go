@@ -27,6 +27,23 @@ func prepareRealtimeDurabilityFixture(t *testing.T, ctx context.Context, db *dbx
 		INSERT INTO public._realtime_events (id, source, op, collection_id, record_id)
 		VALUES ('pre-migration', 'hooks', 'create', 'durability-fixture', 'legacy');
 	`)
+	// Force a late migration failure after SET LOGGED and creation of the
+	// gap table. The transaction must restore the original persistence and
+	// leave no partially installed table, including after a preexisting row.
+	captureFixtureExec(t, ctx, db, "CREATE TABLE public._sync_delete_receipts (fixture_conflict text)")
+	if err := db.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
+		return realtimedurability.Install(ctx, tx)
+	}); err == nil {
+		t.Fatal("conflicting migration unexpectedly succeeded")
+	}
+	var original bool
+	if err := db.NewQuery(`SELECT
+		(SELECT relpersistence = 'u' FROM pg_catalog.pg_class WHERE oid = 'public._realtime_events'::regclass)
+		AND to_regclass('public._realtime_replay_gaps') IS NULL
+		AND (SELECT count(*) = 1 FROM public._realtime_events WHERE id = 'pre-migration')`).WithContext(ctx).Row(&original); err != nil || !original {
+		t.Fatalf("failed migration did not restore original state: %v %v", original, err)
+	}
+	captureFixtureExec(t, ctx, db, "DROP TABLE public._sync_delete_receipts")
 	if err := db.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
 		return realtimedurability.Install(ctx, tx)
 	}); err != nil {
@@ -59,7 +76,7 @@ func durabilityFixtureHash(s string) string {
 }
 
 func writeRealtimeDurabilityFixture(ctx context.Context, tx *dbx.Tx, name string) error {
-	params := dbx.Params{"name": name, "key": durabilityFixtureHash(name), "hash": durabilityFixtureHash("request:"+name)}
+	params := dbx.Params{"name": name, "key": durabilityFixtureHash(name), "hash": durabilityFixtureHash("request:" + name)}
 	for _, sql := range []string{
 		"INSERT INTO public._realtime_events (id, source, op, collection_id, record_id, snapshot) VALUES ({:name}, 'hooks', 'delete', 'durability-fixture', {:name}, jsonb_build_object('id', CAST({:name} AS text)))",
 		"INSERT INTO public._realtime_replay_gaps (collection_id, gap_at) VALUES ({:name}, '2026-01-01 00:00:00+00'::timestamptz)",

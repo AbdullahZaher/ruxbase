@@ -63,6 +63,14 @@ class EvidenceTest(unittest.TestCase):
         self.write("crash", ["physical_crash_observation acknowledged_source_losses=0 uncommitted_source_survivors=0"])
         self.verify(False)
 
+    def test_missing_legacy_crash_evidence(self):
+        self.write("crash", ["physical_crash_observation acknowledged_source_losses=0 uncommitted_source_survivors=0 ack_state_verified=true"])
+        self.verify(False)
+
+    def test_missing_legacy_promotion_evidence(self):
+        self.write("promotion", ["standby_promotion_observation acknowledged_source_losses=0 uncommitted_source_survivors=0 old_primary_removed=true epoch_rotated=true"])
+        self.verify(False)
+
     def test_stale_report_removed(self):
         self.verify(True)
         self.write("capture", [])

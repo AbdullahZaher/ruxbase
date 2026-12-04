@@ -758,3 +758,50 @@ uncommitted rows after recovery and promotion. The evidence validator
 requires `legacy_durability_verified=true` in both observations. This tests
 storage and transaction durability, not atomic capture of every application
 write. The existing experimental transactional capture remains separate.
+
+### AUDIT-10 architectural decision proposal: atomic capture boundary
+
+Status: PROPOSED; independent architecture/DBA/owner approval required.
+No default API, replication source, capture attachment or bootstrap change
+is made by this proposal. The legacy hook-based replay path remains
+best effort with observed-gap detection, not a complete durable stream.
+
+Prefer the existing transactional Sync Journal for a future bounded
+opt-in capture cohort instead of installing a second general-purpose
+trigger pipeline that duplicates legacy hooks. `syncjournal.Provision`,
+`AttachCapture`, `GuardCollectionChange` and `DetachCapture` already
+provide explicit maintenance lifecycle primitives. The internal
+`ReadExperimentalSyncVisibility` adapter accepts only captured base
+collections with a tenant text field and empty ListRule, canonical human
+users, fresh membership and the authoritative generation/policy revision.
+It is identifier-only, not a legacy replay/API implementation.
+
+Before any integration is authorized:
+
+1. Approve the restricted collection and principal scope, and define the
+   compatibility contract (no silent substitution for legacy timestamps).
+2. Use an exclusive maintenance boundary, verify role/trigger identity,
+   establish a consistent baseline, bind a new generation, and invalidate
+   old cursors. Never interpret an old timestamp as a Journal cursor.
+3. Keep live notifications separate from durable changes. Test direct SQL,
+   hook writes, transaction rollback, commit-order inversion, schema and
+   policy changes, token rotation and tenant removal against exact windows.
+4. Define retention, capacity and promotion epoch ownership; test physical
+   crash, fencing, replay and ACK retries and reject expired generations.
+5. Obtain independent review of the full lifecycle, then compare matched
+   performance using approved budgets before expanding the cohort.
+
+Alternative: make legacy event storage atomic for every eligible collection.
+This needs collection DDL lifecycle, nonduplicating hook/WAL routing,
+current snapshot authorization, commit-consistent cursors and migration
+compatibility; merely wrapping a post-commit insert in a transaction or
+changing UNLOGGED to LOGGED is insufficient. Do not claim this alternative
+is implemented. Acknowledged storage durability does not prove atomic
+legacy capture or delivery. Until a reviewed implementation exists or an
+explicit scope decision is approved, the atomic capture gate remains OPEN.
+
+The physical durability fixture also forces a late installation failure
+and verifies the original table remains UNLOGGED, the preexisting row
+survives, and the gap table was not partially installed before retrying
+successfully. This is transactional DDL rollback, not approval of a
+production downgrade after deployment.
