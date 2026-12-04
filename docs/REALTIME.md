@@ -471,3 +471,39 @@ before use where authorization freshness matters.
 Unit tests under tests/sdk/js cover ACK ordering, local storage failures,
 lost responses, reset handling, invalid deliveries, scope separation and
 shared-storage serialization. They run as part of the existing SDK CI job.
+
+### Experimental recovery qualification
+
+Two focused regression tests exercise PostgreSQL backend termination and
+application-node handoff. TestPostgreSQL_SyncJournalBackendTermination
+terminates the specific backend of an in-flight transaction in a
+disposable fixture. It checks rollback of the source change, journal row
+and uncommitted acknowledgment, preservation of a previously committed
+pending delivery, idempotent acknowledgment and pool recovery.
+TestExperimentalSyncVisibilityV1NodeRecovery closes one application
+instance after staging a delivery, resumes on an independent application
+and pool, checks removal isolation, and rejects old handles after changing
+the configured external epoch. Neither test represents a PostgreSQL host
+crash or actual standby promotion.
+
+For physical crash/restore/failover qualification, use an isolated
+deployment, never the live database. Preserve the exact candidate SHA,
+database version, configuration, workload and pre-fault checkpoints.
+Exercise process loss before/after stage and ACK commits, immediate
+PostgreSQL shutdown followed by WAL recovery, and a fenced standby
+promotion with measured replication lag. Verify source/journal atomicity,
+pending/ack state, RLS isolation, and reconnect behavior against an
+independent expected-state inventory. Record RPO/RTO rather than assuming
+zero loss for asynchronous replication.
+
+A restore or uncertain promotion requires a maintenance fence on ALL
+old application nodes, rotation of the external deployment epoch before
+reopening requests, and a new baseline. A logical dump/restore can change
+relation OIDs in the capture registry. The existing backup implementation
+also deliberately omits object privileges. Therefore an operator must
+validate registry mappings and trigger identities against the restored
+catalog, re-establish and verify restricted-role ACLs (including function
+EXECUTE), and explicitly repair/reprovision capture before admitting
+traffic. Do not copy old relation OIDs or trust old manifest handles.
+Automatic recovery fencing, logical-restore repair and actual PostgreSQL
+host crash/standby qualification are not implemented or certified here.
