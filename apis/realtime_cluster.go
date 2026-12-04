@@ -106,59 +106,8 @@ func bindRealtimeClusterEvents(app core.App) {
 		}
 	})
 
-	app.Cluster().SubscribeData(clusterTopicRealtimeBroadcast, func(msg cluster.Message) {
-		if msg.NodeId == app.Cluster().NodeId() {
-			return // already handled locally
-		}
-
-		parts := strings.SplitN(msg.Payload, "|", 5)
-		if len(parts) == 5 {
-			channel := parts[0]
-			event := parts[1]
-			sender := parts[2]
-			tenantId := parts[3]
-			rawPayload := parts[4]
-			var payload any
-			_ = json.Unmarshal([]byte(rawPayload), &payload)
-
-			dataBytes, err := json.Marshal(map[string]any{
-				"event":   event,
-				"channel": channel,
-				"payload": payload,
-				"sender":  sender,
-			})
-			if err == nil {
-				topic := "broadcast:" + channel
-				eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
-				outMsg := subscriptions.Message{
-					Id:   eventId,
-					Name: topic,
-					Data: dataBytes,
-				}
-				_ = realtimeDispatchToTopic(app, topic, tenantId, outMsg)
-			}
-		}
-	})
-
-	app.Cluster().SubscribeData(clusterTopicRealtimePresence, func(msg cluster.Message) {
-		if msg.NodeId == app.Cluster().NodeId() {
-			return // already handled locally
-		}
-
-		parts := strings.SplitN(msg.Payload, "|", 2)
-		if len(parts) == 2 {
-			channel := parts[0]
-			dataBytes := []byte(parts[1])
-			topic := "presence:" + channel
-			eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
-			outMsg := subscriptions.Message{
-				Id:   eventId,
-				Name: topic,
-				Data: dataBytes,
-			}
-			_ = realtimeDispatchToTopic(app, topic, "", outMsg)
-		}
-	})
+	// Experimental ephemeral broadcast/presence transport remains disabled.
+	// Do not accept legacy unscoped cluster payloads.
 
 	// the replication events (published by the replication leader, eg. the current node)
 	dedup := cluster.NewEventsDeduplicator(10000)

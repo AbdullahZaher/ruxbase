@@ -675,3 +675,8 @@ Authenticated record fanout now combines the current auth lookup with a
 fresh active membership and tenant predicate in a single SQL statement
 per authorization check. Both preparation and final delivery still check
 independently. This does not provide an atomic SSE wire revocation fence.
+
+The experimental broadcast/presence routes were not mounted by default;
+the unsafe legacy cluster protocol is now quarantined and explicit route
+binding fails closed. No activation or compatibility claim is made. A
+separately reviewed tenant-scoped protocol is required before enabling it.

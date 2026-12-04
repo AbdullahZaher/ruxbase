@@ -109,7 +109,7 @@ func (pm *PresenceManager) List(channel string) []*PresenceSession {
 	return res
 }
 
-// ListForTenant returns active presence sessions in a channel filtered by tenantId (if non-empty).
+// ListForTenant returns only sessions with the exact tenantId (empty means unscoped).
 func (pm *PresenceManager) ListForTenant(channel, tenantId string) []*PresenceSession {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
@@ -121,7 +121,7 @@ func (pm *PresenceManager) ListForTenant(channel, tenantId string) []*PresenceSe
 
 	res := make([]*PresenceSession, 0, len(sessions))
 	for _, s := range sessions {
-		if tenantId == "" || s.TenantId == "" || s.TenantId == tenantId {
+		if s.TenantId == tenantId {
 			res = append(res, s)
 		}
 	}
