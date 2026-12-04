@@ -13,12 +13,12 @@ import (
 // assumptions and reliance on asynchronous local or cluster invalidation hooks.
 type realtimeAuthorizationFixture struct {
 	core.App
-	active     atomic.Bool
-	rotated    atomic.Bool
-	auth       *core.Record
-	newAuth    *core.Record
-	lookups    atomic.Int32
-	members    atomic.Int32
+	active  atomic.Bool
+	rotated atomic.Bool
+	auth    *core.Record
+	newAuth *core.Record
+	lookups atomic.Int32
+	members atomic.Int32
 }
 
 func (a *realtimeAuthorizationFixture) FindRecordById(collection any, id string, filters ...func(*dbx.SelectQuery) error) (*core.Record, error) {

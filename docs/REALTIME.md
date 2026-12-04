@@ -554,3 +554,20 @@ The current prototype is restricted to identifier visibility. Full-record
 replication, durable browser storage, external epoch fencing automation
 and production rollout are still open. No CI result or self-review
 constitutes independent A11 acceptance or authorization to retry M07-A.
+
+### Isolated physical PostgreSQL crash regression
+
+The opt-in `TestPostgreSQL_SyncJournalPhysicalCrash` creates its own disposable
+PostgreSQL 17 or 18 container with a loopback-only random port and durable
+settings. It does not accept an existing database URL or container ID. The test
+uses a non-superuser owner, commits a captured source row and two manifest
+streams (one pending, one acknowledged), and kills the newly created container
+with SIGKILL during an uncommitted source write and ACK promotion. Restart of the
+same container must demonstrate exit 137, a changed postmaster start time and
+PostgreSQL automatic recovery. It checks exact source and journal contents,
+pending delivery identity, repeated ACKs and a new post-recovery write. CI runs
+it explicitly on both database versions and retains JSONL evidence. The observed
+crash-to-reconciliation duration and zero fixture losses are diagnostic only;
+no formal RPO/RTO budget or independent certification is implied. This is a
+container process crash with retained storage, not host/power loss, disk loss,
+backup restoration, standby promotion or a production qualification campaign.
