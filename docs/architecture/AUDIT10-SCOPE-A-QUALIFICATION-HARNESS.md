@@ -128,3 +128,46 @@ Conditional command reference, not authorized to execute on VPS:
 Provide the separately provisioned loopback fixture URL, capture raw JSONL,
 test/package PASS, all window observations, exact revisions and telemetry.
 No automatic startup, approval, merge, budget acceptance or VPS operation.
+
+## Stage 04 — scoped real HTTP visibility/ACK diagnostic
+
+TestAudit10VisibilityHTTP creates an explicitly provisioned capture fixture
+with two tenants, two human principals per tenant, two independent app
+instances/pools and 5,000 visible identifiers per principal (10,000 source
+rows). Both nodes register the existing experimental router only for this
+test. Two tenant drivers offer one pull/ACK cycle per second each, offset
+by 500 ms. Before each cycle a deterministic primary-key replacement
+changes the visible inventory without changing its cardinality. Each
+pull must exactly match the expected sorted IDs and removals since that
+principal's previous ACK; ACK is sent to the opposite node. The final
+two cycles per tenant/window repeat ACK on the original node. All planned
+cycles, source inventory and capture row count must reconcile. Samples
+record HTTP latency and completion from the original scheduled offer
+including churn and queueing. Drivers do not silently skip overdue cycles.
+
+Smoke: two four-second windows, 16 cycles total, both PG17/18 and
+ordinary/strict RLS explicitly verified by the app, race detector enabled.
+Extended: three 600-second windows, 3,600 cycles and 1,800 seconds of
+scheduled load per RLS mode/major. Streams reopen at each window boundary
+because the fixed server lifetime is 15 minutes; no expiry or capacity
+policy is modified during measured traffic. After measurement, negative
+checks demonstrate cross-principal pull/ACK conflict, foreign-tenant
+denial, simulated expiry rejection and quota saturation; expiry is forced
+only in the disposable fixture after the measured workload.
+
+This is a segmented loopback diagnostic, not formal B08. Same-tenant
+churn occurs between requests rather than during pull/ACK, drivers are
+serial per tenant, there is no uncontrolled network fault injection,
+stream rollover is planned, and no independently attested run provenance
+or full raw response inventory is provided. Actual sustained throughput,
+latency budgets, capacity, host telemetry and continuous churn/retry
+coverage remain subject to review. No claim of atomic revocation-to-wire
+fencing, full-record sync or production readiness.
+
+Conditional command reference only after execution gates:
+
+    AUDIT10_DISPOSABLE_HOST=YES RUXBASE_AUDIT10_VISIBILITY_PROFILE=extended RUXBASE_RLS_STRICT=true go test -count=1 -timeout 45m -json -run '^TestAudit10VisibilityHTTP$' ./tests/e2e
+
+Run the other RLS mode separately and supply only a verified disposable
+loopback test database. Record exact application/tooling revisions,
+raw samples, test/package pass, image/config and host telemetry.
