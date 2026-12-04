@@ -124,8 +124,8 @@ func (m *capacityMonitor) sample(ctx context.Context) (runtimeSample, error) {
 			return s, err
 		}
 	}
-	if s.counters.Memory <= 0 || s.counters.LifetimePeak < s.counters.Memory {
-		return s, fmt.Errorf("invalid cgroup memory observation")
+	if s.counters.Memory <= 0 || s.counters.LifetimePeak < s.counters.Memory || s.counters.OOM != 0 || s.counters.OOMKill != 0 {
+		return s, fmt.Errorf("invalid cgroup memory observation or OOM")
 	}
 	s.at = time.Now()
 	queryCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -214,8 +214,8 @@ func (m *capacityMonitor) phase(t *testing.T, ctx context.Context, name string, 
 			maxWaitLocks = max(maxWaitLocks, s.activity.WaitLocks)
 			maxWaitUS = max(maxWaitUS, s.activity.OldestUS)
 			maxSlotWAL = max(maxSlotWAL, s.activity.SlotWAL)
-			t.Logf("audit10_runtime_sample phase=%s seq=%d unix_ns=%d memory_bytes=%d lifetime_peak_bytes=%d cpu_us=%d oom=%d oom_kill=%d connections=%d active=%d lock_waiters=%d wait_locks=%d oldest_wait_us=%d slots=%d active_slots=%d max_slot_wal_bytes=%d",
-				name, i, s.at.UnixNano(), s.counters.Memory, s.counters.LifetimePeak, s.counters.CPU, s.counters.OOM, s.counters.OOMKill, s.activity.Connections, s.activity.Active, s.activity.LockWaiters, s.activity.WaitLocks, s.activity.OldestUS, s.activity.Slots, s.activity.ActiveSlots, s.activity.SlotWAL)
+			t.Logf("audit10_runtime_sample phase=%s seq=%d unix_ns=%d offset_ns=%d memory_bytes=%d lifetime_peak_bytes=%d cpu_us=%d oom=%d oom_kill=%d connections=%d active=%d lock_waiters=%d wait_locks=%d oldest_wait_us=%d slots=%d active_slots=%d max_slot_wal_bytes=%d",
+				name, i, s.at.UnixNano(), s.at.Sub(first.at).Nanoseconds(), s.counters.Memory, s.counters.LifetimePeak, s.counters.CPU, s.counters.OOM, s.counters.OOMKill, s.activity.Connections, s.activity.Active, s.activity.LockWaiters, s.activity.WaitLocks, s.activity.OldestUS, s.activity.Slots, s.activity.ActiveSlots, s.activity.SlotWAL)
 			previous = s
 		}
 		if len(r.samples) < 2 || maxGap > 3000000 {

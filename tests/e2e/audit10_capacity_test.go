@@ -155,13 +155,23 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 		t.Fatal(err)
 	}
 	options := cleanupURL.Query()
-	options.Set("options", "-c lock_timeout=2s -c statement_timeout=30s")
+	options.Del("options")
+	options.Set("lock_timeout", "2000")
+	options.Set("statement_timeout", "30000")
 	cleanupURL.RawQuery = options.Encode()
 	cleanupDB, err := dbx.Open("pgx", cleanupURL.String())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer cleanupDB.Close()
+	var lockTimeout, statementTimeout int
+	if err := cleanupDB.NewQuery("SELECT (extract(epoch FROM current_setting('lock_timeout')::interval)*1000)::int").WithContext(ctx).Row(&lockTimeout); err != nil || lockTimeout != 2000 {
+		t.Fatalf("cleanup lock timeout not applied: %d %v", lockTimeout, err)
+	}
+	if err := cleanupDB.NewQuery("SELECT (extract(epoch FROM current_setting('statement_timeout')::interval)*1000)::int").WithContext(ctx).Row(&statementTimeout); err != nil || statementTimeout != 30000 {
+		t.Fatalf("cleanup statement timeout not applied: %d %v", statementTimeout, err)
+	}
+	t.Log("audit10_cleanup_timeouts lock_ms=2000 statement_ms=30000")
 	if err := db.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
 		return syncjournal.Provision(ctx, tx)
 	}); err != nil {

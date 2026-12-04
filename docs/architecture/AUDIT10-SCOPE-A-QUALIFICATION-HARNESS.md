@@ -389,3 +389,39 @@ workloads, actual lock-duration distributions and application queue
 depth, retained WAL and disk allocation time series, full B07/B08
 evidence, and extended B12/B13 execution. Hosted diagnostic results
 do not constitute formal qualification. No VPS or merge permission.
+
+## Stage 14 — integrated runtime evidence validation
+
+The Stage 13 capacity jobs on PG17/18 both failed in the cleanup
+connection startup: URL-encoded spaces in the options parameter were
+interpreted as literal plus signs (unrecognized "+lock_timeout").
+Use separate PostgreSQL startup parameters and verify the effective
+session values before maintenance. The earlier restore jobs passed;
+do not count the failed capacity runs as successful.
+
+Add monotonic per-phase offsets to raw runtime observations, preserve
+wall timestamps and require zero OOM counters on the fresh container.
+The separate Python validator consumes exact Go test JSONL; it verifies
+test/package lifecycle, phase and relation coverage, unique fields,
+sample order, clock agreement, memory and CPU counter consistency,
+OOM, sampled lock/connection/slot cardinalities, and recomputes every
+runtime phase summary. It recomputes the internal allocation sum and
+warning/limit predicates, checks exact expected fixture row counts and
+WAL ordering/limits, and cross-checks the terminal observation and
+cleanup/inventory markers. It rejects manipulated summary values,
+duplicate/missing samples or phases, OOM, clock jumps, incorrect
+aggregates, excessive WAL and metrics outside the exact running test.
+The negative fixtures run under normal and optimized Python in CI.
+
+The hosted workflow compares before/after container identity, checks
+WAL sidecars and seals raw JSONL, derived result and sidecars on success.
+Failure artifacts are retained by the always-upload step. Sealing is
+integrity only, not authenticated execution provenance; the Python
+validator is an independently implemented algorithm, not an independent
+A11 reviewer. It does not independently reconstruct row contents from
+PostgreSQL, raw WAL file lists, or application queue depth; database
+fingerprints and timeout observations are test assertions. Runtime
+statistics are sampled, not exact wait-duration distributions or
+phase-specific kernel peaks. No formal verdict can be returned by
+this validator, even on successful extended fixtures. Keep B12/B13
+formal qualification, VPS admission, A11 and production gates closed.
