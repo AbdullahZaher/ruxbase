@@ -427,3 +427,47 @@ quota, background cleanup scheduler, encrypted snapshot cursor transport,
 SDK contract, public default route or automatic migration is enabled.
 Custom authorization/enrichment hooks, arbitrary policies, restore/failover
 epoch orchestration and full-record consistency require separate work.
+
+### Experimental JavaScript visibility client
+
+The dependency-free reference client is in
+`clients/js/experimental-sync-visibility.mjs`. It is not published as a
+package and does not change the official PocketBase JS SDK. It uses the
+qualification-only V1 visibility routes, not the legacy timestamp API.
+
+Construct it with a trusted server origin, tenant, authenticated principal
+label, approved collection label, current user token and a storage adapter.
+Only HTTPS (or HTTP loopback for disposable tests) is accepted; redirects
+are refused. The local namespace includes origin, principal, tenant and
+collection. These labels are local storage boundaries, not authorization
+claims; the server still authorizes every request.
+
+The storage adapter MUST implement runExclusive(key, callback) across all
+client instances sharing that storage, including tabs/processes. It gives
+the callback load() and save(value); save must atomically and durably
+replace the whole local state before resolving. Holding an uncommitted
+storage transaction until the callback exits is unsafe. A null save clears
+the namespace. The client does not ship a production browser storage or
+locking implementation, and does not persist tokens. An application must
+protect the local state, recreate the client when authentication changes,
+and clear its previous namespace at logout.
+
+Each sync() stages the entire authorized identifier set and pending ACK
+locally before requesting ACK. A failed durable save prevents ACK. A lost
+ACK response is retried from persisted state on the next call before any
+new pull. A 401/403/409 clears the scoped local state and surfaces a reset;
+429, transient failures and malformed responses do not advance the
+checkpoint. No unbounded automatic retry or background polling runs.
+Explicit clear() discards local state; abandoned server streams expire.
+
+This is identifier visibility reconciliation, not full-record replication.
+The returned array is a snapshot of the locally committed IDs. Fetching,
+persisting and enriching record bodies, encrypted cursor transport,
+record-version consistency and durable browser/React Native adapters
+remain separate work. The protocol has no immediate revocation guarantee
+between requests. Treat old local data as sensitive and synchronize again
+before use where authorization freshness matters.
+
+Unit tests under tests/sdk/js cover ACK ordering, local storage failures,
+lost responses, reset handling, invalid deliveries, scope separation and
+shared-storage serialization. They run as part of the existing SDK CI job.
