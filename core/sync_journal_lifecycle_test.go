@@ -32,7 +32,7 @@ func TestPostgreSQL_SyncJournalProvisionRollback(t *testing.T) {
 		t.Fatalf("expected migration rollback: %v", err)
 	}
 	var exists bool
-	if err := db.NewQuery("SELECT to_regclass('public._sync_journal') IS NOT NULL OR to_regclass('public._sync_capture_registry') IS NOT NULL OR to_regprocedure('public._sync_capture_row()') IS NOT NULL").WithContext(ctx).Row(&exists); err != nil || exists {
+	if err := db.NewQuery("SELECT to_regclass('public._sync_journal') IS NOT NULL OR to_regclass('public._sync_capture_registry') IS NOT NULL OR to_regprocedure('public._sync_capture_row()') IS NOT NULL OR to_regclass('public._sync_manifest_streams') IS NOT NULL").WithContext(ctx).Row(&exists); err != nil || exists {
 		t.Fatalf("partial provisioning remained after rollback: %v %v", exists, err)
 	}
 	col := core.NewBaseCollection("ordinary_after_rollback")

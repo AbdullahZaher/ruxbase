@@ -299,8 +299,8 @@ This uses full bounded re-evaluation (at most 5000 IDs) rather than filtering
 historical tombstones. It is not a production-scale incremental changefeed.
 The previous manifest must be retained only after the authorized response
 was acknowledged; it must never be reconstructed from client-supplied IDs.
-There is no durable server-side manifest store, acknowledgment protocol,
-cursor/manifest transport integration, or public full-record endpoint yet.
+A later experimental store persists pending and acknowledged manifests separately.
+Cursor/manifest transport integration and public full-record endpoints remain open.
 A read reflects authorization at its transaction snapshot, not an
 instantaneous revocation guarantee after that snapshot. Schema replacement,
 capture integrity, authorization dependencies beyond this supported subset,
@@ -363,5 +363,35 @@ traffic after restore or uncertain failover, validate physical relation
 registrations and trigger identities (logical restores may change OIDs),
 and require a new baseline. Attachment UUID rotation alone does not
 protect against reverting the database to an older backup.
-No automatic recovery orchestration, durable cursor/manifest store,
+No automatic recovery orchestration, cursor transport integration,
 transparent TTL retention or public endpoint is included.
+
+### Experimental durable manifest acknowledgment (not enabled)
+
+Explicit disposable provisioning creates a logged, owner-only manifest
+stream table. Each server-generated stream is bound to a digest of the
+authenticated generation, principal, tenant, collection and policy revision.
+It holds at most one acknowledged and one pending identifier-only manifest.
+Each manifest is bounded by the visibility limits and an 8 MiB encoded
+payload ceiling. No record bodies or credential secrets are persisted.
+Built-in RLS roles cannot access the table directly.
+
+Staging locks the stream row, checks the last acknowledged ID, and commits
+a pending delivery before returning its opaque acknowledgment ID. Only an
+explicit matching acknowledgment promotes the pending manifest. Repeating
+the latest acknowledgment is idempotent; stale or foreign IDs are rejected.
+Concurrent staging of the same authorized identifier set reuses the pending
+ID. A retry must use a fresh authorized read: if the visible set differs,
+the pending response is not replayed and a new baseline is required.
+The store cannot authenticate callers or establish that a client actually
+received the response. The caller must derive fresh scope on every request
+and must not use client-supplied visibility, scope or snapshots.
+
+Streams expire 15 minutes after creation without sliding renewal. Explicit
+bounded cleanup removes expired rows and skips locked rows. There is no
+automatic cleanup, per-principal admission quota, durable record-body
+response replay, or public acknowledgment route. A later API integration
+must enforce those operational limits, use fresh authorization, bind a
+non-restored deployment epoch, and handle client reset and lost responses.
+The prototype provides transactional acknowledgment, not exactly-once
+delivery or instantaneous post-snapshot revocation.

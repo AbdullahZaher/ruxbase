@@ -20,7 +20,10 @@ func Provision(ctx context.Context, tx *dbx.Tx) error {
 	if err := Install(ctx, tx); err != nil {
 		return err
 	}
-	return InstallCapture(ctx, tx)
+	if err := InstallCapture(ctx, tx); err != nil {
+		return err
+	}
+	return installManifestStore(ctx, tx)
 }
 
 func lockRegistry(ctx context.Context, db dbx.Builder) error {
