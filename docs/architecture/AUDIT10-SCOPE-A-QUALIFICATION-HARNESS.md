@@ -76,3 +76,55 @@ exclusive host use, 30-minute sustained B07/B08 coverage, phase-specific
 container/RSS attribution, thermal behavior or evidence authenticity.
 Host budget B09 is partial until those workloads and independent provenance
 are available. Do not infer per-phase peaks from host samples.
+
+## Stage 03 — segmented real-network SSE diagnostic
+
+TestAudit10NetworkSSE uses actual loopback HTTP sockets, two independent
+cluster app instances sharing an isolated fixture database, sixteen distinct
+authenticated authorized users, four distinct foreign tenant users, four
+guest streams and four model-write workers distributed across the two
+nodes. No broker is directly registered by the test, no application timeout
+is changed and no default route is added. Each stream must perform the
+PB_CONNECT handshake and submit subscriptions through the actual HTTP API.
+
+The offered schedule is an absolute monotonic 20 events/s schedule, never a
+ticker that silently discards missed ticks. Queueing and commit time are
+included in offered-to-parsed-SSE-frame latency. Record identities are
+chosen before the offer, source rows are independently compared to that
+inventory and each authorized client must observe every expected ID exactly
+once; forbidden, duplicate, malformed, wrong-tenant and unexpected frames
+fail the test. Any write error or premature stream closure fails the test.
+A finite three-second drain follows each completed write window. Reported
+P95/P99 use exact in-memory delivery samples, not averaged phase percentiles.
+The current implementation records aggregate metrics, not raw latency
+samples or an independently replayable histogram.
+
+Smoke: two 40-event windows (4 seconds of active offered load, 1,280 expected
+authorized deliveries); explicit passing test and package on PG17 and PG18
+under the race detector. The extended diagnostic is eight 4,500-event windows
+(225 seconds each, 36,000 committed events, 576,000 expected deliveries,
+1,800 seconds of active offered load). All 24 streams are deliberately closed
+and reopened between windows after a drain, when no writes are offered:
+the candidate closes inactive SSE streams after five minutes, and the
+maximum stream lifetime is 30 minutes. This is **segmented**, not a
+continuous 30-minute open-loop qualification or an unplanned reconnect test.
+It does not exercise writes across reconnect, Last-Event-ID replay,
+resync, proxy/TLS/network latency, independently attested delivery
+inventory, or a distributed deployment on separate hosts. The test uses
+trusted model writers, not measured HTTP write admission. B07 remains
+partial and formal_verdict remains NOT_EVALUABLE.
+
+The opt-in test only accepts an explicitly declared disposable loopback
+fixture database using the ruxbase_app role and ruxbase_test database.
+This is a defensive guard, not proof of host isolation. The tooling
+checkout is distinct from the frozen application commit; independently
+verify its source delta is test/tooling-only and record both revisions.
+Do not point it at a forwarded/live database or run on production.
+
+Conditional command reference, not authorized to execute on VPS:
+
+    AUDIT10_DISPOSABLE_HOST=YES RUXBASE_AUDIT10_NETWORK_SSE_PROFILE=extended go test -count=1 -timeout 45m -json -run '^TestAudit10NetworkSSE$' ./tests/e2e
+
+Provide the separately provisioned loopback fixture URL, capture raw JSONL,
+test/package PASS, all window observations, exact revisions and telemetry.
+No automatic startup, approval, merge, budget acceptance or VPS operation.
