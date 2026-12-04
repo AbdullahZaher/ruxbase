@@ -101,6 +101,10 @@ def capacity_check(rel, guard, count, streams):
         require(row["total_bytes"] == row["table_bytes"]+row["index_bytes"], "relation accounting mismatch")
     j, r, m, l = (rel[k] for k in ("_sync_journal", "_sync_delete_receipts", "_sync_manifest_streams", "_realtime_events"))
     require(rel[RELATIONS[0]]["rows"] == count and r["rows"] == count and m["rows"] == streams, "row inventory mismatch")
+    require(rel["_sync_capture_registry"]["rows"] == 1 and l["rows"] == 0 and rel["_realtime_replay_gaps"]["rows"] == 0,
+            "unexpected fixture registry/replay inventory")
+    require((streams == 0 and guard["payload_bytes"] == 0) or (streams > 0 and guard["payload_bytes"] > 0), "payload inventory mismatch")
+    require(guard["database_bytes"] >= sum(row["total_bytes"] for row in rel.values()), "database smaller than relation inventory")
     total = sum(rel[k]["total_bytes"] for k in RELATIONS[1:])
     gap = rel["_sync_capture_registry"]["total_bytes"]+rel["_realtime_replay_gaps"]["total_bytes"]
     require(guard["internal_bytes"] == total and guard["gap_registry_bytes"] == gap, "aggregate accounting mismatch")
@@ -121,13 +125,15 @@ def validate(path, profile):
     phases = growth+["manifests","cleanup","history_reset"]
     snapshots = ["before"]+growth+["full","after_cleanup"]
     wal_phases = growth+["growth_complete","full","after_cleanup"]
-    samples, summaries, relations, guards, wals, singles = {}, {}, {}, {}, {}, {}
+    samples, summaries, relations, guards, wals, singles, process_phases = {}, {}, {}, {}, {}, {}, {}
     package_started = running = passed = package_passed = False
     start_ns = 0
     end_ns = 0
+    last_event_ns = None
     markers = ("audit10_runtime_sample", "audit10_runtime_phase", "audit10_capacity_relation",
                "audit10_lifecycle_capacity_guard", "audit10_lifecycle_wal_guard",
-               "audit10_lifecycle_inventory", "audit10_cleanup_timeouts", "audit10_capacity_observation")
+               "audit10_lifecycle_inventory", "audit10_cleanup_timeouts", "audit10_capacity_observation",
+               "audit10_capacity_phase", "audit10_capacity_lock", "audit10_capacity_lock_release")
     def stamp(value):
         # Go test timestamps are RFC3339Nano; preserve all nine digits.
         m = re.fullmatch(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?(Z|[+-]\d\d:\d\d)", value)
@@ -138,6 +144,9 @@ def validate(path, profile):
     for line in path.read_text().splitlines():
         row = load_json(line)
         require(row.get("Package") == PACKAGE and not package_passed, "foreign package or trailing event")
+        event_ns = stamp(row["Time"])
+        require(last_event_ns is None or event_ns >= last_event_ns, "Go event timestamp regression")
+        last_event_ns = event_ns
         action, name = row.get("Action"), row.get("Test")
         require(action in ("start","run","output","pass") and name in (None,TEST), "unexpected test event")
         if action == "start":
@@ -164,9 +173,14 @@ def validate(path, profile):
             data = fields(output.split(marker+" ",1)[1])
             if marker == "audit10_runtime_sample":
                 phase = data.pop("phase")
+                require(phase not in summaries, "sample after phase summary")
                 samples.setdefault(phase,[]).append(ints(data,SAMPLE))
             elif marker == "audit10_runtime_phase":
-                insert(summaries,data.pop("phase"),ints(data,SUMMARY))
+                phase = data.pop("phase")
+                require(phase in samples, "summary before samples")
+                insert(summaries,phase,ints(data,SUMMARY))
+            elif marker == "audit10_capacity_phase":
+                insert(process_phases,data.pop("phase"),ints(data,"process_rss_sampled_max_bytes rss_samples elapsed_us"))
             elif marker == "audit10_capacity_relation":
                 phase, relation = data.pop("phase"), data.pop("relation")
                 insert(relations.setdefault(phase,{}),relation,ints(data,"rows table_bytes index_bytes total_bytes"))
@@ -186,11 +200,17 @@ def validate(path, profile):
             else:
                 insert(singles,marker,data)
     require(package_passed and start_ns < end_ns, "missing exact test/package pass")
-    require(set(samples)==set(summaries)==set(phases), "missing or extra runtime phases")
+    require(set(samples)==set(summaries)==set(process_phases)==set(phases), "missing or extra runtime phases")
+    require(list(samples)==list(summaries)==list(process_phases)==phases, "runtime phase order mismatch")
+    require(list(relations)==list(guards)==snapshots and list(wals)==wal_phases, "capacity phase order mismatch")
     require(set(relations)==set(guards)==set(snapshots) and set(wals)==set(wal_phases), "missing or extra capacity phases")
     previous = None
     for phase in phases:
         validate_samples(samples[phase],summaries[phase])
+        p = process_phases[phase]
+        require(p["process_rss_sampled_max_bytes"] > 0 and p["rss_samples"] >= 2
+                and 0 < p["elapsed_us"] <= samples[phase][-1]["offset_ns"]//1000+1,
+                "invalid process phase coverage")
         for s in samples[phase]:
             require(start_ns <= s["unix_ns"] <= end_ns, "sample outside test window")
             if previous is not None:
@@ -207,6 +227,12 @@ def validate(path, profile):
     require(all(wals[a]<=wals[b] for a,b in zip(wal_phases,wal_phases[1:])) and wals["growth_complete"]>0, "WAL regression")
     require(singles.get("audit10_cleanup_timeouts")=={"lock_ms":"2000","statement_ms":"30000"}, "cleanup timeout evidence missing")
     require(singles.get("audit10_lifecycle_inventory")==dict(source_preserved="true",receipts_preserved="true",active_manifests_preserved="true",retained_journal_verified="true"), "inventory evidence missing")
+    lock = singles["audit10_capacity_lock"].copy()
+    require(lock.pop("blocked_by_fixture") == "true", "missing observed blocker")
+    lock = ints(lock,"observed_after_us sampled_server_wait_us")
+    release = ints(singles["audit10_capacity_lock_release"],"elapsed_us")["elapsed_us"]
+    require(0 < lock["sampled_server_wait_us"] <= lock["observed_after_us"] <= release <= 10_000_000, "invalid lock probe duration")
+    require(guards["after_cleanup"]["payload_bytes"] <= guards["full"]["payload_bytes"], "payload grew during cleanup")
     o = singles["audit10_capacity_observation"]
     expected = dict(profile=profile,growth_rounds=str(rounds),source_rows=str(count),journal_rows_before_cleanup=str(count),
                     journal_rows_after_cleanup=str(count-1000),receipts_added=str(count),manifest_full="64",manifest_after_cleanup="62",
@@ -214,7 +240,7 @@ def validate(path, profile):
                     manifest_payload_bytes=str(guards["full"]["payload_bytes"]),growth_wal_bytes=str(wals["growth_complete"]),scope="fixture_capacity_diagnostic")
     require(o==expected and guards["full"]["payload_bytes"]>0, "final observation mismatch")
     return {"classification":"DIAGNOSTIC_ONLY","formal_verdict":"NOT_EVALUABLE","qualification_pass":False,
-            "production_authorized":False,"profile":profile,"runtime":summaries,"capacity":guards,"wal":wals}
+            "production_authorized":False,"profile":profile,"runtime":summaries,"process":process_phases,"capacity":guards,"wal":wals,"lock_probe":lock,"lock_release_us":release}
 
 
 def main():

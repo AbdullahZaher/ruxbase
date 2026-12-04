@@ -107,7 +107,7 @@ func TestAudit10ScopeABackupRestore(t *testing.T) {
 	}
 	type restorePrincipal struct {
 		userID, tenant, stream, ack string
-		old                        syncjournal.Visibility
+		old                         syncjournal.Visibility
 	}
 	otherOwn := ephemeralUser(t, source, "audit10-restore-own2@example.test", own.Id)
 	otherOld, err := core.ReadExperimentalSyncVisibility(ctx, source, otherOwn, own.Id, col.Id, "before-restore", "policy-1")

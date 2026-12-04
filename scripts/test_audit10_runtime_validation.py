@@ -1,4 +1,3 @@
-import datetime
 import importlib.util
 import json
 import pathlib
@@ -23,6 +22,7 @@ class RuntimeEvidenceTests(unittest.TestCase):
         now = self.base+100000000
         cpu = 100
         for phase in ("growth_0","growth_1","manifests","cleanup","history_reset"):
+            self.marker("audit10_capacity_phase",phase=phase,process_rss_sampled_max_bytes=500,rss_samples=2,elapsed_us=90000)
             for seq in range(2):
                 self.marker("audit10_runtime_sample",phase=phase,seq=seq,unix_ns=now+seq*100000000,
                             offset_ns=seq*100000000,memory_bytes=1000+seq,lifetime_peak_bytes=2000,
@@ -45,6 +45,8 @@ class RuntimeEvidenceTests(unittest.TestCase):
                         internal_bytes=900,gap_registry_bytes=300,warning="true" if streams>=48 else "false",within_limits="true")
         for phase, n in zip(("growth_0","growth_1","growth_complete","full","after_cleanup"),(100,200,200,300,400)):
             self.marker("audit10_lifecycle_wal_guard",phase=phase,wal_bytes=n,warning="false",within_limits="true")
+        self.marker("audit10_capacity_lock",blocked_by_fixture="true",observed_after_us=1000,sampled_server_wait_us=500)
+        self.marker("audit10_capacity_lock_release",elapsed_us=1200)
         self.marker("audit10_lifecycle_inventory",source_preserved="true",receipts_preserved="true",
                     active_manifests_preserved="true",retained_journal_verified="true")
         self.marker("audit10_capacity_observation",profile="smoke",growth_rounds=2,source_rows=2000,
@@ -125,6 +127,34 @@ class RuntimeEvidenceTests(unittest.TestCase):
         row = self.find("audit10_runtime_sample phase=growth_0 seq=1")
         row["Output"] = row["Output"].replace("offset_ns=100000000","offset_ns=500000000")
         with self.assertRaisesRegex(ValueError,"wall clock jump"):
+            self.validate()
+
+    def test_timestamp_regression(self):
+        self.rows[1]["Time"] = "2025-12-31T23:59:59Z"
+        with self.assertRaisesRegex(ValueError,"timestamp regression"):
+            self.validate()
+
+    def test_missing_process_phase(self):
+        self.rows.remove(self.find("audit10_capacity_phase phase=growth_0"))
+        with self.assertRaisesRegex(ValueError,"missing or extra runtime phases"):
+            self.validate()
+
+    def test_impossible_process_duration(self):
+        row = self.find("audit10_capacity_phase phase=growth_0")
+        row["Output"] = row["Output"].replace("elapsed_us=90000","elapsed_us=999999")
+        with self.assertRaisesRegex(ValueError,"process phase coverage"):
+            self.validate()
+
+    def test_invalid_lock_duration(self):
+        row = self.find("audit10_capacity_lock blocked_by_fixture=true")
+        row["Output"] = row["Output"].replace("sampled_server_wait_us=500","sampled_server_wait_us=2000")
+        with self.assertRaisesRegex(ValueError,"lock probe duration"):
+            self.validate()
+
+    def test_impossible_database_size(self):
+        row = self.find("audit10_lifecycle_capacity_guard phase=full")
+        row["Output"] = row["Output"].replace("database_bytes=10000","database_bytes=100")
+        with self.assertRaisesRegex(ValueError,"database smaller"):
             self.validate()
 
     def test_duplicate_field(self):
