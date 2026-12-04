@@ -45,16 +45,22 @@ func ReadExperimentalSyncVisibility(ctx context.Context, app App, auth *Record, 
 		if err != nil || fresh.TokenKey() != auth.TokenKey() || authCol.AuthToken.Secret != auth.Collection().AuthToken.Secret {
 			return ErrTenantAccessDenied
 		}
-		principal := NewUserPrincipal(fresh.Id, authCol.Id, tenantID, nil)
-		if err := txApp.ValidateTenantAccess(principal, tenantID); err != nil {
-			return ErrTenantAccessDenied
-		}
-		tenant, err := txApp.GetTenant(tenantID)
+		// The qualification reader supports canonical human users only.
+		// Read the same active tenant and membership predicates directly
+		// in this snapshot: the general IAM helpers may run lazy DDL on
+		// a cold node, which is forbidden inside a read-only transaction.
+		// Missing tables or rows must fail closed, never initialize IAM here.
+		tenant := &Tenant{}
+		err = txApp.DB().NewQuery("SELECT * FROM public._tenants WHERE id = {:tenant}").
+			Bind(dbx.Params{"tenant": tenantID}).WithContext(ctx).One(tenant)
 		if err != nil || tenant.Id != tenantID || tenant.Status != TenantStatusActive {
 			return ErrTenantAccessDenied
 		}
-		member, err := txApp.GetTenantMembership(tenantID, fresh.Id)
-		if err != nil || member == nil || member.Status != MembershipStatusActive {
+		member := &TenantMembership{}
+		err = txApp.DB().NewQuery("SELECT * FROM public._tenant_memberships WHERE tenant_id = {:tenant} AND user_id = {:user}").
+			Bind(dbx.Params{"tenant": tenantID, "user": fresh.Id}).WithContext(ctx).One(member)
+		if err != nil || member.TenantId != tenantID || member.UserId != fresh.Id ||
+			member.Status != MembershipStatusActive {
 			return ErrTenantAccessDenied
 		}
 

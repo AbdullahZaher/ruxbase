@@ -161,6 +161,9 @@ func TestExperimentalSyncVisibilityV1NodeRecovery(t *testing.T) {
 		}
 		return d
 	}
+	// Neither peer may initialize IAM through a write inside a read-only
+	// visibility snapshot. A cold node still denies foreign membership.
+	call(muxA, "open", token, other.Id, map[string]string{}, http.StatusForbidden)
 	stream := open(muxA)
 	first := pull(muxA, stream, "")
 	if !slices.Equal(first.Visible, []string{own.Id}) || len(first.Removed) != 0 {
@@ -195,4 +198,9 @@ func TestExperimentalSyncVisibilityV1NodeRecovery(t *testing.T) {
 	if len(fresh.Visible) != 0 || len(fresh.Removed) != 0 {
 		t.Fatalf("new epoch leaked old state: %+v", fresh)
 	}
+	if err := app.RemoveTenantMember(tenant.Id, user.Id); err != nil {
+		t.Fatal(err)
+	}
+	call(rotated, "open", token, tenant.Id, map[string]string{}, http.StatusForbidden)
+	call(rotated, "pull", token, tenant.Id, ack, http.StatusForbidden)
 }
