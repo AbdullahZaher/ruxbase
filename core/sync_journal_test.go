@@ -168,7 +168,6 @@ func TestPostgreSQL_SyncJournalSnapshotWindows(t *testing.T) {
 	}
 }
 
-
 // Exercise the production-sized page boundary, deletion identifiers, and
 // subtransaction rollback in one disposable PostgreSQL fixture.
 func TestPostgreSQL_SyncJournalPageBoundary(t *testing.T) {

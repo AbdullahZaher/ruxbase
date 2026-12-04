@@ -148,7 +148,7 @@ allocated sequence must not be advertised as a complete changefeed cursor.
 The internal `internal/syncjournal` package provides a prototype logged
 PostgreSQL journal and fixed MVCC snapshot windows. It is provisioned only by
 disposable qualification tests; it does not register an application migration,
-install capture triggers, or change any public endpoint.
+automatically install capture triggers, or change any public endpoint.
 
 Each journal row must be inserted inside the same physical transaction as its
 source mutation and uses the top-level `pg_current_xact_id()`. Given a lower
@@ -186,3 +186,35 @@ Required before enabling a versioned offline-sync endpoint:
 The legacy timestamp API remains unchanged and retains its documented
 concurrent-commit limitation. AUDIT-10 remains open pending end-to-end
 integration and independent runtime qualification.
+
+### Experimental transactional capture (not enabled)
+
+The internal journal now includes an explicit test-only capture installer.
+It creates a logged registry binding PostgreSQL relation OIDs to collection
+IDs, an owner-controlled trigger function, and two triggers per attached table.
+The row trigger captures INSERT, UPDATE and DELETE in the source transaction,
+including native SQL, ordinary model writes and foreign-key cascade actions.
+A primary-key change records a delete of the old ID and a create of the new ID.
+A failed journal append aborts the source statement; rollback and savepoint
+rollback remove the journal entries as well. TRUNCATE is rejected on attached
+tables until a generation-invalidation protocol exists.
+
+Capture is limited to explicitly attached permanent ordinary public-schema
+tables with a single-column text or varchar `id` primary key. Partitioned,
+inherited and temporary tables, views, and duplicate attachments are rejected.
+Installation and attachment are transactional DDL, require a trusted owner,
+and must only be performed in disposable qualification databases for now.
+The trigger uses a fixed search path and schema-qualified journal/registry
+targets; public and built-in RLS roles are denied direct access to the
+journal, registry, identity sequence and trigger function. The journal
+contains IDs and operation names, not record bodies or deleted snapshots.
+
+This is not automatic change capture across the application. A trusted owner
+can disable triggers or change/drop source relations, so deployment must
+eventually enforce schema lifecycle and capture coverage, generation
+invalidation, privileges and retention. No migration, bootstrap, collection
+schema synchronization, public route or production capture behavior has been
+changed. Native replication/import pathways, upgrade and recovery semantics,
+and measured write amplification still require qualification. Before a
+versioned public cursor API is enabled, complete the baseline, cursor binding,
+authorization, tombstone and retention contracts described above.

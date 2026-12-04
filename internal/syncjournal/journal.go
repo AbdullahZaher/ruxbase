@@ -18,7 +18,7 @@ const MaxPageSize = 500
 // No record contents, credentials or deleted snapshots are stored here.
 func Install(ctx context.Context, db dbx.Builder) error {
 	_, err := db.NewQuery(`
-		CREATE TABLE {{_sync_journal}} (
+		CREATE TABLE public._sync_journal (
 			[[sequence]] bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 			[[transaction_id]] xid8 NOT NULL,
 			[[collection_id]] text NOT NULL,
@@ -26,8 +26,8 @@ func Install(ctx context.Context, db dbx.Builder) error {
 			[[operation]] text NOT NULL CHECK ([[operation]] IN ('create', 'update', 'delete'))
 		);
 		CREATE INDEX {{idx__sync_journal_window}}
-			ON {{_sync_journal}} ([[collection_id]], [[transaction_id]], [[sequence]]);
-		REVOKE ALL ON TABLE {{_sync_journal}} FROM PUBLIC;
+			ON public._sync_journal ([[collection_id]], [[transaction_id]], [[sequence]]);
+		REVOKE ALL ON TABLE public._sync_journal FROM PUBLIC;
 	`).WithContext(ctx).Execute()
 	return err
 }
@@ -40,7 +40,7 @@ func Append(ctx context.Context, tx *dbx.Tx, collectionID, recordID, operation s
 		return errors.New("sync journal requires a transaction and nonempty identifiers")
 	}
 	_, err := tx.NewQuery(`
-		INSERT INTO {{_sync_journal}} ([[transaction_id]], [[collection_id]], [[record_id]], [[operation]])
+		INSERT INTO public._sync_journal ([[transaction_id]], [[collection_id]], [[record_id]], [[operation]])
 		VALUES (pg_current_xact_id(), {:collection}, {:record}, {:operation})
 	`).Bind(dbx.Params{
 		"collection": collectionID,
@@ -101,7 +101,7 @@ func ReadPage(ctx context.Context, db dbx.Builder, collectionID, lower, upper st
 	page := Page{Changes: make([]Change, 0, limit+1)}
 	err := db.NewQuery(`
 		SELECT [[transaction_id]]::text AS [[transaction_id]], [[sequence]], [[record_id]], [[operation]]
-		FROM {{_sync_journal}} [[j]]
+		FROM public._sync_journal [[j]]
 		WHERE [[collection_id]] = {:collection}
 			AND [[transaction_id]] >= pg_snapshot_xmin(CAST({:lower} AS pg_snapshot))
 			AND [[transaction_id]] < pg_snapshot_xmax(CAST({:upper} AS pg_snapshot))
