@@ -680,3 +680,12 @@ The experimental broadcast/presence routes were not mounted by default;
 the unsafe legacy cluster protocol is now quarantined and explicit route
 binding fails closed. No activation or compatibility claim is made. A
 separately reviewed tenant-scoped protocol is required before enabling it.
+
+The candidate-only concurrent fanout fixture adds eight separately
+identified authorized clients, four forbidden clients, four writers and
+an exact per-client event-ID reconciliation. The extended profile paces
+1,200 events at 20/s (nominally 60 seconds); the preflight uses 40 events.
+This is a bounded in-process broker diagnostic, not an SSE/network SLO
+or a maximum-throughput test. A separate disposable hosted-runner workflow
+executes the complete preflight wrapper on both PostgreSQL majors before
+any owner VPS run. Its result is not a dedicated VPS qualification.
