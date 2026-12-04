@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -69,7 +70,14 @@ func TestRealtimeMatchedAuthenticatedFanout(t *testing.T) {
 	}
 	const allowed = 16
 	const denied = 4
-	const events = 64
+	events := 64
+	if raw := os.Getenv("RUXBASE_TEST_MATCHED_FANOUT_EVENTS"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 64 || n > 4096 {
+			t.Fatal("fanout event count must be between 64 and 4096")
+		}
+		events = n
+	}
 	const warmup = 8
 	var recipients, forbidden []*subscriptions.DefaultClient
 	register := func(auth *core.Record, tenantID string) *subscriptions.DefaultClient {

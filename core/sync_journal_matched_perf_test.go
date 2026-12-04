@@ -129,7 +129,14 @@ func TestPostgreSQL_SyncJournalMatchedPerformance(t *testing.T) {
 		}
 		return resources{cpu: values[0], mem: values[1], peak: values[2]}
 	}
-	const transactions = 256
+	transactions := 256
+	if raw := os.Getenv("RUXBASE_TEST_MATCHED_PERF_TRANSACTIONS"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 256 || n > 16384 || n%8 != 0 {
+			t.Fatal("capture transaction count must be a multiple of 8 between 256 and 16384")
+		}
+		transactions = n
+	}
 	const warmup = 16
 	want := make([]string, transactions+warmup)
 	for i := range want {

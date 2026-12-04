@@ -634,3 +634,23 @@ revision is only executed in disposable CI fixtures, never deployed.
 No performance threshold, production security certification, or VPS
 qualification is asserted. Raw JSONL and exact revision/fixture provenance
 are preserved in CI.
+
+### Dedicated host diagnostic campaign (not formal qualification)
+
+The opt-in `scripts/audit10-vps-diagnostics.sh EXACT_HEAD 17|18` requires an
+explicit `AUDIT10_DISPOSABLE_HOST=YES` declaration, a clean exact checkout,
+the historical ancestor present locally, a local cgroup-v2 Docker socket
+and no running containers at preflight. The operator must independently
+confirm exclusive non-production host use and sufficient resources.
+Run the majors sequentially. Each run creates a fresh evidence directory
+outside the checkout and uses only newly created disposable containers.
+
+The longer diagnostic profile measures 16,384 inserts per capture phase
+and 2,048 events per authenticated fanout arm (AB/BA), plus bounded crash
+and standby promotion observations. Default CI sample sizes remain unchanged.
+The runner checks explicit test passes and metric cardinalities, retains
+raw logs and source/image provenance and hashes the evidence. It does not
+evaluate approved SLOs, measure sustained open-loop SSE traffic, or certify
+peak memory per phase. No production or M07-A retry authorization follows.
+The larger sample counts are proposed diagnostic workload choices, not
+owner-approved performance acceptance budgets.
