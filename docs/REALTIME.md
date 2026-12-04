@@ -136,3 +136,53 @@ external services terminate within the budget.
 
 The legacy timestamp protocol still does not establish commit-order coverage.
 Concurrent-commit completeness remains an open qualification requirement.
+
+### Experimental sync journal foundation (AUDIT-10, not enabled)
+
+The existing `_realtime_events` table is an unlogged realtime delivery cache.
+Hook events may be written after commit, replication limits the number of
+events in large transactions, and slot recreation may lose history. It is not
+a durable offline-sync journal. A timestamp, WAL position alone, or largest
+allocated sequence must not be advertised as a complete changefeed cursor.
+
+The internal `internal/syncjournal` package provides a prototype logged
+PostgreSQL journal and fixed MVCC snapshot windows. It is provisioned only by
+disposable qualification tests; it does not register an application migration,
+install capture triggers, or change any public endpoint.
+
+Each journal row must be inserted inside the same physical transaction as its
+source mutation and uses the top-level `pg_current_xact_id()`. Given a lower
+and an upper database snapshot, pages enumerate only rows visible in the
+upper snapshot but not the lower snapshot, using
+`pg_visible_in_snapshot`. A transaction allocated before the lower boundary
+but still running at that boundary can be included after its eventual commit.
+An aborted transaction cannot leave a journal row. The pair of snapshots stays
+fixed throughout pagination; the page position is the numeric transaction ID
+and journal sequence, and the upper snapshot is promoted only after the final
+page. This is committed-set coverage, not a total chronological commit order.
+
+This primitive is intentionally internal and assumes one primary, one journal
+generation, chronological server-issued snapshots, and no pruning of referenced
+rows. It records identifiers and operation types only. Its collection predicate
+does not authorize a caller to see record IDs. Do not expose the journal,
+snapshots or page positions directly to API clients. It does not yet guarantee
+complete change capture or authorized tombstone delivery.
+
+Required before enabling a versioned offline-sync endpoint:
+
+- Transactional capture for every supported write path (including native SQL,
+  cascades and primary-key changes), schema lifecycle and unsupported operations
+  such as TRUNCATE; no modifications to already applied migrations.
+- A consistent full baseline and snapshot from the same database read
+  transaction, generation-bound authenticated cursors, bounded snapshot token
+  size, fixed pagination windows and explicit expiration/resynchronization.
+- Authorization of both live records and deletion information, tenant and
+  principal binding, revocation and rule-change handling, without persisting
+  or exposing hidden auth data.
+- Explicit retention/compaction and restore/failover invalidation contracts.
+- Restricted-role privilege checks, upgrades, crash recovery, multi-node
+  and client protocol tests, and matched load/latency evidence.
+
+The legacy timestamp API remains unchanged and retains its documented
+concurrent-commit limitation. AUDIT-10 remains open pending end-to-end
+integration and independent runtime qualification.
