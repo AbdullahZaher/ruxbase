@@ -1,0 +1,108 @@
+{
+  "nodes": [
+    {
+      "id": "docs_branch_strategy_trunk_based_development",
+      "label": "Trunk-based development",
+      "file_type": "concept",
+      "source_file": "docs/BRANCH-STRATEGY.md",
+      "source_location": "5-6"
+    },
+    {
+      "id": "docs_branch_strategy_main",
+      "label": "main",
+      "file_type": "concept",
+      "source_file": "docs/BRANCH-STRATEGY.md",
+      "source_location": "6, 12"
+    },
+    {
+      "id": "docs_branch_strategy_wave_integration_branch",
+      "label": "Wave integration branch",
+      "file_type": "concept",
+      "source_file": "docs/BRANCH-STRATEGY.md",
+      "source_location": "5, 13, 29-34"
+    },
+    {
+      "id": "docs_branch_strategy_production_release",
+      "label": "Production release",
+      "file_type": "concept",
+      "source_file": "docs/BRANCH-STRATEGY.md",
+      "source_location": "7-8, 36"
+    },
+    {
+      "id": "docs_branch_strategy_official_pocketbase",
+      "label": "Official PocketBase",
+      "file_type": "concept",
+      "source_file": "docs/BRANCH-STRATEGY.md",
+      "source_location": "35"
+    },
+    {
+      "id": "docs_branch_strategy_a11_certification",
+      "label": "Independent A11 certification",
+      "file_type": "concept",
+      "source_file": "docs/BRANCH-STRATEGY.md",
+      "source_location": "31"
+    },
+    {
+      "id": "docs_branch_strategy_wave_01_secure_platform_kernel",
+      "label": "wave/01-secure-platform-kernel",
+      "file_type": "concept",
+      "source_file": "docs/BRANCH-STRATEGY.md",
+      "source_location": "41"
+    }
+  ],
+  "edges": [
+    {
+      "source": "docs_branch_strategy_main",
+      "target": "docs_branch_strategy_trunk_based_development",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/BRANCH-STRATEGY.md",
+      "source_location": "5-6",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_branch_strategy_wave_integration_branch",
+      "target": "docs_branch_strategy_main",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/BRANCH-STRATEGY.md",
+      "source_location": "13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_branch_strategy_production_release",
+      "target": "docs_branch_strategy_main",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/BRANCH-STRATEGY.md",
+      "source_location": "7-8",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_branch_strategy_wave_01_secure_platform_kernel",
+      "target": "docs_branch_strategy_wave_integration_branch",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/BRANCH-STRATEGY.md",
+      "source_location": "41",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_branch_strategy_a11_certification",
+      "target": "docs_branch_strategy_wave_integration_branch",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/BRANCH-STRATEGY.md",
+      "source_location": "31",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 620,
+  "output_tokens": 560
+}

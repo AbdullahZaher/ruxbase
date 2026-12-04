@@ -1,0 +1,330 @@
+{
+  "nodes": [
+    {
+      "id": "react_index_html_react_starter",
+      "label": "React starter HTML page",
+      "file_type": "document",
+      "source_file": "starters/react/index.html",
+      "source_location": "1",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "react_index_html_main_jsx_module",
+      "label": "/src/main.jsx module",
+      "file_type": "concept",
+      "source_file": "starters/react/index.html",
+      "source_location": "1",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ui_readme_pocketbase_superuser_dashboard",
+      "label": "PocketBase Superuser dashboard UI",
+      "file_type": "concept",
+      "source_file": "ui/README.md",
+      "source_location": "1-7",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ui_readme_shablon_and_vite",
+      "label": "Shablon and Vite",
+      "file_type": "concept",
+      "source_file": "ui/README.md",
+      "source_location": "4",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ui_readme_pocketbase_app_executable",
+      "label": "PocketBase app executable",
+      "file_type": "concept",
+      "source_file": "ui/README.md",
+      "source_location": "6-7",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ui_readme_undocumented_extension_apis",
+      "label": "Undocumented UI kit and extension APIs",
+      "file_type": "concept",
+      "source_file": "ui/README.md",
+      "source_location": "9-10",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ui_index_html_ruxbase_ui_entry",
+      "label": "Ruxbase UI HTML entry",
+      "file_type": "document",
+      "source_file": "ui/index.html",
+      "source_location": "1-23",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ui_index_html_shablon_script",
+      "label": "Shablon script",
+      "file_type": "concept",
+      "source_file": "ui/index.html",
+      "source_location": "8-11",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ui_index_html_uplot",
+      "label": "uPlot stylesheet and script",
+      "file_type": "concept",
+      "source_file": "ui/index.html",
+      "source_location": "13-15",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ui_index_html_prism_script",
+      "label": "Prism script",
+      "file_type": "concept",
+      "source_file": "ui/index.html",
+      "source_location": "17-18",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ui_index_html_main_js_module",
+      "label": "/src/main.js module",
+      "file_type": "concept",
+      "source_file": "ui/index.html",
+      "source_location": "20-22",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "website_agents_public_markdown_manifest",
+      "label": "Public Markdown manifest scope",
+      "file_type": "concept",
+      "source_file": "website/AGENTS.md",
+      "source_location": "3",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "website_agents_generated_content_editing_constraint",
+      "label": "Generated content and output are not hand-edited",
+      "file_type": "concept",
+      "source_file": "website/AGENTS.md",
+      "source_location": "3",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "website_agents_main_only_deployment_gate",
+      "label": "Reviewed main-only deployment after exact-main CI",
+      "file_type": "concept",
+      "source_file": "website/AGENTS.md",
+      "source_location": "3",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "website_readme_astro_starlight_platform",
+      "label": "Astro and Starlight",
+      "file_type": "concept",
+      "source_file": "website/README.md",
+      "source_location": "7",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "website_readme_pinned_node_toolchain",
+      "label": "Pinned CI Node toolchain",
+      "file_type": "concept",
+      "source_file": "website/README.md",
+      "source_location": "7",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "website_readme_public_markdown_staging",
+      "label": "Public Markdown staging from manifest and authoritative guides",
+      "file_type": "concept",
+      "source_file": "website/README.md",
+      "source_location": "7",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "website_readme_documentation_brand_config",
+      "label": "Documentation brand configuration",
+      "file_type": "concept",
+      "source_file": "website/README.md",
+      "source_location": "7",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "website_readme_artifact_manifest",
+      "label": "Artifact manifest sealing website output",
+      "file_type": "concept",
+      "source_file": "website/README.md",
+      "source_location": "37",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "website_readme_scalar_local_preview",
+      "label": "Scalar local-only preview",
+      "file_type": "concept",
+      "source_file": "website/README.md",
+      "source_location": "39",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "website_readme_static_publication_guard",
+      "label": "Static publication guard excluding Scalar preview",
+      "file_type": "concept",
+      "source_file": "website/README.md",
+      "source_location": "39",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "react_index_html_react_starter",
+      "target": "react_index_html_main_jsx_module",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/react/index.html",
+      "source_location": "1",
+      "weight": 1.0
+    },
+    {
+      "source": "ui_readme_pocketbase_superuser_dashboard",
+      "target": "ui_readme_shablon_and_vite",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "ui/README.md",
+      "source_location": "4",
+      "weight": 1.0
+    },
+    {
+      "source": "ui_readme_pocketbase_superuser_dashboard",
+      "target": "ui_readme_pocketbase_app_executable",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "ui/README.md",
+      "source_location": "6-7",
+      "weight": 1.0
+    },
+    {
+      "source": "ui_index_html_ruxbase_ui_entry",
+      "target": "ui_index_html_shablon_script",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "ui/index.html",
+      "source_location": "8-11",
+      "weight": 1.0
+    },
+    {
+      "source": "ui_index_html_ruxbase_ui_entry",
+      "target": "ui_index_html_uplot",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "ui/index.html",
+      "source_location": "13-15",
+      "weight": 1.0
+    },
+    {
+      "source": "ui_index_html_ruxbase_ui_entry",
+      "target": "ui_index_html_prism_script",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "ui/index.html",
+      "source_location": "17-18",
+      "weight": 1.0
+    },
+    {
+      "source": "ui_index_html_ruxbase_ui_entry",
+      "target": "ui_index_html_main_js_module",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "ui/index.html",
+      "source_location": "20-22",
+      "weight": 1.0
+    },
+    {
+      "source": "website_readme_public_markdown_staging",
+      "target": "website_agents_public_markdown_manifest",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "website/README.md",
+      "source_location": "7",
+      "weight": 1.0
+    },
+    {
+      "source": "website_readme_scalar_local_preview",
+      "target": "website_readme_static_publication_guard",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "website/README.md",
+      "source_location": "39",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 1520,
+  "output_tokens": 1180
+}

@@ -1,0 +1,382 @@
+{
+  "baseline_qualification": {
+    "commit": "4ad12ecd0d1382ac07224a6f724a586efa41ffea",
+    "tree": "b65869ce41c255c33b05064283f77ecbd9aa9cdc",
+    "eligible_paths": 2102,
+    "sensitive_excluded": 104
+  },
+  "source_main": {
+    "commit": "32ac4b93b7dfecafc94a3505c8486aebaffb3a07",
+    "tree": "b65869ce41c255c33b05064283f77ecbd9aa9cdc",
+    "matches_origin_main": true,
+    "tracked_diff_from_baseline": 0,
+    "tracked_diff_name_status": [],
+    "eligible_before_new_pi_config": 2016,
+    "eligible_after_project_config": 2017,
+    "eligible_by_category": {
+      "code": 1705,
+      "document": 225,
+      "image": 87
+    },
+    "sensitive_excluded": 103
+  },
+  "baseline_inventory_delta": {
+    "baseline_eligible_paths_not_in_main_or_pi_config": 85,
+    "baseline_paths_ignored_by_main_gitignore": 85,
+    "project_mcp_config_transferred": true
+  },
+  "sanitization": {
+    "scope_graph_files": 24,
+    "scope_graph_sanitization": {
+      ".github": {
+        "nodes_before": 12,
+        "nodes_after": 12,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 10,
+        "edges_after": 10,
+        "edges_removed": 0
+      },
+      "THIRD-PARTY-LICENSES": {
+        "nodes_before": 48,
+        "nodes_after": 48,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 47,
+        "edges_after": 47,
+        "edges_removed": 0
+      },
+      "apis": {
+        "nodes_before": 659,
+        "nodes_after": 659,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 1091,
+        "edges_after": 1091,
+        "edges_removed": 0
+      },
+      "bench": {
+        "nodes_before": 627,
+        "nodes_after": 502,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 125,
+        "edges_before": 1160,
+        "edges_after": 1038,
+        "edges_removed": 122
+      },
+      "cmd": {
+        "nodes_before": 90,
+        "nodes_after": 90,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 141,
+        "edges_after": 141,
+        "edges_removed": 0
+      },
+      "core": {
+        "nodes_before": 2416,
+        "nodes_after": 2416,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 4001,
+        "edges_after": 4001,
+        "edges_removed": 0
+      },
+      "docs": {
+        "nodes_before": 1391,
+        "nodes_after": 1391,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 1424,
+        "edges_after": 1424,
+        "edges_removed": 0
+      },
+      "examples": {
+        "nodes_before": 17,
+        "nodes_after": 17,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 21,
+        "edges_after": 21,
+        "edges_removed": 0
+      },
+      "forms": {
+        "nodes_before": 42,
+        "nodes_after": 42,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 76,
+        "edges_after": 76,
+        "edges_removed": 0
+      },
+      "internal": {
+        "nodes_before": 66,
+        "nodes_after": 66,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 81,
+        "edges_after": 81,
+        "edges_removed": 0
+      },
+      "mails": {
+        "nodes_before": 17,
+        "nodes_after": 17,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 23,
+        "edges_after": 23,
+        "edges_removed": 0
+      },
+      "migrations": {
+        "nodes_before": 32,
+        "nodes_after": 32,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 28,
+        "edges_after": 28,
+        "edges_removed": 0
+      },
+      "plugins": {
+        "nodes_before": 1102,
+        "nodes_after": 1102,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 1291,
+        "edges_after": 1291,
+        "edges_removed": 0
+      },
+      "scripts": {
+        "nodes_before": 299,
+        "nodes_after": 297,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 2,
+        "edges_before": 636,
+        "edges_after": 625,
+        "edges_removed": 11
+      },
+      "starters": {
+        "nodes_before": 103,
+        "nodes_after": 103,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 145,
+        "edges_after": 145,
+        "edges_removed": 0
+      },
+      "tests/cmd": {
+        "nodes_before": 14,
+        "nodes_after": 14,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 20,
+        "edges_after": 20,
+        "edges_removed": 0
+      },
+      "tests/data": {
+        "nodes_before": 0,
+        "nodes_after": 0,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 0,
+        "edges_after": 0,
+        "edges_removed": 0
+      },
+      "tests/e2e": {
+        "nodes_before": 267,
+        "nodes_after": 267,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 334,
+        "edges_after": 334,
+        "edges_removed": 0
+      },
+      "tests/golden/api": {
+        "nodes_before": 6152,
+        "nodes_after": 6152,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 5564,
+        "edges_after": 5564,
+        "edges_removed": 0
+      },
+      "tests/sdk": {
+        "nodes_before": 30,
+        "nodes_after": 30,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 32,
+        "edges_after": 32,
+        "edges_removed": 0
+      },
+      "tools": {
+        "nodes_before": 1421,
+        "nodes_after": 1421,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 2276,
+        "edges_after": 2276,
+        "edges_removed": 0
+      },
+      "ui": {
+        "nodes_before": 3287,
+        "nodes_after": 3287,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 7080,
+        "edges_after": 7080,
+        "edges_removed": 0
+      },
+      "upstream": {
+        "nodes_before": 103,
+        "nodes_after": 103,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 111,
+        "edges_after": 111,
+        "edges_removed": 0
+      },
+      "website": {
+        "nodes_before": 290,
+        "nodes_after": 290,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 396,
+        "edges_after": 396,
+        "edges_removed": 0
+      }
+    },
+    "semantic_fragments_before": 66,
+    "semantic_fragments_after": 60,
+    "semantic_sanitization": {
+      "nodes_retained": 869,
+      "edges_retained": 403,
+      "nodes_removed_noneligible": 177,
+      "edges_removed_noneligible_or_dangling": 86,
+      "empty_fragment_removed": 6
+    },
+    "package_sanitization": {
+      "nodes_before": 326,
+      "nodes_after": 317,
+      "nodes_removed": 9,
+      "edges_before": 774,
+      "edges_after": 740,
+      "edges_removed": 34
+    },
+    "code_supplement_sanitization": {
+      "nodes_before": 416,
+      "nodes_after": 241,
+      "nodes_removed": 175,
+      "edges_before": 755,
+      "edges_after": 361,
+      "edges_removed": 394
+    },
+    "golden_batches": {
+      "1": {
+        "nodes_before": 1283,
+        "nodes_after": 1283,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 1240,
+        "edges_after": 1220,
+        "edges_removed": 20
+      },
+      "2": {
+        "nodes_before": 751,
+        "nodes_after": 751,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 636,
+        "edges_after": 634,
+        "edges_removed": 2
+      },
+      "3": {
+        "nodes_before": 1373,
+        "nodes_after": 1373,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 1276,
+        "edges_after": 1274,
+        "edges_removed": 2
+      },
+      "4": {
+        "nodes_before": 1012,
+        "nodes_after": 1012,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 905,
+        "edges_after": 894,
+        "edges_removed": 11
+      },
+      "5": {
+        "nodes_before": 1142,
+        "nodes_after": 1142,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 1065,
+        "edges_after": 1026,
+        "edges_removed": 39
+      },
+      "6": {
+        "nodes_before": 591,
+        "nodes_after": 591,
+        "nodes_removed_sensitive": 0,
+        "nodes_removed_noneligible": 0,
+        "nodes_removed_no_source": 0,
+        "edges_before": 538,
+        "edges_after": 538,
+        "edges_removed": 0
+      }
+    },
+    "golden_merged_extraction": {
+      "nodes_before": 6152,
+      "nodes_after": 6152,
+      "nodes_removed_sensitive": 0,
+      "nodes_removed_noneligible": 0,
+      "nodes_removed_no_source": 0,
+      "edges_before": 5659,
+      "edges_after": 5586,
+      "edges_removed": 73
+    }
+  },
+  "scope_graph_sources_retained": 1827,
+  "scope_graph_sources_missing": 190,
+  "sensitive_path_references_after_sanitization": 0,
+  "sensitive_path_string_redactions": 10,
+  "sensitive_protected_field_matches": 0,
+  "notes": [
+    "The baseline commit and target main have identical Git trees; no tracked source/dependency delta exists.",
+    "Ignored/untracked paths from the prior working tree were not copied as source files. Carried extraction nodes/edges for non-eligible target paths were removed.",
+    "Sensitive source contents were not opened by this reconciliation script; only Graphify path metadata was used."
+  ],
+  "sensitive_display_label_redactions": 0,
+  "sensitive_local_link_target_redactions": 2
+}

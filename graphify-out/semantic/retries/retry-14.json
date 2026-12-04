@@ -1,0 +1,135 @@
+{
+  "nodes": [
+    {
+      "id": "docs_architecture_wave11_independent_recertification_report_report",
+      "label": "Independent Recertification Report",
+      "file_type": "document",
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "1-181"
+    },
+    {
+      "id": "docs_architecture_wave11_independent_recertification_report_candidate_commit_0fa9fc68",
+      "label": "Engineering candidate commit 0fa9fc68",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "6-7"
+    },
+    {
+      "id": "docs_architecture_wave11_independent_recertification_report_production_no_go",
+      "label": "Production NO-GO status",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "35-40"
+    },
+    {
+      "id": "docs_architecture_wave11_independent_recertification_report_w11_05",
+      "label": "W11-05: 168-hour staging soak",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "143-145"
+    },
+    {
+      "id": "docs_architecture_wave11_independent_recertification_report_w11_08",
+      "label": "W11-08: Formal maintainer release sign-off",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "146-148"
+    },
+    {
+      "id": "docs_architecture_wave11_independent_recertification_report_multipart_upload_recovery",
+      "label": "Multipart upload recovery and orphan cleanup",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "45-53"
+    },
+    {
+      "id": "docs_architecture_wave11_independent_recertification_report_transactional_outbox",
+      "label": "Transactional outbox lease lifecycle",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "55-62"
+    },
+    {
+      "id": "docs_architecture_wave11_independent_recertification_report_strict_rls",
+      "label": "Strict RLS security preservation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "64-68"
+    }
+  ],
+  "edges": [
+    {
+      "source": "docs_architecture_wave11_independent_recertification_report_report",
+      "target": "docs_architecture_wave11_independent_recertification_report_candidate_commit_0fa9fc68",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "6-7,44",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_wave11_independent_recertification_report_report",
+      "target": "docs_architecture_wave11_independent_recertification_report_production_no_go",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "35-40,141-148",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_wave11_independent_recertification_report_production_no_go",
+      "target": "docs_architecture_wave11_independent_recertification_report_w11_05",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "35-40,143-145",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_wave11_independent_recertification_report_production_no_go",
+      "target": "docs_architecture_wave11_independent_recertification_report_w11_08",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "35-40,146-148",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_wave11_independent_recertification_report_report",
+      "target": "docs_architecture_wave11_independent_recertification_report_multipart_upload_recovery",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "45-53",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_wave11_independent_recertification_report_report",
+      "target": "docs_architecture_wave11_independent_recertification_report_transactional_outbox",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "55-62",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_architecture_wave11_independent_recertification_report_report",
+      "target": "docs_architecture_wave11_independent_recertification_report_strict_rls",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-INDEPENDENT-RECERTIFICATION-REPORT.md",
+      "source_location": "64-68",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 3220,
+  "output_tokens": 1070
+}

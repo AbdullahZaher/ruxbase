@@ -1,0 +1,126 @@
+{
+  "nodes": [
+    {
+      "id": "website_lockfile_provenance_lockfile_provenance",
+      "label": "Documentation lockfile provenance",
+      "file_type": "concept",
+      "source_file": "website/lockfile-provenance.md",
+      "source_location": "3-10",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "website_lockfile_provenance_root_metadata_update",
+      "label": "Lockfile root-metadata update",
+      "file_type": "concept",
+      "source_file": "website/lockfile-provenance.md",
+      "source_location": "12-14",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "website_lockfile_provenance_security_certification_boundary",
+      "label": "Lockfile security-certification boundary",
+      "file_type": "concept",
+      "source_file": "website/lockfile-provenance.md",
+      "source_location": "10",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "scalar_candidate_index_static_api_reference",
+      "label": "Static API reference",
+      "file_type": "concept",
+      "source_file": "website/scalar-candidate/index.html",
+      "source_location": "12-13",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "scalar_candidate_index_api_viewer",
+      "label": "Ruxbase API viewer",
+      "file_type": "concept",
+      "source_file": "website/scalar-candidate/index.html",
+      "source_location": "8,13-14",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "scalar_candidate_index_viewer_no_test_requests",
+      "label": "Viewer makes no test requests",
+      "file_type": "concept",
+      "source_file": "website/scalar-candidate/index.html",
+      "source_location": "12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "scalar_candidate_index_content_security_policy",
+      "label": "API viewer content security policy",
+      "file_type": "concept",
+      "source_file": "website/scalar-candidate/index.html",
+      "source_location": "6-7",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "website_lockfile_provenance_root_metadata_update",
+      "target": "website_lockfile_provenance_lockfile_provenance",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "website/lockfile-provenance.md",
+      "source_location": "12-14",
+      "weight": 1.0
+    },
+    {
+      "source": "website_lockfile_provenance_security_certification_boundary",
+      "target": "website_lockfile_provenance_lockfile_provenance",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "website/lockfile-provenance.md",
+      "source_location": "10",
+      "weight": 1.0
+    },
+    {
+      "source": "scalar_candidate_index_api_viewer",
+      "target": "scalar_candidate_index_static_api_reference",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "website/scalar-candidate/index.html",
+      "source_location": "12-14",
+      "weight": 1.0
+    },
+    {
+      "source": "scalar_candidate_index_viewer_no_test_requests",
+      "target": "scalar_candidate_index_api_viewer",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "website/scalar-candidate/index.html",
+      "source_location": "12",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 3910,
+  "output_tokens": 3560
+}

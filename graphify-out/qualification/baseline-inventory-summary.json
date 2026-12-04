@@ -1,0 +1,12 @@
+{
+  "baseline_source_commit": "4ad12ecd0d1382ac07224a6f724a586efa41ffea",
+  "baseline_source_tree": "b65869ce41c255c33b05064283f77ecbd9aa9cdc",
+  "baseline_eligible_paths": 2102,
+  "baseline_sensitive_exclusions": 104,
+  "target_main_eligible_before_pi_config": 2016,
+  "target_main_sensitive_exclusions": 103,
+  "project_mcp_config_transferred": 1,
+  "baseline_only_git_ignored_or_untracked_paths": 85,
+  "baseline_only_path_set_audit": "Compared Graphify-detected eligible path sets for the preserved workspace and clean origin/main worktree. All 85 non-config paths absent from origin/main were confirmed Git-ignored/untracked in the clean worktree. No source contents from these paths were copied.",
+  "tracked_source_file_changes_between_baseline_and_main": 0
+}

@@ -1,0 +1,312 @@
+{
+  "nodes": [
+    {
+      "id": "workflows_docs_ai_model_eval_ai_model_eval_workflow",
+      "label": "docs-ai-model-eval workflow",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-ai-model-eval.yml",
+      "source_location": "1-4",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_ai_model_eval_model_plans_job",
+      "label": "model-plans job",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-ai-model-eval.yml",
+      "source_location": "8-30",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_ai_model_eval_integration_job",
+      "label": "integration job",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-ai-model-eval.yml",
+      "source_location": "31-56",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_ai_model_eval_ai_ruxbase_plans_artifact",
+      "label": "ai-ruxbase-plans artifact",
+      "file_type": "concept",
+      "source_file": ".github/workflows/docs-ai-model-eval.yml",
+      "source_location": "25-29,42-47",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_brand_review_docs_brand_review_workflow",
+      "label": "docs-brand-review workflow",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-brand-review.yml",
+      "source_location": "1-6",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_brand_review_brand_trace_step",
+      "label": "Trace original brand faces step",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-brand-review.yml",
+      "source_location": "23-24",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_brand_review_docs_brand_review_artifact",
+      "label": "docs-brand-review artifact",
+      "file_type": "concept",
+      "source_file": ".github/workflows/docs-brand-review.yml",
+      "source_location": "25-32",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_build_candidate_docs_build_candidate_workflow",
+      "label": "docs-build-candidate workflow",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-build-candidate.yml",
+      "source_location": "1-6",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_build_candidate_build_job",
+      "label": "build job",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-build-candidate.yml",
+      "source_location": "9-69",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_build_candidate_docs_development_candidate_artifact",
+      "label": "docs-development-candidate artifact",
+      "file_type": "concept",
+      "source_file": ".github/workflows/docs-build-candidate.yml",
+      "source_location": "63-69",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_deploy_docs_deploy_workflow",
+      "label": "docs-deploy workflow",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-deploy.yml",
+      "source_location": "1-13",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_deploy_build_job",
+      "label": "deploy build job",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-deploy.yml",
+      "source_location": "15-81",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_deploy_deploy_job",
+      "label": "deploy job",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-deploy.yml",
+      "source_location": "82-137",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_deploy_docs_reviewed_snapshot_artifact",
+      "label": "docs-reviewed-snapshot artifact",
+      "file_type": "concept",
+      "source_file": ".github/workflows/docs-deploy.yml",
+      "source_location": "71-77",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_foundation_docs_foundation_workflow",
+      "label": "docs-foundation workflow",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-foundation.yml",
+      "source_location": "1-6",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_foundation_prepare_public_sources_step",
+      "label": "Verify originals and stage public sources step",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-foundation.yml",
+      "source_location": "25-26",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_performance_docs_performance_workflow",
+      "label": "docs-performance workflow",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-performance.yml",
+      "source_location": "1-6",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_performance_lighthouse_job",
+      "label": "lighthouse job",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-performance.yml",
+      "source_location": "9-40",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_quickstart_docs_quickstart_workflow",
+      "label": "docs-quickstart workflow",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-quickstart.yml",
+      "source_location": "1-8",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_quickstart_quickstart_job",
+      "label": "quickstart job",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-quickstart.yml",
+      "source_location": "9-26",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_quickstart_compose_job",
+      "label": "compose job",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-quickstart.yml",
+      "source_location": "28-47",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_docs_starters_docs_starters_workflow",
+      "label": "docs-starters workflow",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-starters.yml",
+      "source_location": "1-8",
+      "source_url": null,
+      "author": null,
+      "contributor": null,
+      "captured_at": null
+    },
+    {
+      "id": "workflows_docs_starters_starter_integration_job",
+      "label": "starter-integration job",
+      "file_type": "code",
+      "source_file": ".github/workflows/docs-starters.yml",
+      "source_location": "9-43",
+      "source_url": null,
+      "author": null,
+      "contributor": null,
+      "captured_at": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "workflows_docs_ai_model_eval_model_plans_job",
+      "target": "workflows_docs_ai_model_eval_ai_ruxbase_plans_artifact",
+      "relation": "shares_data_with",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/docs-ai-model-eval.yml",
+      "source_location": "25-29",
+      "weight": 1.0
+    },
+    {
+      "source": "workflows_docs_ai_model_eval_ai_ruxbase_plans_artifact",
+      "target": "workflows_docs_ai_model_eval_integration_job",
+      "relation": "shares_data_with",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/docs-ai-model-eval.yml",
+      "source_location": "42-47",
+      "weight": 1.0
+    },
+    {
+      "source": "workflows_docs_brand_review_brand_trace_step",
+      "target": "workflows_docs_brand_review_docs_brand_review_artifact",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/docs-brand-review.yml",
+      "source_location": "23-31",
+      "weight": 1.0
+    },
+    {
+      "source": "workflows_docs_deploy_build_job",
+      "target": "workflows_docs_deploy_deploy_job",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/docs-deploy.yml",
+      "source_location": "82-84",
+      "weight": 1.0
+    },
+    {
+      "source": "workflows_docs_deploy_build_job",
+      "target": "workflows_docs_deploy_docs_reviewed_snapshot_artifact",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/docs-deploy.yml",
+      "source_location": "71-77",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

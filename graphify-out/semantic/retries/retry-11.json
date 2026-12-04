@@ -1,0 +1,101 @@
+{
+  "nodes": [
+    {
+      "id": "docs_benchmarks_ruxbase",
+      "label": "Ruxbase",
+      "file_type": "concept",
+      "source_file": "docs/BENCHMARKS.md",
+      "source_location": "3-5"
+    },
+    {
+      "id": "docs_benchmarks_pocketbase",
+      "label": "PocketBase",
+      "file_type": "concept",
+      "source_file": "docs/BENCHMARKS.md",
+      "source_location": "3-4"
+    },
+    {
+      "id": "docs_benchmarks_supabase_self_hosted",
+      "label": "Supabase Self-Hosted",
+      "file_type": "concept",
+      "source_file": "docs/BENCHMARKS.md",
+      "source_location": "197-200"
+    },
+    {
+      "id": "docs_benchmarks_postgresql",
+      "label": "PostgreSQL",
+      "file_type": "concept",
+      "source_file": "docs/BENCHMARKS.md",
+      "source_location": "37-42"
+    },
+    {
+      "id": "docs_benchmarks_guarded_connection_pool",
+      "label": "Guarded connection pool",
+      "file_type": "concept",
+      "source_file": "docs/BENCHMARKS.md",
+      "source_location": "89-92"
+    },
+    {
+      "id": "docs_benchmarks_enterprise_stress_certification",
+      "label": "Enterprise stress testing and scalability certification",
+      "file_type": "concept",
+      "source_file": "docs/BENCHMARKS.md",
+      "source_location": "247-255"
+    }
+  ],
+  "edges": [
+    {
+      "source": "docs_benchmarks_ruxbase",
+      "target": "docs_benchmarks_pocketbase",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/BENCHMARKS.md",
+      "source_location": "3-5",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_benchmarks_ruxbase",
+      "target": "docs_benchmarks_supabase_self_hosted",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/BENCHMARKS.md",
+      "source_location": "197-200",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_benchmarks_ruxbase",
+      "target": "docs_benchmarks_guarded_connection_pool",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/BENCHMARKS.md",
+      "source_location": "91-92",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_benchmarks_ruxbase",
+      "target": "docs_benchmarks_postgresql",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/BENCHMARKS.md",
+      "source_location": "202-204",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_benchmarks_ruxbase",
+      "target": "docs_benchmarks_enterprise_stress_certification",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/BENCHMARKS.md",
+      "source_location": "249-255",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 4200,
+  "output_tokens": 515
+}

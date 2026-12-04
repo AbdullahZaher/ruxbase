@@ -1,0 +1,569 @@
+{
+  "nodes": [
+    {
+      "id": "architecture_wave01_rls_boundary_native_postgresql_rls_boundary",
+      "label": "Native PostgreSQL RLS boundary",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-RLS-BOUNDARY.md",
+      "source_location": "lines 5-11",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_rls_boundary_security_invoker_views_invariant",
+      "label": "Security-invoker views invariant",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-RLS-BOUNDARY.md",
+      "source_location": "lines 20-30",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_rls_boundary_privileged_routine_search_path_hardening",
+      "label": "Privileged-routine search-path hardening",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-RLS-BOUNDARY.md",
+      "source_location": "lines 34-52",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_rls_boundary_deny_by_default_policy_compilation",
+      "label": "Deny-by-default policy compilation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-RLS-BOUNDARY.md",
+      "source_location": "lines 56-65",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_rls_boundary_column_level_grant_boundaries",
+      "label": "Column-level grant boundaries",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-RLS-BOUNDARY.md",
+      "source_location": "lines 69-83",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_transaction_isolation_transaction_scope",
+      "label": "core.TransactionScope",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 18-44",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_transaction_isolation_scoped_transaction_wrappers",
+      "label": "Scoped transaction wrappers",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 11-14",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_transaction_isolation_zero_leakage_pool_contract",
+      "label": "Zero-leakage pool contract",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 9-14",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_transaction_isolation_safe_role_switching",
+      "label": "Safe role switching",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 46-50",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_transaction_isolation_transaction_local_settings",
+      "label": "Transaction-local setting enforcement",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 51-53",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_transaction_isolation_cancellation_and_rollback_safety",
+      "label": "Cancellation and rollback safety",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 54-56",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_transaction_isolation_read_only_enactment",
+      "label": "Read-only enactment",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 57-58",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave01_transaction_isolation_tenant_isolation_interleaving",
+      "label": "Multi-tenant interleaving isolation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 62-68",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_audit_postgresql_native_engine",
+      "label": "PostgreSQL Native Engine",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 15-17",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_audit_deny_by_default_table_exposure",
+      "label": "Deny-by-default table exposure",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 39-40",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_audit_native_foreign_keys_and_composite_keys",
+      "label": "Native foreign keys and composite keys",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 41-42",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_audit_exact_numeric_and_generated_columns",
+      "label": "Exact numeric types and generated columns",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 43-44",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_audit_approved_extensions",
+      "label": "Approved PostgreSQL extensions",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 45-46",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_audit_migration_integrity_and_schema_drift",
+      "label": "Migration integrity and schema drift detection",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 47-48",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_audit_online_schema_evolution",
+      "label": "Online schema evolution lifecycle",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 49-49",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_audit_sql_rpc_security",
+      "label": "SQL RPC security",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 50-53",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_authorized_introspection_zero_trust",
+      "label": "Zero-trust introspection",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-AUTHORIZED-INTROSPECTION.md",
+      "source_location": "lines 11-19",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_authorized_introspection_explicit_exposure_declaration",
+      "label": "Explicit exposure declaration",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-AUTHORIZED-INTROSPECTION.md",
+      "source_location": "lines 15-19",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_authorized_introspection_catalog_protection",
+      "label": "Catalog and internal-table protection",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-AUTHORIZED-INTROSPECTION.md",
+      "source_location": "lines 18-19",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_authorized_introspection_exposure_validation",
+      "label": "Exposure boundary validation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-AUTHORIZED-INTROSPECTION.md",
+      "source_location": "lines 33-46",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_authorized_introspection_rls_policy_sync",
+      "label": "RLS policy synchronization",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-AUTHORIZED-INTROSPECTION.md",
+      "source_location": "lines 43-47",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_indexes_and_partitioning_reviewed_indexes",
+      "label": "Reviewed indexes",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-INDEXES-AND-PARTITIONING.md",
+      "source_location": "lines 11-19",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_indexes_and_partitioning_extension_allowlist",
+      "label": "Approved PostgreSQL extension allowlist",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-INDEXES-AND-PARTITIONING.md",
+      "source_location": "lines 20-23,30-42",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_indexes_and_partitioning_declarative_partitioning",
+      "label": "Declarative partitioning boundaries",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-INDEXES-AND-PARTITIONING.md",
+      "source_location": "lines 24-26,46-55",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_indexes_and_partitioning_transparent_record_operations",
+      "label": "Transparent partitioned record operations",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-INDEXES-AND-PARTITIONING.md",
+      "source_location": "lines 57-61",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "architecture_wave01_rls_boundary_native_postgresql_rls_boundary",
+      "target": "architecture_wave01_rls_boundary_security_invoker_views_invariant",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE01-RLS-BOUNDARY.md",
+      "source_location": "lines 5-8,20-25",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave01_rls_boundary_native_postgresql_rls_boundary",
+      "target": "architecture_wave01_rls_boundary_deny_by_default_policy_compilation",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE01-RLS-BOUNDARY.md",
+      "source_location": "lines 5-10,56-65",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave01_rls_boundary_native_postgresql_rls_boundary",
+      "target": "architecture_wave01_rls_boundary_column_level_grant_boundaries",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE01-RLS-BOUNDARY.md",
+      "source_location": "lines 5-11,69-83",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave01_rls_boundary_privileged_routine_search_path_hardening",
+      "target": "architecture_wave01_rls_boundary_security_invoker_views_invariant",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE01-RLS-BOUNDARY.md",
+      "source_location": "lines 8-10,34-52",
+      "weight": 0.7
+    },
+    {
+      "source": "architecture_wave01_transaction_isolation_scoped_transaction_wrappers",
+      "target": "architecture_wave01_transaction_isolation_transaction_scope",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 11-14,18-44",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave01_transaction_isolation_scoped_transaction_wrappers",
+      "target": "architecture_wave01_transaction_isolation_zero_leakage_pool_contract",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 11-14",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave01_transaction_isolation_scoped_transaction_wrappers",
+      "target": "architecture_wave01_transaction_isolation_safe_role_switching",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 13,46-50",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave01_transaction_isolation_scoped_transaction_wrappers",
+      "target": "architecture_wave01_transaction_isolation_transaction_local_settings",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 13,51-53",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave01_transaction_isolation_scoped_transaction_wrappers",
+      "target": "architecture_wave01_transaction_isolation_cancellation_and_rollback_safety",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 13,54-56",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave01_transaction_isolation_scoped_transaction_wrappers",
+      "target": "architecture_wave01_transaction_isolation_read_only_enactment",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 13,57-58",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave01_transaction_isolation_scoped_transaction_wrappers",
+      "target": "architecture_wave01_transaction_isolation_tenant_isolation_interleaving",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE01-TRANSACTION-ISOLATION.md",
+      "source_location": "lines 13-14,62-68",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave02_audit_postgresql_native_engine",
+      "target": "architecture_wave02_audit_deny_by_default_table_exposure",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 17,20-21,39-40",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave02_audit_postgresql_native_engine",
+      "target": "architecture_wave02_audit_native_foreign_keys_and_composite_keys",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 17,22,41-42",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave02_audit_postgresql_native_engine",
+      "target": "architecture_wave02_audit_exact_numeric_and_generated_columns",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 17,23,43-44",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave02_audit_postgresql_native_engine",
+      "target": "architecture_wave02_audit_approved_extensions",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 17,24,45-46",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave02_audit_postgresql_native_engine",
+      "target": "architecture_wave02_audit_migration_integrity_and_schema_drift",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 17,25,47-48",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave02_audit_postgresql_native_engine",
+      "target": "architecture_wave02_audit_online_schema_evolution",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 17,26,49",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave02_audit_postgresql_native_engine",
+      "target": "architecture_wave02_audit_sql_rpc_security",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE02-AUDIT.md",
+      "source_location": "lines 17,27-28,50-53",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave02_authorized_introspection_zero_trust",
+      "target": "architecture_wave02_authorized_introspection_explicit_exposure_declaration",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE02-AUTHORIZED-INTROSPECTION.md",
+      "source_location": "lines 13-19",
+      "weight": 0.8
+    },
+    {
+      "source": "architecture_wave02_authorized_introspection_explicit_exposure_declaration",
+      "target": "architecture_wave02_authorized_introspection_exposure_validation",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE02-AUTHORIZED-INTROSPECTION.md",
+      "source_location": "lines 17-19,33-46",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave02_authorized_introspection_exposure_validation",
+      "target": "architecture_wave02_authorized_introspection_catalog_protection",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE02-AUTHORIZED-INTROSPECTION.md",
+      "source_location": "lines 18-19,37-41",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave02_authorized_introspection_exposure_validation",
+      "target": "architecture_wave02_authorized_introspection_rls_policy_sync",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE02-AUTHORIZED-INTROSPECTION.md",
+      "source_location": "lines 43-47",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave02_indexes_and_partitioning_declarative_partitioning",
+      "target": "architecture_wave02_indexes_and_partitioning_transparent_record_operations",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE02-INDEXES-AND-PARTITIONING.md",
+      "source_location": "lines 24-26,57-61",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 3600,
+  "output_tokens": 6100
+}

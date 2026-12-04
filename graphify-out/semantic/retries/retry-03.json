@@ -1,0 +1,128 @@
+{
+  "nodes": [
+    {
+      "id": "assets_brand_brand_guidelines_ruxbase_brand_guidelines",
+      "label": "Ruxbase Brand Guidelines",
+      "file_type": "document",
+      "source_file": "assets/brand/brand-guidelines.html",
+      "source_location": "6, 36"
+    },
+    {
+      "id": "assets_brand_brand_guidelines_ruxbase_platform",
+      "label": "Ruxbase backend platform",
+      "file_type": "concept",
+      "source_file": "assets/brand/brand-guidelines.html",
+      "source_location": "23, 37"
+    },
+    {
+      "id": "assets_brand_brand_guidelines_modular_r_symbol",
+      "label": "Modular geometric R symbol",
+      "file_type": "concept",
+      "source_file": "assets/brand/brand-guidelines.html",
+      "source_location": "44, 47"
+    },
+    {
+      "id": "assets_brand_brand_guidelines_symbol_construction_geometry",
+      "label": "Symbol construction geometry",
+      "file_type": "concept",
+      "source_file": "assets/brand/brand-guidelines.html",
+      "source_location": "55-69"
+    },
+    {
+      "id": "assets_brand_brand_guidelines_monochrome_palette",
+      "label": "Monochrome brand palette",
+      "file_type": "concept",
+      "source_file": "assets/brand/brand-guidelines.html",
+      "source_location": "44, 82"
+    },
+    {
+      "id": "assets_brand_brand_guidelines_brand_typography",
+      "label": "Brand typography and naming",
+      "file_type": "concept",
+      "source_file": "assets/brand/brand-guidelines.html",
+      "source_location": "85-86"
+    },
+    {
+      "id": "assets_brand_brand_guidelines_brand_asset_kit",
+      "label": "Ruxbase brand asset kit",
+      "file_type": "concept",
+      "source_file": "assets/brand/brand-guidelines.html",
+      "source_location": "94-114"
+    }
+  ],
+  "edges": [
+    {
+      "source": "assets_brand_brand_guidelines_ruxbase_brand_guidelines",
+      "target": "assets_brand_brand_guidelines_ruxbase_platform",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "assets/brand/brand-guidelines.html",
+      "source_location": "20-24, 37",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_brand_guidelines_ruxbase_brand_guidelines",
+      "target": "assets_brand_brand_guidelines_modular_r_symbol",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "assets/brand/brand-guidelines.html",
+      "source_location": "44-47",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_brand_guidelines_symbol_construction_geometry",
+      "target": "assets_brand_brand_guidelines_modular_r_symbol",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "assets/brand/brand-guidelines.html",
+      "source_location": "55-66",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_brand_guidelines_ruxbase_brand_guidelines",
+      "target": "assets_brand_brand_guidelines_monochrome_palette",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "assets/brand/brand-guidelines.html",
+      "source_location": "44, 80-82",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_brand_guidelines_ruxbase_brand_guidelines",
+      "target": "assets_brand_brand_guidelines_brand_typography",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "assets/brand/brand-guidelines.html",
+      "source_location": "42, 84-86",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_brand_guidelines_ruxbase_brand_guidelines",
+      "target": "assets_brand_brand_guidelines_brand_asset_kit",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "assets/brand/brand-guidelines.html",
+      "source_location": "42, 92-114",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_brand_guidelines_brand_asset_kit",
+      "target": "assets_brand_brand_guidelines_modular_r_symbol",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "assets/brand/brand-guidelines.html",
+      "source_location": "94-106",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 4140,
+  "output_tokens": 891
+}

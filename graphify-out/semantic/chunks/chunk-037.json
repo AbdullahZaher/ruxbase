@@ -1,0 +1,280 @@
+{
+  "nodes": [
+    {
+      "id": "operations_deployment_serving_role_separation",
+      "label": "Serving-role separation",
+      "file_type": "document",
+      "source_file": "docs/public/operations/deployment.md",
+      "source_location": "11-18",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "operations_deployment_readiness_gate",
+      "label": "Readiness gate",
+      "file_type": "document",
+      "source_file": "docs/public/operations/deployment.md",
+      "source_location": "35-36",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "operations_recovery_restore_contract",
+      "label": "Restore contract",
+      "file_type": "document",
+      "source_file": "docs/public/operations/recovery.md",
+      "source_location": "11-12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "operations_recovery_backup_components",
+      "label": "Backup components",
+      "file_type": "document",
+      "source_file": "docs/public/operations/recovery.md",
+      "source_location": "8-9",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "operations_recovery_monitoring_signals",
+      "label": "Operational monitoring signals",
+      "file_type": "document",
+      "source_file": "docs/public/operations/recovery.md",
+      "source_location": "14-15",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "postgresql_overview_connection_boundaries",
+      "label": "PostgreSQL connection boundaries",
+      "file_type": "document",
+      "source_file": "docs/public/postgresql/overview.md",
+      "source_location": "8-9,20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "postgresql_overview_least_privilege_credentials",
+      "label": "Separate least-privilege credentials",
+      "file_type": "document",
+      "source_file": "docs/public/postgresql/overview.md",
+      "source_location": "20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "quickstart_quickstart_compose_stack",
+      "label": "Docker Compose quickstart stack",
+      "file_type": "document",
+      "source_file": "docs/public/quickstart.md",
+      "source_location": "8,29-36",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "quickstart_quickstart_persistent_volumes",
+      "label": "Persistent named volumes",
+      "file_type": "document",
+      "source_file": "docs/public/quickstart.md",
+      "source_location": "36,44-50",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "quickstart_quickstart_embedded_development_database",
+      "label": "Embedded development database constraints",
+      "file_type": "document",
+      "source_file": "docs/public/quickstart.md",
+      "source_location": "71-73",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_account_api_mfa_challenge_contract",
+      "label": "MFA challenge contract",
+      "file_type": "document",
+      "source_file": "docs/public/reference/account-api.md",
+      "source_location": "8-9,20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_account_api_authenticated_refresh",
+      "label": "Authenticated refresh requirement",
+      "file_type": "document",
+      "source_file": "docs/public/reference/account-api.md",
+      "source_location": "11-15",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_account_api_recovery_acknowledgement",
+      "label": "Recovery acknowledgement limitation",
+      "file_type": "document",
+      "source_file": "docs/public/reference/account-api.md",
+      "source_location": "17-20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_api_openapi_scope",
+      "label": "OpenAPI contract scope",
+      "file_type": "document",
+      "source_file": "docs/public/reference/api.md",
+      "source_location": "8-10,142-144",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_api_health_readiness_contract",
+      "label": "Health and readiness contract",
+      "file_type": "document",
+      "source_file": "docs/public/reference/api.md",
+      "source_location": "12-14",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_api_collection_access_contract",
+      "label": "Collection API access contract",
+      "file_type": "document",
+      "source_file": "docs/public/reference/api.md",
+      "source_location": "56-58",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_api_superuser_administration",
+      "label": "Superuser administrative operations",
+      "file_type": "document",
+      "source_file": "docs/public/reference/api.md",
+      "source_location": "81-104",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_cli_global_flags",
+      "label": "CLI global flags",
+      "file_type": "document",
+      "source_file": "docs/public/reference/cli.md",
+      "source_location": "10-17",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_cli_serve_flags",
+      "label": "CLI serve flags",
+      "file_type": "document",
+      "source_file": "docs/public/reference/cli.md",
+      "source_location": "19-25",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_configuration_database_settings",
+      "label": "Database connection and pool settings",
+      "file_type": "document",
+      "source_file": "docs/public/reference/configuration.md",
+      "source_location": "8-15",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_configuration_feature_settings",
+      "label": "Cluster, realtime, and RLS settings",
+      "file_type": "document",
+      "source_file": "docs/public/reference/configuration.md",
+      "source_location": "16-20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "quickstart_quickstart_compose_stack",
+      "target": "reference_api_health_readiness_contract",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/quickstart.md",
+      "source_location": "36-42",
+      "weight": 1.0
+    },
+    {
+      "source": "operations_deployment_readiness_gate",
+      "target": "reference_api_health_readiness_contract",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/operations/deployment.md",
+      "source_location": "35-36",
+      "weight": 1.0
+    },
+    {
+      "source": "operations_deployment_serving_role_separation",
+      "target": "postgresql_overview_least_privilege_credentials",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/public/operations/deployment.md",
+      "source_location": "11-16",
+      "weight": 0.85
+    },
+    {
+      "source": "reference_configuration_feature_settings",
+      "target": "operations_recovery_monitoring_signals",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/reference/configuration.md",
+      "source_location": "16-20",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 3900,
+  "output_tokens": 1800
+}

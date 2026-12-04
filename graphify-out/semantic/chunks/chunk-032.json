@@ -1,0 +1,386 @@
+{
+  "nodes": [
+    {
+      "id": "decisions_adr_upstream_version_alignment_upstream_aligned_base_version",
+      "label": "Upstream-aligned base version",
+      "file_type": "concept",
+      "source_file": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+      "source_location": "10-16",
+      "source_url": null,
+      "captured_at": "2026-11-29",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "decisions_adr_upstream_version_alignment_maintenance_revision_convention",
+      "label": "Independent maintenance revision convention",
+      "file_type": "concept",
+      "source_file": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+      "source_location": "3,34-50",
+      "source_url": null,
+      "captured_at": "2026-11-29",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "decisions_adr_upstream_version_alignment_centralized_version_authority",
+      "label": "Centralized version authority",
+      "file_type": "concept",
+      "source_file": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+      "source_location": "22-32",
+      "source_url": null,
+      "captured_at": "2026-11-29",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "decisions_adr_upstream_version_alignment_seven_governance_states",
+      "label": "Seven separated governance states",
+      "file_type": "concept",
+      "source_file": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+      "source_location": "24-32",
+      "source_url": null,
+      "captured_at": "2026-11-29",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "decisions_adr_upstream_version_alignment_tuple_version_ordering",
+      "label": "Tuple version ordering",
+      "file_type": "concept",
+      "source_file": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+      "source_location": "56,62",
+      "source_url": null,
+      "captured_at": "2026-11-29",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "decisions_adr_upstream_version_alignment_explicit_go_version_pinning",
+      "label": "Explicit Go version pinning for maintenance releases",
+      "file_type": "concept",
+      "source_file": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+      "source_location": "57",
+      "source_url": null,
+      "captured_at": "2026-11-29",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "decisions_adr_upstream_version_alignment_immutable_historical_tags",
+      "label": "Immutable historical pre-policy tags",
+      "file_type": "concept",
+      "source_file": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+      "source_location": "6,66-71",
+      "source_url": null,
+      "captured_at": "2026-11-29",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "decisions_adr_upstream_version_alignment_self_updater_comparison",
+      "label": "Self-updater version comparison",
+      "file_type": "concept",
+      "source_file": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+      "source_location": "18,62",
+      "source_url": null,
+      "captured_at": "2026-11-29",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_developer_experience_status_scoped_delivery_status",
+      "label": "Developer Experience scoped delivery status",
+      "file_type": "concept",
+      "source_file": "docs/architecture/developer-experience-status.md",
+      "source_location": "3-4,6-11",
+      "source_url": null,
+      "captured_at": "2026-11-21",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_developer_experience_status_formal_closure_pending",
+      "label": "Formal milestone closure pending",
+      "file_type": "concept",
+      "source_file": "docs/architecture/developer-experience-status.md",
+      "source_location": "29-31",
+      "source_url": null,
+      "captured_at": "2026-11-21",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_developer_experience_status_production_release_no_go",
+      "label": "Production release NO-GO boundary",
+      "file_type": "concept",
+      "source_file": "docs/architecture/developer-experience-status.md",
+      "source_location": "33",
+      "source_url": null,
+      "captured_at": "2026-11-21",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_developer_experience_status_wave_04_open",
+      "label": "Wave 04 remains open",
+      "file_type": "concept",
+      "source_file": "docs/architecture/developer-experience-status.md",
+      "source_location": "34",
+      "source_url": null,
+      "captured_at": "2026-11-21",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_developer_experience_status_documentation_status_workflow",
+      "label": "Documentation status validation workflow",
+      "file_type": "concept",
+      "source_file": "docs/architecture/developer-experience-status.md",
+      "source_location": "39-41",
+      "source_url": null,
+      "captured_at": "2026-11-21",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_compose_quickstart_local_compose_quickstart",
+      "label": "Local development Compose quickstart",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-compose-quickstart-2026-11-21.md",
+      "source_location": "5-7",
+      "source_url": null,
+      "captured_at": "2026-11-21",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_compose_quickstart_compose_security_constraints",
+      "label": "Compose quickstart security constraints",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-compose-quickstart-2026-11-21.md",
+      "source_location": "9",
+      "source_url": null,
+      "captured_at": "2026-11-21",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_compose_quickstart_ports_and_volume_lifecycle",
+      "label": "Compose port binding and volume lifecycle",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-compose-quickstart-2026-11-21.md",
+      "source_location": "11",
+      "source_url": null,
+      "captured_at": "2026-11-21",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_compose_quickstart_compose_acceptance_gate",
+      "label": "Compose acceptance gate",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-compose-quickstart-2026-11-21.md",
+      "source_location": "13-16",
+      "source_url": null,
+      "captured_at": "2026-11-21",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_compose_quickstart_production_certification_no_go",
+      "label": "Production certification NO-GO",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-compose-quickstart-2026-11-21.md",
+      "source_location": "9,15-16",
+      "source_url": null,
+      "captured_at": "2026-11-21",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_performance_remediation_on_demand_search_loading",
+      "label": "On-demand search asset loading",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-performance-remediation-2026-11-20.md",
+      "source_location": "7-12",
+      "source_url": null,
+      "captured_at": "2026-11-20",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_performance_remediation_stylesheet_budget",
+      "label": "Initial stylesheet size budget",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-performance-remediation-2026-11-20.md",
+      "source_location": "14-16",
+      "source_url": null,
+      "captured_at": "2026-11-20",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_performance_remediation_search_performance_checks",
+      "label": "Search and Lighthouse performance checks",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-performance-remediation-2026-11-20.md",
+      "source_location": "16-18",
+      "source_url": null,
+      "captured_at": "2026-11-20",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_performance_remediation_candidate_review_and_deployment_gates",
+      "label": "Candidate review and deployment gates",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-performance-remediation-2026-11-20.md",
+      "source_location": "18",
+      "source_url": null,
+      "captured_at": "2026-11-20",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_phase2_integration_additive_documentation_scope",
+      "label": "Additive documentation phase scope",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-phase2-integration.md",
+      "source_location": "3,5-12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_phase2_integration_bounded_integration_context",
+      "label": "Bounded integration AI context",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-phase2-integration.md",
+      "source_location": "9",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_phase2_integration_retrieval_fixture_and_gate",
+      "label": "Integration retrieval fixture and gate",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-phase2-integration.md",
+      "source_location": "10,24-26",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_phase2_integration_future_documentation_increments",
+      "label": "Future documentation increments",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-phase2-integration.md",
+      "source_location": "14-20,24-26",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_phase2_integration_documentation_publication_policy",
+      "label": "Documentation publication and authorization policy",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-phase2-integration.md",
+      "source_location": "11,22,26",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "decisions_adr_upstream_version_alignment_tuple_version_ordering",
+      "target": "decisions_adr_upstream_version_alignment_self_updater_comparison",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+      "source_location": "62",
+      "weight": 1.0
+    },
+    {
+      "source": "decisions_adr_upstream_version_alignment_maintenance_revision_convention",
+      "target": "decisions_adr_upstream_version_alignment_tuple_version_ordering",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+      "source_location": "56",
+      "weight": 1.0
+    },
+    {
+      "source": "decisions_adr_upstream_version_alignment_centralized_version_authority",
+      "target": "decisions_adr_upstream_version_alignment_seven_governance_states",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+      "source_location": "24",
+      "weight": 1.0
+    },
+    {
+      "source": "decisions_adr_upstream_version_alignment_upstream_aligned_base_version",
+      "target": "decisions_adr_upstream_version_alignment_immutable_historical_tags",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+      "source_location": "6,68-71",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_documentation_compose_quickstart_local_compose_quickstart",
+      "target": "architecture_documentation_compose_quickstart_compose_security_constraints",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/documentation-compose-quickstart-2026-11-21.md",
+      "source_location": "7,9",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_documentation_performance_remediation_on_demand_search_loading",
+      "target": "architecture_documentation_performance_remediation_search_performance_checks",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/documentation-performance-remediation-2026-11-20.md",
+      "source_location": "12,16-17",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_documentation_phase2_integration_additive_documentation_scope",
+      "target": "architecture_documentation_phase2_integration_bounded_integration_context",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/documentation-phase2-integration.md",
+      "source_location": "3,9",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_documentation_phase2_integration_additive_documentation_scope",
+      "target": "architecture_documentation_phase2_integration_retrieval_fixture_and_gate",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/documentation-phase2-integration.md",
+      "source_location": "3,10",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 2950,
+  "output_tokens": 2450
+}

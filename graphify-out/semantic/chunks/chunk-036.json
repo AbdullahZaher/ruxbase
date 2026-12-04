@@ -1,0 +1,497 @@
+{
+  "nodes": [
+    {
+      "id": "integrations_overview_collection_http_api",
+      "label": "Collection-based HTTP API",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/overview.md",
+      "source_location": "12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_overview_pocketbase_js_tested_client",
+      "label": "PocketBase JavaScript SDK as the tested client",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/overview.md",
+      "source_location": "12,40",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_overview_postgresql_server_side_dependency",
+      "label": "PostgreSQL server-side dependency",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/overview.md",
+      "source_location": "32",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_overview_api_rules_security_boundary",
+      "label": "API rules govern SDK requests; direct database clients have a different security boundary",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/overview.md",
+      "source_location": "32",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_example_app_posts_schema",
+      "label": "Example posts collection schema",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/example-app.md",
+      "source_location": "16-27",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_example_app_posts_api_rules",
+      "label": "Example posts record API rules",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/example-app.md",
+      "source_location": "31-43",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_example_app_owner_edit_and_transfer_constraint",
+      "label": "Owner editing and ownership-transfer constraint",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/example-app.md",
+      "source_location": "45",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_example_app_client_filter_not_authorization",
+      "label": "Client filters are not authorization rules",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/example-app.md",
+      "source_location": "57",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_javascript_pinned_sdk_version",
+      "label": "Pinned PocketBase JavaScript SDK version",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/javascript.md",
+      "source_location": "12-16",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_javascript_ssr_auth_state_isolation",
+      "label": "Do not share user-authenticated SDK state across SSR requests",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/javascript.md",
+      "source_location": "12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_javascript_bound_filter_values",
+      "label": "Bind SDK filter values instead of concatenating user-controlled strings",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/javascript.md",
+      "source_location": "45-56",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_javascript_relation_expansion_rules",
+      "label": "Relation expansion obeys the related collection's view rules",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/javascript.md",
+      "source_location": "72",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_javascript_sse_delivery_limits",
+      "label": "Realtime subscriptions use SSE without durable or exactly-once delivery guarantees",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/javascript.md",
+      "source_location": "85",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_mobile_reachable_server_and_tls",
+      "label": "Mobile clients require a reachable server URL and trusted TLS for deployed applications",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/mobile.md",
+      "source_location": "10-12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_mobile_persisted_auth_protection",
+      "label": "Mobile authentication persistence and token protection",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/mobile.md",
+      "source_location": "18,36",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_mobile_unverified_mobile_compatibility",
+      "label": "Mobile and Dart examples are not certified integrations",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/mobile.md",
+      "source_location": "45-47",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_nextjs_request_scoped_verified_session",
+      "label": "Request-scoped verified user session",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/nextjs.md",
+      "source_location": "11",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_nextjs_cookie_mutation_security",
+      "label": "Cookie-authenticated mutations require separate CSRF protections",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/nextjs.md",
+      "source_location": "20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_nextjs_adapter_test_boundary",
+      "label": "Next.js starter test coverage and untested adapter limits",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/nextjs.md",
+      "source_location": "23-26",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_react_browser_sdk_lifecycle",
+      "label": "Browser SDK singleton and component lifecycle cleanup",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/react.md",
+      "source_location": "17-33",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_react_framework_verification_boundary",
+      "label": "React starter verification does not certify Vue, Svelte, or production session persistence",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/react.md",
+      "source_location": "35-35",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_rest_record_token_authorization_header",
+      "label": "Record token is sent in the Authorization header without assuming a Bearer prefix",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/rest.md",
+      "source_location": "23-25",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_rest_api_rules_may_conceal_records",
+      "label": "API rules may conceal inaccessible records as 404",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/rest.md",
+      "source_location": "57",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_rest_avoid_blind_write_retries",
+      "label": "Do not retry writes blindly after network ambiguity",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/rest.md",
+      "source_location": "57",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_server_side_request_scoped_sdk_client",
+      "label": "Allocate a new SDK client for each server request",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/server-side.md",
+      "source_location": "10-14",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_server_side_verified_session_required",
+      "label": "Protected routes require a server-validated session",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/server-side.md",
+      "source_location": "14,47",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_server_side_cookie_security",
+      "label": "Server-side cookie and auth-token handling constraints",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/server-side.md",
+      "source_location": "37-47",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "integrations_server_side_framework_adapter_test_boundary",
+      "label": "Framework-neutral adapter evidence does not certify other framework adapters",
+      "file_type": "concept",
+      "source_file": "docs/public/integrations/server-side.md",
+      "source_location": "18,58-62",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "integrations_overview_collection_http_api",
+      "target": "integrations_overview_postgresql_server_side_dependency",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/overview.md",
+      "source_location": "12,32",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_overview_api_rules_security_boundary",
+      "target": "integrations_example_app_posts_api_rules",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/overview.md",
+      "source_location": "32",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_overview_pocketbase_js_tested_client",
+      "target": "integrations_javascript_pinned_sdk_version",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/overview.md",
+      "source_location": "12,40",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_example_app_posts_schema",
+      "target": "integrations_example_app_posts_api_rules",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/example-app.md",
+      "source_location": "16-16,29-43",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_example_app_posts_api_rules",
+      "target": "integrations_example_app_owner_edit_and_transfer_constraint",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/example-app.md",
+      "source_location": "39-45",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_example_app_posts_api_rules",
+      "target": "integrations_example_app_client_filter_not_authorization",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/example-app.md",
+      "source_location": "49-57",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_javascript_pinned_sdk_version",
+      "target": "integrations_javascript_bound_filter_values",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/javascript.md",
+      "source_location": "12,45-56",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_javascript_ssr_auth_state_isolation",
+      "target": "integrations_server_side_request_scoped_sdk_client",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/javascript.md",
+      "source_location": "12",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_javascript_relation_expansion_rules",
+      "target": "integrations_example_app_posts_api_rules",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/javascript.md",
+      "source_location": "72",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_mobile_persisted_auth_protection",
+      "target": "integrations_mobile_reachable_server_and_tls",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/mobile.md",
+      "source_location": "12,18,36",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_nextjs_request_scoped_verified_session",
+      "target": "integrations_server_side_request_scoped_sdk_client",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/nextjs.md",
+      "source_location": "11",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_nextjs_cookie_mutation_security",
+      "target": "integrations_server_side_cookie_security",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/nextjs.md",
+      "source_location": "20",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_react_browser_sdk_lifecycle",
+      "target": "integrations_react_framework_verification_boundary",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/react.md",
+      "source_location": "11-12,33-35",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_rest_record_token_authorization_header",
+      "target": "integrations_rest_api_rules_may_conceal_records",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/rest.md",
+      "source_location": "25,57",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_rest_api_rules_may_conceal_records",
+      "target": "integrations_rest_avoid_blind_write_retries",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/rest.md",
+      "source_location": "57",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_server_side_request_scoped_sdk_client",
+      "target": "integrations_server_side_verified_session_required",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/server-side.md",
+      "source_location": "12-14,47",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_server_side_verified_session_required",
+      "target": "integrations_server_side_cookie_security",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/server-side.md",
+      "source_location": "14,37-47",
+      "weight": 1.0
+    },
+    {
+      "source": "integrations_server_side_framework_adapter_test_boundary",
+      "target": "integrations_nextjs_adapter_test_boundary",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/integrations/server-side.md",
+      "source_location": "60-62",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 4310,
+  "output_tokens": 3190
+}

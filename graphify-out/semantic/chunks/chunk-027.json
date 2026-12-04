@@ -1,0 +1,402 @@
+{
+  "nodes": [
+    {
+      "id": "architecture_wave03_negative_isolation_matrix_cross_tenant_test_vectors",
+      "label": "Cross-tenant negative test vectors",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-NEGATIVE-ISOLATION-MATRIX.md",
+      "source_location": "14-21,27-35",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_negative_isolation_matrix_fail_closed_invariants",
+      "label": "Fail-closed isolation invariants",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-NEGATIVE-ISOLATION-MATRIX.md",
+      "source_location": "39-43",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_passkeys_and_sso_pluggable_identity_provider_contract",
+      "label": "Pluggable identity provider contract",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-PASSKEYS-AND-SSO.md",
+      "source_location": "14-19,23-36",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_passkeys_and_sso_tenant_sso_configurations",
+      "label": "Tenant SSO configurations",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-PASSKEYS-AND-SSO.md",
+      "source_location": "70-88",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_passkeys_and_sso_jit_role_mapping_security_guarantees",
+      "label": "JIT provisioning and role-mapping security guarantees",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-PASSKEYS-AND-SSO.md",
+      "source_location": "92-96",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_principals_and_tenancy_unified_principal_model",
+      "label": "Unified principal model",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-PRINCIPALS-AND-TENANCY.md",
+      "source_location": "14-20,24-52",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_principals_and_tenancy_tenant_model",
+      "label": "Tenant model",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-PRINCIPALS-AND-TENANCY.md",
+      "source_location": "54-59",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_principals_and_tenancy_membership_model",
+      "label": "Tenant membership model",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-PRINCIPALS-AND-TENANCY.md",
+      "source_location": "61-67",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_principals_and_tenancy_kernel_authority_invariants",
+      "label": "Kernel authority and fail-closed invariants",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-PRINCIPALS-AND-TENANCY.md",
+      "source_location": "70-75",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_rbac_abac_unified_access_control_engine",
+      "label": "Unified RBAC/ABAC access-control engine",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-RBAC-ABAC.md",
+      "source_location": "12-19,47-55",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_rbac_abac_permission_catalog_and_default_roles",
+      "label": "Permission catalog and default role mappings",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-RBAC-ABAC.md",
+      "source_location": "22-43",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_tenant_relational_ownership_relational_boundaries",
+      "label": "Tenant-bound relational boundaries",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-TENANT-RELATIONAL-OWNERSHIP.md",
+      "source_location": "14-18,22-33",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_tenant_relational_ownership_postgresql_rls_policies",
+      "label": "PostgreSQL row-level security policies",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-TENANT-RELATIONAL-OWNERSHIP.md",
+      "source_location": "37-56",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_tenant_relational_ownership_tenant_storage_hierarchy",
+      "label": "Tenant-scoped storage hierarchy",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-TENANT-RELATIONAL-OWNERSHIP.md",
+      "source_location": "60-67",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_tenant_relational_ownership_realtime_dispatcher_filtering",
+      "label": "Realtime dispatcher filtering",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-TENANT-RELATIONAL-OWNERSHIP.md",
+      "source_location": "69-79",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave04_audit_unified_data_access_contract",
+      "label": "Unified data access and developer experience contract",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-AUDIT.md",
+      "source_location": "12-24",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave04_audit_wave04_traceability_and_verification",
+      "label": "Wave 04 traceability and verification",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-AUDIT.md",
+      "source_location": "28-61",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave04_audit_production_release_gate",
+      "label": "Production release gate",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-AUDIT.md",
+      "source_location": "65-67",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave04_cli_workflows_operator_safe_cli_suite",
+      "label": "Operator-safe CLI suite",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-CLI-WORKFLOWS.md",
+      "source_location": "12-14,24-37",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave04_cli_workflows_cli_safety_guarantees",
+      "label": "CLI safety guarantees",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-CLI-WORKFLOWS.md",
+      "source_location": "16-20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave04_graphql_contract_optional_graphql_interface",
+      "label": "Optional GraphQL interface contract",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-GRAPHQL-CONTRACT.md",
+      "source_location": "12-21",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave04_graphql_contract_scoped_transaction_execution",
+      "label": "Scoped transaction execution",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-GRAPHQL-CONTRACT.md",
+      "source_location": "17-19,47-69",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave04_graphql_contract_query_complexity_and_depth_limits",
+      "label": "GraphQL complexity and depth limits",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE04-GRAPHQL-CONTRACT.md",
+      "source_location": "20-21,47-57",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "architecture_wave03_passkeys_and_sso_pluggable_identity_provider_contract",
+      "target": "architecture_wave03_passkeys_and_sso_tenant_sso_configurations",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE03-PASSKEYS-AND-SSO.md",
+      "source_location": "18-19,34-35,70-85",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave03_passkeys_and_sso_tenant_sso_configurations",
+      "target": "architecture_wave03_passkeys_and_sso_jit_role_mapping_security_guarantees",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE03-PASSKEYS-AND-SSO.md",
+      "source_location": "70-85,92-96",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave03_principals_and_tenancy_unified_principal_model",
+      "target": "architecture_wave03_principals_and_tenancy_membership_model",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE03-PRINCIPALS-AND-TENANCY.md",
+      "source_location": "17-20,61-67",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave03_principals_and_tenancy_tenant_model",
+      "target": "architecture_wave03_principals_and_tenancy_membership_model",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE03-PRINCIPALS-AND-TENANCY.md",
+      "source_location": "55-67",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave03_principals_and_tenancy_unified_principal_model",
+      "target": "architecture_wave03_principals_and_tenancy_kernel_authority_invariants",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE03-PRINCIPALS-AND-TENANCY.md",
+      "source_location": "17-20,70-75",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave03_rbac_abac_unified_access_control_engine",
+      "target": "architecture_wave03_rbac_abac_permission_catalog_and_default_roles",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE03-RBAC-ABAC.md",
+      "source_location": "14-19,22-43,47-55",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave03_tenant_relational_ownership_relational_boundaries",
+      "target": "architecture_wave03_tenant_relational_ownership_postgresql_rls_policies",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE03-TENANT-RELATIONAL-OWNERSHIP.md",
+      "source_location": "14-18,22-56",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave03_tenant_relational_ownership_relational_boundaries",
+      "target": "architecture_wave03_tenant_relational_ownership_tenant_storage_hierarchy",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE03-TENANT-RELATIONAL-OWNERSHIP.md",
+      "source_location": "14-18,60-67",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave03_tenant_relational_ownership_relational_boundaries",
+      "target": "architecture_wave03_tenant_relational_ownership_realtime_dispatcher_filtering",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE03-TENANT-RELATIONAL-OWNERSHIP.md",
+      "source_location": "14-18,69-79",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave04_audit_unified_data_access_contract",
+      "target": "architecture_wave04_audit_wave04_traceability_and_verification",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE04-AUDIT.md",
+      "source_location": "14-24,28-61",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave04_audit_unified_data_access_contract",
+      "target": "architecture_wave04_audit_production_release_gate",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE04-AUDIT.md",
+      "source_location": "14-16,65-67",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave04_cli_workflows_operator_safe_cli_suite",
+      "target": "architecture_wave04_cli_workflows_cli_safety_guarantees",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE04-CLI-WORKFLOWS.md",
+      "source_location": "14-20",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave04_graphql_contract_optional_graphql_interface",
+      "target": "architecture_wave04_graphql_contract_scoped_transaction_execution",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE04-GRAPHQL-CONTRACT.md",
+      "source_location": "14-19,47-69",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave04_graphql_contract_optional_graphql_interface",
+      "target": "architecture_wave04_graphql_contract_query_complexity_and_depth_limits",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE04-GRAPHQL-CONTRACT.md",
+      "source_location": "17-21,47-57",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 3150,
+  "output_tokens": 2570
+}

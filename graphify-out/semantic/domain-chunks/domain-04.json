@@ -1,0 +1,226 @@
+{
+  "nodes": [
+    {
+      "id": "migrations_1761500000_ruxbase_rls_rls_policy_installation",
+      "label": "RLS policy installation",
+      "file_type": "concept",
+      "source_file": "migrations/1761500000_ruxbase_rls.go",
+      "source_location": "L7-L12"
+    },
+    {
+      "id": "migrations_1761700000_ruxbase_jobs_jobs_table",
+      "label": "_jobs table",
+      "file_type": "code",
+      "source_file": "migrations/1761700000_ruxbase_jobs.go",
+      "source_location": "L11-L33"
+    },
+    {
+      "id": "migrations_1761700000_ruxbase_jobs_outbox_events_table",
+      "label": "_outbox_events table",
+      "file_type": "code",
+      "source_file": "migrations/1761700000_ruxbase_jobs.go",
+      "source_location": "L35-L47"
+    },
+    {
+      "id": "migrations_1761700000_ruxbase_jobs_webhooks_table",
+      "label": "_webhooks table",
+      "file_type": "code",
+      "source_file": "migrations/1761700000_ruxbase_jobs.go",
+      "source_location": "L49-L59"
+    },
+    {
+      "id": "migrations_1761700000_ruxbase_jobs_webhook_attempts_table",
+      "label": "_webhook_attempts table",
+      "file_type": "code",
+      "source_file": "migrations/1761700000_ruxbase_jobs.go",
+      "source_location": "L61-L72"
+    },
+    {
+      "id": "migrations_1761700000_ruxbase_jobs_workflows_table",
+      "label": "_workflows table",
+      "file_type": "code",
+      "source_file": "migrations/1761700000_ruxbase_jobs.go",
+      "source_location": "L74-L88"
+    },
+    {
+      "id": "migrations_1761800000_ruxbase_storage_functions_storage_buckets_table",
+      "label": "_storage_buckets table",
+      "file_type": "code",
+      "source_file": "migrations/1761800000_ruxbase_storage_functions.go",
+      "source_location": "L11-L20"
+    },
+    {
+      "id": "migrations_1761800000_ruxbase_storage_functions_storage_objects_table",
+      "label": "_storage_objects table",
+      "file_type": "code",
+      "source_file": "migrations/1761800000_ruxbase_storage_functions.go",
+      "source_location": "L22-L36"
+    },
+    {
+      "id": "migrations_1761800000_ruxbase_storage_functions_storage_uploads_table",
+      "label": "_storage_uploads table",
+      "file_type": "code",
+      "source_file": "migrations/1761800000_ruxbase_storage_functions.go",
+      "source_location": "L38-L49"
+    },
+    {
+      "id": "migrations_1761800000_ruxbase_storage_functions_functions_table",
+      "label": "_functions table",
+      "file_type": "code",
+      "source_file": "migrations/1761800000_ruxbase_storage_functions.go",
+      "source_location": "L51-L64"
+    },
+    {
+      "id": "migrations_1761800000_ruxbase_storage_functions_function_invocations_table",
+      "label": "_function_invocations table",
+      "file_type": "code",
+      "source_file": "migrations/1761800000_ruxbase_storage_functions.go",
+      "source_location": "L66-L75"
+    },
+    {
+      "id": "migrations_1761900000_ruxbase_control_plane_admin_audit_logs_table",
+      "label": "_admin_audit_logs table",
+      "file_type": "code",
+      "source_file": "migrations/1761900000_ruxbase_control_plane.go",
+      "source_location": "L11-L24"
+    },
+    {
+      "id": "migrations_1761900000_ruxbase_control_plane_control_plane_projects_table",
+      "label": "_control_plane_projects table",
+      "file_type": "code",
+      "source_file": "migrations/1761900000_ruxbase_control_plane.go",
+      "source_location": "L26-L40"
+    },
+    {
+      "id": "migrations_1762000000_ruxbase_ai_platform_ai_agents_table",
+      "label": "_ai_agents table",
+      "file_type": "code",
+      "source_file": "migrations/1762000000_ruxbase_ai_platform.go",
+      "source_location": "L11-L22"
+    },
+    {
+      "id": "migrations_1762000000_ruxbase_ai_platform_ai_tool_approvals_table",
+      "label": "_ai_tool_approvals table",
+      "file_type": "code",
+      "source_file": "migrations/1762000000_ruxbase_ai_platform.go",
+      "source_location": "L24-L38"
+    },
+    {
+      "id": "migrations_1762000000_ruxbase_ai_platform_ai_audit_logs_table",
+      "label": "_ai_audit_logs table",
+      "file_type": "code",
+      "source_file": "migrations/1762000000_ruxbase_ai_platform.go",
+      "source_location": "L40-L52"
+    },
+    {
+      "id": "migrations_1762000000_ruxbase_ai_platform_ai_knowledge_chunks_table",
+      "label": "_ai_knowledge_chunks table",
+      "file_type": "code",
+      "source_file": "migrations/1762000000_ruxbase_ai_platform.go",
+      "source_location": "L54-L65"
+    },
+    {
+      "id": "migrations_1762000000_ruxbase_ai_platform_plugins_table",
+      "label": "_plugins table",
+      "file_type": "code",
+      "source_file": "migrations/1762000000_ruxbase_ai_platform.go",
+      "source_location": "L67-L77"
+    },
+    {
+      "id": "migrations_1762100000_ruxbase_outbox_leasing_outbox_lease_fencing_schema",
+      "label": "Outbox lease ownership and fencing schema",
+      "file_type": "concept",
+      "source_file": "migrations/1762100000_ruxbase_outbox_leasing.go",
+      "source_location": "L7-L14"
+    },
+    {
+      "id": "migrations_1762200000_ruxbase_storage_multipart_lifecycle_multipart_upload_lifecycle_schema",
+      "label": "Multipart upload recovery and lease-fencing schema",
+      "file_type": "concept",
+      "source_file": "migrations/1762200000_ruxbase_storage_multipart_lifecycle.go",
+      "source_location": "L7-L19"
+    },
+    {
+      "id": "migrations_1762200000_ruxbase_storage_multipart_lifecycle_storage_upload_cleanup_table",
+      "label": "_storage_upload_cleanup table",
+      "file_type": "code",
+      "source_file": "migrations/1762200000_ruxbase_storage_multipart_lifecycle.go",
+      "source_location": "L21-L32"
+    }
+  ],
+  "edges": [
+    {
+      "source": "migrations_1761800000_ruxbase_storage_functions_storage_objects_table",
+      "target": "migrations_1761800000_ruxbase_storage_functions_storage_buckets_table",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "migrations/1761800000_ruxbase_storage_functions.go",
+      "source_location": "L25",
+      "weight": 1.0
+    },
+    {
+      "source": "migrations_1761800000_ruxbase_storage_functions_storage_uploads_table",
+      "target": "migrations_1761800000_ruxbase_storage_functions_storage_buckets_table",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "migrations/1761800000_ruxbase_storage_functions.go",
+      "source_location": "L41",
+      "weight": 1.0
+    },
+    {
+      "source": "migrations_1761800000_ruxbase_storage_functions_function_invocations_table",
+      "target": "migrations_1761800000_ruxbase_storage_functions_functions_table",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "migrations/1761800000_ruxbase_storage_functions.go",
+      "source_location": "L69",
+      "weight": 1.0
+    },
+    {
+      "source": "migrations_1762000000_ruxbase_ai_platform_ai_tool_approvals_table",
+      "target": "migrations_1762000000_ruxbase_ai_platform_ai_agents_table",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "migrations/1762000000_ruxbase_ai_platform.go",
+      "source_location": "L27",
+      "weight": 1.0
+    },
+    {
+      "source": "migrations_1762100000_ruxbase_outbox_leasing_outbox_lease_fencing_schema",
+      "target": "migrations_1761700000_ruxbase_jobs_outbox_events_table",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "migrations/1762100000_ruxbase_outbox_leasing.go",
+      "source_location": "L11-L14",
+      "weight": 1.0
+    },
+    {
+      "source": "migrations_1762200000_ruxbase_storage_multipart_lifecycle_multipart_upload_lifecycle_schema",
+      "target": "migrations_1761800000_ruxbase_storage_functions_storage_uploads_table",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "migrations/1762200000_ruxbase_storage_multipart_lifecycle.go",
+      "source_location": "L11-L16",
+      "weight": 1.0
+    },
+    {
+      "source": "migrations_1762200000_ruxbase_storage_multipart_lifecycle_multipart_upload_lifecycle_schema",
+      "target": "migrations_1761800000_ruxbase_storage_functions_storage_objects_table",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "migrations/1762200000_ruxbase_storage_multipart_lifecycle.go",
+      "source_location": "L18-L19",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 2110,
+  "output_tokens": 1968
+}

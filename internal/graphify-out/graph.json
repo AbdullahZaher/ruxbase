@@ -1,0 +1,1444 @@
+{
+  "directed": false,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "label": "check_test.go",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/check_test.go",
+      "source_location": "L1",
+      "id": "pgrolecheck_check_test_go",
+      "community": 2,
+      "norm_label": "check_test.go"
+    },
+    {
+      "label": "TestReportFindings()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/check_test.go",
+      "source_location": "L16",
+      "id": "pgrolecheck_check_test_testreportfindings",
+      "community": 2,
+      "norm_label": "testreportfindings()"
+    },
+    {
+      "label": "TestInspectRejectsMissingConnection()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/check_test.go",
+      "source_location": "L46",
+      "id": "pgrolecheck_check_test_testinspectrejectsmissingconnection",
+      "community": 2,
+      "norm_label": "testinspectrejectsmissingconnection()"
+    },
+    {
+      "label": "TestInspectPostgreSQL()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/check_test.go",
+      "source_location": "L54",
+      "id": "pgrolecheck_check_test_testinspectpostgresql",
+      "community": 2,
+      "norm_label": "testinspectpostgresql()"
+    },
+    {
+      "label": "manifest.go",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L1",
+      "id": "pgrolecheck_manifest_go",
+      "community": 4,
+      "norm_label": "manifest.go"
+    },
+    {
+      "label": "GrantManifest",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L15",
+      "id": "pgrolecheck_grantmanifest",
+      "community": 4,
+      "norm_label": "grantmanifest"
+    },
+    {
+      "label": "SchemaGrantDrift",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L20",
+      "id": "pgrolecheck_schemagrantdrift",
+      "community": 4,
+      "norm_label": "schemagrantdrift"
+    },
+    {
+      "label": "ManifestDrift",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L25",
+      "id": "pgrolecheck_manifestdrift",
+      "community": 4,
+      "norm_label": "manifestdrift"
+    },
+    {
+      "label": ".validate()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L31",
+      "id": "pgrolecheck_grantmanifest_validate",
+      "community": 4,
+      "norm_label": ".validate()"
+    },
+    {
+      "label": "CompareSchemaInventory()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L49",
+      "id": "pgrolecheck_manifest_compareschemainventory",
+      "community": 4,
+      "norm_label": "compareschemainventory()"
+    },
+    {
+      "label": ".Check()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L76",
+      "id": "pgrolecheck_grantmanifest_check",
+      "community": 4,
+      "norm_label": ".check()"
+    },
+    {
+      "label": "check.go",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/check.go",
+      "source_location": "L1",
+      "id": "pgrolecheck_check_go",
+      "community": 2,
+      "norm_label": "check.go"
+    },
+    {
+      "label": "Report",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/check.go",
+      "source_location": "L13",
+      "id": "pgrolecheck_report",
+      "community": 2,
+      "norm_label": "report"
+    },
+    {
+      "label": ".Findings()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/check.go",
+      "source_location": "L27",
+      "id": "pgrolecheck_report_findings",
+      "community": 2,
+      "norm_label": ".findings()"
+    },
+    {
+      "label": "Inspect()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/check.go",
+      "source_location": "L59",
+      "id": "pgrolecheck_check_inspect",
+      "community": 2,
+      "norm_label": "inspect()"
+    },
+    {
+      "label": "manifest_test.go",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/manifest_test.go",
+      "source_location": "L1",
+      "id": "pgrolecheck_manifest_test_go",
+      "community": 4,
+      "norm_label": "manifest_test.go"
+    },
+    {
+      "label": "TestCompareSchemaInventory()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/manifest_test.go",
+      "source_location": "L9",
+      "id": "pgrolecheck_manifest_test_testcompareschemainventory",
+      "community": 4,
+      "norm_label": "testcompareschemainventory()"
+    },
+    {
+      "label": "TestManifestValidation()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/manifest_test.go",
+      "source_location": "L20",
+      "id": "pgrolecheck_manifest_test_testmanifestvalidation",
+      "community": 4,
+      "norm_label": "testmanifestvalidation()"
+    },
+    {
+      "label": "separation.go",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/separation.go",
+      "source_location": "L1",
+      "id": "pgrolecheck_separation_go",
+      "community": 7,
+      "norm_label": "separation.go"
+    },
+    {
+      "label": "IdentityContract",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/separation.go",
+      "source_location": "L13",
+      "id": "pgrolecheck_separation_go_pgrolecheck_identitycontract",
+      "community": 6,
+      "norm_label": "identitycontract"
+    },
+    {
+      "label": ".CheckSeparation()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/separation.go",
+      "source_location": "L13",
+      "id": "pgrolecheck_identitycontract_checkseparation",
+      "community": 6,
+      "norm_label": ".checkseparation()"
+    },
+    {
+      "label": "grants.go",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L1",
+      "id": "pgrolecheck_grants_go",
+      "community": 3,
+      "norm_label": "grants.go"
+    },
+    {
+      "label": "Grant",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L13",
+      "id": "pgrolecheck_grant",
+      "community": 3,
+      "norm_label": "grant"
+    },
+    {
+      "label": "GrantContract",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L21",
+      "id": "pgrolecheck_grantcontract",
+      "community": 3,
+      "norm_label": "grantcontract"
+    },
+    {
+      "label": "GrantDrift",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L29",
+      "id": "pgrolecheck_grantdrift",
+      "community": 3,
+      "norm_label": "grantdrift"
+    },
+    {
+      "label": "grantLess()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L34",
+      "id": "pgrolecheck_grants_grantless",
+      "community": 3,
+      "norm_label": "grantless()"
+    },
+    {
+      "label": "CompareGrants()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L45",
+      "id": "pgrolecheck_grants_comparegrants",
+      "community": 3,
+      "norm_label": "comparegrants()"
+    },
+    {
+      "label": ".Check()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L75",
+      "id": "pgrolecheck_grantcontract_check",
+      "community": 3,
+      "norm_label": ".check()"
+    },
+    {
+      "label": ".checkTx()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L97",
+      "id": "pgrolecheck_grantcontract_checktx",
+      "community": 3,
+      "norm_label": ".checktx()"
+    },
+    {
+      "label": "connector.go",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/connector.go",
+      "source_location": "L1",
+      "id": "pgrolecheck_connector_go",
+      "community": 5,
+      "norm_label": "connector.go"
+    },
+    {
+      "label": "OpenGuardedPool()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/connector.go",
+      "source_location": "L18",
+      "id": "pgrolecheck_connector_openguardedpool",
+      "community": 5,
+      "norm_label": "openguardedpool()"
+    },
+    {
+      "label": "contract_test.go",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/contract_test.go",
+      "source_location": "L1",
+      "id": "pgrolecheck_contract_test_go",
+      "community": 5,
+      "norm_label": "contract_test.go"
+    },
+    {
+      "label": "TestIdentityContract()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/contract_test.go",
+      "source_location": "L21",
+      "id": "pgrolecheck_contract_test_testidentitycontract",
+      "community": 5,
+      "norm_label": "testidentitycontract()"
+    },
+    {
+      "label": "TestRestrictedIdentityAdmissionPostgreSQL()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/contract_test.go",
+      "source_location": "L49",
+      "id": "pgrolecheck_contract_test_testrestrictedidentityadmissionpostgresql",
+      "community": 5,
+      "norm_label": "testrestrictedidentityadmissionpostgresql()"
+    },
+    {
+      "label": "measureGuardedCheckout()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/contract_test.go",
+      "source_location": "L282",
+      "id": "pgrolecheck_contract_test_measureguardedcheckout",
+      "community": 5,
+      "norm_label": "measureguardedcheckout()"
+    },
+    {
+      "label": "grants_test.go",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/grants_test.go",
+      "source_location": "L1",
+      "id": "pgrolecheck_grants_test_go",
+      "community": 3,
+      "norm_label": "grants_test.go"
+    },
+    {
+      "label": "TestCompareGrants()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/grants_test.go",
+      "source_location": "L9",
+      "id": "pgrolecheck_grants_test_testcomparegrants",
+      "community": 3,
+      "norm_label": "testcomparegrants()"
+    },
+    {
+      "label": "contract.go",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/contract.go",
+      "source_location": "L1",
+      "id": "pgrolecheck_contract_go",
+      "community": 2,
+      "norm_label": "contract.go"
+    },
+    {
+      "label": "IdentityContract",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/contract.go",
+      "source_location": "L13",
+      "id": "pgrolecheck_contract_go_pgrolecheck_identitycontract",
+      "community": 2,
+      "norm_label": "identitycontract"
+    },
+    {
+      "label": ".Validate()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/contract.go",
+      "source_location": "L22",
+      "id": "pgrolecheck_identitycontract_validate",
+      "community": 2,
+      "norm_label": ".validate()"
+    },
+    {
+      "label": ".AdmitRuntime()",
+      "file_type": "code",
+      "source_file": "internal/pgrolecheck/contract.go",
+      "source_location": "L43",
+      "id": "pgrolecheck_identitycontract_admitruntime",
+      "community": 2,
+      "norm_label": ".admitruntime()"
+    },
+    {
+      "label": "version.go",
+      "file_type": "code",
+      "source_file": "internal/version/version.go",
+      "source_location": "L1",
+      "id": "version_version_go",
+      "community": 0,
+      "norm_label": "version.go"
+    },
+    {
+      "label": "Manifest",
+      "file_type": "code",
+      "source_file": "internal/version/version.go",
+      "source_location": "L11",
+      "id": "version_manifest",
+      "community": 0,
+      "norm_label": "manifest"
+    },
+    {
+      "label": "ParseManifest()",
+      "file_type": "code",
+      "source_file": "internal/version/version.go",
+      "source_location": "L37",
+      "id": "version_version_parsemanifest",
+      "community": 0,
+      "norm_label": "parsemanifest()"
+    },
+    {
+      "label": ".DefaultCandidateVersion()",
+      "file_type": "code",
+      "source_file": "internal/version/version.go",
+      "source_location": "L60",
+      "id": "version_manifest_defaultcandidateversion",
+      "community": 0,
+      "norm_label": ".defaultcandidateversion()"
+    },
+    {
+      "label": "parsedVersion",
+      "file_type": "code",
+      "source_file": "internal/version/version.go",
+      "source_location": "L75",
+      "id": "version_parsedversion",
+      "community": 0,
+      "norm_label": "parsedversion"
+    },
+    {
+      "label": "Compare()",
+      "file_type": "code",
+      "source_file": "internal/version/version.go",
+      "source_location": "L85",
+      "id": "version_version_compare",
+      "community": 0,
+      "norm_label": "compare()"
+    },
+    {
+      "label": "parse()",
+      "file_type": "code",
+      "source_file": "internal/version/version.go",
+      "source_location": "L129",
+      "id": "version_version_parse",
+      "community": 0,
+      "norm_label": "parse()"
+    },
+    {
+      "label": "parseSuffix()",
+      "file_type": "code",
+      "source_file": "internal/version/version.go",
+      "source_location": "L164",
+      "id": "version_version_parsesuffix",
+      "community": 0,
+      "norm_label": "parsesuffix()"
+    },
+    {
+      "label": "isAllDigits()",
+      "file_type": "code",
+      "source_file": "internal/version/version.go",
+      "source_location": "L182",
+      "id": "version_version_isalldigits",
+      "community": 0,
+      "norm_label": "isalldigits()"
+    },
+    {
+      "label": "comparePreParts()",
+      "file_type": "code",
+      "source_file": "internal/version/version.go",
+      "source_location": "L191",
+      "id": "version_version_comparepreparts",
+      "community": 0,
+      "norm_label": "comparepreparts()"
+    },
+    {
+      "label": "version_test.go",
+      "file_type": "code",
+      "source_file": "internal/version/version_test.go",
+      "source_location": "L1",
+      "id": "version_version_test_go",
+      "community": 0,
+      "norm_label": "version_test.go"
+    },
+    {
+      "label": "TestCompare()",
+      "file_type": "code",
+      "source_file": "internal/version/version_test.go",
+      "source_location": "L5",
+      "id": "version_version_test_testcompare",
+      "community": 0,
+      "norm_label": "testcompare()"
+    },
+    {
+      "label": "TestParseManifestAndDefaultCandidateVersion()",
+      "file_type": "code",
+      "source_file": "internal/version/version_test.go",
+      "source_location": "L53",
+      "id": "version_version_test_testparsemanifestanddefaultcandidateversion",
+      "community": 0,
+      "norm_label": "testparsemanifestanddefaultcandidateversion()"
+    },
+    {
+      "label": "prepare_test.go",
+      "file_type": "code",
+      "source_file": "internal/operatorprep/prepare_test.go",
+      "source_location": "L1",
+      "id": "operatorprep_prepare_test_go",
+      "community": 1,
+      "norm_label": "prepare_test.go"
+    },
+    {
+      "label": "TestExplicitOperatorConfig()",
+      "file_type": "code",
+      "source_file": "internal/operatorprep/prepare_test.go",
+      "source_location": "L19",
+      "id": "operatorprep_prepare_test_testexplicitoperatorconfig",
+      "community": 1,
+      "norm_label": "testexplicitoperatorconfig()"
+    },
+    {
+      "label": "TestPrepareDisposablePostgreSQL()",
+      "file_type": "code",
+      "source_file": "internal/operatorprep/prepare_test.go",
+      "source_location": "L33",
+      "id": "operatorprep_prepare_test_testpreparedisposablepostgresql",
+      "community": 1,
+      "norm_label": "testpreparedisposablepostgresql()"
+    },
+    {
+      "label": "verifySeparateMigration()",
+      "file_type": "code",
+      "source_file": "internal/operatorprep/prepare_test.go",
+      "source_location": "L119",
+      "id": "operatorprep_prepare_test_verifyseparatemigration",
+      "community": 1,
+      "norm_label": "verifyseparatemigration()"
+    },
+    {
+      "label": "history.go",
+      "file_type": "code",
+      "source_file": "internal/operatorprep/history.go",
+      "source_location": "L1",
+      "id": "operatorprep_history_go",
+      "community": 1,
+      "norm_label": "history.go"
+    },
+    {
+      "label": "SystemStatus",
+      "file_type": "code",
+      "source_file": "internal/operatorprep/history.go",
+      "source_location": "L15",
+      "id": "operatorprep_systemstatus",
+      "community": 1,
+      "norm_label": "systemstatus"
+    },
+    {
+      "label": "CheckSystemHistory()",
+      "file_type": "code",
+      "source_file": "internal/operatorprep/history.go",
+      "source_location": "L22",
+      "id": "operatorprep_history_checksystemhistory",
+      "community": 1,
+      "norm_label": "checksystemhistory()"
+    },
+    {
+      "label": "checkAuxHistory()",
+      "file_type": "code",
+      "source_file": "internal/operatorprep/history.go",
+      "source_location": "L104",
+      "id": "operatorprep_history_checkauxhistory",
+      "community": 1,
+      "norm_label": "checkauxhistory()"
+    },
+    {
+      "label": "prepare.go",
+      "file_type": "code",
+      "source_file": "internal/operatorprep/prepare.go",
+      "source_location": "L1",
+      "id": "operatorprep_prepare_go",
+      "community": 1,
+      "norm_label": "prepare.go"
+    },
+    {
+      "label": "Config",
+      "file_type": "code",
+      "source_file": "internal/operatorprep/prepare.go",
+      "source_location": "L19",
+      "id": "operatorprep_config",
+      "community": 1,
+      "norm_label": "config"
+    },
+    {
+      "label": ".Validate()",
+      "file_type": "code",
+      "source_file": "internal/operatorprep/prepare.go",
+      "source_location": "L31",
+      "id": "operatorprep_config_validate",
+      "community": 1,
+      "norm_label": ".validate()"
+    },
+    {
+      "label": "Prepare()",
+      "file_type": "code",
+      "source_file": "internal/operatorprep/prepare.go",
+      "source_location": "L52",
+      "id": "operatorprep_prepare_prepare",
+      "community": 1,
+      "norm_label": "prepare()"
+    }
+  ],
+  "links": [
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/check_test.go",
+      "source_location": "L16",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_check_test_go",
+      "target": "pgrolecheck_check_test_testreportfindings"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/check_test.go",
+      "source_location": "L46",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_check_test_go",
+      "target": "pgrolecheck_check_test_testinspectrejectsmissingconnection"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/check_test.go",
+      "source_location": "L54",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_check_test_go",
+      "target": "pgrolecheck_check_test_testinspectpostgresql"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "internal/pgrolecheck/check_test.go",
+      "source_location": "L47",
+      "weight": 1.0,
+      "source": "pgrolecheck_check_test_testinspectrejectsmissingconnection",
+      "target": "pgrolecheck_check_inspect"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "internal/pgrolecheck/check_test.go",
+      "source_location": "L72",
+      "weight": 1.0,
+      "source": "pgrolecheck_check_test_testinspectpostgresql",
+      "target": "pgrolecheck_check_inspect"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L15",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_manifest_go",
+      "target": "pgrolecheck_grantmanifest"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L20",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_manifest_go",
+      "target": "pgrolecheck_schemagrantdrift"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L25",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_manifest_go",
+      "target": "pgrolecheck_manifestdrift"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L49",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_manifest_go",
+      "target": "pgrolecheck_manifest_compareschemainventory"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/manifest_test.go",
+      "source_location": "L9",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_manifest_go",
+      "target": "pgrolecheck_manifest_test_testcompareschemainventory"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/manifest_test.go",
+      "source_location": "L20",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_manifest_go",
+      "target": "pgrolecheck_manifest_test_testmanifestvalidation"
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L31",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grantmanifest",
+      "target": "pgrolecheck_grantmanifest_validate"
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L76",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grantmanifest",
+      "target": "pgrolecheck_grantmanifest_check"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L77",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grantmanifest_check",
+      "target": "pgrolecheck_grantmanifest_validate"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/manifest.go",
+      "source_location": "L118",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grantmanifest_check",
+      "target": "pgrolecheck_manifest_compareschemainventory"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "internal/pgrolecheck/manifest_test.go",
+      "source_location": "L10",
+      "weight": 1.0,
+      "source": "pgrolecheck_manifest_test_testcompareschemainventory",
+      "target": "pgrolecheck_manifest_compareschemainventory"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/check.go",
+      "source_location": "L13",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_check_go",
+      "target": "pgrolecheck_report"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/check.go",
+      "source_location": "L59",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_check_go",
+      "target": "pgrolecheck_check_inspect"
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/check.go",
+      "source_location": "L27",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_report",
+      "target": "pgrolecheck_report_findings"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "internal/pgrolecheck/contract.go",
+      "source_location": "L47",
+      "weight": 1.0,
+      "source": "pgrolecheck_identitycontract_admitruntime",
+      "target": "pgrolecheck_check_inspect"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/manifest_test.go",
+      "source_location": "L9",
+      "weight": 1.0,
+      "source": "pgrolecheck_manifest_test_go",
+      "target": "pgrolecheck_manifest_test_testcompareschemainventory",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/manifest_test.go",
+      "source_location": "L20",
+      "weight": 1.0,
+      "source": "pgrolecheck_manifest_test_go",
+      "target": "pgrolecheck_manifest_test_testmanifestvalidation",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/separation.go",
+      "source_location": "L13",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_separation_go_pgrolecheck_identitycontract",
+      "target": "pgrolecheck_identitycontract_checkseparation"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L13",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grants_go",
+      "target": "pgrolecheck_grant"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L21",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grants_go",
+      "target": "pgrolecheck_grantcontract"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L29",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grants_go",
+      "target": "pgrolecheck_grantdrift"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L34",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grants_go",
+      "target": "pgrolecheck_grants_grantless"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L45",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grants_go",
+      "target": "pgrolecheck_grants_comparegrants"
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L75",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grantcontract",
+      "target": "pgrolecheck_grantcontract_check"
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L97",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grantcontract",
+      "target": "pgrolecheck_grantcontract_checktx"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L65",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grants_comparegrants",
+      "target": "pgrolecheck_grants_grantless"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L180",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grantcontract_checktx",
+      "target": "pgrolecheck_grants_comparegrants"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "internal/pgrolecheck/grants_test.go",
+      "source_location": "L13",
+      "weight": 1.0,
+      "source": "pgrolecheck_grants_test_testcomparegrants",
+      "target": "pgrolecheck_grants_comparegrants"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/grants.go",
+      "source_location": "L84",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grantcontract_check",
+      "target": "pgrolecheck_grantcontract_checktx"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/connector.go",
+      "source_location": "L18",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_connector_go",
+      "target": "pgrolecheck_connector_openguardedpool"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "internal/pgrolecheck/contract_test.go",
+      "source_location": "L200",
+      "weight": 1.0,
+      "source": "pgrolecheck_contract_test_testrestrictedidentityadmissionpostgresql",
+      "target": "pgrolecheck_connector_openguardedpool"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/contract_test.go",
+      "source_location": "L21",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_contract_test_go",
+      "target": "pgrolecheck_contract_test_testidentitycontract"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/contract_test.go",
+      "source_location": "L49",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_contract_test_go",
+      "target": "pgrolecheck_contract_test_testrestrictedidentityadmissionpostgresql"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/contract_test.go",
+      "source_location": "L282",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_contract_test_go",
+      "target": "pgrolecheck_contract_test_measureguardedcheckout"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/contract_test.go",
+      "source_location": "L243",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_contract_test_testrestrictedidentityadmissionpostgresql",
+      "target": "pgrolecheck_contract_test_measureguardedcheckout"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "internal/pgrolecheck/contract_test.go",
+      "source_location": "L85",
+      "weight": 1.0,
+      "source": "pgrolecheck_contract_test_testrestrictedidentityadmissionpostgresql",
+      "target": "version_version_parse"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/grants_test.go",
+      "source_location": "L9",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_grants_test_go",
+      "target": "pgrolecheck_grants_test_testcomparegrants"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/contract.go",
+      "source_location": "L13",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_contract_go",
+      "target": "pgrolecheck_contract_go_pgrolecheck_identitycontract"
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/contract.go",
+      "source_location": "L22",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_contract_go_pgrolecheck_identitycontract",
+      "target": "pgrolecheck_identitycontract_validate"
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/contract.go",
+      "source_location": "L43",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_contract_go_pgrolecheck_identitycontract",
+      "target": "pgrolecheck_identitycontract_admitruntime"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/pgrolecheck/contract.go",
+      "source_location": "L44",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pgrolecheck_identitycontract_admitruntime",
+      "target": "pgrolecheck_identitycontract_validate"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version.go",
+      "source_location": "L11",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_go",
+      "target": "version_manifest"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version.go",
+      "source_location": "L37",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_go",
+      "target": "version_version_parsemanifest"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version.go",
+      "source_location": "L75",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_go",
+      "target": "version_parsedversion"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version.go",
+      "source_location": "L85",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_go",
+      "target": "version_version_compare"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version.go",
+      "source_location": "L129",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_go",
+      "target": "version_version_parse"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version.go",
+      "source_location": "L164",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_go",
+      "target": "version_version_parsesuffix"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version.go",
+      "source_location": "L182",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_go",
+      "target": "version_version_isalldigits"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version.go",
+      "source_location": "L191",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_go",
+      "target": "version_version_comparepreparts"
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version.go",
+      "source_location": "L60",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_manifest",
+      "target": "version_manifest_defaultcandidateversion"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "internal/version/version_test.go",
+      "source_location": "L65",
+      "weight": 1.0,
+      "source": "version_version_test_testparsemanifestanddefaultcandidateversion",
+      "target": "version_version_parsemanifest"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version.go",
+      "source_location": "L86",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_compare",
+      "target": "version_version_parse"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version.go",
+      "source_location": "L126",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_compare",
+      "target": "version_version_comparepreparts"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "internal/version/version_test.go",
+      "source_location": "L46",
+      "weight": 1.0,
+      "source": "version_version_test_testcompare",
+      "target": "version_version_compare"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version.go",
+      "source_location": "L150",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_parse",
+      "target": "version_version_parsesuffix"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "internal/operatorprep/prepare_test.go",
+      "source_location": "L139",
+      "weight": 1.0,
+      "source": "operatorprep_prepare_test_verifyseparatemigration",
+      "target": "version_version_parse"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version.go",
+      "source_location": "L171",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_parsesuffix",
+      "target": "version_version_isalldigits"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version.go",
+      "source_location": "L206",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_comparepreparts",
+      "target": "version_version_isalldigits"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version_test.go",
+      "source_location": "L5",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_test_go",
+      "target": "version_version_test_testcompare"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/version/version_test.go",
+      "source_location": "L53",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_version_test_go",
+      "target": "version_version_test_testparsemanifestanddefaultcandidateversion"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/operatorprep/prepare_test.go",
+      "source_location": "L19",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "operatorprep_prepare_test_go",
+      "target": "operatorprep_prepare_test_testexplicitoperatorconfig"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/operatorprep/prepare_test.go",
+      "source_location": "L33",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "operatorprep_prepare_test_go",
+      "target": "operatorprep_prepare_test_testpreparedisposablepostgresql"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/operatorprep/prepare_test.go",
+      "source_location": "L119",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "operatorprep_prepare_test_go",
+      "target": "operatorprep_prepare_test_verifyseparatemigration"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/operatorprep/prepare_test.go",
+      "source_location": "L113",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "operatorprep_prepare_test_testpreparedisposablepostgresql",
+      "target": "operatorprep_prepare_test_verifyseparatemigration"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "internal/operatorprep/prepare_test.go",
+      "source_location": "L54",
+      "weight": 1.0,
+      "source": "operatorprep_prepare_test_testpreparedisposablepostgresql",
+      "target": "operatorprep_prepare_prepare"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "internal/operatorprep/prepare_test.go",
+      "source_location": "L64",
+      "weight": 1.0,
+      "source": "operatorprep_prepare_test_testpreparedisposablepostgresql",
+      "target": "operatorprep_history_checksystemhistory"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "internal/operatorprep/prepare_test.go",
+      "source_location": "L235",
+      "weight": 1.0,
+      "source": "operatorprep_prepare_test_verifyseparatemigration",
+      "target": "operatorprep_prepare_prepare"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "internal/operatorprep/prepare_test.go",
+      "source_location": "L240",
+      "weight": 1.0,
+      "source": "operatorprep_prepare_test_verifyseparatemigration",
+      "target": "operatorprep_history_checksystemhistory"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/operatorprep/history.go",
+      "source_location": "L15",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "operatorprep_history_go",
+      "target": "operatorprep_systemstatus"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/operatorprep/history.go",
+      "source_location": "L22",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "operatorprep_history_go",
+      "target": "operatorprep_history_checksystemhistory"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/operatorprep/history.go",
+      "source_location": "L104",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "operatorprep_history_go",
+      "target": "operatorprep_history_checkauxhistory"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/operatorprep/history.go",
+      "source_location": "L81",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "operatorprep_history_checksystemhistory",
+      "target": "operatorprep_history_checkauxhistory"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/operatorprep/prepare.go",
+      "source_location": "L19",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "operatorprep_prepare_go",
+      "target": "operatorprep_config"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/operatorprep/prepare.go",
+      "source_location": "L52",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "operatorprep_prepare_go",
+      "target": "operatorprep_prepare_prepare"
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/operatorprep/prepare.go",
+      "source_location": "L31",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "operatorprep_config",
+      "target": "operatorprep_config_validate"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "internal/operatorprep/prepare.go",
+      "source_location": "L53",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "operatorprep_prepare_prepare",
+      "target": "operatorprep_config_validate"
+    }
+  ],
+  "hyperedges": [],
+  "built_at_commit": "4ad12ecd0d1382ac07224a6f724a586efa41ffea"
+}

@@ -1,0 +1,101 @@
+{
+  "nodes": [
+    {
+      "id": "master_roadmap_ruxbase",
+      "label": "Ruxbase",
+      "file_type": "concept",
+      "source_file": "MASTER-ROADMAP.md",
+      "source_location": "17-18"
+    },
+    {
+      "id": "master_roadmap_supabase_self_hosted",
+      "label": "Supabase Self-Hosted",
+      "file_type": "concept",
+      "source_file": "MASTER-ROADMAP.md",
+      "source_location": "17,23"
+    },
+    {
+      "id": "master_roadmap_postgresql",
+      "label": "PostgreSQL",
+      "file_type": "concept",
+      "source_file": "MASTER-ROADMAP.md",
+      "source_location": "25,43"
+    },
+    {
+      "id": "master_roadmap_pocketbase",
+      "label": "PocketBase",
+      "file_type": "concept",
+      "source_file": "MASTER-ROADMAP.md",
+      "source_location": "26,217-223"
+    },
+    {
+      "id": "master_roadmap_master_checklist",
+      "label": "MASTER-CHECKLIST.md",
+      "file_type": "document",
+      "source_file": "MASTER-ROADMAP.md",
+      "source_location": "9,19"
+    },
+    {
+      "id": "master_roadmap_ai_execution_protocol",
+      "label": "AI execution protocol",
+      "file_type": "document",
+      "source_file": "MASTER-ROADMAP.md",
+      "source_location": "10,19"
+    }
+  ],
+  "edges": [
+    {
+      "source": "master_roadmap_ruxbase",
+      "target": "master_roadmap_supabase_self_hosted",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "MASTER-ROADMAP.md",
+      "source_location": "17,23",
+      "weight": 1.0
+    },
+    {
+      "source": "master_roadmap_ruxbase",
+      "target": "master_roadmap_postgresql",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "MASTER-ROADMAP.md",
+      "source_location": "25,43",
+      "weight": 1.0
+    },
+    {
+      "source": "master_roadmap_ruxbase",
+      "target": "master_roadmap_pocketbase",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "MASTER-ROADMAP.md",
+      "source_location": "26,217-223",
+      "weight": 1.0
+    },
+    {
+      "source": "master_roadmap_ruxbase",
+      "target": "master_roadmap_master_checklist",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "MASTER-ROADMAP.md",
+      "source_location": "9,19",
+      "weight": 1.0
+    },
+    {
+      "source": "master_roadmap_ruxbase",
+      "target": "master_roadmap_ai_execution_protocol",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "MASTER-ROADMAP.md",
+      "source_location": "10,19",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 5270,
+  "output_tokens": 395
+}

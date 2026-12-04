@@ -1,0 +1,169 @@
+{
+  "nodes": [
+    {
+      "id": "docs_contracts_openapi_health_check",
+      "label": "Health and readiness contract",
+      "file_type": "document",
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L15-L20"
+    },
+    {
+      "id": "docs_contracts_openapi_record_crud_contract",
+      "label": "Collection record CRUD contract",
+      "file_type": "document",
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L72-L76"
+    },
+    {
+      "id": "docs_contracts_openapi_vector_search_contract",
+      "label": "Vector search contract",
+      "file_type": "document",
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L422-L426"
+    },
+    {
+      "id": "docs_contracts_openapi_auth_contract",
+      "label": "Collection authentication flows",
+      "file_type": "document",
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L514-L524"
+    },
+    {
+      "id": "docs_contracts_openapi_collection_admin_contract",
+      "label": "Collection administration contract",
+      "file_type": "document",
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L1299-L1306"
+    },
+    {
+      "id": "docs_contracts_openapi_batch_contract",
+      "label": "Record batch contract",
+      "file_type": "document",
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L2783-L2792"
+    },
+    {
+      "id": "docs_contracts_openapi_realtime_contract",
+      "label": "Realtime event stream and subscriptions",
+      "file_type": "document",
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L2847-L2857"
+    },
+    {
+      "id": "docs_contracts_openapi_rls_token_contract",
+      "label": "RLS token issuance contract",
+      "file_type": "document",
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L3000-L3008"
+    },
+    {
+      "id": "docs_contracts_openapi_record_list_schema",
+      "label": "RecordList response schema",
+      "file_type": "document",
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L3101-L3131"
+    },
+    {
+      "id": "docs_contracts_openapi_security_schemes",
+      "label": "API security schemes",
+      "file_type": "document",
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L3325-L3349"
+    }
+  ],
+  "edges": [
+    {
+      "source": "docs_contracts_openapi_record_crud_contract",
+      "target": "docs_contracts_openapi_security_schemes",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L77-L82",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_contracts_openapi_record_crud_contract",
+      "target": "docs_contracts_openapi_record_list_schema",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L157-L165",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_contracts_openapi_vector_search_contract",
+      "target": "docs_contracts_openapi_security_schemes",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L427-L431",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_contracts_openapi_vector_search_contract",
+      "target": "docs_contracts_openapi_record_list_schema",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L462-L470",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_contracts_openapi_auth_contract",
+      "target": "docs_contracts_openapi_security_schemes",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L519-L524",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_contracts_openapi_collection_admin_contract",
+      "target": "docs_contracts_openapi_security_schemes",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L1303-L1306",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_contracts_openapi_batch_contract",
+      "target": "docs_contracts_openapi_security_schemes",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L2787-L2792",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_contracts_openapi_realtime_contract",
+      "target": "docs_contracts_openapi_security_schemes",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L2851-L2857",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_contracts_openapi_rls_token_contract",
+      "target": "docs_contracts_openapi_security_schemes",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/contracts/openapi.json",
+      "source_location": "L3004-L3008",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 11800,
+  "output_tokens": 1080
+}

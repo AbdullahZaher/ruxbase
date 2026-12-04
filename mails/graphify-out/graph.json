@@ -1,0 +1,405 @@
+{
+  "directed": false,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "label": "record_test.go",
+      "file_type": "code",
+      "source_file": "mails/record_test.go",
+      "source_location": "L1",
+      "id": "record_test_go",
+      "community": 0,
+      "norm_label": "record_test.go"
+    },
+    {
+      "label": "TestSendRecordAuthAlert()",
+      "file_type": "code",
+      "source_file": "mails/record_test.go",
+      "source_location": "L12",
+      "id": "mails_record_test_testsendrecordauthalert",
+      "community": 0,
+      "norm_label": "testsendrecordauthalert()"
+    },
+    {
+      "label": "TestSendRecordPasswordReset()",
+      "file_type": "code",
+      "source_file": "mails/record_test.go",
+      "source_location": "L48",
+      "id": "mails_record_test_testsendrecordpasswordreset",
+      "community": 3,
+      "norm_label": "testsendrecordpasswordreset()"
+    },
+    {
+      "label": "TestSendRecordVerification()",
+      "file_type": "code",
+      "source_file": "mails/record_test.go",
+      "source_location": "L79",
+      "id": "mails_record_test_testsendrecordverification",
+      "community": 4,
+      "norm_label": "testsendrecordverification()"
+    },
+    {
+      "label": "TestSendRecordChangeEmail()",
+      "file_type": "code",
+      "source_file": "mails/record_test.go",
+      "source_location": "L110",
+      "id": "mails_record_test_testsendrecordchangeemail",
+      "community": 0,
+      "norm_label": "testsendrecordchangeemail()"
+    },
+    {
+      "label": "TestSendRecordOTP()",
+      "file_type": "code",
+      "source_file": "mails/record_test.go",
+      "source_location": "L141",
+      "id": "mails_record_test_testsendrecordotp",
+      "community": 0,
+      "norm_label": "testsendrecordotp()"
+    },
+    {
+      "label": "record.go",
+      "file_type": "code",
+      "source_file": "mails/record.go",
+      "source_location": "L1",
+      "id": "record_go",
+      "community": 1,
+      "norm_label": "record.go"
+    },
+    {
+      "label": "SendRecordAuthAlert()",
+      "file_type": "code",
+      "source_file": "mails/record.go",
+      "source_location": "L15",
+      "id": "mails_record_sendrecordauthalert",
+      "community": 1,
+      "norm_label": "sendrecordauthalert()"
+    },
+    {
+      "label": "SendRecordOTP()",
+      "file_type": "code",
+      "source_file": "mails/record.go",
+      "source_location": "L54",
+      "id": "mails_record_sendrecordotp",
+      "community": 0,
+      "norm_label": "sendrecordotp()"
+    },
+    {
+      "label": "SendRecordPasswordReset()",
+      "file_type": "code",
+      "source_file": "mails/record.go",
+      "source_location": "L128",
+      "id": "mails_record_sendrecordpasswordreset",
+      "community": 3,
+      "norm_label": "sendrecordpasswordreset()"
+    },
+    {
+      "label": "SendRecordVerification()",
+      "file_type": "code",
+      "source_file": "mails/record.go",
+      "source_location": "L166",
+      "id": "mails_record_sendrecordverification",
+      "community": 4,
+      "norm_label": "sendrecordverification()"
+    },
+    {
+      "label": "SendRecordChangeEmail()",
+      "file_type": "code",
+      "source_file": "mails/record.go",
+      "source_location": "L204",
+      "id": "mails_record_sendrecordchangeemail",
+      "community": 1,
+      "norm_label": "sendrecordchangeemail()"
+    },
+    {
+      "label": "resolveEmailTemplate()",
+      "file_type": "code",
+      "source_file": "mails/record.go",
+      "source_location": "L251",
+      "id": "mails_record_resolveemailtemplate",
+      "community": 1,
+      "norm_label": "resolveemailtemplate()"
+    },
+    {
+      "label": "base.go",
+      "file_type": "code",
+      "source_file": "mails/base.go",
+      "source_location": "L1",
+      "id": "base_go",
+      "community": 2,
+      "norm_label": "base.go"
+    },
+    {
+      "label": "resolveTemplateContent()",
+      "file_type": "code",
+      "source_file": "mails/base.go",
+      "source_location": "L11",
+      "id": "mails_base_resolvetemplatecontent",
+      "community": 2,
+      "norm_label": "resolvetemplatecontent()"
+    },
+    {
+      "label": "html_content.go",
+      "file_type": "code",
+      "source_file": "mails/templates/html_content.go",
+      "source_location": "L1",
+      "id": "templates_html_content_go",
+      "community": 5,
+      "norm_label": "html_content.go"
+    },
+    {
+      "label": "layout.go",
+      "file_type": "code",
+      "source_file": "mails/templates/layout.go",
+      "source_location": "L1",
+      "id": "templates_layout_go",
+      "community": 6,
+      "norm_label": "layout.go"
+    }
+  ],
+  "links": [
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record_test.go",
+      "source_location": "L12",
+      "weight": 1.0,
+      "source": "record_test_go",
+      "target": "mails_record_test_testsendrecordauthalert",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record_test.go",
+      "source_location": "L48",
+      "weight": 1.0,
+      "source": "record_test_go",
+      "target": "mails_record_test_testsendrecordpasswordreset",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record_test.go",
+      "source_location": "L79",
+      "weight": 1.0,
+      "source": "record_test_go",
+      "target": "mails_record_test_testsendrecordverification",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record_test.go",
+      "source_location": "L110",
+      "weight": 1.0,
+      "source": "record_test_go",
+      "target": "mails_record_test_testsendrecordchangeemail",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record_test.go",
+      "source_location": "L141",
+      "weight": 1.0,
+      "source": "record_test_go",
+      "target": "mails_record_test_testsendrecordotp",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "mails/record_test.go",
+      "source_location": "L25",
+      "weight": 1.0,
+      "source": "mails_record_test_testsendrecordauthalert",
+      "target": "mails_record_sendrecordauthalert"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "mails/record_test.go",
+      "source_location": "L59",
+      "weight": 1.0,
+      "source": "mails_record_test_testsendrecordpasswordreset",
+      "target": "mails_record_sendrecordpasswordreset"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "mails/record_test.go",
+      "source_location": "L90",
+      "weight": 1.0,
+      "source": "mails_record_test_testsendrecordverification",
+      "target": "mails_record_sendrecordverification"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "mails/record_test.go",
+      "source_location": "L121",
+      "weight": 1.0,
+      "source": "mails_record_test_testsendrecordchangeemail",
+      "target": "mails_record_sendrecordchangeemail"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "mails/record_test.go",
+      "source_location": "L152",
+      "weight": 1.0,
+      "source": "mails_record_test_testsendrecordotp",
+      "target": "mails_record_sendrecordotp"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record.go",
+      "source_location": "L15",
+      "weight": 1.0,
+      "source": "record_go",
+      "target": "mails_record_sendrecordauthalert",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record.go",
+      "source_location": "L54",
+      "weight": 1.0,
+      "source": "record_go",
+      "target": "mails_record_sendrecordotp",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record.go",
+      "source_location": "L128",
+      "weight": 1.0,
+      "source": "record_go",
+      "target": "mails_record_sendrecordpasswordreset",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record.go",
+      "source_location": "L166",
+      "weight": 1.0,
+      "source": "record_go",
+      "target": "mails_record_sendrecordverification",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record.go",
+      "source_location": "L204",
+      "weight": 1.0,
+      "source": "record_go",
+      "target": "mails_record_sendrecordchangeemail",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record.go",
+      "source_location": "L251",
+      "weight": 1.0,
+      "source": "record_go",
+      "target": "mails_record_resolveemailtemplate",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record.go",
+      "source_location": "L20",
+      "weight": 1.0,
+      "source": "mails_record_sendrecordauthalert",
+      "target": "mails_record_resolveemailtemplate",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record.go",
+      "source_location": "L57",
+      "weight": 1.0,
+      "source": "mails_record_sendrecordotp",
+      "target": "mails_record_resolveemailtemplate",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record.go",
+      "source_location": "L136",
+      "weight": 1.0,
+      "source": "mails_record_sendrecordpasswordreset",
+      "target": "mails_record_resolveemailtemplate",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record.go",
+      "source_location": "L174",
+      "weight": 1.0,
+      "source": "mails_record_sendrecordverification",
+      "target": "mails_record_resolveemailtemplate",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/record.go",
+      "source_location": "L212",
+      "weight": 1.0,
+      "source": "mails_record_sendrecordchangeemail",
+      "target": "mails_record_resolveemailtemplate",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "mails/record.go",
+      "source_location": "L297",
+      "weight": 1.0,
+      "source": "mails_record_resolveemailtemplate",
+      "target": "mails_base_resolvetemplatecontent"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "mails/base.go",
+      "source_location": "L11",
+      "weight": 1.0,
+      "source": "base_go",
+      "target": "mails_base_resolvetemplatecontent",
+      "confidence_score": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "built_at_commit": "4ad12ecd0d1382ac07224a6f724a586efa41ffea"
+}

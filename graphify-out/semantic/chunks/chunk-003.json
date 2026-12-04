@@ -1,0 +1,359 @@
+{
+  "nodes": [
+    {
+      "id": "workflows_release_owner_dispatched_publication",
+      "label": "Owner-dispatched release publication",
+      "file_type": "concept",
+      "source_file": ".github/workflows/release.yaml",
+      "source_location": "3-4,6-19,30-32",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_release_preflight_authorization_gate",
+      "label": "Release preflight authorization and upstream-alignment gate",
+      "file_type": "concept",
+      "source_file": ".github/workflows/release.yaml",
+      "source_location": "29-56",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_release_release_preflight_artifact",
+      "label": "Release preflight provenance artifact",
+      "file_type": "concept",
+      "source_file": ".github/workflows/release.yaml",
+      "source_location": "58-62,76-79",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_release_frozen_tag_verification",
+      "label": "Frozen tag and candidate verification",
+      "file_type": "concept",
+      "source_file": ".github/workflows/release.yaml",
+      "source_location": "89-103,127-131",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_release_signed_release_publication",
+      "label": "Signed release archive publication",
+      "file_type": "concept",
+      "source_file": ".github/workflows/release.yaml",
+      "source_location": "105-116,132-151",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_upstream_inventory_inventory_divergence_check",
+      "label": "Official-reference and inventory-divergence check",
+      "file_type": "concept",
+      "source_file": ".github/workflows/upstream-inventory.yml",
+      "source_location": "3-11,24-27",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_upstream_inventory_read_only_evidence_artifact",
+      "label": "Read-only upstream inventory evidence artifact",
+      "file_type": "concept",
+      "source_file": ".github/workflows/upstream-inventory.yml",
+      "source_location": "26-34",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_monitor_daily_pocketbase_release_monitor",
+      "label": "Daily PocketBase stable-release monitor",
+      "file_type": "concept",
+      "source_file": ".github/workflows/upstream-pocketbase-monitor.yml",
+      "source_location": "3-7,23-33",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_monitor_issue_application_condition",
+      "label": "Monitor issue-application condition",
+      "file_type": "concept",
+      "source_file": ".github/workflows/upstream-pocketbase-monitor.yml",
+      "source_location": "8-12,34-43",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "workflows_monitor_monitor_report_artifact",
+      "label": "Upstream monitor report artifact",
+      "file_type": "concept",
+      "source_file": ".github/workflows/upstream-pocketbase-monitor.yml",
+      "source_location": "39-51",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_goreleaser_non_cgo_build",
+      "label": "Non-CGO Ruxbase build",
+      "file_type": "concept",
+      "source_file": ".goreleaser.yaml",
+      "source_location": "11-43",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_goreleaser_pocketbase_importer_build",
+      "label": "PocketBase importer build",
+      "file_type": "concept",
+      "source_file": ".goreleaser.yaml",
+      "source_location": "45-60",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_goreleaser_draft_release",
+      "label": "Draft release configuration",
+      "file_type": "concept",
+      "source_file": ".goreleaser.yaml",
+      "source_location": "61-64",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_goreleaser_release_archives_sbom_and_signatures",
+      "label": "Release archives, SBOMs, and checksum signatures",
+      "file_type": "concept",
+      "source_file": ".goreleaser.yaml",
+      "source_location": "66-103",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_agents_project_contract",
+      "label": "Ruxbase project contract",
+      "file_type": "concept",
+      "source_file": "AGENTS.md",
+      "source_location": "5-9",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_agents_permanent_upstream_aligned_versioning",
+      "label": "Permanent upstream-aligned versioning",
+      "file_type": "concept",
+      "source_file": "AGENTS.md",
+      "source_location": "11",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_agents_release_authorization_boundary",
+      "label": "Release authorization boundary",
+      "file_type": "concept",
+      "source_file": "AGENTS.md",
+      "source_location": "11,103-109",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_agents_postgresql_compatibility_and_sql_safety",
+      "label": "PostgreSQL compatibility and SQL safety constraints",
+      "file_type": "concept",
+      "source_file": "AGENTS.md",
+      "source_location": "65-68",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_agents_cluster_state_and_event_invariant",
+      "label": "Cluster state and event invariant",
+      "file_type": "concept",
+      "source_file": "AGENTS.md",
+      "source_location": "71",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_agents_rest_and_sdk_compatibility_contract",
+      "label": "REST and SDK compatibility contract",
+      "file_type": "concept",
+      "source_file": "AGENTS.md",
+      "source_location": "70",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "workflows_release_owner_dispatched_publication",
+      "target": "workflows_release_preflight_authorization_gate",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/release.yaml",
+      "source_location": "3-4,29-56",
+      "weight": 1.0
+    },
+    {
+      "source": "workflows_release_preflight_authorization_gate",
+      "target": "workflows_release_release_preflight_artifact",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/release.yaml",
+      "source_location": "45-62",
+      "weight": 1.0
+    },
+    {
+      "source": "workflows_release_frozen_tag_verification",
+      "target": "workflows_release_release_preflight_artifact",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/release.yaml",
+      "source_location": "89-103",
+      "weight": 1.0
+    },
+    {
+      "source": "workflows_release_signed_release_publication",
+      "target": "workflows_release_release_preflight_artifact",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/release.yaml",
+      "source_location": "127-149",
+      "weight": 1.0
+    },
+    {
+      "source": "workflows_release_owner_dispatched_publication",
+      "target": "root_agents_release_authorization_boundary",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/release.yaml",
+      "source_location": "3-4,30-32",
+      "weight": 1.0
+    },
+    {
+      "source": "workflows_upstream_inventory_inventory_divergence_check",
+      "target": "workflows_upstream_inventory_read_only_evidence_artifact",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/upstream-inventory.yml",
+      "source_location": "26-34",
+      "weight": 1.0
+    },
+    {
+      "source": "workflows_monitor_daily_pocketbase_release_monitor",
+      "target": "workflows_monitor_issue_application_condition",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/upstream-pocketbase-monitor.yml",
+      "source_location": "3-12,34-43",
+      "weight": 1.0
+    },
+    {
+      "source": "workflows_monitor_issue_application_condition",
+      "target": "workflows_monitor_monitor_report_artifact",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/upstream-pocketbase-monitor.yml",
+      "source_location": "34-51",
+      "weight": 1.0
+    },
+    {
+      "source": "root_goreleaser_draft_release",
+      "target": "root_goreleaser_release_archives_sbom_and_signatures",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".goreleaser.yaml",
+      "source_location": "61-103",
+      "weight": 1.0
+    },
+    {
+      "source": "root_goreleaser_non_cgo_build",
+      "target": "root_goreleaser_release_archives_sbom_and_signatures",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".goreleaser.yaml",
+      "source_location": "11-43,66-76",
+      "weight": 1.0
+    },
+    {
+      "source": "root_goreleaser_pocketbase_importer_build",
+      "target": "root_goreleaser_release_archives_sbom_and_signatures",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".goreleaser.yaml",
+      "source_location": "45-60,78-86",
+      "weight": 1.0
+    },
+    {
+      "source": "root_agents_project_contract",
+      "target": "root_agents_permanent_upstream_aligned_versioning",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "AGENTS.md",
+      "source_location": "7-11",
+      "weight": 1.0
+    },
+    {
+      "source": "workflows_release_signed_release_publication",
+      "target": "root_agents_release_authorization_boundary",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": ".github/workflows/release.yaml",
+      "source_location": "3-4,30-32,89-103",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 4810,
+  "output_tokens": 2440
+}

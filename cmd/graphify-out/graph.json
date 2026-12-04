@@ -1,0 +1,2299 @@
+{
+  "directed": false,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "label": "superuser.go",
+      "file_type": "code",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L1",
+      "id": "superuser_go",
+      "community": 0,
+      "norm_label": "superuser.go"
+    },
+    {
+      "label": "NewSuperuserCommand()",
+      "file_type": "code",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L16",
+      "id": "cmd_superuser_newsuperusercommand",
+      "community": 0,
+      "norm_label": "newsuperusercommand()"
+    },
+    {
+      "label": "superuserUpsertCommand()",
+      "file_type": "code",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L32",
+      "id": "cmd_superuser_superuserupsertcommand",
+      "community": 0,
+      "norm_label": "superuserupsertcommand()"
+    },
+    {
+      "label": "superuserCreateCommand()",
+      "file_type": "code",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L72",
+      "id": "cmd_superuser_superusercreatecommand",
+      "community": 0,
+      "norm_label": "superusercreatecommand()"
+    },
+    {
+      "label": "superuserUpdateCommand()",
+      "file_type": "code",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L108",
+      "id": "cmd_superuser_superuserupdatecommand",
+      "community": 0,
+      "norm_label": "superuserupdatecommand()"
+    },
+    {
+      "label": "superuserDeleteCommand()",
+      "file_type": "code",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L142",
+      "id": "cmd_superuser_superuserdeletecommand",
+      "community": 0,
+      "norm_label": "superuserdeletecommand()"
+    },
+    {
+      "label": "superuserOTPCommand()",
+      "file_type": "code",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L171",
+      "id": "cmd_superuser_superuserotpcommand",
+      "community": 0,
+      "norm_label": "superuserotpcommand()"
+    },
+    {
+      "label": "superuserIPsCommand()",
+      "file_type": "code",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L214",
+      "id": "cmd_superuser_superuseripscommand",
+      "community": 0,
+      "norm_label": "superuseripscommand()"
+    },
+    {
+      "label": "deploy.go",
+      "file_type": "code",
+      "source_file": "cmd/deploy.go",
+      "source_location": "L1",
+      "id": "deploy_go",
+      "community": 10,
+      "norm_label": "deploy.go"
+    },
+    {
+      "label": "DeployGuidance",
+      "file_type": "code",
+      "source_file": "cmd/deploy.go",
+      "source_location": "L14",
+      "id": "cmd_deployguidance",
+      "community": 10,
+      "norm_label": "deployguidance"
+    },
+    {
+      "label": "NewDeployCommand()",
+      "file_type": "code",
+      "source_file": "cmd/deploy.go",
+      "source_location": "L23",
+      "id": "cmd_deploy_newdeploycommand",
+      "community": 10,
+      "norm_label": "newdeploycommand()"
+    },
+    {
+      "label": "version.go",
+      "file_type": "code",
+      "source_file": "cmd/version.go",
+      "source_location": "L1",
+      "id": "version_go",
+      "community": 9,
+      "norm_label": "version.go"
+    },
+    {
+      "label": "VersionInfo",
+      "file_type": "code",
+      "source_file": "cmd/version.go",
+      "source_location": "L12",
+      "id": "cmd_versioninfo",
+      "community": 9,
+      "norm_label": "versioninfo"
+    },
+    {
+      "label": "SyncDefaultMCPVersion()",
+      "file_type": "code",
+      "source_file": "cmd/version.go",
+      "source_location": "L33",
+      "id": "cmd_version_syncdefaultmcpversion",
+      "community": 9,
+      "norm_label": "syncdefaultmcpversion()"
+    },
+    {
+      "label": "NewVersionCommand()",
+      "file_type": "code",
+      "source_file": "cmd/version.go",
+      "source_location": "L43",
+      "id": "cmd_version_newversioncommand",
+      "community": 9,
+      "norm_label": "newversioncommand()"
+    },
+    {
+      "label": "check.go",
+      "file_type": "code",
+      "source_file": "cmd/check.go",
+      "source_location": "L1",
+      "id": "check_go",
+      "community": 7,
+      "norm_label": "check.go"
+    },
+    {
+      "label": "CheckItem",
+      "file_type": "code",
+      "source_file": "cmd/check.go",
+      "source_location": "L15",
+      "id": "cmd_checkitem",
+      "community": 7,
+      "norm_label": "checkitem"
+    },
+    {
+      "label": "CheckReport",
+      "file_type": "code",
+      "source_file": "cmd/check.go",
+      "source_location": "L23",
+      "id": "cmd_checkreport",
+      "community": 7,
+      "norm_label": "checkreport"
+    },
+    {
+      "label": "NewCheckCommand()",
+      "file_type": "code",
+      "source_file": "cmd/check.go",
+      "source_location": "L30",
+      "id": "cmd_check_newcheckcommand",
+      "community": 7,
+      "norm_label": "newcheckcommand()"
+    },
+    {
+      "label": "serve.go",
+      "file_type": "code",
+      "source_file": "cmd/serve.go",
+      "source_location": "L1",
+      "id": "serve_go",
+      "community": 15,
+      "norm_label": "serve.go"
+    },
+    {
+      "label": "NewServeCommand()",
+      "file_type": "code",
+      "source_file": "cmd/serve.go",
+      "source_location": "L14",
+      "id": "cmd_serve_newservecommand",
+      "community": 15,
+      "norm_label": "newservecommand()"
+    },
+    {
+      "label": "superuser_test.go",
+      "file_type": "code",
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L1",
+      "id": "superuser_test_go",
+      "community": 0,
+      "norm_label": "superuser_test.go"
+    },
+    {
+      "label": "TestSuperuserUpsertCommand()",
+      "file_type": "code",
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L12",
+      "id": "cmd_superuser_test_testsuperuserupsertcommand",
+      "community": 0,
+      "norm_label": "testsuperuserupsertcommand()"
+    },
+    {
+      "label": "TestSuperuserCreateCommand()",
+      "file_type": "code",
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L95",
+      "id": "cmd_superuser_test_testsuperusercreatecommand",
+      "community": 0,
+      "norm_label": "testsuperusercreatecommand()"
+    },
+    {
+      "label": "TestSuperuserUpdateCommand()",
+      "file_type": "code",
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L178",
+      "id": "cmd_superuser_test_testsuperuserupdatecommand",
+      "community": 0,
+      "norm_label": "testsuperuserupdatecommand()"
+    },
+    {
+      "label": "TestSuperuserDeleteCommand()",
+      "file_type": "code",
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L259",
+      "id": "cmd_superuser_test_testsuperuserdeletecommand",
+      "community": 0,
+      "norm_label": "testsuperuserdeletecommand()"
+    },
+    {
+      "label": "TestSuperuserOTPCommand()",
+      "file_type": "code",
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L313",
+      "id": "cmd_superuser_test_testsuperuserotpcommand",
+      "community": 0,
+      "norm_label": "testsuperuserotpcommand()"
+    },
+    {
+      "label": "TestSuperuserIPsCommand()",
+      "file_type": "code",
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L406",
+      "id": "cmd_superuser_test_testsuperuseripscommand",
+      "community": 0,
+      "norm_label": "testsuperuseripscommand()"
+    },
+    {
+      "label": "restore.go",
+      "file_type": "code",
+      "source_file": "cmd/restore.go",
+      "source_location": "L1",
+      "id": "restore_go",
+      "community": 11,
+      "norm_label": "restore.go"
+    },
+    {
+      "label": "NewRestoreCommand()",
+      "file_type": "code",
+      "source_file": "cmd/restore.go",
+      "source_location": "L18",
+      "id": "cmd_restore_newrestorecommand",
+      "community": 11,
+      "norm_label": "newrestorecommand()"
+    },
+    {
+      "label": "resolveBackupArchive()",
+      "file_type": "code",
+      "source_file": "cmd/restore.go",
+      "source_location": "L68",
+      "id": "cmd_restore_resolvebackuparchive",
+      "community": 11,
+      "norm_label": "resolvebackuparchive()"
+    },
+    {
+      "label": "init.go",
+      "file_type": "code",
+      "source_file": "cmd/init.go",
+      "source_location": "L1",
+      "id": "init_go",
+      "community": 12,
+      "norm_label": "init.go"
+    },
+    {
+      "label": "InitSummary",
+      "file_type": "code",
+      "source_file": "cmd/init.go",
+      "source_location": "L15",
+      "id": "cmd_initsummary",
+      "community": 12,
+      "norm_label": "initsummary"
+    },
+    {
+      "label": "NewInitCommand()",
+      "file_type": "code",
+      "source_file": "cmd/init.go",
+      "source_location": "L24",
+      "id": "cmd_init_newinitcommand",
+      "community": 12,
+      "norm_label": "newinitcommand()"
+    },
+    {
+      "label": "main.go",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-prepare/main.go",
+      "source_location": "L1",
+      "id": "ruxbase_prepare_main_go",
+      "community": 4,
+      "norm_label": "main.go"
+    },
+    {
+      "label": "reviewedIdentities()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-prepare/main.go",
+      "source_location": "L18",
+      "id": "ruxbase_prepare_main_reviewedidentities",
+      "community": 4,
+      "norm_label": "reviewedidentities()"
+    },
+    {
+      "label": "run()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-prepare/main.go",
+      "source_location": "L37",
+      "id": "ruxbase_prepare_main_run",
+      "community": 4,
+      "norm_label": "run()"
+    },
+    {
+      "label": "main()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-prepare/main.go",
+      "source_location": "L80",
+      "id": "ruxbase_prepare_main_main",
+      "community": 4,
+      "norm_label": "main()"
+    },
+    {
+      "label": "main_test.go",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-prepare/main_test.go",
+      "source_location": "L1",
+      "id": "ruxbase_prepare_main_test_go",
+      "community": 4,
+      "norm_label": "main_test.go"
+    },
+    {
+      "label": "TestPrepareRequiresExplicitConfirmation()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-prepare/main_test.go",
+      "source_location": "L5",
+      "id": "ruxbase_prepare_main_test_testpreparerequiresexplicitconfirmation",
+      "community": 4,
+      "norm_label": "testpreparerequiresexplicitconfirmation()"
+    },
+    {
+      "label": "TestReviewedIdentities()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-prepare/main_test.go",
+      "source_location": "L19",
+      "id": "ruxbase_prepare_main_test_testreviewedidentities",
+      "community": 4,
+      "norm_label": "testreviewedidentities()"
+    },
+    {
+      "label": "main.go",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-prepared/main.go",
+      "source_location": "L1",
+      "id": "ruxbase_prepared_main_go",
+      "community": 6,
+      "norm_label": "main.go"
+    },
+    {
+      "label": "loadConfig()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-prepared/main.go",
+      "source_location": "L25",
+      "id": "ruxbase_prepared_main_loadconfig",
+      "community": 6,
+      "norm_label": "loadconfig()"
+    },
+    {
+      "label": "run()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-prepared/main.go",
+      "source_location": "L66",
+      "id": "ruxbase_prepared_main_run",
+      "community": 6,
+      "norm_label": "run()"
+    },
+    {
+      "label": "main()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-prepared/main.go",
+      "source_location": "L88",
+      "id": "ruxbase_prepared_main_main",
+      "community": 6,
+      "norm_label": "main()"
+    },
+    {
+      "label": "main_test.go",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-prepared/main_test.go",
+      "source_location": "L1",
+      "id": "ruxbase_prepared_main_test_go",
+      "community": 6,
+      "norm_label": "main_test.go"
+    },
+    {
+      "label": "TestLoadExplicitPreparedConfig()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-prepared/main_test.go",
+      "source_location": "L10",
+      "id": "ruxbase_prepared_main_test_testloadexplicitpreparedconfig",
+      "community": 6,
+      "norm_label": "testloadexplicitpreparedconfig()"
+    },
+    {
+      "label": "main.go",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-role-check/main.go",
+      "source_location": "L1",
+      "id": "ruxbase_role_check_main_go",
+      "community": 14,
+      "norm_label": "main.go"
+    },
+    {
+      "label": "run()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-role-check/main.go",
+      "source_location": "L18",
+      "id": "ruxbase_role_check_main_run",
+      "community": 14,
+      "norm_label": "run()"
+    },
+    {
+      "label": "main()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-role-check/main.go",
+      "source_location": "L109",
+      "id": "ruxbase_role_check_main_main",
+      "community": 14,
+      "norm_label": "main()"
+    },
+    {
+      "label": "main.go",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/main.go",
+      "source_location": "L1",
+      "id": "ruxbase_import_main_go",
+      "community": 13,
+      "norm_label": "main.go"
+    },
+    {
+      "label": "main()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/main.go",
+      "source_location": "L23",
+      "id": "ruxbase_import_main_main",
+      "community": 13,
+      "norm_label": "main()"
+    },
+    {
+      "label": "importer.go",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L1",
+      "id": "ruxbase_import_internal_importer_importer_go",
+      "community": 2,
+      "norm_label": "importer.go"
+    },
+    {
+      "label": "Options",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L29",
+      "id": "importer_options",
+      "community": 2,
+      "norm_label": "options"
+    },
+    {
+      "label": "Report",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L38",
+      "id": "importer_report",
+      "community": 5,
+      "norm_label": "report"
+    },
+    {
+      "label": ".String()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L72",
+      "id": "importer_report_string",
+      "community": 3,
+      "norm_label": ".string()"
+    },
+    {
+      "label": ".HasManualChanges()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L102",
+      "id": "importer_report_hasmanualchanges",
+      "community": 5,
+      "norm_label": ".hasmanualchanges()"
+    },
+    {
+      "label": "writeList()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L106",
+      "id": "importer_importer_writelist",
+      "community": 3,
+      "norm_label": "writelist()"
+    },
+    {
+      "label": "sortedKeys()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L124",
+      "id": "importer_importer_sortedkeys",
+      "community": 3,
+      "norm_label": "sortedkeys()"
+    },
+    {
+      "label": "Import()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L137",
+      "id": "importer_importer_import",
+      "community": 8,
+      "norm_label": "import()"
+    },
+    {
+      "label": "openSQLite()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L235",
+      "id": "importer_importer_opensqlite",
+      "community": 8,
+      "norm_label": "opensqlite()"
+    },
+    {
+      "label": "sourceCollection",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L244",
+      "id": "importer_sourcecollection",
+      "community": 8,
+      "norm_label": "sourcecollection"
+    },
+    {
+      "label": ".isView()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L257",
+      "id": "importer_sourcecollection_isview",
+      "community": 8,
+      "norm_label": ".isview()"
+    },
+    {
+      "label": "readCollections()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L261",
+      "id": "importer_importer_readcollections",
+      "community": 8,
+      "norm_label": "readcollections()"
+    },
+    {
+      "label": "importCollections()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L315",
+      "id": "importer_importer_importcollections",
+      "community": 3,
+      "norm_label": "importcollections()"
+    },
+    {
+      "label": "importWithoutFailedIndexes()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L416",
+      "id": "importer_importer_importwithoutfailedindexes",
+      "community": 3,
+      "norm_label": "importwithoutfailedindexes()"
+    },
+    {
+      "label": "failedIndexes()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L468",
+      "id": "importer_importer_failedindexes",
+      "community": 3,
+      "norm_label": "failedindexes()"
+    },
+    {
+      "label": "checkRules()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L499",
+      "id": "importer_importer_checkrules",
+      "community": 2,
+      "norm_label": "checkrules()"
+    },
+    {
+      "label": "executeRule()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L560",
+      "id": "importer_importer_executerule",
+      "community": 2,
+      "norm_label": "executerule()"
+    },
+    {
+      "label": "viewFieldsWithSourceIds()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L594",
+      "id": "importer_importer_viewfieldswithsourceids",
+      "community": 3,
+      "norm_label": "viewfieldswithsourceids()"
+    },
+    {
+      "label": "reorderCollections()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L630",
+      "id": "importer_importer_reordercollections",
+      "community": 3,
+      "norm_label": "reordercollections()"
+    },
+    {
+      "label": "importRecords()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L663",
+      "id": "importer_importer_importrecords",
+      "community": 2,
+      "norm_label": "importrecords()"
+    },
+    {
+      "label": "convertValue()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L691",
+      "id": "importer_importer_convertvalue",
+      "community": 2,
+      "norm_label": "convertvalue()"
+    },
+    {
+      "label": "toJSONArray()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L735",
+      "id": "importer_importer_tojsonarray",
+      "community": 2,
+      "norm_label": "tojsonarray()"
+    },
+    {
+      "label": "importParams()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L753",
+      "id": "importer_importer_importparams",
+      "community": 3,
+      "norm_label": "importparams()"
+    },
+    {
+      "label": "importLogs()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L788",
+      "id": "importer_importer_importlogs",
+      "community": 8,
+      "norm_label": "importlogs()"
+    },
+    {
+      "label": "CopyStorage()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L834",
+      "id": "importer_importer_copystorage",
+      "community": 13,
+      "norm_label": "copystorage()"
+    },
+    {
+      "label": "importer_test.go",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L1",
+      "id": "ruxbase_import_internal_importer_importer_test_go",
+      "community": 1,
+      "norm_label": "importer_test.go"
+    },
+    {
+      "label": "testsDataDir()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L31",
+      "id": "importer_importer_test_testsdatadir",
+      "community": 1,
+      "norm_label": "testsdatadir()"
+    },
+    {
+      "label": "copyPBData()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L41",
+      "id": "importer_importer_test_copypbdata",
+      "community": 1,
+      "norm_label": "copypbdata()"
+    },
+    {
+      "label": "newEmptyApp()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L64",
+      "id": "importer_importer_test_newemptyapp",
+      "community": 1,
+      "norm_label": "newemptyapp()"
+    },
+    {
+      "label": "apiGet()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L89",
+      "id": "importer_importer_test_apiget",
+      "community": 1,
+      "norm_label": "apiget()"
+    },
+    {
+      "label": "compareAPIs()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L120",
+      "id": "importer_importer_test_compareapis",
+      "community": 1,
+      "norm_label": "compareapis()"
+    },
+    {
+      "label": "truncate()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L154",
+      "id": "importer_importer_test_truncate",
+      "community": 1,
+      "norm_label": "truncate()"
+    },
+    {
+      "label": "TestImportFixtures()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L164",
+      "id": "importer_importer_test_testimportfixtures",
+      "community": 1,
+      "norm_label": "testimportfixtures()"
+    },
+    {
+      "label": "TestImportManualChanges()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L221",
+      "id": "importer_importer_test_testimportmanualchanges",
+      "community": 1,
+      "norm_label": "testimportmanualchanges()"
+    },
+    {
+      "label": "TestCopyStorage()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L271",
+      "id": "importer_importer_test_testcopystorage",
+      "community": 1,
+      "norm_label": "testcopystorage()"
+    },
+    {
+      "label": "TestReportString()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L302",
+      "id": "importer_importer_test_testreportstring",
+      "community": 1,
+      "norm_label": "testreportstring()"
+    },
+    {
+      "label": "TestFailedIndexesError()",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L338",
+      "id": "importer_importer_test_testfailedindexeserror",
+      "community": 1,
+      "norm_label": "testfailedindexeserror()"
+    },
+    {
+      "label": "export_test.go",
+      "file_type": "code",
+      "source_file": "cmd/ruxbase-import/internal/importer/export_test.go",
+      "source_location": "L1",
+      "id": "ruxbase_import_internal_importer_export_test_go",
+      "community": 16,
+      "norm_label": "export_test.go"
+    }
+  ],
+  "links": [
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L16",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "superuser_go",
+      "target": "cmd_superuser_newsuperusercommand"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L32",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "superuser_go",
+      "target": "cmd_superuser_superuserupsertcommand"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L72",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "superuser_go",
+      "target": "cmd_superuser_superusercreatecommand"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L108",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "superuser_go",
+      "target": "cmd_superuser_superuserupdatecommand"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L142",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "superuser_go",
+      "target": "cmd_superuser_superuserdeletecommand"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L171",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "superuser_go",
+      "target": "cmd_superuser_superuserotpcommand"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L214",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "superuser_go",
+      "target": "cmd_superuser_superuseripscommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L22",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "cmd_superuser_newsuperusercommand",
+      "target": "cmd_superuser_superuserupsertcommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L23",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "cmd_superuser_newsuperusercommand",
+      "target": "cmd_superuser_superusercreatecommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L24",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "cmd_superuser_newsuperusercommand",
+      "target": "cmd_superuser_superuserupdatecommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L25",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "cmd_superuser_newsuperusercommand",
+      "target": "cmd_superuser_superuserdeletecommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L26",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "cmd_superuser_newsuperusercommand",
+      "target": "cmd_superuser_superuserotpcommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser.go",
+      "source_location": "L27",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "cmd_superuser_newsuperusercommand",
+      "target": "cmd_superuser_superuseripscommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L70",
+      "weight": 1.0,
+      "source": "cmd_superuser_test_testsuperuserupsertcommand",
+      "target": "cmd_superuser_newsuperusercommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L153",
+      "weight": 1.0,
+      "source": "cmd_superuser_test_testsuperusercreatecommand",
+      "target": "cmd_superuser_newsuperusercommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L292",
+      "weight": 1.0,
+      "source": "cmd_superuser_test_testsuperuserupdatecommand",
+      "target": "cmd_superuser_newsuperusercommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L292",
+      "weight": 1.0,
+      "source": "cmd_superuser_test_testsuperuserdeletecommand",
+      "target": "cmd_superuser_newsuperusercommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L374",
+      "weight": 1.0,
+      "source": "cmd_superuser_test_testsuperuserotpcommand",
+      "target": "cmd_superuser_newsuperusercommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L437",
+      "weight": 1.0,
+      "source": "cmd_superuser_test_testsuperuseripscommand",
+      "target": "cmd_superuser_newsuperusercommand"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/deploy.go",
+      "source_location": "L14",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "deploy_go",
+      "target": "cmd_deployguidance"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/deploy.go",
+      "source_location": "L23",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "deploy_go",
+      "target": "cmd_deploy_newdeploycommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/deploy.go",
+      "source_location": "L60",
+      "weight": 1.0,
+      "source": "cmd_deploy_newdeploycommand",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/version.go",
+      "source_location": "L12",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_go",
+      "target": "cmd_versioninfo"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/version.go",
+      "source_location": "L33",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_go",
+      "target": "cmd_version_syncdefaultmcpversion"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/version.go",
+      "source_location": "L43",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_go",
+      "target": "cmd_version_newversioncommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/version.go",
+      "source_location": "L60",
+      "weight": 1.0,
+      "source": "cmd_version_newversioncommand",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/check.go",
+      "source_location": "L15",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "check_go",
+      "target": "cmd_checkitem"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/check.go",
+      "source_location": "L23",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "check_go",
+      "target": "cmd_checkreport"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/check.go",
+      "source_location": "L30",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "check_go",
+      "target": "cmd_check_newcheckcommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/check.go",
+      "source_location": "L128",
+      "weight": 1.0,
+      "source": "cmd_check_newcheckcommand",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/serve.go",
+      "source_location": "L14",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "serve_go",
+      "target": "cmd_serve_newservecommand"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L12",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "superuser_test_go",
+      "target": "cmd_superuser_test_testsuperuserupsertcommand"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L95",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "superuser_test_go",
+      "target": "cmd_superuser_test_testsuperusercreatecommand"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L259",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "superuser_test_go",
+      "target": "cmd_superuser_test_testsuperuserupdatecommand"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L259",
+      "weight": 1.0,
+      "source": "superuser_test_go",
+      "target": "cmd_superuser_test_testsuperuserdeletecommand",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L313",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "superuser_test_go",
+      "target": "cmd_superuser_test_testsuperuserotpcommand"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/superuser_test.go",
+      "source_location": "L406",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "superuser_test_go",
+      "target": "cmd_superuser_test_testsuperuseripscommand"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/restore.go",
+      "source_location": "L18",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "restore_go",
+      "target": "cmd_restore_newrestorecommand"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/restore.go",
+      "source_location": "L68",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "restore_go",
+      "target": "cmd_restore_resolvebackuparchive"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/restore.go",
+      "source_location": "L44",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "cmd_restore_newrestorecommand",
+      "target": "cmd_restore_resolvebackuparchive"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/init.go",
+      "source_location": "L15",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "init_go",
+      "target": "cmd_initsummary"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/init.go",
+      "source_location": "L24",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "init_go",
+      "target": "cmd_init_newinitcommand"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/init.go",
+      "source_location": "L41",
+      "weight": 1.0,
+      "source": "cmd_init_newinitcommand",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-prepare/main.go",
+      "source_location": "L18",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_prepare_main_go",
+      "target": "ruxbase_prepare_main_reviewedidentities"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-prepare/main.go",
+      "source_location": "L37",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_prepare_main_go",
+      "target": "ruxbase_prepare_main_run"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-prepare/main.go",
+      "source_location": "L80",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_prepare_main_go",
+      "target": "ruxbase_prepare_main_main"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-prepare/main.go",
+      "source_location": "L51",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_prepare_main_run",
+      "target": "ruxbase_prepare_main_reviewedidentities"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/ruxbase-prepare/main_test.go",
+      "source_location": "L22",
+      "weight": 1.0,
+      "source": "ruxbase_prepare_main_test_testreviewedidentities",
+      "target": "ruxbase_prepare_main_reviewedidentities"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-prepare/main.go",
+      "source_location": "L81",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_prepare_main_main",
+      "target": "ruxbase_prepare_main_run"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-prepare/main_test.go",
+      "source_location": "L5",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_prepare_main_test_go",
+      "target": "ruxbase_prepare_main_test_testpreparerequiresexplicitconfirmation"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-prepare/main_test.go",
+      "source_location": "L19",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_prepare_main_test_go",
+      "target": "ruxbase_prepare_main_test_testreviewedidentities"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-prepared/main.go",
+      "source_location": "L25",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_prepared_main_go",
+      "target": "ruxbase_prepared_main_loadconfig"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-prepared/main.go",
+      "source_location": "L66",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_prepared_main_go",
+      "target": "ruxbase_prepared_main_run"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-prepared/main.go",
+      "source_location": "L88",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_prepared_main_go",
+      "target": "ruxbase_prepared_main_main"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-prepared/main.go",
+      "source_location": "L67",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_prepared_main_run",
+      "target": "ruxbase_prepared_main_loadconfig"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/ruxbase-prepared/main.go",
+      "source_location": "L59",
+      "weight": 1.0,
+      "source": "ruxbase_prepared_main_loadconfig",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/ruxbase-prepared/main_test.go",
+      "source_location": "L25",
+      "weight": 1.0,
+      "source": "ruxbase_prepared_main_test_testloadexplicitpreparedconfig",
+      "target": "ruxbase_prepared_main_loadconfig"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-prepared/main.go",
+      "source_location": "L91",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_prepared_main_main",
+      "target": "ruxbase_prepared_main_run"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-prepared/main_test.go",
+      "source_location": "L10",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_prepared_main_test_go",
+      "target": "ruxbase_prepared_main_test_testloadexplicitpreparedconfig"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-role-check/main.go",
+      "source_location": "L18",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_role_check_main_go",
+      "target": "ruxbase_role_check_main_run"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-role-check/main.go",
+      "source_location": "L109",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_role_check_main_go",
+      "target": "ruxbase_role_check_main_main"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-role-check/main.go",
+      "source_location": "L110",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_role_check_main_main",
+      "target": "ruxbase_role_check_main_run"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/main.go",
+      "source_location": "L23",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_main_go",
+      "target": "ruxbase_import_main_main"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/ruxbase-import/main.go",
+      "source_location": "L88",
+      "weight": 1.0,
+      "source": "ruxbase_import_main_main",
+      "target": "importer_importer_import"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/ruxbase-import/main.go",
+      "source_location": "L97",
+      "weight": 1.0,
+      "source": "ruxbase_import_main_main",
+      "target": "importer_importer_copystorage"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L29",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_options"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L38",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_report"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L106",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_writelist"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L124",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_sortedkeys"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L137",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_import"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L235",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_opensqlite"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L244",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_sourcecollection"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L261",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_readcollections"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L315",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_importcollections"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L416",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_importwithoutfailedindexes"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L468",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_failedindexes"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L499",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_checkrules"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L560",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_executerule"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L594",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_viewfieldswithsourceids"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L630",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_reordercollections"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L663",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_importrecords"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L691",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_convertvalue"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L735",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_tojsonarray"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L753",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_importparams"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L788",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_importlogs"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L834",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_go",
+      "target": "importer_importer_copystorage"
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L72",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_report",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L102",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_report",
+      "target": "importer_report_hasmanualchanges"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L90",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_report_string",
+      "target": "importer_importer_sortedkeys"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L94",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_report_string",
+      "target": "importer_importer_writelist"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L382",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_importcollections",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L711",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_convertvalue",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L777",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_importparams",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L822",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_importlogs",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L462",
+      "weight": 1.0,
+      "source": "importer_importer_importwithoutfailedindexes",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L622",
+      "weight": 1.0,
+      "source": "importer_importer_viewfieldswithsourceids",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L657",
+      "weight": 1.0,
+      "source": "importer_importer_reordercollections",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L746",
+      "weight": 1.0,
+      "source": "importer_importer_tojsonarray",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L156",
+      "weight": 1.0,
+      "source": "importer_importer_test_truncate",
+      "target": "importer_report_string"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L117",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_writelist",
+      "target": "importer_importer_sortedkeys"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L146",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_import",
+      "target": "importer_importer_opensqlite"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L164",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_import",
+      "target": "importer_importer_readcollections"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L169",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_import",
+      "target": "importer_importer_importcollections"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L175",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_import",
+      "target": "importer_sourcecollection_isview"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L192",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_import",
+      "target": "importer_importer_importrecords"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L199",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_import",
+      "target": "importer_importer_importparams"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L212",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_import",
+      "target": "importer_importer_checkrules"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L225",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_import",
+      "target": "importer_importer_importlogs"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L169",
+      "weight": 1.0,
+      "source": "importer_importer_test_testimportfixtures",
+      "target": "importer_importer_import"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L241",
+      "weight": 1.0,
+      "source": "importer_importer_test_testimportmanualchanges",
+      "target": "importer_importer_import"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L789",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_importlogs",
+      "target": "importer_importer_opensqlite"
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L257",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_sourcecollection",
+      "target": "importer_sourcecollection_isview"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L339",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_importcollections",
+      "target": "importer_sourcecollection_isview"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L348",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_importcollections",
+      "target": "importer_importer_importwithoutfailedindexes"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L386",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_importcollections",
+      "target": "importer_importer_viewfieldswithsourceids"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L404",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_importcollections",
+      "target": "importer_importer_reordercollections"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L423",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_importwithoutfailedindexes",
+      "target": "importer_importer_failedindexes"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L544",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_checkrules",
+      "target": "importer_importer_executerule"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L678",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_importrecords",
+      "target": "importer_importer_convertvalue"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer.go",
+      "source_location": "L693",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_convertvalue",
+      "target": "importer_importer_tojsonarray"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L274",
+      "weight": 1.0,
+      "source": "importer_importer_test_testcopystorage",
+      "target": "importer_importer_copystorage"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L31",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_test_go",
+      "target": "importer_importer_test_testsdatadir"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L41",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_test_go",
+      "target": "importer_importer_test_copypbdata"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L64",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_test_go",
+      "target": "importer_importer_test_newemptyapp"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L89",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_test_go",
+      "target": "importer_importer_test_apiget"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L120",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_test_go",
+      "target": "importer_importer_test_compareapis"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L154",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_test_go",
+      "target": "importer_importer_test_truncate"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L164",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_test_go",
+      "target": "importer_importer_test_testimportfixtures"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L221",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_test_go",
+      "target": "importer_importer_test_testimportmanualchanges"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L271",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_test_go",
+      "target": "importer_importer_test_testcopystorage"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L302",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_test_go",
+      "target": "importer_importer_test_testreportstring"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L338",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ruxbase_import_internal_importer_importer_test_go",
+      "target": "importer_importer_test_testfailedindexeserror"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L47",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_test_copypbdata",
+      "target": "importer_importer_test_testsdatadir"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L274",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_test_testcopystorage",
+      "target": "importer_importer_test_testsdatadir"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L167",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_test_testimportfixtures",
+      "target": "importer_importer_test_copypbdata"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L222",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_test_testimportmanualchanges",
+      "target": "importer_importer_test_copypbdata"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L165",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_test_testimportfixtures",
+      "target": "importer_importer_test_newemptyapp"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L239",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_test_testimportmanualchanges",
+      "target": "importer_importer_test_newemptyapp"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L143",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_test_compareapis",
+      "target": "importer_importer_test_apiget"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L149",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_test_compareapis",
+      "target": "importer_importer_test_truncate"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "cmd/ruxbase-import/internal/importer/importer_test.go",
+      "source_location": "L200",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "importer_importer_test_testimportfixtures",
+      "target": "importer_importer_test_compareapis"
+    }
+  ],
+  "hyperedges": [],
+  "built_at_commit": "4ad12ecd0d1382ac07224a6f724a586efa41ffea"
+}

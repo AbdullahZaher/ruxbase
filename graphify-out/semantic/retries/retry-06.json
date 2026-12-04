@@ -1,0 +1,125 @@
+{
+  "nodes": [
+    {
+      "id": "stress_docker_compose_postgres",
+      "label": "postgres",
+      "file_type": "code",
+      "source_file": "bench/stress/docker-compose.yml",
+      "source_location": "21-40"
+    },
+    {
+      "id": "stress_docker_compose_ruxbase",
+      "label": "ruxbase",
+      "file_type": "code",
+      "source_file": "bench/stress/docker-compose.yml",
+      "source_location": "42-62"
+    },
+    {
+      "id": "stress_docker_compose_ruxbase_pprof",
+      "label": "ruxbase-pprof",
+      "file_type": "code",
+      "source_file": "bench/stress/docker-compose.yml",
+      "source_location": "64-86"
+    },
+    {
+      "id": "stress_docker_compose_node1",
+      "label": "node1",
+      "file_type": "code",
+      "source_file": "bench/stress/docker-compose.yml",
+      "source_location": "88-108"
+    },
+    {
+      "id": "stress_docker_compose_node2",
+      "label": "node2",
+      "file_type": "code",
+      "source_file": "bench/stress/docker-compose.yml",
+      "source_location": "109-114"
+    },
+    {
+      "id": "stress_docker_compose_node3",
+      "label": "node3",
+      "file_type": "code",
+      "source_file": "bench/stress/docker-compose.yml",
+      "source_location": "115-119"
+    },
+    {
+      "id": "stress_docker_compose_netproxy",
+      "label": "netproxy",
+      "file_type": "code",
+      "source_file": "bench/stress/docker-compose.yml",
+      "source_location": "121-134"
+    },
+    {
+      "id": "stress_docker_compose_runner",
+      "label": "runner",
+      "file_type": "code",
+      "source_file": "bench/stress/docker-compose.yml",
+      "source_location": "136-147"
+    }
+  ],
+  "edges": [
+    {
+      "source": "stress_docker_compose_ruxbase",
+      "target": "stress_docker_compose_postgres",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/stress/docker-compose.yml",
+      "source_location": "46-48",
+      "weight": 1.0
+    },
+    {
+      "source": "stress_docker_compose_ruxbase_pprof",
+      "target": "stress_docker_compose_postgres",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/stress/docker-compose.yml",
+      "source_location": "70-72",
+      "weight": 1.0
+    },
+    {
+      "source": "stress_docker_compose_node1",
+      "target": "stress_docker_compose_postgres",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/stress/docker-compose.yml",
+      "source_location": "92-94",
+      "weight": 1.0
+    },
+    {
+      "source": "stress_docker_compose_node2",
+      "target": "stress_docker_compose_node1",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/stress/docker-compose.yml",
+      "source_location": "89-90,109-110",
+      "weight": 1.0
+    },
+    {
+      "source": "stress_docker_compose_node3",
+      "target": "stress_docker_compose_node1",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/stress/docker-compose.yml",
+      "source_location": "89-90,115-116",
+      "weight": 1.0
+    },
+    {
+      "source": "stress_docker_compose_netproxy",
+      "target": "stress_docker_compose_postgres",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/stress/docker-compose.yml",
+      "source_location": "124-127",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 1330,
+  "output_tokens": 605
+}

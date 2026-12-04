@@ -1,0 +1,106 @@
+{
+  "nodes": [
+    {
+      "id": "ruxbase_master_checklist_architecture_constraints",
+      "label": "Ruxbase architecture constraints",
+      "file_type": "concept",
+      "source_file": "MASTER-CHECKLIST.md",
+      "source_location": "18-20",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_master_checklist_self_hosted_benchmark_scope",
+      "label": "Self-hosted benchmark scope",
+      "file_type": "concept",
+      "source_file": "MASTER-CHECKLIST.md",
+      "source_location": "18",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_master_checklist_source_of_truth_order",
+      "label": "Source-of-truth order",
+      "file_type": "concept",
+      "source_file": "MASTER-CHECKLIST.md",
+      "source_location": "20",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_master_checklist_wave_closure_gate",
+      "label": "Independent wave closure gate",
+      "file_type": "concept",
+      "source_file": "MASTER-CHECKLIST.md",
+      "source_location": "14,23",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_master_checklist_w11_05_staging_soak",
+      "label": "W11-05 168-hour staging soak",
+      "file_type": "concept",
+      "source_file": "MASTER-CHECKLIST.md",
+      "source_location": "287",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_master_checklist_w11_08_human_release_authorization",
+      "label": "W11-08 human release authorization",
+      "file_type": "concept",
+      "source_file": "MASTER-CHECKLIST.md",
+      "source_location": "290",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_master_checklist_production_release_no_go",
+      "label": "Production release NO-GO",
+      "file_type": "concept",
+      "source_file": "MASTER-CHECKLIST.md",
+      "source_location": "43",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "ruxbase_master_checklist_w11_05_staging_soak",
+      "target": "ruxbase_master_checklist_production_release_no_go",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "MASTER-CHECKLIST.md",
+      "source_location": "43,287",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_master_checklist_w11_08_human_release_authorization",
+      "target": "ruxbase_master_checklist_production_release_no_go",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "MASTER-CHECKLIST.md",
+      "source_location": "43,290",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 6900,
+  "output_tokens": 650
+}

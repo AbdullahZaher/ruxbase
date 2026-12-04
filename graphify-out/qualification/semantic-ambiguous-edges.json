@@ -1,0 +1,16 @@
+[
+  {
+    "fragment": "graphify-out/semantic/chunks/chunk-019.json",
+    "source_file": "docs/architecture/ENTERPRISE-STRESS-TESTING-AND-SCALABILITY-REPORT.md",
+    "source": "architecture_enterprise_stress_testing_and_scalability_report_multipart_upload_race",
+    "target": "architecture_enterprise_stress_testing_and_scalability_report_multipart_upload_race",
+    "reason": "self_relationship_discarded"
+  },
+  {
+    "fragment": "graphify-out/semantic/chunks/chunk-019.json",
+    "source_file": "docs/architecture/FINAL-INDEPENDENT-CERTIFICATION.md",
+    "source": "architecture_final_independent_certification_pending_production_go_gates",
+    "target": "architecture_final_independent_certification_pending_production_go_gates",
+    "reason": "self_relationship_discarded"
+  }
+]

@@ -1,0 +1,587 @@
+{
+  "directed": false,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "label": "1762200000_ruxbase_storage_multipart_lifecycle.go",
+      "file_type": "code",
+      "source_file": "migrations/1762200000_ruxbase_storage_multipart_lifecycle.go",
+      "source_location": "L1",
+      "id": "1762200000_ruxbase_storage_multipart_lifecycle_go",
+      "community": 10,
+      "norm_label": "1762200000_ruxbase_storage_multipart_lifecycle.go"
+    },
+    {
+      "label": "init()",
+      "file_type": "code",
+      "source_file": "migrations/1762200000_ruxbase_storage_multipart_lifecycle.go",
+      "source_location": "L8",
+      "id": "migrations_1762200000_ruxbase_storage_multipart_lifecycle_init",
+      "community": 10,
+      "norm_label": "init()"
+    },
+    {
+      "label": "1761400000_ruxbase_cluster.go",
+      "file_type": "code",
+      "source_file": "migrations/1761400000_ruxbase_cluster.go",
+      "source_location": "L1",
+      "id": "1761400000_ruxbase_cluster_go",
+      "community": 2,
+      "norm_label": "1761400000_ruxbase_cluster.go"
+    },
+    {
+      "label": "init()",
+      "file_type": "code",
+      "source_file": "migrations/1761400000_ruxbase_cluster.go",
+      "source_location": "L12",
+      "id": "migrations_1761400000_ruxbase_cluster_init",
+      "community": 2,
+      "norm_label": "init()"
+    },
+    {
+      "label": "1762000000_ruxbase_ai_platform.go",
+      "file_type": "code",
+      "source_file": "migrations/1762000000_ruxbase_ai_platform.go",
+      "source_location": "L1",
+      "id": "1762000000_ruxbase_ai_platform_go",
+      "community": 5,
+      "norm_label": "1762000000_ruxbase_ai_platform.go"
+    },
+    {
+      "label": "init()",
+      "file_type": "code",
+      "source_file": "migrations/1762000000_ruxbase_ai_platform.go",
+      "source_location": "L8",
+      "id": "migrations_1762000000_ruxbase_ai_platform_init",
+      "community": 5,
+      "norm_label": "init()"
+    },
+    {
+      "label": "1640987999_ruxbase_functions.go",
+      "file_type": "code",
+      "source_file": "migrations/1640987999_ruxbase_functions.go",
+      "source_location": "L1",
+      "id": "1640987999_ruxbase_functions_go",
+      "community": 1,
+      "norm_label": "1640987999_ruxbase_functions.go"
+    },
+    {
+      "label": "init()",
+      "file_type": "code",
+      "source_file": "migrations/1640987999_ruxbase_functions.go",
+      "source_location": "L10",
+      "id": "migrations_1640987999_ruxbase_functions_init",
+      "community": 1,
+      "norm_label": "init()"
+    },
+    {
+      "label": "1761900000_ruxbase_control_plane.go",
+      "file_type": "code",
+      "source_file": "migrations/1761900000_ruxbase_control_plane.go",
+      "source_location": "L1",
+      "id": "1761900000_ruxbase_control_plane_go",
+      "community": 4,
+      "norm_label": "1761900000_ruxbase_control_plane.go"
+    },
+    {
+      "label": "init()",
+      "file_type": "code",
+      "source_file": "migrations/1761900000_ruxbase_control_plane.go",
+      "source_location": "L8",
+      "id": "migrations_1761900000_ruxbase_control_plane_init",
+      "community": 4,
+      "norm_label": "init()"
+    },
+    {
+      "label": "1761500000_ruxbase_rls.go",
+      "file_type": "code",
+      "source_file": "migrations/1761500000_ruxbase_rls.go",
+      "source_location": "L1",
+      "id": "1761500000_ruxbase_rls_go",
+      "community": 7,
+      "norm_label": "1761500000_ruxbase_rls.go"
+    },
+    {
+      "label": "init()",
+      "file_type": "code",
+      "source_file": "migrations/1761500000_ruxbase_rls.go",
+      "source_location": "L13",
+      "id": "migrations_1761500000_ruxbase_rls_init",
+      "community": 7,
+      "norm_label": "init()"
+    },
+    {
+      "label": "1762100000_ruxbase_outbox_leasing.go",
+      "file_type": "code",
+      "source_file": "migrations/1762100000_ruxbase_outbox_leasing.go",
+      "source_location": "L1",
+      "id": "1762100000_ruxbase_outbox_leasing_go",
+      "community": 9,
+      "norm_label": "1762100000_ruxbase_outbox_leasing.go"
+    },
+    {
+      "label": "init()",
+      "file_type": "code",
+      "source_file": "migrations/1762100000_ruxbase_outbox_leasing.go",
+      "source_location": "L8",
+      "id": "migrations_1762100000_ruxbase_outbox_leasing_init",
+      "community": 9,
+      "norm_label": "init()"
+    },
+    {
+      "label": "1640988000_aux_init.go",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_aux_init.go",
+      "source_location": "L1",
+      "id": "1640988000_aux_init_go",
+      "community": 6,
+      "norm_label": "1640988000_aux_init.go"
+    },
+    {
+      "label": "init()",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_aux_init.go",
+      "source_location": "L8",
+      "id": "migrations_1640988000_aux_init_init",
+      "community": 6,
+      "norm_label": "init()"
+    },
+    {
+      "label": "1761700000_ruxbase_jobs.go",
+      "file_type": "code",
+      "source_file": "migrations/1761700000_ruxbase_jobs.go",
+      "source_location": "L1",
+      "id": "1761700000_ruxbase_jobs_go",
+      "community": 3,
+      "norm_label": "1761700000_ruxbase_jobs.go"
+    },
+    {
+      "label": "init()",
+      "file_type": "code",
+      "source_file": "migrations/1761700000_ruxbase_jobs.go",
+      "source_location": "L8",
+      "id": "migrations_1761700000_ruxbase_jobs_init",
+      "community": 3,
+      "norm_label": "init()"
+    },
+    {
+      "label": "1762300000_ruxbase_realtime_events_index.go",
+      "file_type": "code",
+      "source_file": "migrations/1762300000_ruxbase_realtime_events_index.go",
+      "source_location": "L1",
+      "id": "1762300000_ruxbase_realtime_events_index_go",
+      "community": 11,
+      "norm_label": "1762300000_ruxbase_realtime_events_index.go"
+    },
+    {
+      "label": "init()",
+      "file_type": "code",
+      "source_file": "migrations/1762300000_ruxbase_realtime_events_index.go",
+      "source_location": "L8",
+      "id": "migrations_1762300000_ruxbase_realtime_events_index_init",
+      "community": 11,
+      "norm_label": "init()"
+    },
+    {
+      "label": "1761800000_ruxbase_storage_functions.go",
+      "file_type": "code",
+      "source_file": "migrations/1761800000_ruxbase_storage_functions.go",
+      "source_location": "L1",
+      "id": "1761800000_ruxbase_storage_functions_go",
+      "community": 8,
+      "norm_label": "1761800000_ruxbase_storage_functions.go"
+    },
+    {
+      "label": "init()",
+      "file_type": "code",
+      "source_file": "migrations/1761800000_ruxbase_storage_functions.go",
+      "source_location": "L8",
+      "id": "migrations_1761800000_ruxbase_storage_functions_init",
+      "community": 8,
+      "norm_label": "init()"
+    },
+    {
+      "label": "1640988000_init.go",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L1",
+      "id": "1640988000_init_go",
+      "community": 0,
+      "norm_label": "1640988000_init.go"
+    },
+    {
+      "label": "Register()",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L14",
+      "id": "migrations_1640988000_init_register",
+      "community": 0,
+      "norm_label": "register()"
+    },
+    {
+      "label": "init()",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L29",
+      "id": "migrations_1640988000_init_init",
+      "community": 0,
+      "norm_label": "init()"
+    },
+    {
+      "label": "createParamsTable()",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L108",
+      "id": "migrations_1640988000_init_createparamstable",
+      "community": 0,
+      "norm_label": "createparamstable()"
+    },
+    {
+      "label": "createMFAsCollection()",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L124",
+      "id": "migrations_1640988000_init_createmfascollection",
+      "community": 0,
+      "norm_label": "createmfascollection()"
+    },
+    {
+      "label": "createOTPsCollection()",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L163",
+      "id": "migrations_1640988000_init_createotpscollection",
+      "community": 0,
+      "norm_label": "createotpscollection()"
+    },
+    {
+      "label": "createAuthOriginsCollection()",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L209",
+      "id": "migrations_1640988000_init_createauthoriginscollection",
+      "community": 0,
+      "norm_label": "createauthoriginscollection()"
+    },
+    {
+      "label": "createExternalAuthsCollection()",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L249",
+      "id": "migrations_1640988000_init_createexternalauthscollection",
+      "community": 0,
+      "norm_label": "createexternalauthscollection()"
+    },
+    {
+      "label": "createSuperusersCollection()",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L295",
+      "id": "migrations_1640988000_init_createsuperuserscollection",
+      "community": 0,
+      "norm_label": "createsuperuserscollection()"
+    },
+    {
+      "label": "createUsersCollection()",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L319",
+      "id": "migrations_1640988000_init_createuserscollection",
+      "community": 0,
+      "norm_label": "createuserscollection()"
+    }
+  ],
+  "links": [
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1762200000_ruxbase_storage_multipart_lifecycle.go",
+      "source_location": "L8",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1762200000_ruxbase_storage_multipart_lifecycle_go",
+      "target": "migrations_1762200000_ruxbase_storage_multipart_lifecycle_init"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1761400000_ruxbase_cluster.go",
+      "source_location": "L12",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1761400000_ruxbase_cluster_go",
+      "target": "migrations_1761400000_ruxbase_cluster_init"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1762000000_ruxbase_ai_platform.go",
+      "source_location": "L8",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1762000000_ruxbase_ai_platform_go",
+      "target": "migrations_1762000000_ruxbase_ai_platform_init"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640987999_ruxbase_functions.go",
+      "source_location": "L10",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1640987999_ruxbase_functions_go",
+      "target": "migrations_1640987999_ruxbase_functions_init"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1761900000_ruxbase_control_plane.go",
+      "source_location": "L8",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1761900000_ruxbase_control_plane_go",
+      "target": "migrations_1761900000_ruxbase_control_plane_init"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1761500000_ruxbase_rls.go",
+      "source_location": "L13",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1761500000_ruxbase_rls_go",
+      "target": "migrations_1761500000_ruxbase_rls_init"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1762100000_ruxbase_outbox_leasing.go",
+      "source_location": "L8",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1762100000_ruxbase_outbox_leasing_go",
+      "target": "migrations_1762100000_ruxbase_outbox_leasing_init"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_aux_init.go",
+      "source_location": "L8",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1640988000_aux_init_go",
+      "target": "migrations_1640988000_aux_init_init"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1761700000_ruxbase_jobs.go",
+      "source_location": "L8",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1761700000_ruxbase_jobs_go",
+      "target": "migrations_1761700000_ruxbase_jobs_init"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1762300000_ruxbase_realtime_events_index.go",
+      "source_location": "L8",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1762300000_ruxbase_realtime_events_index_go",
+      "target": "migrations_1762300000_ruxbase_realtime_events_index_init"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1761800000_ruxbase_storage_functions.go",
+      "source_location": "L8",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1761800000_ruxbase_storage_functions_go",
+      "target": "migrations_1761800000_ruxbase_storage_functions_init"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L14",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1640988000_init_go",
+      "target": "migrations_1640988000_init_register"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L29",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1640988000_init_go",
+      "target": "migrations_1640988000_init_init"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L108",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1640988000_init_go",
+      "target": "migrations_1640988000_init_createparamstable"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L124",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1640988000_init_go",
+      "target": "migrations_1640988000_init_createmfascollection"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L163",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1640988000_init_go",
+      "target": "migrations_1640988000_init_createotpscollection"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L209",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1640988000_init_go",
+      "target": "migrations_1640988000_init_createauthoriginscollection"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L249",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1640988000_init_go",
+      "target": "migrations_1640988000_init_createexternalauthscollection"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L295",
+      "weight": 1.0,
+      "source": "1640988000_init_go",
+      "target": "migrations_1640988000_init_createsuperuserscollection",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L319",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "1640988000_init_go",
+      "target": "migrations_1640988000_init_createuserscollection"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L30",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "migrations_1640988000_init_init",
+      "target": "migrations_1640988000_init_register"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L31",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "migrations_1640988000_init_init",
+      "target": "migrations_1640988000_init_createparamstable"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L62",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "migrations_1640988000_init_init",
+      "target": "migrations_1640988000_init_createmfascollection"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L66",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "migrations_1640988000_init_init",
+      "target": "migrations_1640988000_init_createotpscollection"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L70",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "migrations_1640988000_init_init",
+      "target": "migrations_1640988000_init_createexternalauthscollection"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L74",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "migrations_1640988000_init_init",
+      "target": "migrations_1640988000_init_createauthoriginscollection"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L78",
+      "weight": 1.0,
+      "source": "migrations_1640988000_init_init",
+      "target": "migrations_1640988000_init_createsuperuserscollection",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L82",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "migrations_1640988000_init_init",
+      "target": "migrations_1640988000_init_createuserscollection"
+    }
+  ],
+  "hyperedges": [],
+  "built_at_commit": "4ad12ecd0d1382ac07224a6f724a586efa41ffea"
+}

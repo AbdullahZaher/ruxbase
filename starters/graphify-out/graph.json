@@ -1,0 +1,2449 @@
+{
+  "directed": false,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "label": "ai-model-tasks.json",
+      "file_type": "code",
+      "source_file": "starters/ai-model-tasks.json",
+      "source_location": "L1",
+      "id": "ai_model_tasks_json",
+      "community": 8,
+      "norm_label": "ai-model-tasks.json"
+    },
+    {
+      "label": "schemaVersion",
+      "file_type": "code",
+      "source_file": "starters/ai-model-tasks.json",
+      "source_location": "L2",
+      "id": "starters_ai_model_tasks_schemaversion",
+      "community": 8,
+      "norm_label": "schemaversion"
+    },
+    {
+      "label": "scope",
+      "file_type": "code",
+      "source_file": "starters/ai-model-tasks.json",
+      "source_location": "L3",
+      "id": "starters_ai_model_tasks_scope",
+      "community": 8,
+      "norm_label": "scope"
+    },
+    {
+      "label": "tasks",
+      "file_type": "code",
+      "source_file": "starters/ai-model-tasks.json",
+      "source_location": "L4",
+      "id": "starters_ai_model_tasks_tasks",
+      "community": 8,
+      "norm_label": "tasks"
+    },
+    {
+      "label": "ai-tasks.json",
+      "file_type": "code",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L1",
+      "id": "ai_tasks_json",
+      "community": 6,
+      "norm_label": "ai-tasks.json"
+    },
+    {
+      "label": "schemaVersion",
+      "file_type": "code",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L2",
+      "id": "starters_ai_tasks_schemaversion",
+      "community": 6,
+      "norm_label": "schemaversion"
+    },
+    {
+      "label": "objective",
+      "file_type": "code",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L3",
+      "id": "starters_ai_tasks_objective",
+      "community": 6,
+      "norm_label": "objective"
+    },
+    {
+      "label": "steps",
+      "file_type": "code",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L4",
+      "id": "starters_ai_tasks_steps",
+      "community": 6,
+      "norm_label": "steps"
+    },
+    {
+      "label": "acceptance",
+      "file_type": "code",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L24",
+      "id": "starters_ai_tasks_acceptance",
+      "community": 6,
+      "norm_label": "acceptance"
+    },
+    {
+      "label": "sources",
+      "file_type": "code",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L31",
+      "id": "starters_ai_tasks_sources",
+      "community": 6,
+      "norm_label": "sources"
+    },
+    {
+      "label": "limitations",
+      "file_type": "code",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L38",
+      "id": "starters_ai_tasks_limitations",
+      "community": 6,
+      "norm_label": "limitations"
+    },
+    {
+      "label": "next.config.mjs",
+      "file_type": "code",
+      "source_file": "starters/nextjs/next.config.mjs",
+      "source_location": "L1",
+      "id": "nextjs_next_config_mjs",
+      "community": 11,
+      "norm_label": "next.config.mjs"
+    },
+    {
+      "label": "endpoint",
+      "file_type": "code",
+      "source_file": "starters/nextjs/next.config.mjs",
+      "source_location": "L2",
+      "id": "nextjs_next_config_endpoint",
+      "community": 11,
+      "norm_label": "endpoint"
+    },
+    {
+      "label": "rewrites()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/next.config.mjs",
+      "source_location": "L10",
+      "id": "nextjs_next_config_rewrites",
+      "community": 11,
+      "norm_label": "rewrites()"
+    },
+    {
+      "label": "package.json",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L1",
+      "id": "nextjs_package_json",
+      "community": 2,
+      "norm_label": "package.json"
+    },
+    {
+      "label": "name",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L2",
+      "id": "nextjs_package_name",
+      "community": 2,
+      "norm_label": "name"
+    },
+    {
+      "label": "private",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L3",
+      "id": "nextjs_package_private",
+      "community": 2,
+      "norm_label": "private"
+    },
+    {
+      "label": "version",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L4",
+      "id": "nextjs_package_version",
+      "community": 2,
+      "norm_label": "version"
+    },
+    {
+      "label": "type",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L5",
+      "id": "nextjs_package_type",
+      "community": 2,
+      "norm_label": "type"
+    },
+    {
+      "label": "scripts",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L6",
+      "id": "nextjs_package_scripts",
+      "community": 2,
+      "norm_label": "scripts"
+    },
+    {
+      "label": "dev",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L7",
+      "id": "nextjs_package_scripts_dev",
+      "community": 2,
+      "norm_label": "dev"
+    },
+    {
+      "label": "build",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L8",
+      "id": "nextjs_package_scripts_build",
+      "community": 2,
+      "norm_label": "build"
+    },
+    {
+      "label": "start",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L9",
+      "id": "nextjs_package_scripts_start",
+      "community": 2,
+      "norm_label": "start"
+    },
+    {
+      "label": "dependencies",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L11",
+      "id": "nextjs_package_dependencies",
+      "community": 2,
+      "norm_label": "dependencies"
+    },
+    {
+      "label": "next",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L12",
+      "id": "nextjs_package_dependencies_next",
+      "community": 2,
+      "norm_label": "next"
+    },
+    {
+      "label": "react",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L13",
+      "id": "nextjs_package_dependencies_react",
+      "community": 2,
+      "norm_label": "react"
+    },
+    {
+      "label": "react-dom",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L14",
+      "id": "nextjs_package_dependencies_react_dom",
+      "community": 2,
+      "norm_label": "react-dom"
+    },
+    {
+      "label": "pocketbase",
+      "file_type": "code",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L15",
+      "id": "nextjs_package_dependencies_pocketbase",
+      "community": 2,
+      "norm_label": "pocketbase"
+    },
+    {
+      "label": "layout.jsx",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/layout.jsx",
+      "source_location": "L1",
+      "id": "nextjs_app_layout_jsx",
+      "community": 10,
+      "norm_label": "layout.jsx"
+    },
+    {
+      "label": "metadata",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/layout.jsx",
+      "source_location": "L2",
+      "id": "app_layout_metadata",
+      "community": 10,
+      "norm_label": "metadata"
+    },
+    {
+      "label": "RootLayout()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/layout.jsx",
+      "source_location": "L3",
+      "id": "app_layout_rootlayout",
+      "community": 10,
+      "norm_label": "rootlayout()"
+    },
+    {
+      "label": "page.jsx",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/page.jsx",
+      "source_location": "L1",
+      "id": "nextjs_app_page_jsx",
+      "community": 7,
+      "norm_label": "page.jsx"
+    },
+    {
+      "label": "Page()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/page.jsx",
+      "source_location": "L2",
+      "id": "app_page_page",
+      "community": 7,
+      "norm_label": "page()"
+    },
+    {
+      "label": "route.js",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L1",
+      "id": "nextjs_app_api_session_posts_route_js",
+      "community": 4,
+      "norm_label": "route.js"
+    },
+    {
+      "label": "GET()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L4",
+      "id": "posts_route_get",
+      "community": 4,
+      "norm_label": "get()"
+    },
+    {
+      "label": "POST()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L14",
+      "id": "posts_route_post",
+      "community": 4,
+      "norm_label": "post()"
+    },
+    {
+      "label": "route.js",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/api/session/logout/route.js",
+      "source_location": "L1",
+      "id": "nextjs_app_api_session_logout_route_js",
+      "community": 0,
+      "norm_label": "route.js"
+    },
+    {
+      "label": "POST()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/api/session/logout/route.js",
+      "source_location": "L4",
+      "id": "logout_route_post",
+      "community": 0,
+      "norm_label": "post()"
+    },
+    {
+      "label": "route.js",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/api/session/me/route.js",
+      "source_location": "L1",
+      "id": "nextjs_app_api_session_me_route_js",
+      "community": 4,
+      "norm_label": "route.js"
+    },
+    {
+      "label": "GET()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/api/session/me/route.js",
+      "source_location": "L4",
+      "id": "me_route_get",
+      "community": 4,
+      "norm_label": "get()"
+    },
+    {
+      "label": "route.js",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/api/session/login/route.js",
+      "source_location": "L1",
+      "id": "nextjs_app_api_session_login_route_js",
+      "community": 0,
+      "norm_label": "route.js"
+    },
+    {
+      "label": "POST()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/api/session/login/route.js",
+      "source_location": "L4",
+      "id": "login_route_post",
+      "community": 0,
+      "norm_label": "post()"
+    },
+    {
+      "label": "page.jsx",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/protected/page.jsx",
+      "source_location": "L1",
+      "id": "nextjs_app_protected_page_jsx",
+      "community": 0,
+      "norm_label": "page.jsx"
+    },
+    {
+      "label": "ProtectedPage()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/app/protected/page.jsx",
+      "source_location": "L7",
+      "id": "protected_page_protectedpage",
+      "community": 0,
+      "norm_label": "protectedpage()"
+    },
+    {
+      "label": "App.jsx",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/App.jsx",
+      "source_location": "L1",
+      "id": "nextjs_src_app_jsx",
+      "community": 7,
+      "norm_label": "app.jsx"
+    },
+    {
+      "label": "errorText()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/App.jsx",
+      "source_location": "L5",
+      "id": "nextjs_src_app_jsx_src_app_errortext",
+      "community": 7,
+      "norm_label": "errortext()"
+    },
+    {
+      "label": "App()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/App.jsx",
+      "source_location": "L12",
+      "id": "nextjs_src_app_jsx_src_app_app",
+      "community": 7,
+      "norm_label": "app()"
+    },
+    {
+      "label": "session.mjs",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L1",
+      "id": "nextjs_src_server_session_mjs",
+      "community": 0,
+      "norm_label": "session.mjs"
+    },
+    {
+      "label": "defaultHeaders",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L7",
+      "id": "server_session_defaultheaders",
+      "community": 0,
+      "norm_label": "defaultheaders"
+    },
+    {
+      "label": "json()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L12",
+      "id": "server_session_json",
+      "community": 4,
+      "norm_label": "json()"
+    },
+    {
+      "label": "trustedOrigin()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L15",
+      "id": "server_session_trustedorigin",
+      "community": 0,
+      "norm_label": "trustedorigin()"
+    },
+    {
+      "label": "backendUrl()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L30",
+      "id": "server_session_backendurl",
+      "community": 0,
+      "norm_label": "backendurl()"
+    },
+    {
+      "label": "applicationOrigin()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L33",
+      "id": "server_session_applicationorigin",
+      "community": 0,
+      "norm_label": "applicationorigin()"
+    },
+    {
+      "label": "isSafeMutation()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L36",
+      "id": "server_session_issafemutation",
+      "community": 0,
+      "norm_label": "issafemutation()"
+    },
+    {
+      "label": "parseJson()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L53",
+      "id": "server_session_parsejson",
+      "community": 0,
+      "norm_label": "parsejson()"
+    },
+    {
+      "label": "newClient()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L64",
+      "id": "server_session_newclient",
+      "community": 0,
+      "norm_label": "newclient()"
+    },
+    {
+      "label": "cookieOptions()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L71",
+      "id": "server_session_cookieoptions",
+      "community": 0,
+      "norm_label": "cookieoptions()"
+    },
+    {
+      "label": "setSession()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L77",
+      "id": "server_session_setsession",
+      "community": 4,
+      "norm_label": "setsession()"
+    },
+    {
+      "label": "clearSession()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L81",
+      "id": "server_session_clearsession",
+      "community": 0,
+      "norm_label": "clearsession()"
+    },
+    {
+      "label": "verifiedSession()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L85",
+      "id": "server_session_verifiedsession",
+      "community": 0,
+      "norm_label": "verifiedsession()"
+    },
+    {
+      "label": "tokenFrom()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L99",
+      "id": "server_session_tokenfrom",
+      "community": 4,
+      "norm_label": "tokenfrom()"
+    },
+    {
+      "label": "requireSession()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L102",
+      "id": "server_session_requiresession",
+      "community": 4,
+      "norm_label": "requiresession()"
+    },
+    {
+      "label": "unauthorized()",
+      "file_type": "code",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L105",
+      "id": "server_session_unauthorized",
+      "community": 4,
+      "norm_label": "unauthorized()"
+    },
+    {
+      "label": "vite.config.js",
+      "file_type": "code",
+      "source_file": "starters/react/vite.config.js",
+      "source_location": "L1",
+      "id": "react_vite_config_js",
+      "community": 12,
+      "norm_label": "vite.config.js"
+    },
+    {
+      "label": "package.json",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L1",
+      "id": "react_package_json",
+      "community": 1,
+      "norm_label": "package.json"
+    },
+    {
+      "label": "name",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L2",
+      "id": "react_package_name",
+      "community": 1,
+      "norm_label": "name"
+    },
+    {
+      "label": "private",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L3",
+      "id": "react_package_private",
+      "community": 1,
+      "norm_label": "private"
+    },
+    {
+      "label": "version",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L4",
+      "id": "react_package_version",
+      "community": 1,
+      "norm_label": "version"
+    },
+    {
+      "label": "type",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L5",
+      "id": "react_package_type",
+      "community": 1,
+      "norm_label": "type"
+    },
+    {
+      "label": "scripts",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L6",
+      "id": "react_package_scripts",
+      "community": 1,
+      "norm_label": "scripts"
+    },
+    {
+      "label": "dev",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L7",
+      "id": "react_package_scripts_dev",
+      "community": 1,
+      "norm_label": "dev"
+    },
+    {
+      "label": "build",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L8",
+      "id": "react_package_scripts_build",
+      "community": 1,
+      "norm_label": "build"
+    },
+    {
+      "label": "preview",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L9",
+      "id": "react_package_scripts_preview",
+      "community": 1,
+      "norm_label": "preview"
+    },
+    {
+      "label": "dependencies",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L11",
+      "id": "react_package_dependencies",
+      "community": 1,
+      "norm_label": "dependencies"
+    },
+    {
+      "label": "react",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L12",
+      "id": "react_package_dependencies_react",
+      "community": 1,
+      "norm_label": "react"
+    },
+    {
+      "label": "react-dom",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L13",
+      "id": "react_package_dependencies_react_dom",
+      "community": 1,
+      "norm_label": "react-dom"
+    },
+    {
+      "label": "pocketbase",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L14",
+      "id": "react_package_dependencies_pocketbase",
+      "community": 1,
+      "norm_label": "pocketbase"
+    },
+    {
+      "label": "devDependencies",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L16",
+      "id": "react_package_devdependencies",
+      "community": 1,
+      "norm_label": "devdependencies"
+    },
+    {
+      "label": "vite",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L17",
+      "id": "react_package_devdependencies_vite",
+      "community": 1,
+      "norm_label": "vite"
+    },
+    {
+      "label": "@vitejs/plugin-react",
+      "file_type": "code",
+      "source_file": "starters/react/package.json",
+      "source_location": "L18",
+      "id": "react_package_devdependencies_vitejs_plugin_react",
+      "community": 1,
+      "norm_label": "@vitejs/plugin-react"
+    },
+    {
+      "label": "main.jsx",
+      "file_type": "code",
+      "source_file": "starters/react/src/main.jsx",
+      "source_location": "L1",
+      "id": "react_src_main_jsx",
+      "community": 9,
+      "norm_label": "main.jsx"
+    },
+    {
+      "label": "App.jsx",
+      "file_type": "code",
+      "source_file": "starters/react/src/App.jsx",
+      "source_location": "L1",
+      "id": "react_src_app_jsx",
+      "community": 9,
+      "norm_label": "app.jsx"
+    },
+    {
+      "label": "errorText()",
+      "file_type": "code",
+      "source_file": "starters/react/src/App.jsx",
+      "source_location": "L5",
+      "id": "react_src_app_jsx_src_app_errortext",
+      "community": 9,
+      "norm_label": "errortext()"
+    },
+    {
+      "label": "App()",
+      "file_type": "code",
+      "source_file": "starters/react/src/App.jsx",
+      "source_location": "L12",
+      "id": "react_src_app_jsx_src_app_app",
+      "community": 9,
+      "norm_label": "app()"
+    },
+    {
+      "label": "README.md",
+      "file_type": "document",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L1",
+      "id": "nextjs_readme_md",
+      "community": 3,
+      "norm_label": "readme.md"
+    },
+    {
+      "label": "Ruxbase Next.js App Router starter",
+      "file_type": "document",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L1",
+      "id": "nextjs_readme_ruxbase_next_js_app_router_starter",
+      "community": 3,
+      "norm_label": "ruxbase next.js app router starter"
+    },
+    {
+      "label": "Run inside the Ruxbase source checkout with Docker Compose",
+      "file_type": "document",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L5",
+      "id": "nextjs_readme_run_inside_the_ruxbase_source_checkout_with_docker_compose",
+      "community": 3,
+      "norm_label": "run inside the ruxbase source checkout with docker compose"
+    },
+    {
+      "label": "code:sh (docker compose --env-file .env.quickstart -f compose.yaml -f)",
+      "file_type": "document",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L11",
+      "id": "nextjs_readme_codeblock_1",
+      "community": 3,
+      "norm_label": "code:sh (docker compose --env-file .env.quickstart -f compose.yaml -f)"
+    },
+    {
+      "label": "code:sh (docker compose --env-file .env.quickstart -f compose.yaml -f)",
+      "file_type": "document",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L17",
+      "id": "nextjs_readme_codeblock_2",
+      "community": 3,
+      "norm_label": "code:sh (docker compose --env-file .env.quickstart -f compose.yaml -f)"
+    },
+    {
+      "label": "Run standalone",
+      "file_type": "document",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L21",
+      "id": "nextjs_readme_run_standalone",
+      "community": 3,
+      "norm_label": "run standalone"
+    },
+    {
+      "label": "code:sh (npm ci)",
+      "file_type": "document",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L25",
+      "id": "nextjs_readme_codeblock_3",
+      "community": 3,
+      "norm_label": "code:sh (npm ci)"
+    },
+    {
+      "label": "Common setup failures",
+      "file_type": "document",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L34",
+      "id": "nextjs_readme_common_setup_failures",
+      "community": 3,
+      "norm_label": "common setup failures"
+    },
+    {
+      "label": "Optional authenticated server route example",
+      "file_type": "document",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L41",
+      "id": "nextjs_readme_optional_authenticated_server_route_example",
+      "community": 3,
+      "norm_label": "optional authenticated server route example"
+    },
+    {
+      "label": "code:sh (RUXBASE_APP_ORIGIN=http://127.0.0.1:3000 npm run build)",
+      "file_type": "document",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L45",
+      "id": "nextjs_readme_codeblock_4",
+      "community": 3,
+      "norm_label": "code:sh (ruxbase_app_origin=http://127.0.0.1:3000 npm run build)"
+    },
+    {
+      "label": "README.md",
+      "file_type": "document",
+      "source_file": "starters/react/README.md",
+      "source_location": "L1",
+      "id": "react_readme_md",
+      "community": 5,
+      "norm_label": "readme.md"
+    },
+    {
+      "label": "Ruxbase React + Vite starter",
+      "file_type": "document",
+      "source_file": "starters/react/README.md",
+      "source_location": "L1",
+      "id": "react_readme_ruxbase_react_vite_starter",
+      "community": 5,
+      "norm_label": "ruxbase react + vite starter"
+    },
+    {
+      "label": "Run inside the Ruxbase source checkout with Docker Compose",
+      "file_type": "document",
+      "source_file": "starters/react/README.md",
+      "source_location": "L5",
+      "id": "react_readme_run_inside_the_ruxbase_source_checkout_with_docker_compose",
+      "community": 5,
+      "norm_label": "run inside the ruxbase source checkout with docker compose"
+    },
+    {
+      "label": "code:sh (docker compose --env-file .env.quickstart -f compose.yaml -f)",
+      "file_type": "document",
+      "source_file": "starters/react/README.md",
+      "source_location": "L11",
+      "id": "react_readme_codeblock_1",
+      "community": 5,
+      "norm_label": "code:sh (docker compose --env-file .env.quickstart -f compose.yaml -f)"
+    },
+    {
+      "label": "code:sh (docker compose --env-file .env.quickstart -f compose.yaml -f)",
+      "file_type": "document",
+      "source_file": "starters/react/README.md",
+      "source_location": "L17",
+      "id": "react_readme_codeblock_2",
+      "community": 5,
+      "norm_label": "code:sh (docker compose --env-file .env.quickstart -f compose.yaml -f)"
+    },
+    {
+      "label": "Run standalone on your laptop",
+      "file_type": "document",
+      "source_file": "starters/react/README.md",
+      "source_location": "L21",
+      "id": "react_readme_run_standalone_on_your_laptop",
+      "community": 5,
+      "norm_label": "run standalone on your laptop"
+    },
+    {
+      "label": "code:sh (npm ci)",
+      "file_type": "document",
+      "source_file": "starters/react/README.md",
+      "source_location": "L25",
+      "id": "react_readme_codeblock_3",
+      "community": 5,
+      "norm_label": "code:sh (npm ci)"
+    },
+    {
+      "label": "Prerequisites for example data",
+      "file_type": "document",
+      "source_file": "starters/react/README.md",
+      "source_location": "L32",
+      "id": "react_readme_prerequisites_for_example_data",
+      "community": 5,
+      "norm_label": "prerequisites for example data"
+    },
+    {
+      "label": "Common setup failures",
+      "file_type": "document",
+      "source_file": "starters/react/README.md",
+      "source_location": "L36",
+      "id": "react_readme_common_setup_failures",
+      "community": 5,
+      "norm_label": "common setup failures"
+    }
+  ],
+  "links": [
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/ai-model-tasks.json",
+      "source_location": "L2",
+      "weight": 1.0,
+      "source": "ai_model_tasks_json",
+      "target": "starters_ai_model_tasks_schemaversion",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/ai-model-tasks.json",
+      "source_location": "L3",
+      "weight": 1.0,
+      "source": "ai_model_tasks_json",
+      "target": "starters_ai_model_tasks_scope",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/ai-model-tasks.json",
+      "source_location": "L4",
+      "weight": 1.0,
+      "source": "ai_model_tasks_json",
+      "target": "starters_ai_model_tasks_tasks",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L2",
+      "weight": 1.0,
+      "source": "ai_tasks_json",
+      "target": "starters_ai_tasks_schemaversion",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L3",
+      "weight": 1.0,
+      "source": "ai_tasks_json",
+      "target": "starters_ai_tasks_objective",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L4",
+      "weight": 1.0,
+      "source": "ai_tasks_json",
+      "target": "starters_ai_tasks_steps",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L24",
+      "weight": 1.0,
+      "source": "ai_tasks_json",
+      "target": "starters_ai_tasks_acceptance",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L31",
+      "weight": 1.0,
+      "source": "ai_tasks_json",
+      "target": "starters_ai_tasks_sources",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/ai-tasks.json",
+      "source_location": "L38",
+      "weight": 1.0,
+      "source": "ai_tasks_json",
+      "target": "starters_ai_tasks_limitations",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/next.config.mjs",
+      "source_location": "L2",
+      "weight": 1.0,
+      "source": "nextjs_next_config_mjs",
+      "target": "nextjs_next_config_endpoint",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/next.config.mjs",
+      "source_location": "L10",
+      "weight": 1.0,
+      "source": "nextjs_next_config_mjs",
+      "target": "nextjs_next_config_rewrites",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L2",
+      "weight": 1.0,
+      "source": "nextjs_package_json",
+      "target": "nextjs_package_name",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L3",
+      "weight": 1.0,
+      "source": "nextjs_package_json",
+      "target": "nextjs_package_private",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L4",
+      "weight": 1.0,
+      "source": "nextjs_package_json",
+      "target": "nextjs_package_version",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "nextjs_package_json",
+      "target": "nextjs_package_type",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L6",
+      "weight": 1.0,
+      "source": "nextjs_package_json",
+      "target": "nextjs_package_scripts",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L11",
+      "weight": 1.0,
+      "source": "nextjs_package_json",
+      "target": "nextjs_package_dependencies",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L7",
+      "weight": 1.0,
+      "source": "nextjs_package_scripts",
+      "target": "nextjs_package_scripts_dev",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L8",
+      "weight": 1.0,
+      "source": "nextjs_package_scripts",
+      "target": "nextjs_package_scripts_build",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L9",
+      "weight": 1.0,
+      "source": "nextjs_package_scripts",
+      "target": "nextjs_package_scripts_start",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L12",
+      "weight": 1.0,
+      "source": "nextjs_package_dependencies",
+      "target": "nextjs_package_dependencies_next",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L13",
+      "weight": 1.0,
+      "source": "nextjs_package_dependencies",
+      "target": "nextjs_package_dependencies_react",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L14",
+      "weight": 1.0,
+      "source": "nextjs_package_dependencies",
+      "target": "nextjs_package_dependencies_react_dom",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/package.json",
+      "source_location": "L15",
+      "weight": 1.0,
+      "source": "nextjs_package_dependencies",
+      "target": "nextjs_package_dependencies_pocketbase",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/layout.jsx",
+      "source_location": "L2",
+      "weight": 1.0,
+      "source": "nextjs_app_layout_jsx",
+      "target": "app_layout_metadata",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/layout.jsx",
+      "source_location": "L3",
+      "weight": 1.0,
+      "source": "nextjs_app_layout_jsx",
+      "target": "app_layout_rootlayout",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/page.jsx",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_page_jsx",
+      "target": "nextjs_src_app_jsx",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/page.jsx",
+      "source_location": "L2",
+      "weight": 1.0,
+      "source": "nextjs_app_page_jsx",
+      "target": "app_page_page",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_posts_route_js",
+      "target": "nextjs_src_server_session_mjs",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_posts_route_js",
+      "target": "server_session_issafemutation",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_posts_route_js",
+      "target": "server_session_json",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_posts_route_js",
+      "target": "server_session_parsejson",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_posts_route_js",
+      "target": "server_session_requiresession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_posts_route_js",
+      "target": "server_session_setsession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_posts_route_js",
+      "target": "server_session_unauthorized",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L4",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_posts_route_js",
+      "target": "posts_route_get",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L14",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_posts_route_js",
+      "target": "posts_route_post",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "posts_route_get",
+      "target": "server_session_requiresession"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L6",
+      "weight": 1.0,
+      "source": "posts_route_get",
+      "target": "server_session_unauthorized"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L9",
+      "weight": 1.0,
+      "source": "posts_route_get",
+      "target": "server_session_setsession"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L9",
+      "weight": 1.0,
+      "source": "posts_route_get",
+      "target": "server_session_json"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L15",
+      "weight": 1.0,
+      "source": "posts_route_post",
+      "target": "server_session_issafemutation"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L15",
+      "weight": 1.0,
+      "source": "posts_route_post",
+      "target": "server_session_json"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L16",
+      "weight": 1.0,
+      "source": "posts_route_post",
+      "target": "server_session_requiresession"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L17",
+      "weight": 1.0,
+      "source": "posts_route_post",
+      "target": "server_session_unauthorized"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L18",
+      "weight": 1.0,
+      "source": "posts_route_post",
+      "target": "server_session_parsejson"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/posts/route.js",
+      "source_location": "L27",
+      "weight": 1.0,
+      "source": "posts_route_post",
+      "target": "server_session_setsession"
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/logout/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_logout_route_js",
+      "target": "nextjs_src_server_session_mjs",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/logout/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_logout_route_js",
+      "target": "server_session_clearsession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/logout/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_logout_route_js",
+      "target": "server_session_issafemutation",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/logout/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_logout_route_js",
+      "target": "server_session_json",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/logout/route.js",
+      "source_location": "L4",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_logout_route_js",
+      "target": "logout_route_post",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/logout/route.js",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "logout_route_post",
+      "target": "server_session_issafemutation"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/logout/route.js",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "logout_route_post",
+      "target": "server_session_json"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/logout/route.js",
+      "source_location": "L6",
+      "weight": 1.0,
+      "source": "logout_route_post",
+      "target": "server_session_clearsession"
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/me/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_me_route_js",
+      "target": "nextjs_src_server_session_mjs",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/me/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_me_route_js",
+      "target": "server_session_json",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/me/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_me_route_js",
+      "target": "server_session_requiresession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/me/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_me_route_js",
+      "target": "server_session_tokenfrom",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/me/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_me_route_js",
+      "target": "server_session_unauthorized",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/me/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_me_route_js",
+      "target": "server_session_setsession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/me/route.js",
+      "source_location": "L4",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_me_route_js",
+      "target": "me_route_get",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/me/route.js",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "me_route_get",
+      "target": "server_session_requiresession"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/me/route.js",
+      "source_location": "L6",
+      "weight": 1.0,
+      "source": "me_route_get",
+      "target": "server_session_unauthorized"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/me/route.js",
+      "source_location": "L7",
+      "weight": 1.0,
+      "source": "me_route_get",
+      "target": "server_session_setsession"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/me/route.js",
+      "source_location": "L7",
+      "weight": 1.0,
+      "source": "me_route_get",
+      "target": "server_session_json"
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/login/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_login_route_js",
+      "target": "nextjs_src_server_session_mjs",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/login/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_login_route_js",
+      "target": "server_session_issafemutation",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/login/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_login_route_js",
+      "target": "server_session_json",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/login/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_login_route_js",
+      "target": "server_session_newclient",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/login/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_login_route_js",
+      "target": "server_session_parsejson",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/login/route.js",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_login_route_js",
+      "target": "server_session_setsession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/api/session/login/route.js",
+      "source_location": "L4",
+      "weight": 1.0,
+      "source": "nextjs_app_api_session_login_route_js",
+      "target": "login_route_post",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/login/route.js",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "login_route_post",
+      "target": "server_session_issafemutation"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/login/route.js",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "login_route_post",
+      "target": "server_session_json"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/login/route.js",
+      "source_location": "L6",
+      "weight": 1.0,
+      "source": "login_route_post",
+      "target": "server_session_parsejson"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/login/route.js",
+      "source_location": "L12",
+      "weight": 1.0,
+      "source": "login_route_post",
+      "target": "server_session_newclient"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/api/session/login/route.js",
+      "source_location": "L15",
+      "weight": 1.0,
+      "source": "login_route_post",
+      "target": "server_session_setsession"
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/protected/page.jsx",
+      "source_location": "L3",
+      "weight": 1.0,
+      "source": "nextjs_app_protected_page_jsx",
+      "target": "nextjs_src_server_session_mjs",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/protected/page.jsx",
+      "source_location": "L3",
+      "weight": 1.0,
+      "source": "nextjs_app_protected_page_jsx",
+      "target": "server_session_verifiedsession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/app/protected/page.jsx",
+      "source_location": "L7",
+      "weight": 1.0,
+      "source": "nextjs_app_protected_page_jsx",
+      "target": "protected_page_protectedpage",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "starters/nextjs/app/protected/page.jsx",
+      "source_location": "L9",
+      "weight": 1.0,
+      "source": "protected_page_protectedpage",
+      "target": "server_session_verifiedsession"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/App.jsx",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "nextjs_src_app_jsx",
+      "target": "nextjs_src_app_jsx_src_app_errortext",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/App.jsx",
+      "source_location": "L12",
+      "weight": 1.0,
+      "source": "nextjs_src_app_jsx",
+      "target": "nextjs_src_app_jsx_src_app_app",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L7",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_defaultheaders",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L12",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_json",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L15",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_trustedorigin",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L30",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_backendurl",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L33",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_applicationorigin",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L36",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_issafemutation",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L53",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_parsejson",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L64",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_newclient",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L71",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_cookieoptions",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L77",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_setsession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L81",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_clearsession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L85",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_verifiedsession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L99",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_tokenfrom",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L102",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_requiresession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L105",
+      "weight": 1.0,
+      "source": "nextjs_src_server_session_mjs",
+      "target": "server_session_unauthorized",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L106",
+      "weight": 1.0,
+      "source": "server_session_unauthorized",
+      "target": "server_session_json",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L31",
+      "weight": 1.0,
+      "source": "server_session_backendurl",
+      "target": "server_session_trustedorigin",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L34",
+      "weight": 1.0,
+      "source": "server_session_applicationorigin",
+      "target": "server_session_trustedorigin",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L65",
+      "weight": 1.0,
+      "source": "server_session_newclient",
+      "target": "server_session_backendurl",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L38",
+      "weight": 1.0,
+      "source": "server_session_issafemutation",
+      "target": "server_session_applicationorigin",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L87",
+      "weight": 1.0,
+      "source": "server_session_verifiedsession",
+      "target": "server_session_newclient",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L78",
+      "weight": 1.0,
+      "source": "server_session_setsession",
+      "target": "server_session_cookieoptions",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L82",
+      "weight": 1.0,
+      "source": "server_session_clearsession",
+      "target": "server_session_cookieoptions",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L106",
+      "weight": 1.0,
+      "source": "server_session_unauthorized",
+      "target": "server_session_clearsession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L103",
+      "weight": 1.0,
+      "source": "server_session_requiresession",
+      "target": "server_session_verifiedsession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/src/server/session.mjs",
+      "source_location": "L103",
+      "weight": 1.0,
+      "source": "server_session_requiresession",
+      "target": "server_session_tokenfrom",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L2",
+      "weight": 1.0,
+      "source": "react_package_json",
+      "target": "react_package_name",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L3",
+      "weight": 1.0,
+      "source": "react_package_json",
+      "target": "react_package_private",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L4",
+      "weight": 1.0,
+      "source": "react_package_json",
+      "target": "react_package_version",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "react_package_json",
+      "target": "react_package_type",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L6",
+      "weight": 1.0,
+      "source": "react_package_json",
+      "target": "react_package_scripts",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L11",
+      "weight": 1.0,
+      "source": "react_package_json",
+      "target": "react_package_dependencies",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L16",
+      "weight": 1.0,
+      "source": "react_package_json",
+      "target": "react_package_devdependencies",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L7",
+      "weight": 1.0,
+      "source": "react_package_scripts",
+      "target": "react_package_scripts_dev",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L8",
+      "weight": 1.0,
+      "source": "react_package_scripts",
+      "target": "react_package_scripts_build",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L9",
+      "weight": 1.0,
+      "source": "react_package_scripts",
+      "target": "react_package_scripts_preview",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L12",
+      "weight": 1.0,
+      "source": "react_package_dependencies",
+      "target": "react_package_dependencies_react",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L13",
+      "weight": 1.0,
+      "source": "react_package_dependencies",
+      "target": "react_package_dependencies_react_dom",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L14",
+      "weight": 1.0,
+      "source": "react_package_dependencies",
+      "target": "react_package_dependencies_pocketbase",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L17",
+      "weight": 1.0,
+      "source": "react_package_devdependencies",
+      "target": "react_package_devdependencies_vite",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/package.json",
+      "source_location": "L18",
+      "weight": 1.0,
+      "source": "react_package_devdependencies",
+      "target": "react_package_devdependencies_vitejs_plugin_react",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/src/main.jsx",
+      "source_location": "L3",
+      "weight": 1.0,
+      "source": "react_src_main_jsx",
+      "target": "react_src_app_jsx",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/src/App.jsx",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "react_src_app_jsx",
+      "target": "react_src_app_jsx_src_app_errortext",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/src/App.jsx",
+      "source_location": "L12",
+      "weight": 1.0,
+      "source": "react_src_app_jsx",
+      "target": "react_src_app_jsx_src_app_app",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "nextjs_readme_md",
+      "target": "nextjs_readme_ruxbase_next_js_app_router_starter",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "nextjs_readme_ruxbase_next_js_app_router_starter",
+      "target": "nextjs_readme_run_inside_the_ruxbase_source_checkout_with_docker_compose",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L21",
+      "weight": 1.0,
+      "source": "nextjs_readme_ruxbase_next_js_app_router_starter",
+      "target": "nextjs_readme_run_standalone",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L34",
+      "weight": 1.0,
+      "source": "nextjs_readme_ruxbase_next_js_app_router_starter",
+      "target": "nextjs_readme_common_setup_failures",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L41",
+      "weight": 1.0,
+      "source": "nextjs_readme_ruxbase_next_js_app_router_starter",
+      "target": "nextjs_readme_optional_authenticated_server_route_example",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L11",
+      "weight": 1.0,
+      "source": "nextjs_readme_run_inside_the_ruxbase_source_checkout_with_docker_compose",
+      "target": "nextjs_readme_codeblock_1",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L17",
+      "weight": 1.0,
+      "source": "nextjs_readme_run_inside_the_ruxbase_source_checkout_with_docker_compose",
+      "target": "nextjs_readme_codeblock_2",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L25",
+      "weight": 1.0,
+      "source": "nextjs_readme_run_standalone",
+      "target": "nextjs_readme_codeblock_3",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/nextjs/README.md",
+      "source_location": "L45",
+      "weight": 1.0,
+      "source": "nextjs_readme_optional_authenticated_server_route_example",
+      "target": "nextjs_readme_codeblock_4",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/README.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "react_readme_md",
+      "target": "react_readme_ruxbase_react_vite_starter",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/README.md",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "react_readme_ruxbase_react_vite_starter",
+      "target": "react_readme_run_inside_the_ruxbase_source_checkout_with_docker_compose",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/README.md",
+      "source_location": "L21",
+      "weight": 1.0,
+      "source": "react_readme_ruxbase_react_vite_starter",
+      "target": "react_readme_run_standalone_on_your_laptop",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/README.md",
+      "source_location": "L32",
+      "weight": 1.0,
+      "source": "react_readme_ruxbase_react_vite_starter",
+      "target": "react_readme_prerequisites_for_example_data",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/README.md",
+      "source_location": "L36",
+      "weight": 1.0,
+      "source": "react_readme_ruxbase_react_vite_starter",
+      "target": "react_readme_common_setup_failures",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/README.md",
+      "source_location": "L11",
+      "weight": 1.0,
+      "source": "react_readme_run_inside_the_ruxbase_source_checkout_with_docker_compose",
+      "target": "react_readme_codeblock_1",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/README.md",
+      "source_location": "L17",
+      "weight": 1.0,
+      "source": "react_readme_run_inside_the_ruxbase_source_checkout_with_docker_compose",
+      "target": "react_readme_codeblock_2",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "starters/react/README.md",
+      "source_location": "L25",
+      "weight": 1.0,
+      "source": "react_readme_run_standalone_on_your_laptop",
+      "target": "react_readme_codeblock_3",
+      "confidence_score": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "built_at_commit": "4ad12ecd0d1382ac07224a6f724a586efa41ffea"
+}

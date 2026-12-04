@@ -1,0 +1,81 @@
+{
+  "head_commit": "32ac4b93b7dfecafc94a3505c8486aebaffb3a07",
+  "head_tree": "b65869ce41c255c33b05064283f77ecbd9aa9cdc",
+  "graphify_version": "0.8.20",
+  "eligible_files": 2017,
+  "eligible_by_category": {
+    "code": 1705,
+    "document": 225,
+    "image": 87
+  },
+  "sensitive_excluded_count": 103,
+  "sensitive_path_references_after_sanitization": 0,
+  "sensitive_artifact_reference_files": [],
+  "represented_unique_files": 2017,
+  "missing_paths": [],
+  "baseline_scope_graph_represented_paths": 1827,
+  "inventory_only_file_nodes": 163,
+  "nodes": 19701,
+  "edges": 35476,
+  "communities": 1528,
+  "components": 1083,
+  "duplicate_node_ids": 0,
+  "dangling_edges": 0,
+  "self_loops": 0,
+  "relation_counts": {
+    "contains": 23194,
+    "references": 498,
+    "calls": 8437,
+    "method": 2434,
+    "tests": 543,
+    "defines": 36,
+    "imports_from": 223,
+    "imports": 415,
+    "rationale_for": 46,
+    "uses": 9,
+    "conceptually_related_to": 124,
+    "shares_data_with": 8,
+    "implements": 49,
+    "semantically_similar_to": 2
+  },
+  "relationship_evidence_records": 36018,
+  "duplicate_relationship_evidence": 0,
+  "edge_confidence_counts": {
+    "EXTRACTED": 33818,
+    "INFERRED": 2199,
+    "AMBIGUOUS": 1
+  },
+  "cross_scope_edges_by_relation": {
+    "references": 103,
+    "tests": 268,
+    "conceptually_related_to": 1,
+    "implements": 1,
+    "imports": 131
+  },
+  "source_paths_outside_eligible_inventory": [],
+  "semantic_fragments": 60,
+  "semantic_sources_with_nodes": 228,
+  "semantic_ambiguous_or_discarded": [
+    {
+      "fragment": "graphify-out/semantic/chunks/chunk-019.json",
+      "source_file": "docs/architecture/ENTERPRISE-STRESS-TESTING-AND-SCALABILITY-REPORT.md",
+      "source": "architecture_enterprise_stress_testing_and_scalability_report_multipart_upload_race",
+      "target": "architecture_enterprise_stress_testing_and_scalability_report_multipart_upload_race",
+      "reason": "self_relationship_discarded"
+    },
+    {
+      "fragment": "graphify-out/semantic/chunks/chunk-019.json",
+      "source_file": "docs/architecture/FINAL-INDEPENDENT-CERTIFICATION.md",
+      "source": "architecture_final_independent_certification_pending_production_go_gates",
+      "target": "architecture_final_independent_certification_pending_production_go_gates",
+      "reason": "self_relationship_discarded"
+    }
+  ],
+  "unresolved_local_links": 23,
+  "golden_api_file_count": 665,
+  "golden_api_batch_count": 6,
+  "golden_api_max_files_per_batch": 120,
+  "go_list_packages": 72,
+  "go_list_incomplete_packages": 0,
+  "mcp_smoke_ok": true
+}

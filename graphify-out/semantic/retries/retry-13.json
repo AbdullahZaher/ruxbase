@@ -1,0 +1,145 @@
+{
+  "nodes": [
+    {
+      "id": "architecture_wave11_audit_wave_11_independent_certification_release",
+      "label": "Wave 11 — Independent Certification & Release",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "4,38"
+    },
+    {
+      "id": "architecture_wave11_audit_no_go_pending_human_ga_gates",
+      "label": "NO-GO — engineering candidate complete / pending human GA gates",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "16-19"
+    },
+    {
+      "id": "architecture_wave11_audit_w11_05_staging_soak",
+      "label": "W11-05: 168-hour continuous staging soak",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "51-52"
+    },
+    {
+      "id": "architecture_wave11_audit_w11_06_hardware_benchmarks",
+      "label": "W11-06: matched-hardware benchmarks against Supabase Self-Hosted",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "51-53"
+    },
+    {
+      "id": "architecture_wave11_audit_w11_08_human_release_authorization",
+      "label": "W11-08: human maintainer review, signed release tag, and Production GO decision",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "19,54"
+    },
+    {
+      "id": "architecture_wave11_audit_wave11_soak_and_parity_plan",
+      "label": "WAVE11-SOAK-AND-PARITY-PLAN.md",
+      "file_type": "document",
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "52-53"
+    },
+    {
+      "id": "architecture_wave11_audit_benchmarks_document",
+      "label": "BENCHMARKS.md",
+      "file_type": "document",
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "53"
+    },
+    {
+      "id": "architecture_wave11_audit_core_self_hosted_integrated_journey",
+      "label": "TestRelease_CoreSelfHostedIntegratedJourney",
+      "file_type": "code",
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "46-47"
+    }
+  ],
+  "edges": [
+    {
+      "source": "architecture_wave11_audit_wave_11_independent_certification_release",
+      "target": "architecture_wave11_audit_no_go_pending_human_ga_gates",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "16-19",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave11_audit_wave_11_independent_certification_release",
+      "target": "architecture_wave11_audit_w11_05_staging_soak",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "51-52",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave11_audit_wave_11_independent_certification_release",
+      "target": "architecture_wave11_audit_w11_06_hardware_benchmarks",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "51-53",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave11_audit_wave_11_independent_certification_release",
+      "target": "architecture_wave11_audit_w11_08_human_release_authorization",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "19,54",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave11_audit_w11_05_staging_soak",
+      "target": "architecture_wave11_audit_wave11_soak_and_parity_plan",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "52",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave11_audit_w11_06_hardware_benchmarks",
+      "target": "architecture_wave11_audit_wave11_soak_and_parity_plan",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "53",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave11_audit_w11_06_hardware_benchmarks",
+      "target": "architecture_wave11_audit_benchmarks_document",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "53",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave11_audit_wave_11_independent_certification_release",
+      "target": "architecture_wave11_audit_core_self_hosted_integrated_journey",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE11-AUDIT.md",
+      "source_location": "46-47",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 548,
+  "output_tokens": 687
+}

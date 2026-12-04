@@ -1,0 +1,269 @@
+{
+  "nodes": [
+    {
+      "id": "architecture_wave02_migration_drift_immutable_migration_identity",
+      "label": "Immutable Migration Identity",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-MIGRATION-DRIFT.md",
+      "source_location": "14-17",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_migration_drift_schema_drift_detection",
+      "label": "Schema Drift Detection",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-MIGRATION-DRIFT.md",
+      "source_location": "18-20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_migration_drift_versioned_migration_plans",
+      "label": "Deterministic Versioned Migration Plans",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-MIGRATION-DRIFT.md",
+      "source_location": "21-23",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_numeric_types_and_generated_columns_exact_numeric_support",
+      "label": "Exact Numeric Support",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-NUMERIC-TYPES-AND-GENERATED-COLUMNS.md",
+      "source_location": "13-17",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_numeric_types_and_generated_columns_native_timestamps",
+      "label": "Native Timestamp Support",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-NUMERIC-TYPES-AND-GENERATED-COLUMNS.md",
+      "source_location": "15",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_numeric_types_and_generated_columns_generated_columns",
+      "label": "Generated Column Handling",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-NUMERIC-TYPES-AND-GENERATED-COLUMNS.md",
+      "source_location": "16,55-74",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_online_schema_lifecycle_four_phase_evolution_model",
+      "label": "Expand → Backfill → Validate → Contract Lifecycle",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-ONLINE-SCHEMA-LIFECYCLE.md",
+      "source_location": "13-18,22-53",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_relations_and_constraints_native_foreign_keys",
+      "label": "Native Foreign Keys",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-RELATIONS-AND-CONSTRAINTS.md",
+      "source_location": "13-17,21-28",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_relations_and_constraints_composite_primary_keys",
+      "label": "Composite Primary Keys",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-RELATIONS-AND-CONSTRAINTS.md",
+      "source_location": "16,32-60",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_schema_mapping_unified_policy_kernel",
+      "label": "Unified Policy Kernel",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-SCHEMA-MAPPING.md",
+      "source_location": "17-20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_schema_mapping_deny_by_default_exposure",
+      "label": "Deny-by-Default Exposure",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-SCHEMA-MAPPING.md",
+      "source_location": "19",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_schema_mapping_postgresql_17_18_parity",
+      "label": "PostgreSQL 17 and 18 Compatibility",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-SCHEMA-MAPPING.md",
+      "source_location": "21",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_security_hardening_security_definer_exposure_control",
+      "label": "SECURITY DEFINER Exposure Control",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-SECURITY-HARDENING.md",
+      "source_location": "14-16",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_security_hardening_security_invoker_views",
+      "label": "Security-Invoker Views",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-SECURITY-HARDENING.md",
+      "source_location": "17-19",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_security_hardening_dangerous_builtin_blacklist",
+      "label": "Dangerous Built-in Blacklist",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-SECURITY-HARDENING.md",
+      "source_location": "20-35",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_sql_rpc_shared_policy_kernel",
+      "label": "SQL RPC Shared Policy Kernel",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-SQL-RPC.md",
+      "source_location": "13-19",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave02_sql_rpc_deny_by_default_function_exposure",
+      "label": "Deny-by-Default RPC Exposure",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE02-SQL-RPC.md",
+      "source_location": "15-18,22-30",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_audit_enterprise_iam_multitenancy_kernel",
+      "label": "Enterprise IAM and Multi-Tenancy Kernel",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-AUDIT.md",
+      "source_location": "15-18",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_audit_tenant_rls_isolation",
+      "label": "Tenant Row-Level Security Isolation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-AUDIT.md",
+      "source_location": "41-44",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave03_audit_principal_and_rbac_abac",
+      "label": "Principal and RBAC/ABAC Systems",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE03-AUDIT.md",
+      "source_location": "37-41",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "architecture_wave02_schema_mapping_unified_policy_kernel",
+      "target": "architecture_wave02_sql_rpc_shared_policy_kernel",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE02-SQL-RPC.md",
+      "source_location": "15-16",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave02_schema_mapping_deny_by_default_exposure",
+      "target": "architecture_wave02_sql_rpc_deny_by_default_function_exposure",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE02-SQL-RPC.md",
+      "source_location": "16-17",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave03_audit_enterprise_iam_multitenancy_kernel",
+      "target": "architecture_wave03_audit_tenant_rls_isolation",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE03-AUDIT.md",
+      "source_location": "17,42",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_wave03_audit_enterprise_iam_multitenancy_kernel",
+      "target": "architecture_wave03_audit_principal_and_rbac_abac",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE03-AUDIT.md",
+      "source_location": "17,37-41",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 6900,
+  "output_tokens": 1600
+}
