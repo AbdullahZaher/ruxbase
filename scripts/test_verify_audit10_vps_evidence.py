@@ -24,6 +24,7 @@ class EvidenceTest(unittest.TestCase):
         for arm in ("baseline", "candidate"):
             for r in (1, 2):
                 self.write(f"fanout-{arm}-{r}", [self.fanout])
+        self.write("concurrent-fanout", ["concurrent_fanout_observation events=40 authorized_clients=8 forbidden_clients=4 writers=4 delivered=320 missing=0 unexpected=0 elapsed_ms=2500"])
         self.write("crash", ["physical_crash_observation acknowledged_source_losses=0 uncommitted_source_survivors=0 ack_state_verified=true"])
         self.write("promotion", ["standby_promotion_observation acknowledged_source_losses=0 uncommitted_source_survivors=0 old_primary_removed=true epoch_rotated=true"])
 

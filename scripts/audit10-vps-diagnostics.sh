@@ -158,6 +158,8 @@ run_test fanout-baseline-1 "$scratch/baseline" ./apis TestRealtimeMatchedAuthent
 run_test fanout-candidate-1 "$root" ./apis TestRealtimeMatchedAuthenticatedFanout
 run_test fanout-candidate-2 "$root" ./apis TestRealtimeMatchedAuthenticatedFanout
 run_test fanout-baseline-2 "$scratch/baseline" ./apis TestRealtimeMatchedAuthenticatedFanout
+export RUXBASE_AUDIT10_CONCURRENT_PROFILE="$profile"
+run_test concurrent-fanout "$root" ./apis TestRealtimeConcurrentTenantFanout
 # Require exactly the intended measured phases, not only a passing Go test.
 python3 -I "$root/scripts/verify-audit10-vps-evidence.py" "$evidence" "$transactions" "$events"
 echo "Diagnostic observations complete; no formal acceptance budgets evaluated."

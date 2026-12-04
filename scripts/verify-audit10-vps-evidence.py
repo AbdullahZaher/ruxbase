@@ -57,8 +57,15 @@ for x in crash + promotion:
     require(x["acknowledged_source_losses"] == x["uncommitted_source_survivors"] == "0", "evidence invariant 8")
 require(promotion[0]["old_primary_removed"] == promotion[0]["epoch_rotated"] == "true", "evidence invariant 9")
 require(crash[0]["ack_state_verified"] == "true", "durable ACK not verified")
+concurrent = metrics("concurrent-fanout", "concurrent_fanout_observation ")
+require(len(concurrent) == 1, "missing concurrent fanout evidence")
+x = concurrent[0]
+concurrent_events = 40 if events == 64 else 1200
+require(int(x["events"]) == concurrent_events and int(x["delivered"]) == concurrent_events * 8, "concurrent delivery cardinality")
+require(x["authorized_clients"] == "8" and x["forbidden_clients"] == "4" and x["writers"] == "4", "concurrent workload mismatch")
+require(x["missing"] == x["unexpected"] == "0" and int(x["elapsed_ms"]) >= concurrent_events * 50, "concurrent delivery or duration invalid")
 (root / "observations.json").write_text(json.dumps({
     "classification": "DIAGNOSTIC_ONLY", "capture": capture, "fanout": fanout,
-    "crash": crash, "promotion": promotion, "approved_budgets": None,
+    "crash": crash, "promotion": promotion, "concurrent": concurrent, "approved_budgets": None,
     "qualification_pass": False
 }, indent=2) + "\n")
