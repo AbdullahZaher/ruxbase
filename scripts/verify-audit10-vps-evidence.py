@@ -57,6 +57,8 @@ for x in crash + promotion:
     require(x["acknowledged_source_losses"] == x["uncommitted_source_survivors"] == "0", "evidence invariant 8")
 require(promotion[0]["old_primary_removed"] == promotion[0]["epoch_rotated"] == "true", "evidence invariant 9")
 require(crash[0]["ack_state_verified"] == "true", "durable ACK not verified")
+for x in crash + promotion:
+    require(x["legacy_durability_verified"] == "true", "legacy replay and receipt durability not verified")
 concurrent = metrics("concurrent-fanout", "concurrent_fanout_observation ")
 require(len(concurrent) == 1, "missing concurrent fanout evidence")
 x = concurrent[0]

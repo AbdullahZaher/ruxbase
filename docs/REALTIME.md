@@ -749,3 +749,12 @@ purge yet, pending a reviewed retention/capacity policy. Clients must use
 a fresh unique key for a new operation. The migration rejects automatic
 rollback that would discard receipts. These decisions require owner and
 independent DBA review before deployment.
+
+The physical crash and fenced-promotion fixtures now exercise the exact
+realtime durability migration implementation, starting with an UNLOGGED
+legacy table containing a pre-migration row. They check table persistence,
+API-role denial, exact committed replay/gap/receipt values, and absence of
+uncommitted rows after recovery and promotion. The evidence validator
+requires `legacy_durability_verified=true` in both observations. This tests
+storage and transaction durability, not atomic capture of every application
+write. The existing experimental transactional capture remains separate.

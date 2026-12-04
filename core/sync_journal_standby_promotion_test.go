@@ -121,6 +121,7 @@ func TestPostgreSQL_SyncJournalStandbyPromotion(t *testing.T) {
 	}
 	captureFixtureExec(t, ctx, db, "CREATE TABLE public.capture_promotion (id text PRIMARY KEY)")
 	attachCaptureFixture(t, ctx, db, "capture_promotion", "promotion")
+	prepareRealtimeDurabilityFixture(t, ctx, db)
 	// Take a physical base backup with streaming WAL. The backup is taken
 	// before the source rows and manifest streams below are committed.
 	standby := mustDocker("run", "--pull=never", "--label", label, "-d", "--network", network, "-p", "127.0.0.1::5432", "--entrypoint", "bash", image, "-ec", `mkdir -p "$PGDATA"
@@ -200,6 +201,7 @@ exec gosu postgres postgres -c fsync=on -c synchronous_commit=on -c full_page_wr
 		err := replica.NewQuery("SELECT pg_is_in_recovery() AND COALESCE(pg_last_wal_replay_lsn() >= CAST({:barrier} AS pg_lsn), false)").Bind(dbx.Params{"barrier": barrier}).WithContext(ctx).Row(&caughtUp)
 		return err == nil && caughtUp
 	})
+	verifyRealtimeDurabilityFixture(t, ctx, replica)
 	if !slices.Equal(expected, readState(replica)) {
 		t.Fatal("replica manifest rows differ before promotion")
 	}
@@ -214,6 +216,9 @@ exec gosu postgres postgres -c fsync=on -c synchronous_commit=on -c full_page_wr
 	var fenceAt time.Time
 	err = db.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
 		if _, err := tx.NewQuery("INSERT INTO public.capture_promotion VALUES ('uncommitted')").WithContext(ctx).Execute(); err != nil {
+			return err
+		}
+		if err := writeRealtimeDurabilityFixture(ctx, tx, "uncommitted"); err != nil {
 			return err
 		}
 		fenceAt = time.Now()
@@ -244,6 +249,7 @@ exec gosu postgres postgres -c fsync=on -c synchronous_commit=on -c full_page_wr
 	if admin(standby, "SELECT NOT pg_is_in_recovery()") != "t" {
 		t.Fatal("promoted node remains in recovery")
 	}
+	verifyRealtimeDurabilityFixture(t, ctx, replica)
 	if !slices.Equal(expected, readState(replica)) {
 		t.Fatal("durable pending or acknowledged manifest state changed during promotion")
 	}
@@ -286,5 +292,5 @@ exec gosu postgres postgres -c fsync=on -c synchronous_commit=on -c full_page_wr
 	lower := captureFixtureSnapshot(t, ctx, replica)
 	captureFixtureExec(t, ctx, replica, "INSERT INTO public.capture_promotion VALUES ('after-promotion')")
 	captureFixtureChanges(t, ctx, replica, "promotion", lower, "create:after-promotion")
-	t.Logf("standby_promotion_observation barrier_lsn=%s acknowledged_source_losses=0 uncommitted_source_survivors=0 old_primary_removed=true epoch_rotated=true fence_to_reconciled_ms=%d", barrier, time.Since(fenceAt).Milliseconds())
+	t.Logf("standby_promotion_observation barrier_lsn=%s acknowledged_source_losses=0 uncommitted_source_survivors=0 old_primary_removed=true epoch_rotated=true legacy_durability_verified=true fence_to_reconciled_ms=%d", barrier, time.Since(fenceAt).Milliseconds())
 }

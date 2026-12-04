@@ -112,6 +112,7 @@ func TestPostgreSQL_SyncJournalPhysicalCrash(t *testing.T) {
 	}
 	captureFixtureExec(t, ctx, db, "CREATE TABLE public.capture_crash (id text PRIMARY KEY)")
 	attachCaptureFixture(t, ctx, db, "capture_crash", "crash")
+	prepareRealtimeDurabilityFixture(t, ctx, db)
 	lower := captureFixtureSnapshot(t, ctx, db)
 	captureFixtureExec(t, ctx, db, "INSERT INTO public.capture_crash VALUES ('committed')")
 	scope := syncjournal.CursorScope{Generation: "crash-epoch", Principal: "user", Tenant: "tenant", Collection: "crash", PolicyRevision: "policy"}
@@ -187,6 +188,9 @@ func TestPostgreSQL_SyncJournalPhysicalCrash(t *testing.T) {
 		if n, err := result.RowsAffected(); err != nil || n != 1 {
 			t.Fatalf("pending promotion fixture: %d %v", n, err)
 		}
+		if err := writeRealtimeDurabilityFixture(ctx, tx, "uncommitted"); err != nil {
+			return err
+		}
 		crashAt = time.Now()
 		mustDocker("kill", "--signal=KILL", id)
 		return nil
@@ -217,6 +221,7 @@ func TestPostgreSQL_SyncJournalPhysicalCrash(t *testing.T) {
 	if err := peer.NewQuery("SELECT id FROM public.capture_crash ORDER BY id").WithContext(ctx).Column(&ids); err != nil || !slices.Equal(ids, []string{"committed"}) {
 		t.Fatalf("source state after crash: %v %v", ids, err)
 	}
+	verifyRealtimeDurabilityFixture(t, ctx, peer)
 	captureFixtureChanges(t, ctx, peer, "crash", lower, "create:committed")
 	if !slices.Equal(expected, readState(peer)) {
 		t.Fatal("durable manifest state differs before ACK retry")
@@ -235,5 +240,5 @@ func TestPostgreSQL_SyncJournalPhysicalCrash(t *testing.T) {
 	}
 	captureFixtureExec(t, ctx, peer, "INSERT INTO public.capture_crash VALUES ('after-reconnect')")
 	captureFixtureChanges(t, ctx, peer, "crash", lower, "create:committed", "create:after-reconnect")
-	t.Logf("physical_crash_observation acknowledged_source_losses=0 uncommitted_source_survivors=0 journal_expected=2 journal_observed=2 ack_state_verified=true crash_to_reconciled_ms=%d", time.Since(crashAt).Milliseconds())
+	t.Logf("physical_crash_observation acknowledged_source_losses=0 uncommitted_source_survivors=0 journal_expected=2 journal_observed=2 ack_state_verified=true legacy_durability_verified=true crash_to_reconciled_ms=%d", time.Since(crashAt).Milliseconds())
 }
