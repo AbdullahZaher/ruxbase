@@ -571,3 +571,24 @@ crash-to-reconciliation duration and zero fixture losses are diagnostic only;
 no formal RPO/RTO budget or independent certification is implied. This is a
 container process crash with retained storage, not host/power loss, disk loss,
 backup restoration, standby promotion or a production qualification campaign.
+
+### Isolated physical standby promotion regression
+
+The opt-in `TestPostgreSQL_SyncJournalStandbyPromotion` uses an independent
+Docker network, a fresh primary and a physical `pg_basebackup -R -X stream`
+standby. It verifies streaming and read-only recovery, commits source and
+manifest state after the base backup, and requires the standby to replay a
+measured primary WAL flush LSN before fault injection. The primary is killed
+and removed with its anonymous storage before promotion; the old endpoint
+must be unreachable. The promoted node must preserve the exact source,
+journal and manifest state, excluding an uncommitted source mutation.
+
+The test supplies a new epoch scope, requires old stream and ACK rejection,
+and verifies a fresh baseline, idempotent ACK and post-promotion capture.
+No old journal snapshot window is reused across the timeline change.
+CI retains JSONL on PostgreSQL 17 and 18. The measured fence-to-reconciled
+duration and zero losses at the deliberate catch-up barrier are diagnostic,
+not a general RPO/RTO guarantee. This fixture does not establish automatic
+failover, distributed fencing under network partition, application-node
+routing, disaster recovery, or production readiness. Epoch rotation is
+externally simulated; it is not a distributed epoch authority.

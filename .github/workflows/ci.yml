@@ -309,6 +309,19 @@ jobs:
             exit "$status"
           fi
 
+      - name: Isolated PostgreSQL standby promotion
+        env:
+          RUXBASE_TEST_STANDBY_PROMOTION_MAJOR: ${{ matrix.postgres }}
+        run: |
+          status=0
+          go test -count=1 -timeout 7m -json -run '^TestPostgreSQL_SyncJournalStandbyPromotion$' ./core > standby-promotion.jsonl || status=$?
+          bash scripts/check-recovered-panics.sh standby-promotion.jsonl || status=1
+          jq -e -s 'any(.[]; .Action == "pass" and .Test == "TestPostgreSQL_SyncJournalStandbyPromotion")' standby-promotion.jsonl >/dev/null || status=1
+          if [ "$status" -ne 0 ]; then
+            cat standby-promotion.jsonl
+            exit "$status"
+          fi
+
       - name: Upload the test output
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -319,6 +332,7 @@ jobs:
             strict-test-output.jsonl
             race-regression.jsonl
             physical-crash.jsonl
+            standby-promotion.jsonl
           if-no-files-found: ignore
 
       - name: Leftover test databases
