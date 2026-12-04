@@ -120,8 +120,8 @@ func realtimeConnect(e *core.RequestEvent) error {
 		// register new subscription client
 		ce.App.SubscriptionsBroker().Register(ce.Client)
 		defer func() {
-			realtimeCleanupClientPresence(e.App, ce.Client.Id())
 			e.App.SubscriptionsBroker().Unregister(ce.Client.Id())
+			realtimeCleanupClientPresence(e.App, ce.Client.Id())
 			realtimeClientLocks.Delete(ce.Client.Id())
 		}()
 

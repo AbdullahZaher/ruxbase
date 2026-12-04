@@ -676,10 +676,18 @@ fresh active membership and tenant predicate in a single SQL statement
 per authorization check. Both preparation and final delivery still check
 independently. This does not provide an atomic SSE wire revocation fence.
 
-The experimental broadcast/presence routes were not mounted by default;
-the unsafe legacy cluster protocol is now quarantined and explicit route
-binding fails closed. No activation or compatibility claim is made. A
-separately reviewed tenant-scoped protocol is required before enabling it.
+The preflight found a functional regression in the mounted broadcast and
+presence endpoints. Restore them using the versioned `rt_ephemeral_v2`
+cluster topic, exact tenant scopes and fresh recipient authorization.
+Legacy cluster topics are not accepted; mixed-version nodes cannot
+exchange ephemeral events. Tenant-scoped senders require active membership.
+Public unscoped broadcasts remain possible, but are delivered only to
+unscoped subscribers. Presence requires an authenticated registered
+client matching the request's identity, tenant and subscription. Guest
+presence is no longer allowed because session IDs are disclosed in
+presence snapshots. Presence snapshots are node-local, not a globally
+consistent roster; queued messages and network delivery are not fenced
+atomically with database revocation.
 
 The candidate-only concurrent fanout fixture adds eight separately
 identified authorized clients, four forbidden clients, four writers and

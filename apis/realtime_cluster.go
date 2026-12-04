@@ -104,8 +104,7 @@ func bindRealtimeClusterEvents(app core.App) {
 		}
 	})
 
-	// Experimental ephemeral broadcast/presence transport remains disabled.
-	// Do not accept legacy unscoped cluster payloads.
+	bindRealtimeEphemeralCluster(app)
 
 	// the replication events (published by the replication leader, eg. the current node)
 	dedup := cluster.NewEventsDeduplicator(10000)
