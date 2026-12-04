@@ -120,7 +120,7 @@ func TestPostgreSQL_SyncJournalStandbyPromotion(t *testing.T) {
 	standby := mustDocker("run", "--pull=never", "-d", "--network", network, "-p", "127.0.0.1::5432", "--entrypoint", "bash", image, "-ec", `mkdir -p "$PGDATA"
 chown postgres:postgres "$PGDATA"
 chmod 700 "$PGDATA"
-gosu postgres pg_basebackup -w -R -X stream -D "$PGDATA" -d 'host=primary port=5432 user=promotion_replica password=promotion-ci-replica application_name=promotion_standby'
+gosu postgres pg_basebackup -w -R -X stream -c fast -D "$PGDATA" -d 'host=primary port=5432 user=promotion_replica password=promotion-ci-replica application_name=promotion_standby'
 exec gosu postgres postgres -c fsync=on -c synchronous_commit=on -c full_page_writes=on -c hot_standby=on`)
 	t.Cleanup(func() {
 		if t.Failed() {
