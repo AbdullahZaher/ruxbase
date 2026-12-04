@@ -1,6 +1,7 @@
 package mailer
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -13,7 +14,7 @@ import (
 	"github.com/domodwyer/mailyak/v3"
 )
 
-var _ Mailer = (*SMTPClient)(nil)
+var _ ContextMailer = (*SMTPClient)(nil)
 
 const (
 	SMTPAuthPlain = "PLAIN"
@@ -52,16 +53,26 @@ func (c *SMTPClient) OnSend() *hook.Hook[*SendEvent] {
 
 // Send implements [mailer.Mailer] interface.
 func (c *SMTPClient) Send(m *Message) error {
-	if c.onSend != nil {
-		return c.onSend.Trigger(&SendEvent{Message: m}, func(e *SendEvent) error {
-			return c.send(e.Message)
-		})
-	}
-
-	return c.send(m)
+	return c.SendContext(context.Background(), m)
 }
 
-func (c *SMTPClient) send(m *Message) error {
+// SendContext preserves the send hooks and cancels built-in SMTP network I/O.
+func (c *SMTPClient) SendContext(ctx context.Context, m *Message) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if c.onSend != nil {
+		return c.onSend.Trigger(&SendEvent{Message: m}, func(e *SendEvent) error {
+			return c.send(ctx, e.Message)
+		})
+	}
+	return c.send(ctx, m)
+}
+
+func (c *SMTPClient) send(ctx context.Context, m *Message) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	var smtpAuth smtp.Auth
 	if c.Username != "" || c.Password != "" {
 		switch c.AuthMethod {
@@ -159,7 +170,19 @@ func (c *SMTPClient) send(m *Message) error {
 		}
 	}
 
-	return yak.Send()
+	// ruxbase: retain the original streaming transport for legacy Send callers.
+	// Cancellable sends use the same MIME builder with an interruptible socket.
+	if ctx.Done() == nil {
+		return yak.Send()
+	}
+	raw, err := yak.MimeBuf()
+	if err != nil {
+		return err
+	}
+	recipients := addressesToStrings(m.To, false)
+	recipients = append(recipients, addressesToStrings(m.Cc, false)...)
+	recipients = append(recipients, addressesToStrings(m.Bcc, false)...)
+	return c.sendSMTPContext(ctx, hostWithPort, smtpAuth, m.From.Address, recipients, raw.Bytes())
 }
 
 // -------------------------------------------------------------------

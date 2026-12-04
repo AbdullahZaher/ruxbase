@@ -125,3 +125,22 @@ are not fully isolated:
 
 If the apps of the databases don't trust each other, use separate Postgres
 servers.
+
+### Background authentication mail during shutdown
+
+OTP, password-reset and verification requests retain their asynchronous,
+account-enumeration-resistant HTTP responses. Their admitted tasks carry the
+application's background-task context through the mail hooks to the built-in
+transports. On shutdown, admission closes and the application first waits for
+the admitted work. Cancellation after the drain deadline closes an active
+SMTP socket or terminates the direct sendmail subprocess. SMTP still validates
+TLS certificates and uses the configured authentication mechanism. A message
+accepted by SMTP before a disconnect may already have been delivered, so
+cancellation does not promise exactly-once mail delivery.
+
+Custom implementations of the existing Mailer interface remain supported.
+Implement the optional ContextMailer interface for cooperative cancellation.
+Legacy custom senders, arbitrary hooks, and attachment readers can still
+block; if a task does not finish, shutdown must report the drain failure and
+retain resources rather than claim a clean teardown. This is not a durable
+email queue or a general cancellation guarantee for third-party code.

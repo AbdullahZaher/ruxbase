@@ -62,8 +62,12 @@ func recordRequestVerification(e *core.RequestEvent) error {
 			if ctx.Err() != nil {
 				return
 			}
-			if err := mails.SendRecordVerification(app, authRecord); err != nil {
+			if err := mails.SendRecordVerificationContext(ctx, app, authRecord); err != nil {
 				app.Logger().Error("Failed to send verification email", "error", err)
+				// Canceled delivery must not impose a successful-send cooldown.
+				if ctx.Err() != nil {
+					return
+				}
 			}
 
 			// ruxbase: shared by all app instances (nodes)

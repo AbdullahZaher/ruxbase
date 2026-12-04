@@ -109,7 +109,7 @@ func recordRequestOTP(e *core.RequestEvent) error {
 					}
 					return
 				}
-				if sendErr := mails.SendRecordOTP(originalApp, authRecord, otp.Id, password); sendErr != nil {
+				if sendErr := mails.SendRecordOTPContext(ctx, originalApp, authRecord, otp.Id, password); sendErr != nil {
 					originalApp.Logger().Error("Failed to send OTP email", "error", errors.Join(sendErr, originalApp.Delete(otp)))
 				}
 			}) {

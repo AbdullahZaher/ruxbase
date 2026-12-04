@@ -58,7 +58,7 @@ func recordRequestPasswordReset(e *core.RequestEvent) error {
 			if ctx.Err() != nil {
 				return
 			}
-			if err := mails.SendRecordPasswordReset(app, authRecord); err != nil {
+			if err := mails.SendRecordPasswordResetContext(ctx, app, authRecord); err != nil {
 				app.Logger().Error("Failed to send password reset email", "error", err)
 				return
 			}
