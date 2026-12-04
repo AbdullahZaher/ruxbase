@@ -286,41 +286,9 @@ jobs:
           RUXBASE_TEST_URL: postgres://ruxbase_app:${{ env.APP_PASSWORD }}@localhost:5432/ruxbase_test?sslmode=disable
         run: |
           status=0
-          go test -race -count=1 -p 4 -timeout 20m -json -run '^(TestRealtimeSyncAudit.*|TestBackgroundScope.*|TestPostgreSQL_IAMColdInitializationLockOrdering|TestRunInTransactionWithContext_SavepointFailureForcesRollback|TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix|TestJobsManager_Outbox_LongRunningWithHeartbeatRenewal|TestSMTPContext.*|TestMailerSendContextPreCanceled|TestSendmailContextTerminatesProcess|TestAuthMailCommitBoundary|TestPostgreSQL_SyncJournalSnapshotWindows|TestPostgreSQL_SyncJournalPageBoundary|TestPostgreSQL_SyncJournalTransactionalCapture|TestPostgreSQL_SyncJournalCapturePrivileges|TestPostgreSQL_SyncJournalConsistentBaseline|TestSyncCursorScopeAndTamper|TestSyncCursorWindowLifecycle|TestSyncCursorBounds|TestSyncVisibilityReconciliation|TestPostgreSQL_SyncJournalTenantVisibility|TestPostgreSQL_SyncJournalSchemaLifecycle|TestPostgreSQL_SyncJournalProvisionRollback|TestPostgreSQL_SyncJournalHistoryReset|TestPostgreSQL_SyncJournalManifestAcknowledgment|TestExperimentalSyncVisibilityV1|TestExperimentalSyncVisibilityV1NodeRecovery|TestPostgreSQL_SyncJournalBackendTermination) ./apis ./core ./tools/mailer ./internal/syncjournal > race-regression.jsonl || status=$?
+          go test -race -count=1 -p 4 -timeout 20m -json -run '^(TestRealtimeSyncAudit.*|TestBackgroundScope.*|TestPostgreSQL_IAMColdInitializationLockOrdering|TestRunInTransactionWithContext_SavepointFailureForcesRollback|TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix|TestJobsManager_Outbox_LongRunningWithHeartbeatRenewal|TestSMTPContext.*|TestMailerSendContextPreCanceled|TestSendmailContextTerminatesProcess|TestAuthMailCommitBoundary|TestPostgreSQL_SyncJournalSnapshotWindows|TestPostgreSQL_SyncJournalPageBoundary|TestPostgreSQL_SyncJournalTransactionalCapture|TestPostgreSQL_SyncJournalCapturePrivileges|TestPostgreSQL_SyncJournalConsistentBaseline|TestSyncCursorScopeAndTamper|TestSyncCursorWindowLifecycle|TestSyncCursorBounds|TestSyncVisibilityReconciliation|TestPostgreSQL_SyncJournalTenantVisibility|TestPostgreSQL_SyncJournalSchemaLifecycle|TestPostgreSQL_SyncJournalProvisionRollback|TestPostgreSQL_SyncJournalHistoryReset|TestPostgreSQL_SyncJournalManifestAcknowledgment|TestExperimentalSyncVisibilityV1|TestExperimentalSyncVisibilityV1NodeRecovery|TestPostgreSQL_SyncJournalBackendTermination)$' ./apis ./core ./tools/mailer ./internal/syncjournal > race-regression.jsonl || status=$?
           bash scripts/check-recovered-panics.sh race-regression.jsonl || status=1
           for test in TestRealtimeSyncAuditAuthorization TestRealtimeSyncAuditOverflowDoesNotAdvanceCursor TestRealtimeSyncAuditEnrichment TestBackgroundScopeAwaitDoesNotCloseAdmission TestBackgroundScopeDrainTimeoutKeepsAdmissionClosed TestPostgreSQL_IAMColdInitializationLockOrdering TestRunInTransactionWithContext_SavepointFailureForcesRollback TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix TestJobsManager_Outbox_LongRunningWithHeartbeatRenewal TestSMTPContextCancelsBlockedGreeting TestSMTPContextPreservesEnvelopeAndMIME TestMailerSendContextPreCanceled TestSendmailContextTerminatesProcess TestBackgroundScopeRejectsOverCapacity TestSMTPContextRejectsUntrustedTLS TestSMTPContextRejectsInsecureRemoteAuth TestSMTPContextBoundsBufferedInput TestSMTPContextCancelsProtocolStages TestAuthMailCommitBoundary TestPostgreSQL_SyncJournalSnapshotWindows TestPostgreSQL_SyncJournalPageBoundary TestPostgreSQL_SyncJournalTransactionalCapture TestPostgreSQL_SyncJournalCapturePrivileges TestPostgreSQL_SyncJournalConsistentBaseline TestSyncCursorScopeAndTamper TestSyncCursorWindowLifecycle TestSyncCursorBounds TestSyncVisibilityReconciliation TestPostgreSQL_SyncJournalTenantVisibility TestPostgreSQL_SyncJournalSchemaLifecycle TestPostgreSQL_SyncJournalProvisionRollback TestPostgreSQL_SyncJournalHistoryReset TestPostgreSQL_SyncJournalManifestAcknowledgment TestExperimentalSyncVisibilityV1 TestExperimentalSyncVisibilityV1NodeRecovery TestPostgreSQL_SyncJournalBackendTermination; do
-            jq -e -s --arg test "$test" 'any(.[]; .Action == "pass" and .Test == $test)' race-regression.jsonl >/dev/null || status=1
-          done
-          if [ "$status" -ne 0 ]; then
-            jq -r 'select(.Action == "fail") | [.Package, (.Test // "package")] | @tsv' race-regression.jsonl
-            exit "$status"
-          fi
-
-      - name: Upload the test output
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: test-output-pg${{ matrix.postgres }}
-          path: |
-            test-output.jsonl
-            strict-test-output.jsonl
-            race-regression.jsonl
-          if-no-files-found: ignore
-
-      - name: Leftover test databases
-        if: always()
-        run: |
-          docker exec ruxbase_ci psql -U postgres -Atc "select datname from pg_database where starts_with(datname, 'ruxbase_t_') or starts_with(datname, 'ruxbase_fx_')"
-
-      - name: The main binary doesn't link SQLite
-        run: |
-          if go list -deps ./examples/base | grep -E 'modernc.org/sqlite|mattn/go-sqlite3'; then
-            echo "the ruxbase binary must not depend on a SQLite driver"
-            exit 1
-          fi
- ./apis ./core ./tools/mailer ./internal/syncjournal > race-regression.jsonl || status=$?
-          bash scripts/check-recovered-panics.sh race-regression.jsonl || status=1
-          for test in TestRealtimeSyncAuditAuthorization TestRealtimeSyncAuditOverflowDoesNotAdvanceCursor TestRealtimeSyncAuditEnrichment TestBackgroundScopeAwaitDoesNotCloseAdmission TestBackgroundScopeDrainTimeoutKeepsAdmissionClosed TestPostgreSQL_IAMColdInitializationLockOrdering TestRunInTransactionWithContext_SavepointFailureForcesRollback TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix TestJobsManager_Outbox_LongRunningWithHeartbeatRenewal TestSMTPContextCancelsBlockedGreeting TestSMTPContextPreservesEnvelopeAndMIME TestMailerSendContextPreCanceled TestSendmailContextTerminatesProcess TestBackgroundScopeRejectsOverCapacity TestSMTPContextRejectsUntrustedTLS TestSMTPContextRejectsInsecureRemoteAuth TestSMTPContextBoundsBufferedInput TestSMTPContextCancelsProtocolStages TestAuthMailCommitBoundary TestPostgreSQL_SyncJournalSnapshotWindows TestPostgreSQL_SyncJournalPageBoundary TestPostgreSQL_SyncJournalTransactionalCapture TestPostgreSQL_SyncJournalCapturePrivileges TestPostgreSQL_SyncJournalConsistentBaseline TestSyncCursorScopeAndTamper TestSyncCursorWindowLifecycle TestSyncCursorBounds TestSyncVisibilityReconciliation TestPostgreSQL_SyncJournalTenantVisibility TestPostgreSQL_SyncJournalSchemaLifecycle TestPostgreSQL_SyncJournalProvisionRollback TestPostgreSQL_SyncJournalHistoryReset TestPostgreSQL_SyncJournalManifestAcknowledgment TestExperimentalSyncVisibilityV1; do
             jq -e -s --arg test "$test" 'any(.[]; .Action == "pass" and .Test == $test)' race-regression.jsonl >/dev/null || status=1
           done
           if [ "$status" -ne 0 ]; then
