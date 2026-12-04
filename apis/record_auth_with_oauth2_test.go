@@ -53,7 +53,9 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 	}))
 	defer localServer.Close()
 
-	externalImageURL := "https://oauth2-avatar-fixture.invalid/logo.svg"
+	// ruxbase: preserve the upstream golden response URL; the exact-URL
+	// fixture registered by the avatar scenario serves it without network access.
+	externalImageURL := "https://pocketbase.io/images/logo.svg"
 
 	scenarios := []tests.ApiScenario{
 		{
