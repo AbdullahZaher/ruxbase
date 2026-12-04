@@ -144,6 +144,24 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 	}
 	defer app.Cleanup()
 	db := app.ConcurrentDB().(*dbx.DB)
+	monitor := newCapacityMonitor(t, app.DatabaseURL())
+	defer monitor.db.Close()
+	runPhase := func(name string, work func()) {
+		monitor.phase(t, ctx, name, func() { capacityPhase(t, name, work) })
+	}
+	// A dedicated fixture-only cleanup connection with server-side timeouts.
+	cleanupURL, err := url.Parse(app.DatabaseURL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := cleanupURL.Query()
+	options.Set("options", "-c lock_timeout=2s -c statement_timeout=30s")
+	cleanupURL.RawQuery = options.Encode()
+	cleanupDB, err := dbx.Open("pgx", cleanupURL.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanupDB.Close()
 	if err := db.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
 		return syncjournal.Provision(ctx, tx)
 	}); err != nil {
@@ -224,7 +242,7 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 			!lifecycleRowAdmission(previous["_sync_delete_receipts"].Rows, int64(rows)) {
 			t.Fatal("next growth batch would exceed approved row cap")
 		}
-		capacityPhase(t, phase, func() {
+		runPhase(phase, func() {
 			if err := db.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
 				// Direct SQL source inserts exercise the real capture trigger.
 				if _, err := tx.NewQuery(`INSERT INTO public.audit10_capacity_source (id, title)
@@ -268,7 +286,7 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 		ids[i] = fmt.Sprintf("c%014d", i)
 	}
 	var streams []string
-	capacityPhase(t, "manifests", func() {
+	runPhase("manifests", func() {
 		for i := range syncjournal.MaxManifestStreams {
 			scope := syncjournal.CursorScope{Generation: "capacity-generation", Principal: fmt.Sprintf("capacity-principal-%d", i),
 				Tenant: "capacity-tenant", Collection: col.Id, PolicyRevision: "capacity-policy"}
@@ -330,10 +348,10 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 		Bind(dbx.Params{"a": streams[0], "b": streams[1]}).WithContext(ctx).Execute(); err != nil {
 		t.Fatal(err)
 	}
-	capacityPhase(t, "cleanup", func() {
+	runPhase("cleanup", func() {
 		cleanupCtx, cancelCleanup := context.WithTimeout(ctx, 30*time.Second)
 		defer cancelCleanup()
-		if _, err := syncjournal.CleanupExpiredManifestStreams(cleanupCtx, db, syncjournal.MaxManifestCleanup+1); err == nil {
+		if _, err := syncjournal.CleanupExpiredManifestStreams(cleanupCtx, cleanupDB, syncjournal.MaxManifestCleanup+1); err == nil {
 			t.Fatal("oversized cleanup limit accepted")
 		}
 		if err := db.TransactionalContext(cleanupCtx, nil, func(tx *dbx.Tx) error {
@@ -342,7 +360,7 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 				Bind(dbx.Params{"id": streams[0]}).WithContext(cleanupCtx).Row(&locked); err != nil {
 				return err
 			}
-			n, err := syncjournal.CleanupExpiredManifestStreams(cleanupCtx, db, 1)
+			n, err := syncjournal.CleanupExpiredManifestStreams(cleanupCtx, cleanupDB, 1)
 			if err != nil || n != 1 {
 				return fmt.Errorf("SKIP LOCKED cleanup count %d: %v", n, err)
 			}
@@ -355,7 +373,7 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		n, err := syncjournal.CleanupExpiredManifestStreams(cleanupCtx, db, 1)
+		n, err := syncjournal.CleanupExpiredManifestStreams(cleanupCtx, cleanupDB, 1)
 		if err != nil || n != 1 {
 			t.Fatalf("released stream cleanup: %d %v", n, err)
 		}
@@ -398,7 +416,15 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 				return err
 			}
 			if blocked {
-				t.Logf("audit10_capacity_lock blocked_by_fixture=true observed_after_us=%d", time.Since(lockStart).Microseconds())
+				var waitUS int64
+				if err := tx.NewQuery("SELECT COALESCE(max(GREATEST(0,extract(epoch FROM clock_timestamp()-waitstart)*1000000))::bigint,0) FROM pg_locks WHERE NOT granted AND pid = {:pid}").
+					Bind(dbx.Params{"pid": pid}).WithContext(waitCtx).Row(&waitUS); err != nil {
+					return err
+				}
+				if waitUS <= 0 {
+					continue
+				}
+				t.Logf("audit10_capacity_lock blocked_by_fixture=true observed_after_us=%d sampled_server_wait_us=%d", time.Since(lockStart).Microseconds(), waitUS)
 				return nil
 			}
 			select {
@@ -425,7 +451,7 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 		Bind(dbx.Params{"id": col.Id}).WithContext(ctx).Row(&oldGeneration); err != nil {
 		t.Fatal(err)
 	}
-	capacityPhase(t, "history_reset", func() {
+	runPhase("history_reset", func() {
 		if err := db.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
 			if _, err := tx.NewQuery("SET LOCAL lock_timeout = '2s'; SET LOCAL statement_timeout = '30s'").WithContext(ctx).Execute(); err != nil {
 				return err

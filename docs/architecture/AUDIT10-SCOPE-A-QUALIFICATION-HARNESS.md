@@ -349,3 +349,43 @@ tests; no extended profile or dedicated host execution authorized. Still
 required: database/cgroup per-phase memory, retained WAL/slots and disk
 time series, lock distributions and queues, full raw provenance and
 independent review; B12/B13 formal acceptance remains NOT_EVALUABLE.
+
+## Stage 13 — runtime instrumentation and capacity workflow repair
+
+The capacity workflow is rebuilt from the previously passing workflow
+because the Stage 12 YAML contained duplicated/truncated shell content
+and did not launch a dedicated capacity job. Do not claim a Stage 12
+capacity PASS. The new workflow runs the row-cap and counter parser unit
+tests and checks the exact smoke observations, raw samples and inventory.
+
+Only in the explicit disposable fixture, the runner resolves the pinned
+database container PID to its host cgroup v2 directory. The test reads
+memory.current, memory.peak, cpu.stat and memory.events without resetting
+counters; separate read-only database connections sample own-database
+backend activity, ungranted locks and oldest observed wait age, plus
+cluster replication-slot counts and maximum restart-LSN lag. It records
+raw observations with timestamps and phase summaries with endpoint
+samples and nominal 100 ms sampling. A changed cgroup inode, missing
+sample, counter regression, OOM increment or long sample gap fails.
+The monitor is scoped to the database container, not an individual query.
+The lifetime peak is not a phase-specific peak; the sampled maximum is
+a lower bound, not a kernel-measured exact peak. The database snapshots
+are not atomic with cgroup reads. Sampling itself adds overhead.
+
+The workflow independently captures pg_ls_waldir() file lengths and
+slot inventory before and after the test using the disposable container's
+local administrative connection; no new production grants or role changes.
+It verifies the same container/image/PID. These are WAL file lengths,
+not filesystem allocated blocks or per-phase retained-WAL measurements;
+LSN deltas and slot lag are distinct metrics. The deliberately contended
+lock probe also records actual server wait age, not only host elapsed
+time. A separate cleanup connection requests lock_timeout=2s and
+statement_timeout=30s, while the existing reset retains its local
+timeouts. No receipt deletion.
+
+Remaining: independently validated identity and time series on the
+authorized isolated host, sampled database/application memory for other
+workloads, actual lock-duration distributions and application queue
+depth, retained WAL and disk allocation time series, full B07/B08
+evidence, and extended B12/B13 execution. Hosted diagnostic results
+do not constitute formal qualification. No VPS or merge permission.
