@@ -785,10 +785,9 @@ func realtimeBroadcastRecordWithAccessCheck(
 	subscriptionRuleMap := realtimeSubscriptionRuleMap(collection, record.Id)
 
 	dryCacheKey := getDryCacheKey(action, record)
-	// ruxbase: extract record tenant once and deduplicate live DB auth & membership lookups
-	// strictly within this single broadcast call (never cached across broadcasts, preserving instant revocation).
+	// ruxbase: authorization must be fresh for each delivery, not shared
+	// across connections or subscriptions in the same broadcast.
 	recordTenant := record.GetString(core.TenantIdField)
-	broadcastAuth := newRealtimeBroadcastLookupCache()
 
 	// ruxbase: the guests with the same subscription options share the access check
 	canAccess = memoizeRealtimeGuestAccessCheck(canAccess)
@@ -825,16 +824,6 @@ func realtimeBroadcastRecordWithAccessCheck(
 					}
 				}
 
-				// note: not executed concurrently to avoid races and to ensure
-				// that the access checks are applied for the current record db state
-				clientAuth := realtimeRefreshClientAuthCached(app, client, broadcastAuth)
-
-				// ruxbase: tenant isolation check for tenant-scoped collections (live DB membership check,
-				// deduplicated strictly within this single broadcast invocation)
-				if !realtimeClientCanAccessTenantCached(app, client, clientAuth, recordTenant, broadcastAuth) {
-					continue
-				}
-
 				for prefix, rule := range subscriptionRuleMap {
 					subs := client.Subscriptions(prefix)
 					if len(subs) == 0 {
@@ -842,6 +831,11 @@ func realtimeBroadcastRecordWithAccessCheck(
 					}
 
 					for sub, options := range subs {
+						clientAuth := realtimeRefreshClientAuth(app, client)
+						if !realtimeClientCanAccessTenant(app, client, clientAuth, recordTenant) {
+							continue
+						}
+						auth := realtimeSessionStamp(clientAuth)
 						eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
 						msg, ok := realtimeBuildRecordMessage(
 							app,
@@ -860,14 +854,10 @@ func realtimeBroadcastRecordWithAccessCheck(
 						}
 
 						if dryCache {
-							messages, ok := client.Get(dryCacheKey).([]subscriptions.Message)
-							if !ok {
-								messages = []subscriptions.Message{msg}
-							} else {
-								messages = append(messages, msg)
-							}
+							messages, _ := client.Get(dryCacheKey).([]realtimePendingDelivery)
+							messages = append(messages, realtimePendingDelivery{message: msg, auth: auth, tenant: recordTenant})
 							client.Set(dryCacheKey, messages)
-						} else {
+						} else if realtimeDeliveryAuthorized(app, client, auth, recordTenant, sub) {
 							client.Send(msg)
 						}
 					}
@@ -894,87 +884,76 @@ func realtimeSubscriptionRuleMap(collection *core.Collection, recordId string) m
 	}
 }
 
-// ruxbase: single-broadcast / single-replay scoped lookup cache.
-// Never persists across broadcasts or requests, preserving instant token and membership revocation
-// while eliminating redundant DB queries for identical principals within the same event dispatch.
-type realtimeBroadcastLookupCache struct {
-	mu          sync.Mutex
-	authRecords map[string]*core.Record
-	memberships map[string]bool
+// realtimeAuthStamp binds prepared messages to the session that authorized them.
+type realtimeAuthStamp struct {
+	collection string
+	id         string
+	tokenKey   string
 }
 
-func newRealtimeBroadcastLookupCache() *realtimeBroadcastLookupCache {
-	return &realtimeBroadcastLookupCache{
-		authRecords: make(map[string]*core.Record),
-		memberships: make(map[string]bool),
+func realtimeSessionStamp(auth *core.Record) realtimeAuthStamp {
+	if auth == nil {
+		return realtimeAuthStamp{}
 	}
+	return realtimeAuthStamp{collection: auth.Collection().Id, id: auth.Id, tokenKey: auth.TokenKey()}
 }
 
-func realtimeRefreshClientAuthCached(app core.App, client subscriptions.Client, cache *realtimeBroadcastLookupCache) *core.Record {
-	clientAuth, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
-	// ruxbase: verify client auth freshness and instant token revocation (including superusers)
-	if clientAuth != nil {
-		var currentAuth *core.Record
-		var found bool
-		key := clientAuth.Collection().Id + ":" + clientAuth.Id
-		if cache != nil {
-			cache.mu.Lock()
-			currentAuth, found = cache.authRecords[key]
-			cache.mu.Unlock()
-		}
-		if !found {
-			var err error
-			currentAuth, err = app.FindRecordById(clientAuth.Collection().Id, clientAuth.Id)
-			if err != nil {
-				currentAuth = nil
-			}
-			if cache != nil {
-				cache.mu.Lock()
-				cache.authRecords[key] = currentAuth
-				cache.mu.Unlock()
-			}
-		}
-		if currentAuth == nil || currentAuth.TokenKey() != clientAuth.TokenKey() {
-			client.Unset(RealtimeClientAuthKey)
-			return nil
-		}
-		client.Set(RealtimeClientAuthKey, currentAuth)
-		return currentAuth
+type realtimePendingDelivery struct {
+	message subscriptions.Message
+	auth    realtimeAuthStamp
+	tenant  string
+}
+
+// Read the current identity for each delivery. Do not write a fetched record
+// back into the client store: a concurrent revoke or rebind may have cleared it.
+func realtimeRefreshClientAuth(app core.App, client subscriptions.Client) *core.Record {
+	stored, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
+	if stored == nil {
+		return nil
 	}
-	return nil
+	expected := realtimeSessionStamp(stored)
+	current, err := app.FindRecordById(stored.Collection().Id, stored.Id)
+	if err != nil || current == nil || realtimeSessionStamp(current) != expected {
+		return nil
+	}
+	bound, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
+	if realtimeSessionStamp(bound) != expected {
+		return nil
+	}
+	return current
 }
 
-func realtimeClientCanAccessTenantCached(app core.App, client subscriptions.Client, clientAuth *core.Record, recordTenant string, cache *realtimeBroadcastLookupCache) bool {
+func realtimeClientCanAccessTenant(app core.App, client subscriptions.Client, clientAuth *core.Record, recordTenant string) bool {
 	if recordTenant == "" {
 		return true
 	}
 	if clientAuth == nil {
-		return false // unauthenticated guest cannot access tenant-scoped records
+		return false
 	}
 	if clientAuth.IsSuperuser() {
 		return true
 	}
 	clientTenant, _ := client.Get(RealtimeClientTenantKey).(string)
 	if clientTenant != "" && clientTenant != recordTenant {
-		return false // session explicitly scoped to a different tenant
-	}
-	memKey := recordTenant + ":" + clientAuth.Id
-	if cache != nil {
-		cache.mu.Lock()
-		allowed, found := cache.memberships[memKey]
-		cache.mu.Unlock()
-		if found {
-			return allowed
-		}
+		return false
 	}
 	membership, err := app.GetTenantMembership(recordTenant, clientAuth.Id)
-	allowed := err == nil && membership != nil && membership.Status == core.MembershipStatusActive
-	if cache != nil {
-		cache.mu.Lock()
-		cache.memberships[memKey] = allowed
-		cache.mu.Unlock()
+	return err == nil && membership != nil && membership.Status == core.MembershipStatusActive
+}
+
+// Recheck the session and membership immediately before queueing a prepared
+// message (including post-commit delete messages). This is not an atomic
+// database-revocation/SSE-write fence; already queued bytes cannot be recalled.
+func realtimeDeliveryAuthorized(app core.App, client subscriptions.Client, expected realtimeAuthStamp, tenant, sub string) bool {
+	if client.IsDiscarded() || !client.HasSubscription(sub) {
+		return false
 	}
-	return allowed
+	current := realtimeRefreshClientAuth(app, client)
+	if realtimeSessionStamp(current) != expected || !realtimeClientCanAccessTenant(app, client, current, tenant) {
+		return false
+	}
+	bound, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
+	return realtimeSessionStamp(bound) == expected
 }
 
 func realtimeBuildRecordMessage(
@@ -1103,15 +1082,17 @@ func realtimeBroadcastDryCacheKey(app core.App, key string) error {
 	for _, chunk := range chunks {
 		group.Go(routine.SafeWrap(func() error {
 			for _, client := range chunk {
-				messages, ok := client.Get(key).([]subscriptions.Message)
+				messages, ok := client.Get(key).([]realtimePendingDelivery)
 				if !ok {
 					continue
 				}
 
 				client.Unset(key)
 
-				for _, msg := range messages {
-					client.Send(msg)
+				for _, pending := range messages {
+					if realtimeDeliveryAuthorized(app, client, pending.auth, pending.tenant, pending.message.Name) {
+						client.Send(pending.message)
+					}
 				}
 			}
 
@@ -1440,10 +1421,6 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 
 	loadedRecords := realtimeBatchLoadRecords(app, subscribedCols, events)
 
-	// ruxbase: refresh auth once and deduplicate membership checks strictly within this single replay pass
-	replayLookupCache := newRealtimeBroadcastLookupCache()
-	clientAuth := realtimeRefreshClientAuthCached(app, client, replayLookupCache)
-
 	for _, ev := range events {
 		if client.IsDiscarded() {
 			return
@@ -1501,10 +1478,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 			}
 		}
 
-		if !realtimeClientCanAccessTenantCached(app, client, clientAuth, rec.GetString(core.TenantIdField), replayLookupCache) {
-			continue
-		}
-
+		recordTenant := rec.GetString(core.TenantIdField)
 		subscriptionRuleMap := realtimeSubscriptionRuleMap(col, rec.Id)
 		for prefix, rule := range subscriptionRuleMap {
 			subs := client.Subscriptions(prefix)
@@ -1513,6 +1487,11 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 			}
 
 			for sub, options := range subs {
+				clientAuth := realtimeRefreshClientAuth(app, client)
+				if !realtimeClientCanAccessTenant(app, client, clientAuth, recordTenant) {
+					continue
+				}
+				auth := realtimeSessionStamp(clientAuth)
 				msg, ok := realtimeBuildRecordMessage(
 					app,
 					col,
@@ -1525,7 +1504,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 					ev.Id,
 					canAccess,
 				)
-				if !ok {
+				if !ok || !realtimeDeliveryAuthorized(app, client, auth, recordTenant, sub) {
 					continue
 				}
 				client.Send(msg)
