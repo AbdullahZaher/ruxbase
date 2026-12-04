@@ -1,8 +1,13 @@
 import json
+import math
 import pathlib
 import sys
 
 root = pathlib.Path(sys.argv[1])
+transactions, events = map(int, sys.argv[2:4])
+if (transactions, events) not in ((256, 64), (16384, 2048)):
+    raise ValueError("unknown diagnostic profile")
+(root / "observations.json").unlink(missing_ok=True)
 
 def require(condition, message):
     if not condition:
@@ -14,15 +19,26 @@ def metrics(name, marker):
         row = json.loads(line)
         if row.get("Action") == "output" and marker in row.get("Output", ""):
             fields = row["Output"].split(marker, 1)[1].strip().split()
-            result.append(dict(part.split("=", 1) for part in fields))
+            pairs = [part.split("=", 1) for part in fields]
+            data = dict(pairs)
+            require(len(data) == len(pairs), "duplicate metric key")
+            result.append(data)
     return result
+
+def validate_latency(x, rate, elapsed):
+    latency = [int(x[k]) for k in ("p50_us", "p95_us", "p99_us", "max_us")]
+    require(latency == sorted(latency) and latency[0] >= 0 and latency[-1] > 0, "invalid latency")
+    value = float(x[rate])
+    require(math.isfinite(value) and value > 0 and int(x[elapsed]) > 0, "invalid rate or duration")
 
 capture = metrics("capture", "matched_perf_metric ")
 expected = {(str(c), str(r), a) for c in (1, 8) for r in (1, 2) for a in ("control", "capture")}
 require(len(capture) == 8 and {(x["workers"], x["round"], x["arm"]) for x in capture} == expected, "evidence invariant 1")
 for x in capture:
-    require(x["samples"] == "16384" and x["errors"] == "0" and x["source_rows"] == "16400", "evidence invariant 2")
-    require(x["journal_rows"] == ("16400" if x["arm"] == "capture" else "0"), "evidence invariant 3")
+    validate_latency(x, "tps", "elapsed_us")
+    require(all(int(x[k]) > 0 for k in ("wal_bytes", "cpu_usage_us", "memory_before_bytes", "memory_after_bytes", "container_lifetime_peak_bytes")), "invalid resource counters")
+    require(int(x["samples"]) == transactions and x["errors"] == "0" and int(x["source_rows"]) == transactions + 16, "evidence invariant 2")
+    require(int(x["journal_rows"]) == (transactions + 16 if x["arm"] == "capture" else 0), "evidence invariant 3")
 fanout = {}
 for arm in ("baseline", "candidate"):
     for round_ in (1, 2):
@@ -30,7 +46,8 @@ for arm in ("baseline", "candidate"):
         rows = metrics(name, "matched_fanout_metric ")
         require(len(rows) == 1, "evidence invariant 4")
         x = rows[0]
-        require(x["events"] == "2048" and x["delivered"] == "32768", "evidence invariant 5")
+        validate_latency(x, "active_events_per_second", "active_elapsed_us")
+        require(int(x["events"]) == events and int(x["delivered"]) == events * 16 and x["authorized_clients"] == "16" and x["forbidden_clients"] == "8", "evidence invariant 5")
         require(x["missing"] == x["unexpected"] == "0", "evidence invariant 6")
         fanout[name] = x
 crash = metrics("crash", "physical_crash_observation ")

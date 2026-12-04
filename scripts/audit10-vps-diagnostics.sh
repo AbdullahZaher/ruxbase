@@ -7,6 +7,12 @@ die() { echo "BLOCKED: $*" >&2; exit 1; }
 [[ $# == 2 ]] || die "usage: bash scripts/audit10-vps-diagnostics.sh EXACT_HEAD 17|18"
 expected=$1
 major=$2
+profile=${AUDIT10_PROFILE:-preflight}
+case "$profile" in
+  preflight) transactions=256; events=64 ;;
+  extended) transactions=16384; events=2048 ;;
+  *) die "unknown diagnostic profile" ;;
+esac
 [[ "$expected" =~ ^[0-9a-f]{40}$ && "$major" =~ ^(17|18)$ ]] || die "invalid candidate or PostgreSQL major"
 [[ ${AUDIT10_DISPOSABLE_HOST:-} == YES ]] || die "explicit dedicated disposable host confirmation required"
 for command in git go docker jq sha256sum flock timeout lscpu free df python3; do
@@ -71,6 +77,7 @@ finish() {
     done
   else rc=1; fi
   rm -rf -- "$scratch"
+  if [[ "$rc" != 0 ]]; then rm -f -- "$evidence/observations.json"; fi
   printf 'exit_code=%s\nclassification=DIAGNOSTIC_ONLY\nproduction_authorized=false\n' "$rc" > "$evidence/status.txt"
   if ! (cd "$evidence" && find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt); then
     rc=1
@@ -86,7 +93,7 @@ trap 'exit 143' TERM
 echo "Evidence: $evidence"
 {
   printf 'candidate=%s\ncandidate_tree=%s\nbaseline=%s\nbaseline_tree=%s\n' "$expected" "$(git rev-parse HEAD^{tree})" "$baseline" "$(git rev-parse "$baseline^{tree}")"
-  printf 'major=%s\ncapture_transactions_per_phase=16384\nfanout_events_per_arm=2048\nclassification=DIAGNOSTIC_ONLY\n' "$major"
+  printf 'major=%s\nprofile=%s\ncapture_transactions_per_phase=%s\nfanout_events_per_arm=%s\nclassification=DIAGNOSTIC_ONLY\n' "$major" "$profile" "$transactions" "$events"
   date -u +%FT%TZ
   go version
   uname -srm
@@ -116,7 +123,7 @@ run_test() {
   jq -r --arg test "$test" 'select(.Action == "output" and .Test == $test) | .Output' "$output" || status=1
   [[ "$status" == 0 ]] || die "failed or incomplete $name"
 }
-export RUXBASE_TEST_MATCHED_PERF_MAJOR="$major" RUXBASE_TEST_MATCHED_PERF_TRANSACTIONS=16384
+export RUXBASE_TEST_MATCHED_PERF_MAJOR="$major" RUXBASE_TEST_MATCHED_PERF_TRANSACTIONS="$transactions"
 run_test capture "$root" ./core TestPostgreSQL_SyncJournalMatchedPerformance
 unset RUXBASE_TEST_MATCHED_PERF_MAJOR RUXBASE_TEST_MATCHED_PERF_TRANSACTIONS
 export RUXBASE_TEST_PHYSICAL_CRASH_MAJOR="$major"
@@ -146,10 +153,11 @@ docker exec -i "$container" psql -X -U postgres -v ON_ERROR_STOP=1 \
 address=$(docker port "$container" 5432/tcp)
 [[ "$address" =~ ^127\.0\.0\.1:[0-9]+$ ]] || die "non-loopback mapping"
 export RUXBASE_TEST_URL="postgres://ruxbase_app:audit10-disposable-app@$address/ruxbase_test?sslmode=disable"
-export RUXBASE_TEST_MATCHED_FANOUT=1 RUXBASE_TEST_MATCHED_FANOUT_EVENTS=2048
+export RUXBASE_TEST_MATCHED_FANOUT=1 RUXBASE_TEST_MATCHED_FANOUT_EVENTS="$events"
 run_test fanout-baseline-1 "$scratch/baseline" ./apis TestRealtimeMatchedAuthenticatedFanout
 run_test fanout-candidate-1 "$root" ./apis TestRealtimeMatchedAuthenticatedFanout
 run_test fanout-candidate-2 "$root" ./apis TestRealtimeMatchedAuthenticatedFanout
 run_test fanout-baseline-2 "$scratch/baseline" ./apis TestRealtimeMatchedAuthenticatedFanout
 # Require exactly the intended measured phases, not only a passing Go test.
-python3 -I "$root/scripts/verify-audit10-vps-evidence.py" "$evidence"echo "Diagnostic observations complete; no formal acceptance budgets evaluated."
+python3 -I "$root/scripts/verify-audit10-vps-evidence.py" "$evidence" "$transactions" "$events"
+echo "Diagnostic observations complete; no formal acceptance budgets evaluated."

@@ -73,6 +73,7 @@ jobs:
         run: |
           bash -n scripts/audit10-vps-diagnostics.sh
           python3 -m py_compile scripts/verify-audit10-vps-evidence.py
+          python3 scripts/test_verify_audit10_vps_evidence.py
 
       - name: No SQLite only SQL
         run: ./scripts/check-sql-patterns.sh
