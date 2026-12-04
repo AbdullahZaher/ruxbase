@@ -40,10 +40,16 @@ func TestPostgreSQL_SyncJournalPhysicalCrash(t *testing.T) {
 	}
 
 	image := "pgvector/pgvector:0.8.7-pg" + major + "-trixie"
-	if _, err := docker("image", "inspect", image); err != nil {
+	if pinned := os.Getenv("RUXBASE_AUDIT10_IMAGE_ID"); pinned != "" {
+		if len(pinned) != 71 || !strings.HasPrefix(pinned, "sha256:") || mustDocker("image", "inspect", "--format", "{{.Id}}", pinned) != pinned {
+			t.Fatal("invalid audit10 image identity")
+		}
+		image = pinned
+	} else if _, err := docker("image", "inspect", image); err != nil {
 		mustDocker("pull", image)
 	}
-	id := mustDocker("run", "--pull=never", "-d", "-p", "127.0.0.1::5432", "-e", "POSTGRES_PASSWORD=crash-ci-admin", "-e", "POSTGRES_DB=crash_recovery", image, "postgres", "-c", "fsync=on", "-c", "synchronous_commit=on", "-c", "full_page_writes=on")
+	label := "io.ruxbase.audit10=" + os.Getenv("RUXBASE_AUDIT10_RUN_ID")
+	id := mustDocker("run", "--pull=never", "--label", label, "-d", "-p", "127.0.0.1::5432", "-e", "POSTGRES_PASSWORD=crash-ci-admin", "-e", "POSTGRES_DB=crash_recovery", image, "postgres", "-c", "fsync=on", "-c", "synchronous_commit=on", "-c", "full_page_writes=on")
 	// Use the ID returned by this invocation only, never a caller-supplied ID.
 	t.Cleanup(func() {
 		cleanupCtx, stop := context.WithTimeout(context.Background(), 30*time.Second)
@@ -133,6 +139,40 @@ func TestPostgreSQL_SyncJournalPhysicalCrash(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	type manifestState struct {
+		Stream  string `db:"stream_id"`
+		Ack     string `db:"ack_id"`
+		Pending string `db:"pending_id"`
+		AP      string `db:"ack_payload"`
+		PP      string `db:"pending_payload"`
+	}
+	readState := func(pool *dbx.DB) []manifestState {
+		t.Helper()
+		var rows []manifestState
+		if err := pool.NewQuery("SELECT stream_id, ack_id, pending_id, ack_payload, pending_payload FROM public._sync_manifest_streams ORDER BY stream_id").WithContext(ctx).All(&rows); err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	expected := readState(db)
+	if len(expected) != 2 {
+		t.Fatalf("expected two durable manifest rows, got %d", len(expected))
+	}
+	for _, state := range expected {
+		switch state.Stream {
+		case pendingStream:
+			if state.Pending != pending.AckID || state.PP == "" || state.Ack != "" || state.AP != "" {
+				t.Fatal("invalid initial pending state")
+			}
+		case ackedStream:
+			if state.Ack != acked.AckID || state.AP == "" || state.Pending != "" || state.PP != "" {
+				t.Fatal("invalid initial acknowledged state")
+			}
+		default:
+			t.Fatal("unexpected stream")
+		}
+	}
+
 	// Kill the postmaster/container while a source mutation and ACK promotion
 	// are both uncommitted. Require a failed commit, not a voluntary rollback.
 	var crashAt time.Time
@@ -178,6 +218,9 @@ func TestPostgreSQL_SyncJournalPhysicalCrash(t *testing.T) {
 		t.Fatalf("source state after crash: %v %v", ids, err)
 	}
 	captureFixtureChanges(t, ctx, peer, "crash", lower, "create:committed")
+	if !slices.Equal(expected, readState(peer)) {
+		t.Fatal("durable manifest state differs before ACK retry")
+	}
 	retry, err := syncjournal.StageManifest(ctx, peer, pendingStream, "", current)
 	if err != nil || retry.AckID != pending.AckID || !slices.Equal(retry.Delta.Visible, []string{"committed"}) {
 		t.Fatalf("pending delivery after recovery: %+v %v", retry, err)
@@ -192,5 +235,5 @@ func TestPostgreSQL_SyncJournalPhysicalCrash(t *testing.T) {
 	}
 	captureFixtureExec(t, ctx, peer, "INSERT INTO public.capture_crash VALUES ('after-reconnect')")
 	captureFixtureChanges(t, ctx, peer, "crash", lower, "create:committed", "create:after-reconnect")
-	t.Logf("physical_crash_observation acknowledged_source_losses=0 uncommitted_source_survivors=0 journal_expected=2 journal_observed=2 crash_to_reconciled_ms=%d", time.Since(crashAt).Milliseconds())
+	t.Logf("physical_crash_observation acknowledged_source_losses=0 uncommitted_source_survivors=0 journal_expected=2 journal_observed=2 ack_state_verified=true crash_to_reconciled_ms=%d", time.Since(crashAt).Milliseconds())
 }

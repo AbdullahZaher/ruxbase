@@ -70,7 +70,9 @@ jobs:
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
 
       - name: Check dedicated-host diagnostic runner syntax
-        run: bash -n scripts/audit10-vps-diagnostics.sh
+        run: |
+          bash -n scripts/audit10-vps-diagnostics.sh
+          python3 -m py_compile scripts/verify-audit10-vps-evidence.py
 
       - name: No SQLite only SQL
         run: ./scripts/check-sql-patterns.sh

@@ -654,3 +654,13 @@ evaluate approved SLOs, measure sustained open-loop SSE traffic, or certify
 peak memory per phase. No production or M07-A retry authorization follows.
 The larger sample counts are proposed diagnostic workload choices, not
 owner-approved performance acceptance budgets.
+
+### Pre-VPS hardening
+
+The runner fails closed on Docker inspection errors, uses the exact Linux x86-64
+image configuration IDs observed in CI, strips inherited application/test/PG
+configuration, and labels disposable resources for scoped cleanup. A longer
+capture deadline is used only for explicit extended samples. The evidence
+verifier uses explicit exceptions, not Python assertions. Physical crash recovery
+compares the persisted ACK and pending payloads before any retry. These changes
+remain diagnostic and require CI and dedicated-host preflight before use.

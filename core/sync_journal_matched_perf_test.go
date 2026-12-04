@@ -26,7 +26,11 @@ func TestPostgreSQL_SyncJournalMatchedPerformance(t *testing.T) {
 	if major != "17" && major != "18" {
 		t.Fatal("matched performance campaign requires PostgreSQL 17 or 18")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	limit := 5 * time.Minute
+	if os.Getenv("RUXBASE_TEST_MATCHED_PERF_TRANSACTIONS") != "" {
+		limit = 30 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	docker := func(args ...string) (string, error) {
 		out, err := exec.CommandContext(ctx, "docker", args...).CombinedOutput()
@@ -42,10 +46,16 @@ func TestPostgreSQL_SyncJournalMatchedPerformance(t *testing.T) {
 	}
 
 	image := "pgvector/pgvector:0.8.7-pg" + major + "-trixie"
-	if _, err := docker("image", "inspect", image); err != nil {
+	if pinned := os.Getenv("RUXBASE_AUDIT10_IMAGE_ID"); pinned != "" {
+		if len(pinned) != 71 || !strings.HasPrefix(pinned, "sha256:") || mustDocker("image", "inspect", "--format", "{{.Id}}", pinned) != pinned {
+			t.Fatal("invalid audit10 image identity")
+		}
+		image = pinned
+	} else if _, err := docker("image", "inspect", image); err != nil {
 		mustDocker("pull", image)
 	}
-	id := mustDocker("run", "--pull=never", "-d", "-p", "127.0.0.1::5432", "-e", "POSTGRES_PASSWORD=perf-ci-admin", "-e", "POSTGRES_DB=matched_perf", image, "postgres", "-c", "autovacuum=off", "-c", "fsync=on", "-c", "synchronous_commit=on", "-c", "full_page_writes=on")
+	label := "io.ruxbase.audit10=" + os.Getenv("RUXBASE_AUDIT10_RUN_ID")
+	id := mustDocker("run", "--pull=never", "--label", label, "-d", "-p", "127.0.0.1::5432", "-e", "POSTGRES_PASSWORD=perf-ci-admin", "-e", "POSTGRES_DB=matched_perf", image, "postgres", "-c", "autovacuum=off", "-c", "fsync=on", "-c", "synchronous_commit=on", "-c", "full_page_writes=on")
 	// Use the ID returned by this invocation only, never a caller-supplied ID.
 	t.Cleanup(func() {
 		cleanupCtx, stop := context.WithTimeout(context.Background(), 30*time.Second)

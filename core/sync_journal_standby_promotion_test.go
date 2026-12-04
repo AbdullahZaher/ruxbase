@@ -51,12 +51,18 @@ func TestPostgreSQL_SyncJournalStandbyPromotion(t *testing.T) {
 		}
 	}
 	image := "pgvector/pgvector:0.8.7-pg" + major + "-trixie"
-	if _, err := docker("image", "inspect", image); err != nil {
+	if pinned := os.Getenv("RUXBASE_AUDIT10_IMAGE_ID"); pinned != "" {
+		if len(pinned) != 71 || !strings.HasPrefix(pinned, "sha256:") || mustDocker("image", "inspect", "--format", "{{.Id}}", pinned) != pinned {
+			t.Fatal("invalid audit10 image identity")
+		}
+		image = pinned
+	} else if _, err := docker("image", "inspect", image); err != nil {
 		mustDocker("pull", image)
 	}
-	network := mustDocker("network", "create", fmt.Sprintf("ruxbase-promotion-%d-%d", os.Getpid(), time.Now().UnixNano()))
+	label := "io.ruxbase.audit10=" + os.Getenv("RUXBASE_AUDIT10_RUN_ID")
+	network := mustDocker("network", "create", "--label", label, fmt.Sprintf("ruxbase-promotion-%d-%d", os.Getpid(), time.Now().UnixNano()))
 	t.Cleanup(func() { cleanup("network", "rm", network) })
-	primary := mustDocker("run", "--pull=never", "-d", "--network", network, "--network-alias", "primary", "-p", "127.0.0.1::5432", "-e", "POSTGRES_PASSWORD=promotion-ci-admin", "-e", "POSTGRES_DB=promotion_fixture", image, "postgres", "-c", "wal_level=replica", "-c", "max_wal_senders=5", "-c", "fsync=on", "-c", "synchronous_commit=on", "-c", "full_page_writes=on")
+	primary := mustDocker("run", "--pull=never", "--label", label, "-d", "--network", network, "--network-alias", "primary", "-p", "127.0.0.1::5432", "-e", "POSTGRES_PASSWORD=promotion-ci-admin", "-e", "POSTGRES_DB=promotion_fixture", image, "postgres", "-c", "wal_level=replica", "-c", "max_wal_senders=5", "-c", "fsync=on", "-c", "synchronous_commit=on", "-c", "full_page_writes=on")
 	primaryRemoved := false
 	t.Cleanup(func() {
 		if !primaryRemoved {
@@ -117,7 +123,7 @@ func TestPostgreSQL_SyncJournalStandbyPromotion(t *testing.T) {
 	attachCaptureFixture(t, ctx, db, "capture_promotion", "promotion")
 	// Take a physical base backup with streaming WAL. The backup is taken
 	// before the source rows and manifest streams below are committed.
-	standby := mustDocker("run", "--pull=never", "-d", "--network", network, "-p", "127.0.0.1::5432", "--entrypoint", "bash", image, "-ec", `mkdir -p "$PGDATA"
+	standby := mustDocker("run", "--pull=never", "--label", label, "-d", "--network", network, "-p", "127.0.0.1::5432", "--entrypoint", "bash", image, "-ec", `mkdir -p "$PGDATA"
 chown postgres:postgres "$PGDATA"
 chmod 700 "$PGDATA"
 gosu postgres pg_basebackup -w -R -X stream -c fast -D "$PGDATA" -d 'host=primary port=5432 user=promotion_replica password=promotion-ci-replica application_name=promotion_standby'

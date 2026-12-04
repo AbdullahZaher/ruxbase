@@ -15,23 +15,36 @@ done
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 [[ $(git rev-parse HEAD) == "$expected" ]] || die "candidate HEAD mismatch"
-[[ -z $(git status --porcelain --untracked-files=all) ]] || die "checkout is not clean"
+checkout_status=$(git status --porcelain --untracked-files=all) || die "cannot inspect checkout"
+[[ -z "$checkout_status" ]] || die "checkout is not clean"
 baseline=80fdc2be8cd00cbc3ccab199bed691284ce72285
 git cat-file -e "$baseline^{commit}" || die "fetch the historical baseline into this clone before execution"
 git merge-base --is-ancestor "$baseline" "$expected" || die "baseline is not an ancestor"
 [[ -z ${DOCKER_HOST:-} && -z ${DOCKER_CONTEXT:-} ]] || die "external Docker endpoint overrides are forbidden"
 [[ $(docker context inspect --format '{{.Endpoints.docker.Host}}' "$(docker context show)") == unix:///var/run/docker.sock ]] || die "local Docker socket required"
 [[ $(docker info --format '{{.CgroupVersion}}') == 2 ]] || die "cgroup v2 required"
-exec 9>/tmp/ruxbase-audit10-vps.lock
+[[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] || die "Linux x86_64 required for pinned images"
+[[ $(id -u) != 0 ]] || die "run as a dedicated non-root operator"
+exec 9>"$HOME/.ruxbase-audit10-vps.lock"
 flock -n 9 || die "another local audit10 campaign is active"
-[[ -z $(docker ps -q) ]] || die "other running containers detected"
+running=$(docker ps -q) || die "cannot inspect running containers"
+[[ -z "$running" ]] || die "other running containers detected"
 # The guard above is not proof of exclusive host use. Operator must verify
 # no non-container workloads, contention, or other concurrent campaigns.
 unset DATABASE_URL RUXBASE_TEST_URL RUXBASE_TEST_WAL_URL RUXBASE_RLS_STRICT
 unset RUXBASE_REALTIME_SOURCE RUXBASE_TEST_MATCHED_FANOUT RUXBASE_TEST_MATCHED_FANOUT_EVENTS
 unset RUXBASE_TEST_MATCHED_PERF_MAJOR RUXBASE_TEST_MATCHED_PERF_TRANSACTIONS
 unset RUXBASE_TEST_PHYSICAL_CRASH_MAJOR RUXBASE_TEST_STANDBY_PROMOTION_MAJOR
+# Strip inherited test/PG/Go configuration before launching any fixture.
+for var in $(compgen -e); do
+  case "$var" in
+    RUXBASE_*|PG*|PB_*|GOFLAGS|GOENV|GOTOOLCHAIN|GOWORK|PYTHON*) unset "$var" ;;
+  esac
+done
+export GOENV=off GOWORK=off
 evidence=$(mktemp -d "$HOME/audit10-vps-pg$major.XXXXXX")
+export RUXBASE_AUDIT10_RUN_ID="$(basename "$evidence")"
+label="io.ruxbase.audit10=$RUXBASE_AUDIT10_RUN_ID"
 scratch=$(mktemp -d)
 container=
 finish() {
@@ -45,9 +58,25 @@ finish() {
   if [[ -d "$scratch/baseline" ]]; then
     git worktree remove --force "$scratch/baseline" >> "$evidence/cleanup.txt" 2>&1 || rc=1
   fi
+  # Only remove resources with the unique label assigned by this invocation.
+  local ids networks resource
+  if ids=$(docker ps -aq --filter "label=$label"); then
+    for resource in $ids; do
+      docker rm -f -v "$resource" >> "$evidence/cleanup.txt" 2>&1 || rc=1
+    done
+  else rc=1; fi
+  if networks=$(docker network ls -q --filter "label=$label"); then
+    for resource in $networks; do
+      docker network rm "$resource" >> "$evidence/cleanup.txt" 2>&1 || rc=1
+    done
+  else rc=1; fi
   rm -rf -- "$scratch"
   printf 'exit_code=%s\nclassification=DIAGNOSTIC_ONLY\nproduction_authorized=false\n' "$rc" > "$evidence/status.txt"
-  (cd "$evidence" && find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt) || rc=1
+  if ! (cd "$evidence" && find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt && sha256sum --strict -c SHA256SUMS.txt); then
+    rc=1
+    printf 'exit_code=1\nclassification=INVALID_EVIDENCE\nproduction_authorized=false\n' > "$evidence/status.txt"
+    rm -f -- "$evidence/SHA256SUMS.txt" "$evidence/observations.json"
+  fi
   echo "Evidence: $evidence; exit=$rc; NOT a qualification verdict"
   exit "$rc"
 }
@@ -70,11 +99,18 @@ echo "Evidence: $evidence"
 } > "$evidence/environment.txt"
 image="pgvector/pgvector:0.8.7-pg$major-trixie"
 docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
+case "$major" in
+  17) pinned=sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7 ;;
+  18) pinned=sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa ;;
+esac
+[[ $(docker image inspect --format '{{.Id}}' "$image") == "$pinned" ]] || die "image identity differs from verified CI image"
+export RUXBASE_AUDIT10_IMAGE_ID="$pinned"
+image="$pinned"
 docker image inspect --format 'imageID={{.Id}} repoDigests={{json .RepoDigests}}' "$image" >> "$evidence/environment.txt"
 run_test() {
   local name=$1 path=$2 package=$3 test=$4
   local output="$evidence/$name.jsonl" status=0
-  (cd "$path" && timeout 12m go test -count=1 -timeout 10m -json -run "^$test$" "$package") > "$output" || status=$?
+  (cd "$path" && timeout --kill-after=30s 40m go test -count=1 -timeout 35m -json -run "^$test$" "$package") > "$output" || status=$?
   bash "$root/scripts/check-recovered-panics.sh" "$output" || status=1
   jq -e -s --arg test "$test" 'any(.[]; .Action == "pass" and .Test == $test)' "$output" >/dev/null || status=1
   jq -r --arg test "$test" 'select(.Action == "output" and .Test == $test) | .Output' "$output" || status=1
@@ -89,14 +125,15 @@ unset RUXBASE_TEST_PHYSICAL_CRASH_MAJOR
 export RUXBASE_TEST_STANDBY_PROMOTION_MAJOR="$major"
 run_test promotion "$root" ./core TestPostgreSQL_SyncJournalStandbyPromotion
 unset RUXBASE_TEST_STANDBY_PROMOTION_MAJOR
-[[ -z $(docker ps -q) ]] || die "unexpected running container after recovery tests"
+running=$(docker ps -q) || die "cannot inspect running containers"
+[[ -z "$running" ]] || die "unexpected running container after recovery tests"
 git worktree add --detach "$scratch/baseline" "$baseline"
 test "$(git -C "$scratch/baseline" rev-parse HEAD)" = "$baseline"
 fixture=apis/realtime_matched_fanout_test.go
 test ! -e "$scratch/baseline/$fixture"
 cp "$fixture" "$scratch/baseline/$fixture"
 cmp "$fixture" "$scratch/baseline/$fixture"
-container=$(docker run --pull=never -d -p 127.0.0.1::5432 \
+container=$(docker run --pull=never --label "$label" -d -p 127.0.0.1::5432 \
   -e POSTGRES_PASSWORD=audit10-disposable-admin "$image" \
   postgres -c wal_level=logical -c fsync=on -c synchronous_commit=on -c full_page_writes=on)
 for _ in $(seq 1 90); do
@@ -115,48 +152,4 @@ run_test fanout-candidate-1 "$root" ./apis TestRealtimeMatchedAuthenticatedFanou
 run_test fanout-candidate-2 "$root" ./apis TestRealtimeMatchedAuthenticatedFanout
 run_test fanout-baseline-2 "$scratch/baseline" ./apis TestRealtimeMatchedAuthenticatedFanout
 # Require exactly the intended measured phases, not only a passing Go test.
-python3 - "$evidence" <<'PY'
-import json
-import pathlib
-import sys
-
-root = pathlib.Path(sys.argv[1])
-
-def metrics(name, marker):
-    result = []
-    for line in (root / (name + ".jsonl")).read_text().splitlines():
-        row = json.loads(line)
-        if row.get("Action") == "output" and marker in row.get("Output", ""):
-            fields = row["Output"].split(marker, 1)[1].strip().split()
-            result.append(dict(part.split("=", 1) for part in fields))
-    return result
-
-capture = metrics("capture", "matched_perf_metric ")
-expected = {(str(c), str(r), a) for c in (1, 8) for r in (1, 2) for a in ("control", "capture")}
-assert len(capture) == 8 and {(x["workers"], x["round"], x["arm"]) for x in capture} == expected
-for x in capture:
-    assert x["samples"] == "16384" and x["errors"] == "0" and x["source_rows"] == "16400"
-    assert x["journal_rows"] == ("16400" if x["arm"] == "capture" else "0")
-fanout = {}
-for arm in ("baseline", "candidate"):
-    for round_ in (1, 2):
-        name = f"fanout-{arm}-{round_}"
-        rows = metrics(name, "matched_fanout_metric ")
-        assert len(rows) == 1
-        x = rows[0]
-        assert x["events"] == "2048" and x["delivered"] == "32768"
-        assert x["missing"] == x["unexpected"] == "0"
-        fanout[name] = x
-crash = metrics("crash", "physical_crash_observation ")
-promotion = metrics("promotion", "standby_promotion_observation ")
-assert len(crash) == len(promotion) == 1
-for x in crash + promotion:
-    assert x["acknowledged_source_losses"] == x["uncommitted_source_survivors"] == "0"
-assert promotion[0]["old_primary_removed"] == promotion[0]["epoch_rotated"] == "true"
-(root / "observations.json").write_text(json.dumps({
-    "classification": "DIAGNOSTIC_ONLY", "capture": capture, "fanout": fanout,
-    "crash": crash, "promotion": promotion, "approved_budgets": None,
-    "qualification_pass": False
-}, indent=2) + "\n")
-PY
-echo "Diagnostic observations complete; no formal acceptance budgets evaluated."
+python3 -I "$root/scripts/verify-audit10-vps-evidence.py" "$evidence"echo "Diagnostic observations complete; no formal acceptance budgets evaluated."
