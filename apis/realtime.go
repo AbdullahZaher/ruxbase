@@ -1386,6 +1386,18 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		colIds = append(colIds, colId)
 	}
 
+	historyOK := func() bool {
+		ok, err := realtimeHistoryAvailable(app, parsed.cursorTime, colIds)
+		if err != nil || !ok {
+			client.Send(realtimeResyncRequiredMessage("replay_unavailable", "Unable to verify missed events; full collection resync required."))
+			return false
+		}
+		return true
+	}
+	if !historyOK() {
+		return
+	}
+
 	var events []realtimeReplayStoredEvent
 	err := app.ConcurrentDB().
 		Select("id", "op", "collection_id", "record_id", "coalesce([[snapshot]]::text, '') AS [[snapshot]]").
@@ -1408,6 +1420,9 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		return
 	}
 
+	if !historyOK() {
+		return
+	}
 	if len(events) > realtimeMaxReplayEvents {
 		client.Send(realtimeResyncRequiredMessage(
 			"replay_window_exceeded",

@@ -723,3 +723,29 @@ is explicitly logged; the public 204 remains intentionally non-enumerating
 and does not promise scheduling or delivery. Rejected admission does not
 set a cooldown; verification send errors do not set a successful-send
 cooldown. These contract choices require independent review.
+
+### Legacy replay durability and opt-in delete receipts
+
+The migration converts the legacy `_realtime_events` table to LOGGED. This
+requires an exclusive lock and rewrite; no production migration is authorized.
+A durable per-collection watermark records observed hook insert/snapshot
+failures. Replay and timestamp delta requests spanning that watermark fail
+closed rather than returning a known incomplete history. Timestamp deltas
+also reject windows beyond the five-minute retention period. The watermark
+is checked before and after reading, but the legacy hooks still run after
+commit: an unobserved crash before recording an event or a gap, direct SQL
+writes, concurrent ordering, and a failure of the gap write itself remain
+outside this guarantee. Experimental transactional Journal is distinct.
+
+Authenticated delete requests may opt into `mutationId` (16–128 ASCII
+letters/digits, hyphen, underscore). The original successful authorized
+mutation and hashed receipt commit in the same transaction. A retry checks
+current auth generation, tenant membership, collection and rule, exact
+mutation parameters and the reserved principal/key. It acknowledges the
+original operation before loading any record and cannot delete a recreated
+record with that key. Unknown scoped keys do not authorize an absent record.
+Keys are reserved durably; there is intentionally no automatic receipt
+purge yet, pending a reviewed retention/capacity policy. Clients must use
+a fresh unique key for a new operation. The migration rejects automatic
+rollback that would discard receipts. These decisions require owner and
+independent DBA review before deployment.

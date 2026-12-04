@@ -182,6 +182,7 @@ func bindRealtimeClusterEvents(app core.App) {
 					// Live delivery can still load the committed record.
 					app.Cluster().AddRealtimeFailure()
 					app.Logger().Warn("Realtime replay gap after committed create", slog.String("collectionId", collection.Id))
+					realtimeRecordReplayGap(app, collection.Id)
 				}
 				if app.Cluster().Enabled() && !realtimeFromReplication(app) {
 					notify(clusterTopicRealtimeRecord, realtimeRecordPayload("create", collection, e.Model.PK()))
@@ -199,6 +200,7 @@ func bindRealtimeClusterEvents(app core.App) {
 					// Live delivery can still load the committed record.
 					app.Cluster().AddRealtimeFailure()
 					app.Logger().Warn("Realtime replay gap after committed update", slog.String("collectionId", collection.Id))
+					realtimeRecordReplayGap(app, collection.Id)
 				}
 				if app.Cluster().Enabled() && !realtimeFromReplication(app) {
 					notify(clusterTopicRealtimeRecord, realtimeRecordPayload("update", collection, e.Model.PK()))
@@ -242,6 +244,8 @@ func bindRealtimeClusterEvents(app core.App) {
 				if collection != nil {
 					eventId, err := realtimeStoreDeleteEvent(app, collection.Id, e.Model.PK(), snapshot.(string))
 					if err != nil {
+						app.Cluster().AddRealtimeFailure()
+						realtimeRecordReplayGap(app, collection.Id)
 						app.Logger().Warn(
 							"Failed to store the cluster realtime delete event",
 							slog.Any("id", e.Model.PK()),
@@ -251,6 +255,11 @@ func bindRealtimeClusterEvents(app core.App) {
 					} else if eventId != "" && app.Cluster().Enabled() {
 						notify(clusterTopicRealtimeRecord, "delete|"+eventId+"|"+collection.Name)
 					}
+				}
+			} else if !realtimeFromReplication(app) {
+				if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
+					app.Cluster().AddRealtimeFailure()
+					realtimeRecordReplayGap(app, collection.Id)
 				}
 			}
 
@@ -348,7 +357,7 @@ func realtimeStoreHookEvent(app core.App, op string, collectionId string, record
 		return "", errors.New("app database is closed")
 	}
 	eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
-	_, err := db.NewQuery(`
+	result, err := db.NewQuery(`
 		INSERT INTO {{_realtime_events}} ([[id]], [[source]], [[op]], [[collection_id]], [[record_id]])
 		VALUES ({:id}, {:source}, {:op}, {:collectionId}, {:recordId})
 		ON CONFLICT ([[id]]) DO NOTHING
@@ -362,6 +371,10 @@ func realtimeStoreHookEvent(app core.App, op string, collectionId string, record
 	if err != nil {
 		app.Logger().Warn("Failed to store realtime hook event", slog.String("error", err.Error()))
 		return "", err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil || affected != 1 {
+		return "", fmt.Errorf("realtime hook event insert did not write one row")
 	}
 	return eventId, nil
 }

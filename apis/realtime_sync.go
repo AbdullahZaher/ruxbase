@@ -76,6 +76,16 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		return e.ForbiddenError("Tenant access denied", nil)
 	}
 
+	if !sinceTime.IsZero() {
+		if syncTimestamp.Sub(sinceTime) > realtimeReplayRetention {
+			return e.Error(http.StatusConflict, "Sync history expired; full resynchronization required.", nil)
+		}
+		ok, err := realtimeHistoryAvailable(e.App, sinceTime, []any{col.Id})
+		if err != nil || !ok {
+			return e.Error(http.StatusConflict, "Sync history unavailable; full resynchronization required.", nil)
+		}
+	}
+
 	// Push col.ListRule directly into the SQL WHERE clause (matching recordsList in record_crud.go)
 	// instead of fetching 500 cross-tenant rows and running N+1 CanAccessRecord SQL queries per row.
 	strict := isRLSStrictRequest(e, reqInfo, col, core.RLSRuleList)
@@ -236,6 +246,12 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 	if err := ctx.Err(); err != nil {
 		return e.InternalServerError("Sync request deadline exceeded", err)
 	}
+	if !sinceTime.IsZero() {
+		ok, err := realtimeHistoryAvailable(e.App, sinceTime, []any{col.Id})
+		if err != nil || !ok {
+			return e.Error(http.StatusConflict, "Sync history unavailable; full resynchronization required.", nil)
+		}
+	}
 	if len(deletedIds) > 500 {
 		return e.Error(http.StatusConflict, "Deletion window exceeds the supported limit; full resynchronization required.", nil)
 	}
@@ -252,6 +268,7 @@ type syncMutation struct {
 	Id              string         `json:"id"`
 	Data            map[string]any `json:"data"`
 	ClientUpdatedAt string         `json:"clientUpdatedAt"`
+	MutationId      string         `json:"mutationId,omitempty"`
 }
 
 type batchSyncRequest struct {
@@ -333,7 +350,7 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 			action := strings.ToLower(strings.TrimSpace(m.Action))
 			id := strings.TrimSpace(m.Id)
 			result := mutationResult{Id: id, Action: action, Status: "rejected", Error: "Mutation rejected"}
-			if strings.ContainsAny(id, "/?%#") || (action != "create" && action != "update" && action != "delete") {
+			if strings.ContainsAny(id, "/?%#") || (action != "create" && action != "update" && action != "delete") || (m.MutationId != "" && action != "delete") {
 				conflicts = append(conflicts, result)
 				continue
 			}
@@ -349,6 +366,26 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 			// Each mutation uses a savepoint, so an invalid mutation cannot poison
 			// the remaining transaction or be reported as committed.
 			mutationErr := txApp.RunInTransactionWithContext(ctx, func(mutationApp core.App) error {
+				var receiptKey, receiptHash string
+				if m.MutationId != "" {
+					var receiptErr error
+					receiptKey, receiptHash, receiptErr = syncDeleteReceiptIdentity(mutationApp, reqInfo.Auth, activeTenant, col, m, id)
+					if receiptErr != nil {
+						return receiptErr
+					}
+					found, receiptErr := syncFindDeleteReceipt(ctx, mutationApp, receiptKey, receiptHash)
+					if receiptErr != nil {
+						return receiptErr
+					}
+					// Recheck current membership/token after any lock wait.
+					if _, _, receiptErr = syncDeleteReceiptIdentity(mutationApp, reqInfo.Auth, activeTenant, col, m, id); receiptErr != nil {
+						return receiptErr
+					}
+					if found {
+						result.Status, result.Error = "applied", ""
+						return nil
+					}
+				}
 				var existing *core.Record
 				if id != "" {
 					var findErr error
@@ -386,7 +423,7 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 						// this collection is deletable by this principal.
 						// A scoped/rule-dependent retry requires durable
 						// authorization evidence; do not create an oracle.
-						if id != "" && (reqInfo.HasSuperuserAuth() || (!tenantScoped && col.DeleteRule != nil && *col.DeleteRule == "")) {
+						if receiptKey == "" && id != "" && (reqInfo.HasSuperuserAuth() || (!tenantScoped && col.DeleteRule != nil && *col.DeleteRule == "")) {
 							result.Status, result.Error = "applied", ""
 							return nil
 						}
@@ -458,6 +495,14 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 				}
 				if response == nil || response.Status < 200 || response.Status >= 300 || savedID == "" {
 					return errors.New("mutation did not complete")
+				}
+				if receiptKey != "" {
+					if _, _, receiptErr := syncDeleteReceiptIdentity(mutationApp, reqInfo.Auth, activeTenant, col, m, id); receiptErr != nil {
+						return receiptErr
+					}
+					if err := syncStoreDeleteReceipt(ctx, mutationApp, receiptKey, receiptHash); err != nil {
+						return err
+					}
 				}
 				result.Id, result.Status, result.Error = savedID, "applied", ""
 				return nil
