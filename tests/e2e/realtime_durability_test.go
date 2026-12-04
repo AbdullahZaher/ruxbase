@@ -1,6 +1,7 @@
 package e2e_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -41,6 +42,10 @@ func TestRealtime_ObservedReplayGapAcrossNodes(t *testing.T) {
 	}
 	if _, err := b.FindRecordById(col.Id, rec.Id); err != nil {
 		t.Fatal("source mutation must remain committed", err)
+	}
+	var gaps int
+	if err := b.DB().NewQuery("SELECT count(*) FROM public._realtime_replay_gaps WHERE collection_id = {:id}").Bind(map[string]any{"id": col.Id}).Row(&gaps); err != nil || gaps != 1 {
+		t.Fatalf("expected one persisted replay gap, got %d: %v", gaps, err)
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection="+col.Id+"&since="+url.QueryEscape(cursor.UTC().Format(time.RFC3339Nano)), nil)
 	rr := httptest.NewRecorder()
@@ -161,5 +166,79 @@ func TestRealtime_ScopedDeleteReceiptAcrossNodes(t *testing.T) {
 	post(muxes[0], alpha.Id, rotated, id, "receipt-rollback-001", false)
 	if _, err := b.FindRecordById(col.Id, id); err != nil {
 		t.Fatal("receipt failure did not roll back deletion", err)
+	}
+}
+
+func TestRealtime_ConcurrentDeleteReceiptAcrossNodes(t *testing.T) {
+	nodes, muxes := ephemeralNodes(t)
+	a, b := nodes[0], nodes[1]
+	tenant, err := a.CreateTenant("Concurrent Receipt", "concurrent-receipt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := ephemeralUser(t, a, "concurrent-receipt@example.test", tenant.Id)
+	rule := "@request.auth.id != ''"
+	col := core.NewBaseCollection("audit10_concurrent_receipt")
+	col.DeleteRule = &rule
+	col.Fields.Add(&core.TextField{Name: core.TenantIdField}, &core.TextField{Name: "title"})
+	if err := a.Save(col); err != nil {
+		t.Fatal(err)
+	}
+	record := core.NewRecord(col)
+	record.Set(core.TenantIdField, tenant.Id)
+	record.Set("title", "concurrent delete")
+	if err := a.Save(record); err != nil {
+		t.Fatal(err)
+	}
+	id := record.Id
+	token, err := user.NewAuthToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{
+		"collection": col.Id,
+		"mutations":  []map[string]any{{"action": "delete", "id": id, "mutationId": "receipt-concurrent-001"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := make(chan struct{})
+	results := make(chan *httptest.ResponseRecorder, 2)
+	// Each node has an independent HTTP router and DB pool.
+	for _, mux := range muxes {
+		go func(mux http.Handler) {
+			req := httptest.NewRequest(http.MethodPost, "/api/realtime/sync", bytes.NewReader(raw))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", token)
+			req.Header.Set("X-Tenant-Id", tenant.Id)
+			rr := httptest.NewRecorder()
+			<-start
+			mux.ServeHTTP(rr, req)
+			results <- rr
+		}(mux)
+	}
+	close(start)
+	for range 2 {
+		select {
+		case rr := <-results:
+			var response struct {
+				Applied   []map[string]any
+				Conflicts []map[string]any
+			}
+			if rr.Code != http.StatusOK || json.Unmarshal(rr.Body.Bytes(), &response) != nil ||
+				len(response.Applied) != 1 || len(response.Conflicts) != 0 || response.Applied[0]["id"] != id {
+				t.Errorf("concurrent receipt retry did not acknowledge original operation: %d %s", rr.Code, rr.Body.String())
+			}
+		case <-time.After(20 * time.Second):
+			t.Fatal("concurrent delete receipt request timed out")
+		}
+	}
+	var receipts int
+	if err := b.DB().NewQuery("SELECT count(*) FROM public._sync_delete_receipts").Row(&receipts); err != nil || receipts != 1 {
+		t.Fatalf("expected exactly one committed receipt, got %d: %v", receipts, err)
+	}
+	var remaining int
+	if err := b.DB().NewQuery("SELECT count(*) FROM public.audit10_concurrent_receipt WHERE id = {:id}").Bind(map[string]any{"id": id}).Row(&remaining); err != nil || remaining != 0 {
+		t.Fatalf("expected exactly one source deletion, remaining=%d: %v", remaining, err)
 	}
 }
