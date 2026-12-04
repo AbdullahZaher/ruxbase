@@ -54,6 +54,34 @@ jobs:
           RUXBASE_AUDIT10_CAPACITY_PROFILE: smoke
         run: |
           set -euo pipefail
+          go test -race -count=1 -timeout 2m -run '^TestAudit10LifecycleRowAdmission -run '^TestAudit10CapacityAccounting$' ./tests/e2e > capacity.jsonl
+          bash scripts/check-recovered-panics.sh capacity.jsonl
+          jq -e -s '
+            ([.[] | select(.Package == "github.com/AbdullahZaher/ruxbase/tests/e2e" and .Test == "TestAudit10CapacityAccounting" and .Action == "pass")] | length) == 1
+            and ([.[] | select(.Package == "github.com/AbdullahZaher/ruxbase/tests/e2e" and .Test == null and .Action == "pass")] | length) == 1
+            and ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("audit10_capacity_observation profile=smoke growth_rounds=2 source_rows=2000 journal_rows_before_cleanup=2000 journal_rows_after_cleanup=1000 receipts_added=2000 manifest_full=64 manifest_after_cleanup=62 expired_removed=2 locked_stream_skipped=true quota_verified=true lock_observed=true generation_rotated=true")))] | length) == 1
+            and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("audit10_capacity_relation ")))] | length) == 35
+            and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("audit10_capacity_phase ")))] | length) == 5
+            and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("audit10_lifecycle_capacity_guard ")) and (.Output | contains("within_limits=true")))] | length) == 5
+            and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("audit10_lifecycle_wal_guard ")) and (.Output | contains("within_limits=true")))] | length) == 5
+            and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("audit10_lifecycle_inventory source_preserved=true receipts_preserved=true active_manifests_preserved=true retained_journal_verified=true")))] | length) == 1
+          ' capacity.jsonl
+          jq -r 'select(.Action == "output" and (.Output | contains("audit10_capacity_"))) | .Output' capacity.jsonl
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: audit10-capacity-pg${{ matrix.postgres }}
+          path: capacity.jsonl
+          if-no-files-found: warn
+      - name: Remove disposable database
+        if: always()
+        run: |
+          if docker container inspect audit10-capacity-db >/dev/null 2>&1; then
+            docker rm -f -v audit10-capacity-db
+          fi
+ ./tests/e2e
           go test -race -count=1 -timeout 5m -json -run '^TestAudit10CapacityAccounting$' ./tests/e2e > capacity.jsonl
           bash scripts/check-recovered-panics.sh capacity.jsonl
           jq -e -s '

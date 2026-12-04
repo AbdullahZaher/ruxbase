@@ -2,6 +2,7 @@ package e2e_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/url"
@@ -93,6 +94,31 @@ func capacityPhase(t *testing.T, name string, work func()) {
 	work()
 }
 
+// Limits are campaign guards, never runtime quotas.
+const (
+	lifecycleMiB  = int64(1 << 20)
+	lifecycleRows = int64(100000)
+)
+
+func lifecycleRowAdmission(current, additional int64) bool {
+	return current >= 0 && additional >= 0 && current <= lifecycleRows && additional <= lifecycleRows-current
+}
+
+func TestAudit10LifecycleRowAdmission(t *testing.T) {
+	for _, c := range []struct {
+		current, additional int64
+		allowed             bool
+	}{
+		{90000, 10000, true}, {100000, 0, true}, {100000, 1, false},
+		{90001, 10000, false}, {-1, 1, false}, {1, -1, false},
+		{9223372036854775807, 1, false},
+	} {
+		if lifecycleRowAdmission(c.current, c.additional) != c.allowed {
+			t.Fatalf("incorrect row admission: %+v", c)
+		}
+	}
+}
+
 func TestAudit10CapacityAccounting(t *testing.T) {
 	profile := os.Getenv("RUXBASE_AUDIT10_CAPACITY_PROFILE")
 	if profile == "" {
@@ -147,15 +173,57 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 			out[name] = r
 			t.Logf("audit10_capacity_relation phase=%s relation=%s rows=%d table_bytes=%d index_bytes=%d total_bytes=%d", phase, name, r.Rows, r.Heap, r.Index, r.Total)
 		}
+		var databaseBytes, payloadBytes int64
+		if err := db.NewQuery("SELECT pg_database_size(current_database())").WithContext(ctx).Row(&databaseBytes); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.NewQuery("SELECT COALESCE(sum(octet_length(ack_payload)::bigint+octet_length(pending_payload)::bigint),0)::bigint FROM public._sync_manifest_streams").WithContext(ctx).Row(&payloadBytes); err != nil {
+			t.Fatal(err)
+		}
+		var aggregate int64
+		for _, name := range relationNames[1:] {
+			aggregate += out[name].Total
+		}
+		gapRegistry := out["_realtime_replay_gaps"].Total + out["_sync_capture_registry"].Total
+		if databaseBytes <= 0 || databaseBytes > 1024*lifecycleMiB ||
+			payloadBytes < 0 || payloadBytes > 32*lifecycleMiB ||
+			aggregate > 512*lifecycleMiB || gapRegistry > 16*lifecycleMiB ||
+			out["_sync_journal"].Rows > lifecycleRows || out["_sync_delete_receipts"].Rows > lifecycleRows ||
+			out["_sync_journal"].Total > 128*lifecycleMiB || out["_sync_delete_receipts"].Total > 128*lifecycleMiB ||
+			out["_sync_manifest_streams"].Rows > 64 || out["_sync_manifest_streams"].Total > 128*lifecycleMiB ||
+			out["_realtime_events"].Total > 128*lifecycleMiB {
+			t.Fatalf("capacity envelope exceeded phase=%s database=%d payload=%d internal=%d", phase, databaseBytes, payloadBytes, aggregate)
+		}
+		warning := databaseBytes >= 768*lifecycleMiB || payloadBytes >= 24*lifecycleMiB ||
+			aggregate >= 384*lifecycleMiB || gapRegistry >= 8*lifecycleMiB ||
+			out["_sync_journal"].Rows >= 80000 || out["_sync_delete_receipts"].Rows >= 80000 ||
+			out["_sync_journal"].Total >= 64*lifecycleMiB || out["_sync_delete_receipts"].Total >= 64*lifecycleMiB ||
+			out["_sync_manifest_streams"].Rows >= 48 || out["_realtime_events"].Total >= 64*lifecycleMiB
+		t.Logf("audit10_lifecycle_capacity_guard phase=%s database_bytes=%d payload_bytes=%d internal_bytes=%d gap_registry_bytes=%d warning=%t within_limits=true", phase, databaseBytes, payloadBytes, aggregate, gapRegistry, warning)
 		return out
 	}
 	before := measure("before")
+	previous := before
 	var lower string
 	if err := db.NewQuery("SELECT pg_current_wal_insert_lsn()::text").WithContext(ctx).Row(&lower); err != nil {
 		t.Fatal(err)
 	}
+	checkWAL := func(phase string) int64 {
+		t.Helper()
+		var wal int64
+		if err := db.NewQuery("SELECT pg_wal_lsn_diff(pg_current_wal_insert_lsn(), CAST({:lower} AS pg_lsn))::bigint").
+			Bind(dbx.Params{"lower": lower}).WithContext(ctx).Row(&wal); err != nil || wal < 0 || wal > 512*lifecycleMiB {
+			t.Fatalf("WAL envelope exceeded phase=%s bytes=%d error=%v", phase, wal, err)
+		}
+		t.Logf("audit10_lifecycle_wal_guard phase=%s wal_bytes=%d warning=%t within_limits=true", phase, wal, wal >= 384*lifecycleMiB)
+		return wal
+	}
 	for round := range rounds {
 		phase := fmt.Sprintf("growth_%d", round)
+		if !lifecycleRowAdmission(previous["_sync_journal"].Rows, int64(rows)) ||
+			!lifecycleRowAdmission(previous["_sync_delete_receipts"].Rows, int64(rows)) {
+			t.Fatal("next growth batch would exceed approved row cap")
+		}
 		capacityPhase(t, phase, func() {
 			if err := db.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
 				// Direct SQL source inserts exercise the real capture trigger.
@@ -177,16 +245,17 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 			}
 		})
 		observed := measure(phase)
+		checkWAL(phase)
+		previous = observed
 		expected := int64((round + 1) * rows)
 		if observed["audit10_capacity_source"].Rows != expected || observed["_sync_journal"].Rows != expected ||
 			observed["_sync_delete_receipts"].Rows != before["_sync_delete_receipts"].Rows+expected {
 			t.Fatal("growth cardinality mismatch")
 		}
 	}
-	var wal int64
-	if err := db.NewQuery("SELECT pg_wal_lsn_diff(pg_current_wal_insert_lsn(), CAST({:lower} AS pg_lsn))::bigint").
-		Bind(dbx.Params{"lower": lower}).WithContext(ctx).Row(&wal); err != nil || wal <= 0 {
-		t.Fatalf("invalid WAL observation: %d %v", wal, err)
+	wal := checkWAL("growth_complete")
+	if wal <= 0 {
+		t.Fatal("missing growth WAL")
 	}
 	// Model the maximum supported visible identifier set with an internal
 	// synthetic scope, not an authenticated HTTP performance measurement.
@@ -226,6 +295,7 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 		}
 	})
 	full := measure("full")
+	checkWAL("full")
 	if full["_sync_manifest_streams"].Rows != int64(syncjournal.MaxManifestStreams) {
 		t.Fatal("manifest capacity inventory mismatch")
 	}
@@ -237,6 +307,23 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 	if err := db.NewQuery("SELECT COALESCE(sum(octet_length(ack_payload)::bigint+octet_length(pending_payload)::bigint),0)::bigint FROM public._sync_manifest_streams").WithContext(ctx).Row(&payloadBytes); err != nil || payloadBytes <= 0 {
 		t.Fatalf("invalid payload accounting: %d %v", payloadBytes, err)
 	}
+	// Exact source, receipt, active-stream and retained journal inventory
+	// must survive maintenance. Hash canonical JSON rather than logging IDs.
+	fingerprint := func(query string) string {
+		t.Helper()
+		var raw string
+		if err := db.NewQuery(query).Bind(dbx.Params{"first": streams[0], "second": streams[1]}).WithContext(ctx).Row(&raw); err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprintf("%x", sha256.Sum256([]byte(raw)))
+	}
+	sourceQuery := "SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY id)::text,'[]') FROM public.audit10_capacity_source t"
+	receiptQuery := "SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY receipt_key)::text,'[]') FROM public._sync_delete_receipts t"
+	sourceHash, receiptHash := fingerprint(sourceQuery), fingerprint(receiptQuery)
+	activeQuery := "SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY stream_id)::text,'[]') FROM public._sync_manifest_streams t WHERE stream_id NOT IN ({:first},{:second})"
+	activeHash := fingerprint(activeQuery)
+	retainedQuery := "SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY sequence)::text,'[]') FROM (SELECT * FROM public._sync_journal ORDER BY sequence OFFSET 1000) t"
+	retainedHash := fingerprint(retainedQuery)
 	// Artificially expire two streams; one remains locked while bounded
 	// cleanup skips it. All other streams must remain unchanged.
 	if _, err := db.NewQuery("UPDATE public._sync_manifest_streams SET expires_at = clock_timestamp()-interval '1 second' WHERE stream_id IN ({:a},{:b})").
@@ -244,29 +331,31 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 		t.Fatal(err)
 	}
 	capacityPhase(t, "cleanup", func() {
-		if _, err := syncjournal.CleanupExpiredManifestStreams(ctx, db, syncjournal.MaxManifestCleanup+1); err == nil {
+		cleanupCtx, cancelCleanup := context.WithTimeout(ctx, 30*time.Second)
+		defer cancelCleanup()
+		if _, err := syncjournal.CleanupExpiredManifestStreams(cleanupCtx, db, syncjournal.MaxManifestCleanup+1); err == nil {
 			t.Fatal("oversized cleanup limit accepted")
 		}
-		if err := db.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
+		if err := db.TransactionalContext(cleanupCtx, nil, func(tx *dbx.Tx) error {
 			var locked string
 			if err := tx.NewQuery("SELECT stream_id FROM public._sync_manifest_streams WHERE stream_id = {:id} FOR UPDATE").
-				Bind(dbx.Params{"id": streams[0]}).WithContext(ctx).Row(&locked); err != nil {
+				Bind(dbx.Params{"id": streams[0]}).WithContext(cleanupCtx).Row(&locked); err != nil {
 				return err
 			}
-			n, err := syncjournal.CleanupExpiredManifestStreams(ctx, db, 1)
+			n, err := syncjournal.CleanupExpiredManifestStreams(cleanupCtx, db, 1)
 			if err != nil || n != 1 {
 				return fmt.Errorf("SKIP LOCKED cleanup count %d: %v", n, err)
 			}
 			var remaining int
 			if err := tx.NewQuery("SELECT count(*) FROM public._sync_manifest_streams WHERE stream_id = {:id}").
-				Bind(dbx.Params{"id": streams[0]}).WithContext(ctx).Row(&remaining); err != nil || remaining != 1 {
+				Bind(dbx.Params{"id": streams[0]}).WithContext(cleanupCtx).Row(&remaining); err != nil || remaining != 1 {
 				return fmt.Errorf("locked stream removed: %d %v", remaining, err)
 			}
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
-		n, err := syncjournal.CleanupExpiredManifestStreams(ctx, db, 1)
+		n, err := syncjournal.CleanupExpiredManifestStreams(cleanupCtx, db, 1)
 		if err != nil || n != 1 {
 			t.Fatalf("released stream cleanup: %d %v", n, err)
 		}
@@ -338,6 +427,9 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 	}
 	capacityPhase(t, "history_reset", func() {
 		if err := db.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
+			if _, err := tx.NewQuery("SET LOCAL lock_timeout = '2s'; SET LOCAL statement_timeout = '30s'").WithContext(ctx).Execute(); err != nil {
+				return err
+			}
 			_, _, err := syncjournal.ResetCaptureHistory(ctx, tx, col.Id, syncjournal.MaxHistoryResetRows+1)
 			if err == nil {
 				return errors.New("oversized history reset accepted")
@@ -352,6 +444,13 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 		}
 	})
 	after := measure("after_cleanup")
+	checkWAL("after_cleanup")
+	if fingerprint(sourceQuery) != sourceHash || fingerprint(receiptQuery) != receiptHash ||
+		fingerprint(activeQuery) != activeHash ||
+		fingerprint("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY sequence)::text,'[]') FROM public._sync_journal t") != retainedHash {
+		t.Fatal("maintenance changed exact retained inventory")
+	}
+	t.Log("audit10_lifecycle_inventory source_preserved=true receipts_preserved=true active_manifests_preserved=true retained_journal_verified=true")
 	if after["_sync_manifest_streams"].Rows != int64(syncjournal.MaxManifestStreams-2) ||
 		after["_sync_journal"].Rows != int64(rounds*rows-1000) ||
 		after["audit10_capacity_source"].Rows != int64(rounds*rows) ||

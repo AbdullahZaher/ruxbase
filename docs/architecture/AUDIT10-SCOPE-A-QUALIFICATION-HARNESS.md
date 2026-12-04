@@ -310,3 +310,42 @@ comparator exit 0 does not authorize a VPS campaign or formal qualification.
 Budget approval, environment authorization and all remaining evidence
 requirements still apply. No merge, M07-A retry, Stage E closure, W11-05
 closure or production authorization follows from Stage 07.
+
+## Stage 12 — owner lifecycle policy instrumentation (separate stacked delta)
+
+Owner decision: [AUDIT10-SCOPE-A-LIFECYCLE-V1](https://github.com/AbdullahZaher/ruxbase/pull/78#issuecomment-7425167373);
+complete policy [B12/B13 addendum](https://github.com/AbdullahZaher/ruxbase/pull/78#issuecomment-7425137735).
+Frozen app and preceding harness remain unchanged. This delta is test-only;
+no runtime quotas, automatic retention, receipt deletion, or authorization.
+
+The existing restore test now has two explicit profiles: "1" (512-row hosted
+smoke) and "lifecycle" (8,192 source/journal rows, 4,096 per tenant).
+Both seed 128-byte titles, four distinct principals/two tenants, two pending
+and two acknowledged streams, and synthetic legacy event/gap/receipt
+sentinels. Compare all six table fingerprints before offline repair, verify
+unchanged source/legacy/receipt inventory after repair and reject old
+streams/ACKs and reconcile new manifests for every principal. Limit the
+source database to 1 GiB and archive to 256 MiB; lock/statement timeouts
+apply in the repair transaction. No actual production restore recipe is
+established. The opt-in lifecycle profile has not been executed; the test
+currently has a stricter four-minute overall context than the approved
+15-minute restore ceiling, so timeout is diagnostic failure, not proof
+of budget violation. Formal runs need separately reviewed timing controls.
+
+Capacity checks apply the approved 100,000-row journal/receipt cap before
+each growth batch; allocated relation/aggregate/database and logical payload
+caps at measured phase boundaries; incremental cluster WAL cap at growth
+rounds and after manifest/cleanup phases; warnings at policy thresholds.
+Check exact fingerprints of source, receipts, active manifests and retained
+journal after cleanup. No receipt is deleted. Cleanup has a 30-second
+context, with two actual cleanup batches; journal reset uses transaction
+local lock/statement timeouts. This does not yet implement SQL lock_timeout
+on the separate manifest cleanup connection or per-stream byte projections;
+the fixture limits are observed at phase boundaries, not continuously
+enforced server quotas. Existing synthetic ID/receipt limitations remain.
+
+Hosted CI runs only the small diagnostic profiles, plus row-cap boundary
+tests; no extended profile or dedicated host execution authorized. Still
+required: database/cgroup per-phase memory, retained WAL/slots and disk
+time series, lock distributions and queues, full raw provenance and
+independent review; B12/B13 formal acceptance remains NOT_EVALUABLE.
