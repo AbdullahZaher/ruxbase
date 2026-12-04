@@ -6,6 +6,7 @@ import (
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
 )
 
@@ -23,6 +24,12 @@ type realtimeAuthorizationFixture struct {
 
 func (a *realtimeAuthorizationFixture) FindRecordById(collection any, id string, filters ...func(*dbx.SelectQuery) error) (*core.Record, error) {
 	a.lookups.Add(1)
+	if len(filters) != 0 {
+		a.members.Add(1)
+		if !a.active.Load() {
+			return nil, core.ErrTenantAccessDenied
+		}
+	}
 	if a.rotated.Load() {
 		return a.newAuth, nil
 	}
@@ -87,8 +94,9 @@ func TestRealtimeAuthorizationShortCircuitsForeignTenants(t *testing.T) {
 	foreign.Set(RealtimeClientAuthKey, app.auth)
 	foreign.Set(RealtimeClientTenantKey, "tenant_00000001")
 	guest := subscriptions.NewDefaultClient()
-	if realtimeClientCanAccessTenant(app, foreign, app.auth, tenant) ||
-		realtimeClientCanAccessTenant(app, guest, nil, tenant) {
+	_, foreignAllowed := realtimeRefreshClientAuthForTenant(app, foreign, tenant)
+	_, guestAllowed := realtimeRefreshClientAuthForTenant(app, guest, tenant)
+	if foreignAllowed || guestAllowed {
 		t.Fatal("foreign or guest tenant access was allowed")
 	}
 	if app.lookups.Load() != 0 || app.members.Load() != 0 {
@@ -164,5 +172,50 @@ func TestRealtimeAuthorizationRechecksPreparedDelivery(t *testing.T) {
 				t.Fatal("prepared delivery was not cleared")
 			}
 		})
+	}
+}
+
+func TestRealtimeAuthorizationCombinedQuery(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+	tenant, err := app.CreateTenant("Combined", "combined-query")
+	if err != nil {
+		t.Fatal(err)
+	}
+	user, err := app.FindAuthRecordByEmail("users", "test@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.AddTenantMember(tenant.Id, user.Id, core.RoleMember); err != nil {
+		t.Fatal(err)
+	}
+	client := subscriptions.NewDefaultClient()
+	client.Set(RealtimeClientAuthKey, user)
+	client.Set(RealtimeClientTenantKey, tenant.Id)
+	if _, ok := realtimeRefreshClientAuthForTenant(app, client, tenant.Id); !ok {
+		t.Fatal("active member denied")
+	}
+	if err := app.RemoveTenantMember(tenant.Id, user.Id); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := realtimeRefreshClientAuthForTenant(app, client, tenant.Id); ok {
+		t.Fatal("removed membership accepted")
+	}
+	if _, err := app.AddTenantMember(tenant.Id, user.Id, core.RoleMember); err != nil {
+		t.Fatal(err)
+	}
+	rotated, err := app.FindRecordById("users", user.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotated.RefreshTokenKey()
+	if err := app.Save(rotated); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := realtimeRefreshClientAuthForTenant(app, client, tenant.Id); ok {
+		t.Fatal("rotated token accepted")
 	}
 }

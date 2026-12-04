@@ -664,3 +664,14 @@ capture deadline is used only for explicit extended samples. The evidence
 verifier uses explicit exceptions, not Python assertions. Physical crash recovery
 compares the persisted ACK and pending payloads before any retry. These changes
 remain diagnostic and require CI and dedicated-host preflight before use.
+
+The default VPS profile is now `preflight` (256 inserts per phase, 64
+fanout events per arm); `AUDIT10_PROFILE=extended` selects the longer
+profile. Both use explicit metric validation and reject failed cleanup.
+The local operator lock coordinates invocations by the same user only;
+exclusive host operation remains an external requirement.
+
+Authenticated record fanout now combines the current auth lookup with a
+fresh active membership and tenant predicate in a single SQL statement
+per authorization check. Both preparation and final delivery still check
+independently. This does not provide an atomic SSE wire revocation fence.
