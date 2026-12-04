@@ -322,6 +322,20 @@ jobs:
             exit "$status"
           fi
 
+      - name: Matched PostgreSQL capture performance diagnostics
+        env:
+          RUXBASE_TEST_MATCHED_PERF_MAJOR: ${{ matrix.postgres }}
+        run: |
+          status=0
+          go test -count=1 -timeout 7m -json -run '^TestPostgreSQL_SyncJournalMatchedPerformance$' ./core > matched-perf.jsonl || status=$?
+          bash scripts/check-recovered-panics.sh matched-perf.jsonl || status=1
+          jq -e -s 'any(.[]; .Action == "pass" and .Test == "TestPostgreSQL_SyncJournalMatchedPerformance")' matched-perf.jsonl >/dev/null || status=1
+          jq -r 'select(.Action == "output" and .Test == "TestPostgreSQL_SyncJournalMatchedPerformance") | .Output' matched-perf.jsonl
+          if [ "$status" -ne 0 ]; then
+            cat matched-perf.jsonl
+            exit "$status"
+          fi
+
       - name: Upload the test output
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -333,6 +347,7 @@ jobs:
             race-regression.jsonl
             physical-crash.jsonl
             standby-promotion.jsonl
+            matched-perf.jsonl
           if-no-files-found: ignore
 
       - name: Leftover test databases

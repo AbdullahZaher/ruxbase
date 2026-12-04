@@ -592,3 +592,27 @@ not a general RPO/RTO guarantee. This fixture does not establish automatic
 failover, distributed fencing under network partition, application-node
 routing, disaster recovery, or production readiness. Epoch rotation is
 externally simulated; it is not a distributed epoch authority.
+
+### Matched capture performance diagnostics
+
+`TestPostgreSQL_SyncJournalMatchedPerformance` runs in its own PostgreSQL
+17/18 container, with durable commits, a non-superuser role, and autovacuum
+disabled for this bounded fixture only. It compares identical inserts with
+and without transactional capture at concurrency 1 and 8, in AB/BA order
+with fresh source tables and 16 warm-up transactions per phase. Each of the
+eight measured phases contains 256 autocommitted inserts of a 128-byte
+payload. Exact source IDs, payloads, total counts and journal rows must
+reconcile. It records nearest-rank P50/P95/P99/max, elapsed time, TPS, WAL
+insert-LSN delta, cgroup v2 CPU usage delta and memory endpoints plus
+container-lifetime peak. CPU counters include measurement overhead; WAL is
+cluster-wide within the dedicated container; memory is not per-phase RSS.
+Shared caches, sequence allocation and cumulative journal growth remain
+possible confounders. CI saves raw Go JSONL and prints phase metrics.
+
+The existing benchmark baseline supplies HTTP and SSE diagnostics, while
+the crash and promotion tests supply bounded recovery observations. These
+are not a matched pre/post security-revision comparison, a dedicated VPS
+campaign, sustained load certification, or an approved performance budget.
+Formal acceptance requires a frozen workload, matched environment, approved
+numeric budgets and independent review before execution. No production
+authorization follows from these diagnostic results.
