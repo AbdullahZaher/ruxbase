@@ -336,3 +336,32 @@ dependencies outside the supported collections. Detached journal rows remain
 internal pending retention policy; do not read a raw journal window across
 generations. No public endpoint, automatic capture, or production migration
 has been activated.
+
+### Experimental retention reset and recovery boundary (not enabled)
+
+History can be reset explicitly by a trusted owner in a fresh READ
+COMMITTED transaction. ResetCaptureHistory rotates one attachment UUID and
+deletes at most 10000 journal rows in that same transaction; zero deletes
+nothing and only rotates the generation. Source records and other
+collections are preserved. The operation serializes against journal
+appenders and lifecycle changes. MVCC DELETE preserves older readers'
+snapshots. Rollback preserves both the old generation and its history.
+A reset invalidates outstanding checkpoints for that collection; it is
+not seamless TTL compaction. No automatic pruning runs.
+
+ReadBaselineIDs returns the attachment generation from its baseline
+snapshot. ReadGenerationPage verifies the expected generation and reads the
+fixed window in the same read-only repeatable-read transaction. A missing
+or changed attachment requires a new baseline. The raw ReadPage primitive
+remains for isolated qualification, not a safe external protocol.
+Authenticate the baseline generation and server-issued snapshots in any
+future cursor; never accept a raw client generation.
+
+Restore and failover remain separate operational gates: keep a deployment
+epoch outside the restored database, rotate it before admitting sync
+traffic after restore or uncertain failover, validate physical relation
+registrations and trigger identities (logical restores may change OIDs),
+and require a new baseline. Attachment UUID rotation alone does not
+protect against reverting the database to an older backup.
+No automatic recovery orchestration, durable cursor/manifest store,
+transparent TTL retention or public endpoint is included.

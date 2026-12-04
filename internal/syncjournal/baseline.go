@@ -45,8 +45,9 @@ func WithBaselineSnapshot(ctx context.Context, db *dbx.DB, read func(*dbx.Tx, st
 // It contains no row contents, is not authorized for a principal, and must
 // never be returned directly to clients.
 type BaselineIDs struct {
-	Snapshot string
-	IDs      []string
+	Snapshot   string
+	Generation string
+	IDs        []string
 }
 
 // ReadBaselineIDs demonstrates a consistent baseline for an explicitly
@@ -59,18 +60,22 @@ func ReadBaselineIDs(ctx context.Context, db *dbx.DB, collectionID string, limit
 	}
 	result := BaselineIDs{IDs: make([]string, 0, limit)}
 	snapshot, err := WithBaselineSnapshot(ctx, db, func(tx *dbx.Tx, _ string) error {
-		var qualified string
+		var captured struct {
+			Qualified  string `db:"qualified"`
+			Generation string `db:"generation"`
+		}
 		err := tx.NewQuery(`
-			SELECT format('%I.%I', n.nspname, c.relname)
+			SELECT format('%I.%I', n.nspname, c.relname) AS qualified, r.generation::text AS generation
 			FROM public._sync_capture_registry r
 			JOIN pg_catalog.pg_class c ON c.oid = r.relation_id
 			JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 			WHERE r.collection_id = {:collection} AND n.nspname = 'public'
-		`).Bind(dbx.Params{"collection": collectionID}).WithContext(ctx).Row(&qualified)
+		`).Bind(dbx.Params{"collection": collectionID}).WithContext(ctx).One(&captured)
 		if err != nil {
 			return err
 		}
-		if err := validateCaptureTable(ctx, tx, qualified); err != nil {
+		result.Generation = captured.Generation
+		if err := validateCaptureTable(ctx, tx, captured.Qualified); err != nil {
 			return err
 		}
 		var rows []struct {
@@ -78,7 +83,7 @@ func ReadBaselineIDs(ctx context.Context, db *dbx.DB, collectionID string, limit
 		}
 		// A maliciously long text ID cannot force unbounded materialization.
 		// Reject oversized IDs rather than silently truncating their identity.
-		err = tx.NewQuery("SELECT left(id, 257) AS id FROM " + qualified + " ORDER BY id COLLATE \"C\" LIMIT {:limit}").
+		err = tx.NewQuery("SELECT left(id, 257) AS id FROM " + captured.Qualified + " ORDER BY id COLLATE \"C\" LIMIT {:limit}").
 			Bind(dbx.Params{"limit": limit + 1}).WithContext(ctx).All(&rows)
 		if err != nil {
 			return err
