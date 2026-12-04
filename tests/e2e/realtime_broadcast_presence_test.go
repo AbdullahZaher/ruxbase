@@ -10,22 +10,14 @@ import (
 
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
 )
 
 func TestRealtime_BroadcastEphemeralCrossNodes(t *testing.T) {
-	nodes := newClusterNodes(t, 2)
-	nodeA := nodes[0]
+	nodes, muxes := ephemeralNodes(t)
 	nodeB := nodes[1]
-
-	routerA, err := apis.NewRouter(nodeA)
-	if err != nil {
-		t.Fatalf("Failed to create routerA: %v", err)
-	}
-	muxA, err := routerA.BuildMux()
-	if err != nil {
-		t.Fatalf("Failed to build muxA: %v", err)
-	}
+	muxA := muxes[0]
 
 	// Register subscriber client on Node B
 	clientB := subscriptions.NewDefaultClient()
@@ -127,17 +119,41 @@ func ephemeralPost(t *testing.T, mux http.Handler, endpoint, tenant string, user
 	return rec
 }
 
-func ephemeralMux(t *testing.T, app core.App) http.Handler {
+// Each node binds exactly one router and one cluster handler set.
+func ephemeralNodes(t *testing.T) ([2]*tests.TestApp, [2]http.Handler) {
 	t.Helper()
-	router, err := apis.NewRouter(app)
+	var nodes [2]*tests.TestApp
+	var muxes [2]http.Handler
+	db, err := tests.NewFixturesTestDatabase()
 	if err != nil {
 		t.Fatal(err)
 	}
-	mux, err := router.BuildMux()
-	if err != nil {
-		t.Fatal(err)
+	t.Cleanup(func() { _ = tests.DropTestDatabase(db.Name) })
+	for i := range nodes {
+		app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+			DatabaseURL: db.URL,
+			ClusterMode: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(app.Cleanup)
+		router, err := apis.NewRouter(app)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mux, err := router.BuildMux()
+		if err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-app.Cluster().Ready():
+		case <-time.After(5 * time.Second):
+			t.Fatal("cluster not ready")
+		}
+		nodes[i], muxes[i] = app, mux
 	}
-	return mux
+	return nodes, muxes
 }
 
 func ephemeralPresenceIDs(t *testing.T, raw []byte, tenant string, ids ...string) {
@@ -178,9 +194,9 @@ func ephemeralReceive(t *testing.T, client subscriptions.Client, topic string) s
 }
 
 func TestRealtime_PresenceTrackingAndSync(t *testing.T) {
-	nodes := newClusterNodes(t, 2)
+	nodes, muxes := ephemeralNodes(t)
 	a, b := nodes[0], nodes[1]
-	ma, mb := ephemeralMux(t, a), ephemeralMux(t, b)
+	ma, mb := muxes[0], muxes[1]
 	alpha, err := a.CreateTenant("Presence Alpha", "presence-alpha")
 	if err != nil {
 		t.Fatal(err)
@@ -236,9 +252,9 @@ func TestRealtime_PresenceTrackingAndSync(t *testing.T) {
 }
 
 func TestRealtime_BroadcastTenantIsolation(t *testing.T) {
-	nodes := newClusterNodes(t, 2)
+	nodes, muxes := ephemeralNodes(t)
 	a, b := nodes[0], nodes[1]
-	mux := ephemeralMux(t, a)
+	mux := muxes[0]
 	alpha, err := a.CreateTenant("Broadcast Alpha", "broadcast-alpha")
 	if err != nil {
 		t.Fatal(err)
