@@ -40,3 +40,39 @@ Run unit tests on synthetic evidence only:
     python3 -m unittest discover -s scripts -p 'test_audit10_scope_a_budget.py'
 
 The synthetic fixtures demonstrate evaluator behavior, not real performance.
+
+## Stage 02 — host telemetry (diagnostic only)
+
+Read-only Linux sampling records CPU ticks (busy excludes idle, I/O wait and
+steal), MemAvailable, swap I/O, OOM kills, available filesystem space, raw
+per-device diskstats and available PSI cumulative counters, with both wall
+and monotonic timestamps. Device counters are deliberately not summed because
+partition and device mapper accounting may overlap. PSI/device counters are
+preserved for separate analysis, not evaluated as acceptance thresholds.
+
+After all execution gates are satisfied, a dedicated operator can start
+the collector separately from the frozen runner, with the output in an
+independent evidence directory outside the checkout:
+
+    python3 -I scripts/audit10-host-telemetry.py --disk /approved/evidence --output /approved/evidence/host.jsonl --duration 3600 --interval 1
+
+Example only; choose duration to cover the entire authorized window,
+including before/after test boundaries. Do not write into the frozen runner's
+sealed directory. Stop cleanly with SIGTERM, preserve the exit status and
+seal the sidecar independently. No automatic launch or VPS authorization.
+
+Analyze an exact Go test's run/pass timestamp window:
+
+    python3 -I scripts/analyze-audit10-host-telemetry.py HOST_JSONL GO_JSONL --package github.com/AbdullahZaher/ruxbase/apis --test TestRealtimeConcurrentTenantFanout
+
+The analyzer rejects incomplete streams, wrong boot identity, missing/reordered
+samples, counter regressions, clock jumps, gaps, missing test/package success,
+uncovered windows and windows shorter than 30 seconds / 30 intervals.
+It reports host-wide P95 CPU busy/steal/iowait, minimum available memory/disk,
+swap activity and OOMs. Overlapping boundary intervals are included
+conservatively. Exit 0 only means the sampled window is within proposed
+host limits; formal_verdict remains NOT_EVALUABLE. This does not prove
+exclusive host use, 30-minute sustained B07/B08 coverage, phase-specific
+container/RSS attribution, thermal behavior or evidence authenticity.
+Host budget B09 is partial until those workloads and independent provenance
+are available. Do not infer per-phase peaks from host samples.

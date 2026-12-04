@@ -5,6 +5,8 @@ on:
       - 'scripts/audit10-scope-a-budget-v1.json'
       - 'scripts/evaluate-audit10-scope-a.py'
       - 'scripts/test_audit10_scope_a_budget.py'
+      - 'scripts/*audit10-host-telemetry.py'
+      - 'scripts/test_audit10_host_telemetry.py'
       - '.github/workflows/audit10-scope-a-budget.yml'
 permissions:
   contents: read
@@ -21,3 +23,9 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts -p 'test_audit10_scope_a_budget.py'
           python3 -O -m unittest discover -s scripts -p 'test_audit10_scope_a_budget.py'
+      - name: Test host telemetry with synthetic counters and real hosted-runner smoke
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_audit10_host_telemetry.py'
+          python3 -O -m unittest discover -s scripts -p 'test_audit10_host_telemetry.py'
+          python3 -I scripts/audit10-host-telemetry.py --disk "$RUNNER_TEMP" --output "$RUNNER_TEMP/audit10-host-smoke.jsonl" --duration 4
+          python3 -I -c 'import runpy, pathlib, os; m=runpy.run_path("scripts/analyze-audit10-host-telemetry.py"); h,i=m["load"](pathlib.Path(os.environ["RUNNER_TEMP"])/"audit10-host-smoke.jsonl"); print("validated host telemetry intervals:",len(i))'
