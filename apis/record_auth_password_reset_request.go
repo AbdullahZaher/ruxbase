@@ -57,7 +57,7 @@ func recordRequestPasswordReset(e *core.RequestEvent) error {
 		// ruxbase: avoid retaining a mutable request event in background work.
 		// ruxbase: defer external side effects until the transaction commits.
 		return execAfterSuccessTx(true, e.App, func() error {
-			runAppBackgroundTask(app, func(ctx context.Context) {
+			admitted := runAppBackgroundTask(app, func(ctx context.Context) {
 				if ctx.Err() != nil {
 					return
 				}
@@ -71,6 +71,11 @@ func recordRequestPasswordReset(e *core.RequestEvent) error {
 					app.Logger().Error("Failed to store the password reset resend timeout", "error", err)
 				}
 			})
+			if !admitted {
+				// Preserve the non-enumerating public response, but do
+				// not silently treat rejected admission as a sent mail.
+				app.Logger().Warn("Password reset email background admission rejected")
+			}
 			return e.NoContent(http.StatusNoContent)
 		})
 	})

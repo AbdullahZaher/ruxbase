@@ -175,3 +175,65 @@ func TestRealtimeSyncAuditEnrichment(t *testing.T) {
 		t.Fatal("sync bypassed dynamic field hiding")
 	}
 }
+
+func TestRealtimeSyncAuditPublicDeleteRetry(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+	open := ""
+	col := core.NewBaseCollection("sync_retry_public")
+	col.DeleteRule = &open
+	col.Fields.Add(&core.TextField{Name: "title"})
+	if err := app.Save(col); err != nil {
+		t.Fatal(err)
+	}
+	rec := core.NewRecord(col)
+	rec.Set("title", "retry")
+	if err := app.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := func(id string, wantApplied bool) {
+		t.Helper()
+		body, err := json.Marshal(map[string]any{"collection": col.Name, "mutations": []map[string]any{{"action": "delete", "id": id}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/api/realtime/sync", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rr := httptest.NewRecorder()
+		mux.ServeHTTP(rr, req)
+		var response struct {
+			Applied   []map[string]any
+			Conflicts []map[string]any
+		}
+		if rr.Code != http.StatusOK || json.Unmarshal(rr.Body.Bytes(), &response) != nil {
+			t.Fatalf("invalid response: %d %s", rr.Code, rr.Body.String())
+		}
+		if wantApplied {
+			if len(response.Applied) != 1 || len(response.Conflicts) != 0 || response.Applied[0]["id"] != id {
+				t.Fatalf("expected idempotent success: %s", rr.Body.String())
+			}
+		} else if len(response.Applied) != 0 || len(response.Conflicts) != 1 {
+			t.Fatalf("expected generic rejection: %s", rr.Body.String())
+		}
+	}
+	post(rec.Id, true)
+	post(rec.Id, true)
+	post("", false)
+	denied := "@request.auth.id != ''"
+	col.DeleteRule = &denied
+	if err := app.Save(col); err != nil {
+		t.Fatal(err)
+	}
+	post(rec.Id, false)
+}

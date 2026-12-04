@@ -707,3 +707,19 @@ bytes, including framing) before changing stored state. Both local and
 cluster broadcast use the same limit. A rejected request leaves the local
 roster intact. Cluster delivery remains best-effort, not an atomic
 cross-node transaction or a globally merged presence view.
+
+### AUDIT-10 independent findings remediation (bounded)
+
+Required SSE coverage rejects absent clients or empty evidence, and custom
+thresholds cannot weaken the workload-derived coverage floors. Committed
+create/update hooks notify peer nodes even if the replay journal insert fails;
+the failure is logged and counted separately. This restores live delivery,
+not historical replay completeness: a durable gap fence is still required
+for a formal replay guarantee. Deletes of absent records are idempotent
+only for a superuser or an unscoped collection with unconditional delete
+permission. Other absent records remain generically rejected pending a
+reviewed durable authorization-receipt design. Auth mail admission rejection
+is explicitly logged; the public 204 remains intentionally non-enumerating
+and does not promise scheduling or delivery. Rejected admission does not
+set a cooldown; verification send errors do not set a successful-send
+cooldown. These contract choices require independent review.

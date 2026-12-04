@@ -178,10 +178,13 @@ func bindRealtimeClusterEvents(app core.App) {
 	app.OnModelAfterCreateSuccess().Bind(&hook.Handler[*core.ModelEvent]{
 		Func: func(e *core.ModelEvent) error {
 			if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
-				if eventId, err := realtimeStoreHookEvent(e.App, "create", collection.Id, fmt.Sprint(e.Model.PK())); err == nil && eventId != "" {
-					if app.Cluster().Enabled() && !realtimeFromReplication(app) {
-						notify(clusterTopicRealtimeRecord, realtimeRecordPayload("create", collection, e.Model.PK()))
-					}
+				if eventId, err := realtimeStoreHookEvent(e.App, "create", collection.Id, fmt.Sprint(e.Model.PK())); err != nil || eventId == "" {
+					// Live delivery can still load the committed record.
+					app.Cluster().AddRealtimeFailure()
+					app.Logger().Warn("Realtime replay gap after committed create", slog.String("collectionId", collection.Id))
+				}
+				if app.Cluster().Enabled() && !realtimeFromReplication(app) {
+					notify(clusterTopicRealtimeRecord, realtimeRecordPayload("create", collection, e.Model.PK()))
 				}
 			}
 			return e.Next()
@@ -192,10 +195,13 @@ func bindRealtimeClusterEvents(app core.App) {
 	app.OnModelAfterUpdateSuccess().Bind(&hook.Handler[*core.ModelEvent]{
 		Func: func(e *core.ModelEvent) error {
 			if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
-				if eventId, err := realtimeStoreHookEvent(e.App, "update", collection.Id, fmt.Sprint(e.Model.PK())); err == nil && eventId != "" {
-					if app.Cluster().Enabled() && !realtimeFromReplication(app) {
-						notify(clusterTopicRealtimeRecord, realtimeRecordPayload("update", collection, e.Model.PK()))
-					}
+				if eventId, err := realtimeStoreHookEvent(e.App, "update", collection.Id, fmt.Sprint(e.Model.PK())); err != nil || eventId == "" {
+					// Live delivery can still load the committed record.
+					app.Cluster().AddRealtimeFailure()
+					app.Logger().Warn("Realtime replay gap after committed update", slog.String("collectionId", collection.Id))
+				}
+				if app.Cluster().Enabled() && !realtimeFromReplication(app) {
+					notify(clusterTopicRealtimeRecord, realtimeRecordPayload("update", collection, e.Model.PK()))
 				}
 			}
 			return e.Next()

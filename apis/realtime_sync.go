@@ -382,6 +382,14 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 						return errors.New("delete access denied")
 					}
 					if existing == nil {
+						// Absence is sufficient only when every record in
+						// this collection is deletable by this principal.
+						// A scoped/rule-dependent retry requires durable
+						// authorization evidence; do not create an oracle.
+						if id != "" && (reqInfo.HasSuperuserAuth() || (!tenantScoped && col.DeleteRule != nil && *col.DeleteRule == "")) {
+							result.Status, result.Error = "applied", ""
+							return nil
+						}
 						return errors.New("record unavailable")
 					}
 					method, accessRule = http.MethodDelete, col.DeleteRule

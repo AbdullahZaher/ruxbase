@@ -1377,9 +1377,14 @@ func DefaultSSECoverageThresholds(expectedClients, expectedTenants int, elapsed 
 // replay, resync-completion, and malformed-event gates.
 func EvaluateSSECoverage(cp state.Checkpoint, elapsed time.Duration, th SSECoverageThresholds) []string {
 	var reasons []string
-	if cp.ExpectedSSEClients <= 0 && th.MinAuthenticatedSubscriptions <= 0 && th.MinValidEventsReceived <= 0 {
-		return nil
+	// Evaluation is only called when SSE coverage is required.
+	if cp.ExpectedSSEClients <= 0 {
+		reasons = append(reasons, "SSE coverage requires a positive expected client count")
 	}
+	th.MinAuthenticatedSubscriptions = max(th.MinAuthenticatedSubscriptions, int64(max(cp.ExpectedSSEClients, 1)))
+	th.MinDistinctSubscribersBound = max(th.MinDistinctSubscribersBound, max(cp.ExpectedSSEClients, 1))
+	th.MinValidEventsReceived = max(th.MinValidEventsReceived, 1)
+	th.MinDistinctSubscribersDeliv = max(th.MinDistinctSubscribersDeliv, 1)
 	if cp.SSESubSuccess == 0 && cp.SSESubFailures > 0 {
 		reasons = append(reasons, fmt.Sprintf("SSE subscription failure: 0 authenticated subscriptions succeeded (%d failures, classes=%v)", cp.SSESubFailures, cp.SSESubFailuresByClass))
 	}
@@ -1776,8 +1781,15 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 			sseElapsed = cp.FinalWorkloadHeartbeatUTC.Sub(cp.OfficialStartUTC)
 		}
 		th := DefaultSSECoverageThresholds(cp.ExpectedSSEClients, cp.ExpectedTenants, sseElapsed, cp.MutationsCommitted)
-		if opts.SSECoverage != nil {
-			th = *opts.SSECoverage
+		if custom := opts.SSECoverage; custom != nil {
+			th.MinAuthenticatedSubscriptions = max(th.MinAuthenticatedSubscriptions, custom.MinAuthenticatedSubscriptions)
+			th.MinDistinctSubscribersBound = max(th.MinDistinctSubscribersBound, custom.MinDistinctSubscribersBound)
+			th.MinDistinctSubscribersDeliv = max(th.MinDistinctSubscribersDeliv, custom.MinDistinctSubscribersDeliv)
+			th.MinDistinctTenantsDelivered = max(th.MinDistinctTenantsDelivered, custom.MinDistinctTenantsDelivered)
+			th.MinValidEventsReceived = max(th.MinValidEventsReceived, custom.MinValidEventsReceived)
+			th.MinPlannedReconnects = max(th.MinPlannedReconnects, custom.MinPlannedReconnects)
+			th.RequireReplay = th.RequireReplay || custom.RequireReplay
+			th.MaxMalformedEvents = min(th.MaxMalformedEvents, custom.MaxMalformedEvents)
 		}
 		sseReasons := EvaluateSSECoverage(cp, sseElapsed, th)
 		if len(sseReasons) == 0 {

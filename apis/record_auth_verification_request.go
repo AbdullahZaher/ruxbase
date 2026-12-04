@@ -61,16 +61,14 @@ func recordRequestVerification(e *core.RequestEvent) error {
 		// ruxbase: avoid retaining a mutable request event in background work.
 		// ruxbase: defer external side effects until the transaction commits.
 		return execAfterSuccessTx(true, e.App, func() error {
-			runAppBackgroundTask(app, func(ctx context.Context) {
+			admitted := runAppBackgroundTask(app, func(ctx context.Context) {
 				if ctx.Err() != nil {
 					return
 				}
 				if err := mails.SendRecordVerificationContext(ctx, app, authRecord); err != nil {
 					app.Logger().Error("Failed to send verification email", "error", err)
-					// Canceled delivery must not impose a successful-send cooldown.
-					if ctx.Err() != nil {
-						return
-					}
+					// A failed delivery must not impose a successful-send cooldown.
+					return
 				}
 
 				// ruxbase: shared by all app instances (nodes)
@@ -78,6 +76,11 @@ func recordRequestVerification(e *core.RequestEvent) error {
 					app.Logger().Error("Failed to store the verification resend timeout", "error", err)
 				}
 			})
+			if !admitted {
+				// Preserve the non-enumerating public response, but do
+				// not silently treat rejected admission as a sent mail.
+				app.Logger().Warn("Verification email background admission rejected")
+			}
 			return e.NoContent(http.StatusNoContent)
 		})
 	})
