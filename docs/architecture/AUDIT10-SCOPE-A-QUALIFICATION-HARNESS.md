@@ -213,3 +213,47 @@ persisted gap on a non-cluster reader; separate live fallback tests
 remain. This is a test-isolation change, not evidence that a live
 notification can never arrive after resync. Independent review must
 consider the client contract before declaring this finding resolved.
+
+## Stage 06 — storage and capacity fixture diagnostic
+
+TestAudit10CapacityAccounting measures actual row counts, pg_table_size,
+pg_indexes_size and pg_total_relation_size of seven fixed fixture relations
+before growth, after each round, at manifest capacity and after cleanup.
+The table component includes TOAST and auxiliary forks. WAL is the cluster-wide
+insert LSN difference over the growth workload, including the synthetic
+receipt inserts; it is not per-table WAL attribution or a durable byte-rate.
+RSS is the Linux test process's sampled VmRSS maximum at nominal 10 ms
+intervals with endpoint samples; it is neither an exact peak nor database
+RSS nor a cgroup allocation measurement.
+
+The smoke profile inserts 2,000 source rows and 2,000 synthetic receipts;
+extended inserts 100,000 of each in ten rounds. Source capture uses actual
+triggers. Synthetic receipt rows measure storage only; no delete receipt
+retention or eviction is introduced. Synthetic internal visibility scopes
+exercise 64 streams and two 5,000-ID payloads per stream. These ID sets
+are synthetic (not an authorized source inventory or HTTP benchmark).
+The 65th stream must be rejected. Expire two streams in the fixture,
+verify cleanup limit enforcement, SKIP LOCKED behavior and exact removal
+after release. Observe an actual blocking backend using pg_blocking_pids.
+Rotate capture generation and remove exactly 1,000 journal rows with
+the existing bounded owner maintenance API; reject an oversized request.
+Verify source and receipt counts do not change. No vacuum/reclaim promise:
+allocated relation sizes can remain high after DELETE.
+
+The lock metric includes transaction setup and polling, not an exact
+server-side lock-wait duration. No lifecycle policy is approved by this
+test: receipts remain unbounded pending an owner-approved retry horizon
+and safe idempotency policy; journal reset invalidates old generations;
+manifest expiry is fixed at 15 minutes and cleanup is explicit. No
+production retention, scheduled deletion, capacity SLO, or formal B13
+acceptance. Actual sustained workload growth, PostgreSQL process/cgroup
+memory, lock distributions, disk capacity under long-running load and
+independent evidence review remain outstanding.
+
+Conditional extended command after applicable execution gates:
+
+    AUDIT10_DISPOSABLE_HOST=YES RUXBASE_AUDIT10_CAPACITY_PROFILE=extended go test -count=1 -timeout 5m -json -run '^TestAudit10CapacityAccounting$' ./tests/e2e
+
+Only use the independently verified disposable loopback fixture database
+and retain the complete raw output. The synthetic smoke CI matrix is
+PG17/18 on hosted runners with the race detector.
