@@ -1,0 +1,23 @@
+name: audit10 scope a budget evaluator
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit10-scope-a-budget-v1.json'
+      - 'scripts/evaluate-audit10-scope-a.py'
+      - 'scripts/test_audit10_scope_a_budget.py'
+      - '.github/workflows/audit10-scope-a-budget.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Test proposed budget comparison, including optimized Python
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_audit10_scope_a_budget.py'
+          python3 -O -m unittest discover -s scripts -p 'test_audit10_scope_a_budget.py'
