@@ -92,11 +92,12 @@ type smtpContextResult struct {
 	err        error
 }
 
-func serveSMTPContextFixture(listener net.Listener) (result smtpContextResult) {
+func serveSMTPContextFixture(listener net.Listener) smtpContextResult {
+	var result smtpContextResult
 	conn, err := listener.Accept()
 	if err != nil {
 		result.err = err
-		return
+		return result
 	}
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(20 * time.Second))
@@ -107,13 +108,13 @@ func serveSMTPContextFixture(listener net.Listener) (result smtpContextResult) {
 	}
 	if err := reply("220 test ESMTP"); err != nil {
 		result.err = err
-		return
+		return result
 	}
 	for {
 		line, err := reader.ReadLine()
 		if err != nil {
 			result.err = err
-			return
+			return result
 		}
 		upper := strings.ToUpper(line)
 		switch {
@@ -133,14 +134,14 @@ func serveSMTPContextFixture(listener net.Listener) (result smtpContextResult) {
 			}
 		case upper == "QUIT":
 			result.err = reply("221 bye")
-			return
+			return result
 		default:
 			result.err = fmt.Errorf("unexpected SMTP command %q", line)
-			return
+			return result
 		}
 		if err != nil {
 			result.err = err
-			return
+			return result
 		}
 	}
 }

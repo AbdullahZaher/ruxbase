@@ -777,9 +777,12 @@ func (s *bgTaskScope) reopen() error {
 	return nil
 }
 
+const maxBackgroundTasks = 32
+
 func (s *bgTaskScope) admit(fn func(ctx context.Context)) bool {
 	s.mu.Lock()
-	if s.closing {
+	// ruxbase: cap tracked work per application to bound resource use.
+	if s.closing || s.active >= maxBackgroundTasks {
 		s.mu.Unlock()
 		return false
 	}

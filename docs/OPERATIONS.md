@@ -144,3 +144,17 @@ Legacy custom senders, arbitrary hooks, and attachment readers can still
 block; if a task does not finish, shutdown must report the drain failure and
 retain resources rather than claim a clean teardown. This is not a durable
 email queue or a general cancellation guarantee for third-party code.
+
+Authentication mail is admitted only after a successful enclosing transaction.
+Each authentication task receives a 30-second context deadline, and the
+application admits at most 32 tracked background tasks concurrently. Excess
+work is rejected without exposing account existence; rejected OTP deliveries
+are cleaned up on a best-effort basis. This is bounded admission, not a
+durable queue. Legacy custom mailers or hooks can ignore cancellation, but
+they still occupy their admission slot until they finish. Custom App
+implementations without the background-task tracking extension are not
+covered by the application admission limit. The cancellable SMTP path
+rejects more than 8 MiB of aggregate raw input (before MIME encoding)
+or more than 256 recipient/header/attachment entries. Arbitrary attachment
+readers may still block inside Read. QUIT is best effort, bounded to one
+second after DATA acceptance.

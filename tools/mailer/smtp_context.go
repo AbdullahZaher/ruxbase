@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"net"
 	"net/smtp"
+	"time"
 )
 
 // sendSMTPContext uses the standard SMTP client with a socket owned by this
@@ -35,7 +36,7 @@ func (c *SMTPClient) sendSMTPContext(ctx context.Context, address string, auth s
 	// Preserve implicit TLS and opportunistic STARTTLS behavior; never
 	// disable certificate validation or bypass the existing smtp.Auth.
 	tlsConfig := &tls.Config{ServerName: c.Host, MinVersion: tls.VersionTLS12}
-	var transport net.Conn = conn
+	transport := conn
 	if c.TLS {
 		secure := tls.Client(conn, tlsConfig)
 		if err := secure.HandshakeContext(ctx); err != nil {
@@ -85,6 +86,13 @@ func (c *SMTPClient) sendSMTPContext(ctx context.Context, address string, auth s
 	}
 	// DATA acceptance is the delivery boundary. QUIT is best effort; do not
 	// turn a successfully accepted message into a failed send.
-	_ = client.Quit()
+	// DATA was accepted; bound the best-effort QUIT exchange separately.
+	quitDeadline := time.Now().Add(time.Second)
+	if deadline, ok := ctx.Deadline(); ok && deadline.Before(quitDeadline) {
+		quitDeadline = deadline
+	}
+	if conn.SetDeadline(quitDeadline) == nil {
+		_ = client.Quit()
+	}
 	return nil
 }

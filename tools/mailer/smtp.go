@@ -85,6 +85,17 @@ func (c *SMTPClient) send(ctx context.Context, m *Message) error {
 
 	hostWithPort := net.JoinHostPort(c.Host, strconv.Itoa(c.Port))
 
+	// ruxbase: bound raw input before constructing the buffered MIME message.
+	// The legacy streaming Send contract is unchanged.
+	var budget *smtpInputBudget
+	if ctx.Done() != nil {
+		var err error
+		budget, err = newSMTPInputBudget(m)
+		if err != nil {
+			return err
+		}
+	}
+
 	// create mail instance
 	var yak *mailyak.MailYak
 	if c.TLS {
@@ -134,6 +145,9 @@ func (c *SMTPClient) send(ctx context.Context, m *Message) error {
 
 	// add regular attachements (if any)
 	for name, data := range m.Attachments {
+		if budget != nil {
+			data = budget.reader(ctx, data)
+		}
 		r, mime, err := detectReaderMimeType(data)
 		if err != nil {
 			return err
@@ -143,6 +157,9 @@ func (c *SMTPClient) send(ctx context.Context, m *Message) error {
 
 	// add inline attachments (if any)
 	for name, data := range m.InlineAttachments {
+		if budget != nil {
+			data = budget.reader(ctx, data)
+		}
 		r, mime, err := detectReaderMimeType(data)
 		if err != nil {
 			return err

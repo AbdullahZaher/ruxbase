@@ -76,3 +76,22 @@ func TestBackgroundScopeAwaitDoesNotCloseAdmission(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestBackgroundScopeRejectsOverCapacity(t *testing.T) {
+	scope := newBgTaskScope()
+	release := make(chan struct{})
+	defer func() {
+		close(release)
+		if err := scope.drain(5*time.Second, time.Second); err != nil {
+			t.Error(err)
+		}
+	}()
+	for i := 0; i < maxBackgroundTasks; i++ {
+		if !scope.admit(func(context.Context) { <-release }) {
+			t.Fatalf("rejected task %d before reaching capacity", i)
+		}
+	}
+	if scope.admit(func(context.Context) {}) {
+		t.Fatal("accepted work above capacity")
+	}
+}

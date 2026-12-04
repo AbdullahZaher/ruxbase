@@ -50,26 +50,27 @@ func recordRequestPasswordReset(e *core.RequestEvent) error {
 	event.Collection = collection
 	event.Record = record
 
+	originalApp := e.App
 	return e.App.OnRecordRequestPasswordResetRequest().Trigger(event, func(e *core.RecordRequestPasswordResetRequestEvent) error {
 		// run in background because we don't need to show the result to the client
-		app, authRecord := e.App, e.Record.Clone()
+		app, authRecord := originalApp, e.Record.Clone()
 		// ruxbase: avoid retaining a mutable request event in background work.
-		runAppBackgroundTask(app, func(ctx context.Context) {
-			if ctx.Err() != nil {
-				return
-			}
-			if err := mails.SendRecordPasswordResetContext(ctx, app, authRecord); err != nil {
-				app.Logger().Error("Failed to send password reset email", "error", err)
-				return
-			}
-
-			// ruxbase: shared by all app instances (nodes)
-			if err := app.Cluster().KV().Set(resendKey, "", 2*time.Minute); err != nil {
-				app.Logger().Error("Failed to store the password reset resend timeout", "error", err)
-			}
-		})
-
+		// ruxbase: defer external side effects until the transaction commits.
 		return execAfterSuccessTx(true, e.App, func() error {
+			runAppBackgroundTask(app, func(ctx context.Context) {
+				if ctx.Err() != nil {
+					return
+				}
+				if err := mails.SendRecordPasswordResetContext(ctx, app, authRecord); err != nil {
+					app.Logger().Error("Failed to send password reset email", "error", err)
+					return
+				}
+
+				// ruxbase: shared by all app instances (nodes)
+				if err := app.Cluster().KV().Set(resendKey, "", 2*time.Minute); err != nil {
+					app.Logger().Error("Failed to store the password reset resend timeout", "error", err)
+				}
+			})
 			return e.NoContent(http.StatusNoContent)
 		})
 	})
