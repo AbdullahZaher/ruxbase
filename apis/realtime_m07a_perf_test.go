@@ -323,6 +323,14 @@ func TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix(t *testing.T) {
 	if err := testApp.Save(emptyTenCol); err != nil {
 		t.Fatal(err)
 	}
+	for _, tenant := range []string{tenA.Id, tenB.Id} {
+		rec := core.NewRecord(emptyTenCol)
+		rec.Set("tenant_id", tenant)
+		rec.Set("title", "live")
+		if err := testApp.Save(rec); err != nil {
+			t.Fatal(err)
+		}
+	}
 	_, _ = testApp.NonconcurrentDB().NewQuery(`
 		INSERT INTO _realtime_events (id, op, collection_id, record_id, source, snapshot, created)
 		VALUES
@@ -339,9 +347,18 @@ func TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix(t *testing.T) {
 	rrET := httptest.NewRecorder()
 	mux.ServeHTTP(rrET, reqET)
 	var etResp struct {
-		Deleted []string `json:"deleted"`
+		Records []map[string]any `json:"records"`
+		Deleted []string         `json:"deleted"`
 	}
-	_ = json.Unmarshal(rrET.Body.Bytes(), &etResp)
+	if rrET.Code != http.StatusOK {
+		t.Fatalf("tenant sync failed: %d: %s", rrET.Code, rrET.Body.String())
+	}
+	if err := json.Unmarshal(rrET.Body.Bytes(), &etResp); err != nil {
+		t.Fatal(err)
+	}
+	if len(etResp.Records) != 1 || etResp.Records[0]["tenant_id"] != tenA.Id {
+		t.Fatalf("live record tenant isolation failed: %+v", etResp.Records)
+	}
 	if len(etResp.Deleted) != 1 || etResp.Deleted[0] != "et_rec_a" {
 		t.Fatalf("empty ListRule on tenant-scoped collection leaked/failed deletedIds: got %v, want [et_rec_a]", etResp.Deleted)
 	}
@@ -352,12 +369,8 @@ func TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix(t *testing.T) {
 	}
 	rrRev := httptest.NewRecorder()
 	mux.ServeHTTP(rrRev, reqET)
-	var revResp struct {
-		Deleted []string `json:"deleted"`
-	}
-	_ = json.Unmarshal(rrRev.Body.Bytes(), &revResp)
-	if len(revResp.Deleted) != 0 {
-		t.Fatalf("expected 0 deletedIds after membership revocation, got %v", revResp.Deleted)
+	if rrRev.Code != http.StatusForbidden {
+		t.Fatalf("expected tenant access denial after membership revocation, got %d", rrRev.Code)
 	}
 }
 

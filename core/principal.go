@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 
 	"ganigeorgiev.com/pocketbase/dbx"
@@ -21,11 +20,8 @@ import (
 // Flags are set ONLY after non-transactional commit and cleared on ClearBootstrap().
 type systemTablesState struct {
 	iamReady  atomic.Bool
-	iamMu     sync.Mutex
 	rbacReady atomic.Bool
-	rbacMu    sync.Mutex
 	svcReady  atomic.Bool
-	svcMu     sync.Mutex
 }
 
 func (s *systemTablesState) reset() {
@@ -314,13 +310,8 @@ func (app *BaseApp) EnsureIAMSystemTables() error {
 	if app.systemTablesOnce != nil && app.systemTablesOnce.iamReady.Load() {
 		return nil
 	}
-	if app.systemTablesOnce != nil {
-		app.systemTablesOnce.iamMu.Lock()
-		defer app.systemTablesOnce.iamMu.Unlock()
-		if app.systemTablesOnce.iamReady.Load() {
-			return nil
-		}
-	}
+	// PostgreSQL transaction locks serialize cold initialization across all nodes.
+	// Never hold a process mutex while waiting for a database transaction lock.
 
 	err := app.RunInTransaction(func(txApp App) error {
 		// ruxbase: serialize concurrent DDL across nodes/apps to prevent pg_type_typname_nsp_index races

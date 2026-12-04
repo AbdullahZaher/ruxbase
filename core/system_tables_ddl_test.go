@@ -1,9 +1,12 @@
 package core_test
 
 import (
+	"context"
+	"errors"
 	"os"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/core/cluster"
@@ -116,5 +119,70 @@ func TestPostgreSQL_QUAL06_CrossNodeDDLSerialization(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("reentrant XactLock failed: %v", err)
+	}
+}
+
+
+// TestPostgreSQL_IAMColdInitializationLockOrdering covers a transaction
+// already holding the advisory lock while another goroutine initializes IAM.
+func TestPostgreSQL_IAMColdInitializationLockOrdering(t *testing.T) {
+	if os.Getenv(tests.TestDatabaseURLEnv) == "" {
+		t.Skip("RUXBASE_TEST_URL not configured")
+	}
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+	app.ResetSystemTablesOnceForTest()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	waiter := make(chan error, 1)
+	started := false
+	err = app.RunInTransactionWithContext(ctx, func(txApp core.App) error {
+		if err := cluster.XactLock(txApp.NonconcurrentDB(), "iam:system_tables"); err != nil {
+			return err
+		}
+		started = true
+		go func() { waiter <- app.EnsureIAMSystemTables() }()
+		ticker := time.NewTicker(10 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			var waiting bool
+			err := app.ConcurrentDB().NewQuery(`
+				SELECT EXISTS (
+					SELECT 1 FROM pg_locks
+					WHERE locktype = 'advisory' AND NOT granted
+					AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+				)
+			`).WithContext(ctx).Row(&waiting)
+			if err != nil {
+				return err
+			}
+			if waiting {
+				break
+			}
+			select {
+			case <-ctx.Done():
+				return errors.New("second initializer never waited on the advisory lock")
+			case <-ticker.C:
+			}
+		}
+		// This used to invert the process mutex / advisory lock order.
+		return txApp.EnsureIAMSystemTables()
+	})
+	if started {
+		select {
+		case waitErr := <-waiter:
+			if waitErr != nil {
+				t.Errorf("concurrent initializer failed: %v", waitErr)
+			}
+		case <-time.After(15 * time.Second):
+			t.Fatal("concurrent initializer did not finish")
+		}
+	}
+	if err != nil {
+		t.Fatal(err)
 	}
 }

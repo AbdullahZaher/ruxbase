@@ -390,17 +390,20 @@ func TestJobsManager_Outbox_LongRunningWithHeartbeatRenewal(t *testing.T) {
 		err error
 	}, 1)
 
+	workerDone := make(chan struct{})
 	workerCtx, cancelWorker := context.WithCancel(context.Background())
 	defer func() {
 		cancelWorker()
 		closeRelease()
 		select {
-		case <-resCh:
+		case <-workerDone:
 		case <-time.After(5 * time.Second):
+			t.Error("outbox worker did not stop before test cleanup")
 		}
 	}()
 
 	go func() {
+		defer close(workerDone)
 		n, err := jm.ProcessPendingOutboxWithOptions(workerCtx, core.OutboxProcessOptions{
 			Limit:         1,
 			LeaseDuration: lease,

@@ -101,12 +101,21 @@ func recordRequestOTP(e *core.RequestEvent) error {
 			// send OTP email
 			// (in the background as a very basic timing attacks and emails enumeration protection)
 			// ---
-			runAppBackgroundTask(originalApp, func(context.Context) {
-				err = mails.SendRecordOTP(originalApp, e.Record, otp.Id, e.Password)
-				if err != nil {
-					originalApp.Logger().Error("Failed to send OTP email", "error", errors.Join(err, originalApp.Delete(otp)))
+			authRecord, password := e.Record.Clone(), e.Password
+			if !runAppBackgroundTask(originalApp, func(context.Context) {
+				if sendErr := mails.SendRecordOTP(originalApp, authRecord, otp.Id, password); sendErr != nil {
+					originalApp.Logger().Error("Failed to send OTP email", "error", errors.Join(sendErr, originalApp.Delete(otp)))
 				}
-			})
+			}) {
+				// Do not leave a usable OTP whose delivery was never admitted.
+				if cleanupErr := e.App.Delete(otp); cleanupErr != nil {
+					originalApp.Logger().Error("Failed to discard undeliverable OTP", "error", cleanupErr)
+					return cleanupErr
+				}
+				return execAfterSuccessTx(true, e.App, func() error {
+					return e.JSON(http.StatusOK, map[string]string{"otpId": core.GenerateDefaultRandomId()})
+				})
+			}
 		}
 
 		return execAfterSuccessTx(true, e.App, func() error {
@@ -117,18 +126,20 @@ func recordRequestOTP(e *core.RequestEvent) error {
 
 // -------------------------------------------------------------------
 
-func runAppBackgroundTask(app core.App, fn func(context.Context)) {
+func runAppBackgroundTask(app core.App, fn func(context.Context)) bool {
 	if tracker, ok := app.(interface {
 		RunBackgroundTask(func(context.Context)) bool
 	}); ok {
 		if !tracker.RunBackgroundTask(fn) {
-			app.Logger().Debug("Skipped background task admission during app shutdown")
+			app.Logger().Warn("Rejected background task admission during app shutdown")
+			return false
 		}
-		return
+		return true
 	}
 	routine.FireAndForget(func() {
 		fn(context.Background())
 	})
+	return true
 }
 
 type createOTPForm struct {

@@ -31,7 +31,9 @@ func (app *BaseApp) bootstrapPrepared() (err error) {
 		return err
 	}
 	if app.bgTasks != nil {
-		app.bgTasks.reopen()
+		if err := app.bgTasks.reopen(); err != nil {
+			return err
+		}
 	}
 	defer func() {
 		if err != nil {
@@ -222,7 +224,9 @@ SELECT session_user, current_user,
 // clearPreparedBootstrap also handles partially initialized pools. No
 // legacy lifecycle hooks or background workers are invoked in this profile.
 func (app *BaseApp) clearPreparedBootstrap() error {
-	app.WaitBackgroundTasks()
+	if err := app.WaitBackgroundTasks(); err != nil {
+		return err
+	}
 	var errs []error
 	closed := map[*dbx.DB]bool{}
 	for _, builder := range []dbx.Builder{app.dataDB, app.auxConcurrentDB} {

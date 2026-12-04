@@ -66,13 +66,8 @@ func (app *BaseApp) EnsureServiceAccountsSystemTable() error {
 	if app.systemTablesOnce != nil && app.systemTablesOnce.svcReady.Load() {
 		return nil
 	}
-	if app.systemTablesOnce != nil {
-		app.systemTablesOnce.svcMu.Lock()
-		defer app.systemTablesOnce.svcMu.Unlock()
-		if app.systemTablesOnce.svcReady.Load() {
-			return nil
-		}
-	}
+	// PostgreSQL transaction locks serialize cold initialization across all nodes.
+	// Never hold a process mutex while waiting for a database transaction lock.
 
 	err := app.RunInTransaction(func(txApp App) error {
 		// ruxbase: serialize concurrent DDL across nodes/apps to prevent pg_type_typname_nsp_index races

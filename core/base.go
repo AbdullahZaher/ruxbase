@@ -581,7 +581,9 @@ func (app *BaseApp) Bootstrap() error {
 		}
 
 		if app.bgTasks != nil {
-			app.bgTasks.reopen()
+			if err := app.bgTasks.reopen(); err != nil {
+				return err
+			}
 		}
 
 		// ensure that data dir exist
@@ -673,6 +675,10 @@ func (app *BaseApp) ClearBootstrap() error {
 		return app.clearPreparedBootstrap()
 	}
 
+	// Drain before any shutdown hook can release resources.
+	if err := app.WaitBackgroundTasks(); err != nil {
+		return err
+	}
 	if !app.IsBootstrapped() {
 		return nil
 	}
@@ -693,9 +699,6 @@ func (app *BaseApp) ClearBootstrap() error {
 		type closer interface {
 			Close() error
 		}
-
-		// ruxbase: drain background request tasks before stopping cluster and closing database pools.
-		app.WaitBackgroundTasks()
 
 		// ruxbase: drain cluster reloads before closing their database pools.
 		app.clusterFingerprints.enableReloads(false)
@@ -744,7 +747,8 @@ func (app *BaseApp) ClearBootstrap() error {
 type bgTaskScope struct {
 	mu      sync.Mutex
 	closing bool
-	wg      sync.WaitGroup
+	active  int
+	drained chan struct{}
 	ctx     context.Context
 	cancel  context.CancelFunc
 }
@@ -757,14 +761,19 @@ func newBgTaskScope() *bgTaskScope {
 	}
 }
 
-func (s *bgTaskScope) reopen() {
+func (s *bgTaskScope) reopen() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.active != 0 {
+		return errors.New("cannot reopen background tasks while previous tasks are active")
+	}
 	if s.cancel != nil {
 		s.cancel()
 	}
 	s.ctx, s.cancel = context.WithCancel(context.Background())
 	s.closing = false
+	s.drained = nil
+	return nil
 }
 
 func (s *bgTaskScope) admit(fn func(ctx context.Context)) bool {
@@ -774,47 +783,52 @@ func (s *bgTaskScope) admit(fn func(ctx context.Context)) bool {
 		return false
 	}
 	taskCtx := s.ctx
-	s.wg.Add(1)
+	s.active++
 	s.mu.Unlock()
 
 	routine.FireAndForget(func() {
-		defer s.wg.Done()
+		defer func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.active--
+			if s.closing && s.active == 0 {
+				close(s.drained)
+			}
+		}()
 		fn(taskCtx)
 	})
 	return true
 }
 
-func (s *bgTaskScope) drain(timeout time.Duration) {
+func (s *bgTaskScope) drain(timeout, gracePeriod time.Duration) error {
 	s.mu.Lock()
-	s.closing = true
-	cancel := s.cancel
+	if !s.closing {
+		s.closing = true
+		s.drained = make(chan struct{})
+		if s.active == 0 {
+			close(s.drained)
+		}
+	}
+	done, cancel := s.drained, s.cancel
 	s.mu.Unlock()
-
-	done := make(chan struct{})
-	go func() {
-		s.wg.Wait()
-		close(done)
-	}()
 
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
-
 	select {
 	case <-done:
-		if cancel != nil {
-			cancel()
-		}
-		return
+		cancel()
+		return nil
 	case <-timer.C:
-		if cancel != nil {
-			cancel()
-		}
-		grace := time.NewTimer(2 * time.Second)
-		defer grace.Stop()
-		select {
-		case <-done:
-		case <-grace.C:
-		}
+		cancel()
+	}
+
+	grace := time.NewTimer(gracePeriod)
+	defer grace.Stop()
+	select {
+	case <-done:
+		return nil
+	case <-grace.C:
+		return errors.New("background tasks did not drain; application resources remain open")
 	}
 }
 
@@ -827,12 +841,13 @@ func (app *BaseApp) RunBackgroundTask(fn func(ctx context.Context)) bool {
 	return app.bgTasks.admit(fn)
 }
 
-// WaitBackgroundTasks closes background task admission and drains all admitted tasks
-// (canceling their context if they exceed the bounded drain timeout).
-func (app *BaseApp) WaitBackgroundTasks() {
+// WaitBackgroundTasks closes admission and waits for all admitted tasks.
+// On timeout, resources must remain open and admission must remain closed.
+func (app *BaseApp) WaitBackgroundTasks() error {
 	if app.bgTasks != nil {
-		app.bgTasks.drain(15 * time.Second)
+		return app.bgTasks.drain(15*time.Second, 2*time.Second)
 	}
+	return nil
 }
 
 // DB returns the default app data.db builder instance.

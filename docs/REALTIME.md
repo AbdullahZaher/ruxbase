@@ -101,3 +101,27 @@ Clients reconnecting to `GET /api/realtime` may supply a `Last-Event-ID` header 
   delayed by up to about 15 seconds if there were long running transactions
   (they are not lost).
 - `TRUNCATE` doesn't send events.
+
+
+### Offline sync safety boundaries
+
+For `GET /api/realtime/sync`, the legacy timestamp response supports at most
+500 authorized live records and 500 authorized deleted identifiers per
+response. If either result exceeds the limit, the server returns HTTP 409
+without a new `syncedAt`. Clients must retain the old cursor and use the
+paginated REST list API to rebuild the collection state. This is a fail-closed
+overflow boundary, not a resumable snapshot pagination or durable changefeed
+guarantee. Timestamp cursors do not guarantee complete delivery across
+concurrent commits; a commit-ordered changefeed requires separate qualification.
+
+Collections with a `tenant_id` field require active tenant membership for
+non-superuser sync, including live records, deleted identifiers and mutations.
+The selected tenant is the explicit `X-Tenant-Id` or the authenticated record's
+tenant. The collection rules remain enforced. Superusers retain their bypass.
+
+`POST /api/realtime/sync` applies the ordinary record create, update and delete
+request pipeline, including collection rules, form validation and request
+hooks. Each rejected mutation is isolated with a savepoint. An existing-record
+create uses update authorization. Conflict responses do not expose record
+contents to non-superusers; clients should retrieve the record through its
+authorized view endpoint.

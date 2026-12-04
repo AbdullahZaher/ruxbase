@@ -107,13 +107,8 @@ func (app *BaseApp) EnsureRBACSystemTables() error {
 	if err := app.EnsureIAMSystemTables(); err != nil {
 		return err
 	}
-	if app.systemTablesOnce != nil {
-		app.systemTablesOnce.rbacMu.Lock()
-		defer app.systemTablesOnce.rbacMu.Unlock()
-		if app.systemTablesOnce.rbacReady.Load() {
-			return nil
-		}
-	}
+	// PostgreSQL transaction locks serialize cold initialization across all nodes.
+	// Never hold a process mutex while waiting for a database transaction lock.
 
 	err := app.RunInTransaction(func(txApp App) error {
 		// ruxbase: serialize concurrent DDL across nodes/apps to prevent pg_type_typname_nsp_index races

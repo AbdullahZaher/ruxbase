@@ -255,3 +255,14 @@ available and adds the `ready` object to the data (see
 - The logs SQLite `VACUUM` and `PRAGMA wal_checkpoint(TRUNCATE)` cleanup (PocketBase `v0.42.0`+#7854 / `v0.42.3`); PostgreSQL autovacuum handles `_logs` tuple reclamation while `CountLogs` remains available.
 - The `update` command (the self-update from the PocketBase releases). Update
   ruxbase with a new release binary or Docker image.
+
+
+### Ruxbase-specific offline sync safety
+
+The Ruxbase offline sync extension is intentionally fail-closed: an over-limit
+delta returns HTTP 409 without advancing the timestamp, tenant-scoped sync
+requires active membership, and mutation authorization uses the ordinary
+CRUD pipeline. Non-superuser conflict responses omit the optional `current`
+payload; use the normal view API to retrieve authorized record contents. See
+[REALTIME.md](REALTIME.md#offline-sync-safety-boundaries). This does not change
+the PocketBase CRUD route response contracts.

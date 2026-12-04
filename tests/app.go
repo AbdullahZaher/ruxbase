@@ -40,6 +40,10 @@ type TestApp struct {
 //
 // After this call, the app instance shouldn't be used anymore.
 func (t *TestApp) Cleanup() {
+	// ruxbase: do not drop a disposable database while a background task still uses it.
+	if err := t.WaitBackgroundTasks(); err != nil {
+		panic("test application cleanup refused: " + err.Error())
+	}
 	event := new(core.TerminateEvent)
 	event.App = t
 

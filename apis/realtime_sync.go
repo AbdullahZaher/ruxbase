@@ -1,7 +1,10 @@
 package apis
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -43,20 +46,26 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		if err != nil {
 			t, err = time.Parse(time.RFC3339, sinceStr)
 		}
-		if err == nil {
-			sinceTime = t.UTC()
+		if err != nil {
+			return e.BadRequestError("Invalid sync timestamp", nil)
 		}
+		sinceTime = t.UTC()
 	}
 
 	var syncTimestamp time.Time
-	_ = e.App.ConcurrentDB().NewQuery("SELECT clock_timestamp()").Row(&syncTimestamp)
-	if syncTimestamp.IsZero() {
-		syncTimestamp = time.Now().UTC()
+	if err := e.App.ConcurrentDB().NewQuery("SELECT clock_timestamp()").Row(&syncTimestamp); err != nil {
+		return e.InternalServerError("Failed to establish sync timestamp", err)
 	}
 
 	reqInfo, err := e.RequestInfo()
 	if err != nil {
 		return firstApiError(err, e.BadRequestError("", err))
+	}
+
+	hasTenantField := col.Fields.GetByName(core.TenantIdField) != nil
+	activeTenant, tenantAllowed := syncActiveTenant(e, col, reqInfo)
+	if !tenantAllowed {
+		return e.ForbiddenError("Tenant access denied", nil)
 	}
 
 	// Push col.ListRule directly into the SQL WHERE clause (matching recordsList in record_crud.go)
@@ -65,7 +74,7 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 	var rawRecords []*core.Record
 	var ruleErr error
 	execSyncQuery := func(app core.App) error {
-		q := app.RecordQuery(col).Limit(500)
+		q := app.RecordQuery(col).Limit(501)
 		if !reqInfo.HasSuperuserAuth() && col.ListRule != nil && *col.ListRule != "" {
 			resolver := core.NewRecordFieldResolver(app, col, reqInfo, true)
 			expr, err := search.FilterData(*col.ListRule).BuildExpr(resolver)
@@ -87,8 +96,11 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 			}
 		}
 		tableName := inflector.Columnify(col.Name)
+		if hasTenantField && !reqInfo.HasSuperuserAuth() {
+			q.AndWhere(dbx.HashExp{tableName + "." + core.TenantIdField: activeTenant})
+		}
 		if col.Fields.GetByName("updated") != nil {
-			q.OrderBy("[[" + tableName + ".updated]] ASC")
+			q.OrderBy("[["+tableName+".updated]] ASC", "[["+tableName+".id]] ASC")
 			if !sinceTime.IsZero() {
 				q.AndWhere(dbx.NewExp("[["+tableName+".updated]] >= {:since}", dbx.Params{"since": sinceTime.Format("2006-01-02 15:04:05.000Z07:00")}))
 			}
@@ -109,6 +121,12 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		return e.InternalServerError("Failed to query records for sync", err)
 	}
 
+	// The legacy timestamp response cannot describe a partial page safely.
+	// Reject overflow rather than advancing a cursor past undelivered records.
+	if len(rawRecords) > 500 {
+		return e.Error(http.StatusConflict, "Sync window exceeds the supported limit; full resynchronization required.", nil)
+	}
+
 	accessibleRecords := make([]map[string]any, 0, len(rawRecords))
 	for _, rec := range rawRecords {
 		accessibleRecords = append(accessibleRecords, rec.PublicExport())
@@ -119,115 +137,93 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 	deletedIds := make([]string, 0)
 	if !sinceTime.IsZero() {
 		tableName := inflector.Columnify(col.Name)
-		hasTenantField := col.Fields.GetByName(core.TenantIdField) != nil
 		publicUnscoped := col.ListRule != nil && *col.ListRule == "" && !hasTenantField
 
 		if reqInfo.HasSuperuserAuth() || publicUnscoped {
 			var rows []struct {
 				RecordId string `db:"record_id"`
 			}
-			_ = e.App.ConcurrentDB().NewQuery(`
+			if err := e.App.ConcurrentDB().NewQuery(`
 				SELECT DISTINCT [[record_id]]
 				FROM {{_realtime_events}}
 				WHERE [[collection_id]] = {:colId}
 				  AND [[op]] IN ('delete', 'd')
 				  AND [[created]] >= {:since}
-				LIMIT 500
+				ORDER BY [[record_id]] ASC
+				LIMIT 501
 			`).Bind(dbx.Params{
 				"colId": col.Id,
 				"since": sinceTime,
-			}).All(&rows)
+			}).All(&rows); err != nil {
+				return e.InternalServerError("Failed to query deleted records", err)
+			}
 			for _, row := range rows {
 				deletedIds = append(deletedIds, row.RecordId)
 			}
 		} else {
-			// Non-superuser on rule-restricted or tenant-scoped collection:
-			// authorize all candidate delete snapshots in ONE CTE query (zero N+1 queries)
-			// and fail closed when snapshot or tenant membership is missing.
-			allowDeleteQuery := true
-			activeTenant := ""
+			// Authorize snapshots before applying the result limit; otherwise unrelated
+			// tenants can fill the window and hide authorized deletions.
+			withFrom := fmt.Sprintf(
+				`WITH {{%s}} AS (
+					SELECT (jsonb_populate_record((SELECT [[__pb_rt_row]] FROM {{%s}} [[__pb_rt_row]] WHERE FALSE), [[__pb_del_ev.snapshot]])).*
+					FROM (
+						SELECT [[snapshot]]
+						FROM {{_realtime_events}}
+						WHERE [[collection_id]] = {:__syncDelColId}
+						  AND [[op]] IN ('delete', 'd')
+						  AND [[created]] >= {:__syncDelSince}
+						  AND [[snapshot]] IS NOT NULL
+					) [[__pb_del_ev]]
+				)`,
+				tableName,
+				tableName,
+			)
+			delQ := e.App.ConcurrentDB().
+				Select("[[" + tableName + ".id]]").
+				Distinct(true).
+				From(tableName).
+				PreFragment(withFrom).
+				OrderBy("[[" + tableName + ".id]] ASC").
+				Limit(501).
+				AndWhere(dbx.NewExp("[[" + tableName + ".id]] IS NOT NULL AND [[" + tableName + ".id]] != ''")).
+				AndBind(dbx.Params{
+					"__syncDelColId": col.Id,
+					"__syncDelSince": sinceTime,
+				})
+
 			if hasTenantField {
-				if reqInfo.Auth == nil {
-					allowDeleteQuery = false
-				} else {
-					activeTenant = strings.TrimSpace(e.Request.Header.Get("X-Tenant-Id"))
-					if activeTenant == "" {
-						activeTenant = reqInfo.Auth.GetString(core.TenantIdField)
-					}
-					if activeTenant == "" {
-						allowDeleteQuery = false
-					} else {
-						mem, mErr := e.App.GetTenantMembership(activeTenant, reqInfo.Auth.Id)
-						if mErr != nil || mem == nil || mem.Status != core.MembershipStatusActive {
-							allowDeleteQuery = false
-						}
-					}
+				delQ.AndWhere(dbx.HashExp{tableName + "." + core.TenantIdField: activeTenant})
+			}
+
+			if col.ListRule != nil && *col.ListRule != "" {
+				delResolver := core.NewRecordFieldResolver(e.App, col, reqInfo, true)
+				expr, err := search.FilterData(*col.ListRule).BuildExpr(delResolver)
+				if err != nil {
+					return e.ForbiddenError("Failed to evaluate deletion access rule", err)
+				}
+				delQ.AndWhere(expr)
+				if err := delResolver.UpdateQuery(delQ); err != nil {
+					return e.ForbiddenError("Failed to evaluate deletion access rule", err)
 				}
 			}
 
-			if allowDeleteQuery {
-				withFrom := fmt.Sprintf(
-					`WITH {{%s}} AS (
-						SELECT (jsonb_populate_record((SELECT [[__pb_rt_row]] FROM {{%s}} [[__pb_rt_row]] WHERE FALSE), [[__pb_del_ev.snapshot]])).*
-						FROM (
-							SELECT [[snapshot]]
-							FROM {{_realtime_events}}
-							WHERE [[collection_id]] = {:__syncDelColId}
-							  AND [[op]] IN ('delete', 'd')
-							  AND [[created]] >= {:__syncDelSince}
-							  AND [[snapshot]] IS NOT NULL
-							ORDER BY [[created]] ASC, [[id]] ASC
-							LIMIT 500
-						) [[__pb_del_ev]]
-					)`,
-					tableName,
-					tableName,
-				)
-				delQ := e.App.ConcurrentDB().
-					Select("[[" + tableName + ".id]]").
-					Distinct(true).
-					From(tableName).
-					PreFragment(withFrom).
-					AndWhere(dbx.NewExp("[[" + tableName + ".id]] IS NOT NULL AND [[" + tableName + ".id]] != ''")).
-					AndBind(dbx.Params{
-						"__syncDelColId": col.Id,
-						"__syncDelSince": sinceTime,
-					})
-
-				if hasTenantField {
-					delQ.AndWhere(dbx.HashExp{tableName + "." + core.TenantIdField: activeTenant})
-				}
-
-				ruleBuildOK := true
-				if col.ListRule != nil && *col.ListRule != "" {
-					delResolver := core.NewRecordFieldResolver(e.App, col, reqInfo, true)
-					expr, bErr := search.FilterData(*col.ListRule).BuildExpr(delResolver)
-					if bErr != nil {
-						ruleBuildOK = false
-					} else {
-						delQ.AndWhere(expr)
-						if uErr := delResolver.UpdateQuery(delQ); uErr != nil {
-							ruleBuildOK = false
-						}
-					}
-				}
-
-				if ruleBuildOK {
-					var rows []struct {
-						Id string `db:"id"`
-					}
-					if err := delQ.All(&rows); err == nil {
-						for _, row := range rows {
-							if row.Id != "" {
-								deletedIds = append(deletedIds, row.Id)
-							}
-						}
-					}
+			var rows []struct {
+				Id string `db:"id"`
+			}
+			if err := delQ.All(&rows); err != nil {
+				return e.InternalServerError("Failed to query authorized deletions", err)
+			}
+			for _, row := range rows {
+				if row.Id != "" {
+					deletedIds = append(deletedIds, row.Id)
 				}
 			}
 		}
 	}
 
+	if len(deletedIds) > 500 {
+		return e.Error(http.StatusConflict, "Deletion window exceeds the supported limit; full resynchronization required.", nil)
+	}
 	return e.JSON(http.StatusOK, map[string]any{
 		"collection": col.Name,
 		"syncedAt":   syncTimestamp.UTC().Format(time.RFC3339Nano),
@@ -256,238 +252,193 @@ type mutationResult struct {
 	Error   string         `json:"error,omitempty"`
 }
 
+// syncActiveTenant applies the same active-membership gate to live records,
+// deleted snapshots and mutations. Superusers retain their normal bypass.
+func syncActiveTenant(e *core.RequestEvent, col *core.Collection, info *core.RequestInfo) (string, bool) {
+	if info.HasSuperuserAuth() || col.Fields.GetByName(core.TenantIdField) == nil {
+		return "", true
+	}
+	if info.Auth == nil {
+		return "", false
+	}
+	tenant := strings.TrimSpace(e.Request.Header.Get("X-Tenant-Id"))
+	if tenant == "" {
+		tenant = info.Auth.GetString(core.TenantIdField)
+	}
+	if tenant == "" {
+		return "", false
+	}
+	member, err := e.App.GetTenantMembership(tenant, info.Auth.Id)
+	return tenant, err == nil && member != nil && member.Status == core.MembershipStatusActive
+}
+
 func realtimeBatchSync(e *core.RequestEvent) error {
 	form := new(batchSyncRequest)
 	if err := e.BindBody(form); err != nil {
 		return e.BadRequestError("Invalid batch sync payload", err)
 	}
-
 	col, err := e.App.FindCachedCollectionByNameOrId(strings.TrimSpace(form.Collection))
 	if err != nil || col == nil {
 		return e.NotFoundError("Collection not found", err)
 	}
+	if col.IsView() {
+		return e.BadRequestError("Unsupported collection type", nil)
+	}
+	if len(form.Mutations) > 500 {
+		return e.BadRequestError("Too many sync mutations", nil)
+	}
+	reqInfo, err := e.RequestInfo()
+	if err != nil {
+		return e.BadRequestError("Invalid request context", err)
+	}
+	activeTenant, allowed := syncActiveTenant(e, col, reqInfo)
+	if !allowed {
+		return e.ForbiddenError("Tenant access denied", nil)
+	}
+	tenantScoped := col.Fields.GetByName(core.TenantIdField) != nil && !reqInfo.HasSuperuserAuth()
 
 	var syncTimestamp time.Time
-	_ = e.App.DB().NewQuery("SELECT clock_timestamp()").Row(&syncTimestamp)
-	if syncTimestamp.IsZero() {
-		syncTimestamp = time.Now().UTC()
+	if err := e.App.DB().NewQuery("SELECT clock_timestamp()").Row(&syncTimestamp); err != nil {
+		return e.InternalServerError("Failed to establish sync timestamp", err)
 	}
-
-	reqInfo, _ := e.RequestInfo()
-
 	applied := make([]mutationResult, 0)
 	conflicts := make([]mutationResult, 0)
-
 	err = e.App.RunInTransaction(func(txApp core.App) error {
 		for _, m := range form.Mutations {
 			action := strings.ToLower(strings.TrimSpace(m.Action))
-			recordId := strings.TrimSpace(m.Id)
-
+			id := strings.TrimSpace(m.Id)
+			result := mutationResult{Id: id, Action: action, Status: "rejected", Error: "Mutation rejected"}
+			if strings.ContainsAny(id, "/?%#") || (action != "create" && action != "update" && action != "delete") {
+				conflicts = append(conflicts, result)
+				continue
+			}
 			var clientTime time.Time
 			if m.ClientUpdatedAt != "" {
-				if t, err := time.Parse(time.RFC3339Nano, m.ClientUpdatedAt); err == nil {
-					clientTime = t.UTC()
-				} else if t, err := time.Parse(time.RFC3339, m.ClientUpdatedAt); err == nil {
-					clientTime = t.UTC()
+				clientTime, err = time.Parse(time.RFC3339Nano, m.ClientUpdatedAt)
+				if err != nil {
+					conflicts = append(conflicts, result)
+					continue
 				}
 			}
 
-			switch action {
-			case "create":
-				if !e.HasSuperuserAuth() && col.CreateRule == nil {
-					conflicts = append(conflicts, mutationResult{
-						Id:     recordId,
-						Action: action,
-						Status: "rejected",
-						Error:  "Create rule does not allow creating records in this collection",
-					})
-					continue
-				}
-
-				// Check if record exists
-				existing, err := txApp.FindRecordById(col, recordId)
-				if err == nil && existing != nil {
-					// Exists: LWW applies
-					serverUpdated := existing.GetDateTime("updated").Time().UTC()
-					if !clientTime.IsZero() && clientTime.Before(serverUpdated) {
-						conflicts = append(conflicts, mutationResult{
-							Id:      recordId,
-							Action:  action,
-							Status:  "conflict_server_won",
-							Current: existing.PublicExport(),
-						})
-					} else {
-						existing.Load(m.Data)
-						if err := txApp.Save(existing); err != nil {
-							conflicts = append(conflicts, mutationResult{
-								Id:     recordId,
-								Action: action,
-								Status: "rejected",
-								Error:  err.Error(),
-							})
-						} else {
-							applied = append(applied, mutationResult{
-								Id:     recordId,
-								Action: action,
-								Status: "applied",
-							})
+			// Each mutation uses a savepoint, so an invalid mutation cannot poison
+			// the remaining transaction or be reported as committed.
+			mutationErr := txApp.RunInTransaction(func(mutationApp core.App) error {
+				var existing *core.Record
+				if id != "" {
+					// Serialize existing-row authorization and LWW decisions with
+					// concurrent mutations of the same record.
+					var lockedID string
+					lockErr := mutationApp.NonconcurrentDB().NewQuery(
+						"SELECT [[id]] FROM {{"+inflector.Columnify(col.Name)+"}} WHERE [[id]] = {:id} FOR UPDATE",
+					).Bind(dbx.Params{"id": id}).Row(&lockedID)
+					if lockErr != nil && !errors.Is(lockErr, sql.ErrNoRows) {
+						return lockErr
+					}
+					if lockErr == nil {
+						var findErr error
+						existing, findErr = mutationApp.FindRecordById(col, id)
+						if findErr != nil {
+							return findErr
 						}
 					}
-					continue
+				}
+				if existing != nil && tenantScoped && existing.GetString(core.TenantIdField) != activeTenant {
+					return errors.New("tenant mismatch")
 				}
 
-				// New record create
-				newRec := core.NewRecord(col)
-				if recordId != "" {
-					newRec.Set("id", recordId)
-				}
-				newRec.Load(m.Data)
-				if err := txApp.Save(newRec); err != nil {
-					conflicts = append(conflicts, mutationResult{
-						Id:     recordId,
-						Action: action,
-						Status: "rejected",
-						Error:  err.Error(),
-					})
-				} else {
-					applied = append(applied, mutationResult{
-						Id:     newRec.Id,
-						Action: action,
-						Status: "applied",
-					})
-				}
-
-			case "update":
-				if !e.HasSuperuserAuth() && col.UpdateRule == nil {
-					conflicts = append(conflicts, mutationResult{
-						Id:     recordId,
-						Action: action,
-						Status: "rejected",
-						Error:  "Update rule does not allow updating records in this collection",
-					})
-					continue
-				}
-
-				existing, err := txApp.FindRecordById(col, recordId)
-				if err != nil || existing == nil {
-					conflicts = append(conflicts, mutationResult{
-						Id:     recordId,
-						Action: action,
-						Status: "conflict_server_won",
-						Error:  "Record not found on server",
-					})
-					continue
-				}
-
-				// Check permission
-				if !e.HasSuperuserAuth() {
-					if ok, _ := txApp.CanAccessRecord(existing, reqInfo, col.UpdateRule); !ok {
-						conflicts = append(conflicts, mutationResult{
-							Id:     recordId,
-							Action: action,
-							Status: "rejected",
-							Error:  "Insufficient permissions to update record",
-						})
-						continue
+				method := http.MethodPost
+				path := "/api/collections/" + col.Id + "/records"
+				var accessRule *string
+				switch action {
+				case "create":
+					if !reqInfo.HasSuperuserAuth() && col.CreateRule == nil {
+						return errors.New("create access denied")
 					}
-				}
-
-				// LWW Conflict check
-				serverUpdated := existing.GetDateTime("updated").Time().UTC()
-				if !clientTime.IsZero() && clientTime.Before(serverUpdated) {
-					conflicts = append(conflicts, mutationResult{
-						Id:      recordId,
-						Action:  action,
-						Status:  "conflict_server_won",
-						Current: existing.PublicExport(),
-					})
-				} else {
-					existing.Load(m.Data)
-					if err := txApp.Save(existing); err != nil {
-						conflicts = append(conflicts, mutationResult{
-							Id:     recordId,
-							Action: action,
-							Status: "rejected",
-							Error:  err.Error(),
-						})
-					} else {
-						applied = append(applied, mutationResult{
-							Id:     recordId,
-							Action: action,
-							Status: "applied",
-						})
+					if existing != nil {
+						method, accessRule = http.MethodPatch, col.UpdateRule
 					}
-				}
-
-			case "delete":
-				if !e.HasSuperuserAuth() && col.DeleteRule == nil {
-					conflicts = append(conflicts, mutationResult{
-						Id:     recordId,
-						Action: action,
-						Status: "rejected",
-						Error:  "Delete rule does not allow deleting records in this collection",
-					})
-					continue
-				}
-
-				existing, err := txApp.FindRecordById(col, recordId)
-				if err != nil || existing == nil {
-					// Already deleted -> idempotent success
-					applied = append(applied, mutationResult{
-						Id:     recordId,
-						Action: action,
-						Status: "applied",
-					})
-					continue
-				}
-
-				// Check permission
-				if !e.HasSuperuserAuth() {
-					if ok, _ := txApp.CanAccessRecord(existing, reqInfo, col.DeleteRule); !ok {
-						conflicts = append(conflicts, mutationResult{
-							Id:     recordId,
-							Action: action,
-							Status: "rejected",
-							Error:  "Insufficient permissions to delete record",
-						})
-						continue
+				case "update":
+					if existing == nil {
+						return errors.New("record unavailable")
 					}
+					method, accessRule = http.MethodPatch, col.UpdateRule
+				case "delete":
+					if !reqInfo.HasSuperuserAuth() && col.DeleteRule == nil {
+						return errors.New("delete access denied")
+					}
+					if existing == nil {
+						result.Status, result.Error = "applied", ""
+						return nil
+					}
+					method, accessRule = http.MethodDelete, col.DeleteRule
+				}
+				if method != http.MethodPost {
+					path += "/" + id
 				}
 
-				// LWW Conflict check
-				serverUpdated := existing.GetDateTime("updated").Time().UTC()
-				if !clientTime.IsZero() && clientTime.Before(serverUpdated) {
-					conflicts = append(conflicts, mutationResult{
-						Id:      recordId,
-						Action:  action,
-						Status:  "conflict_server_won",
-						Current: existing.PublicExport(),
-					})
-				} else {
-					if err := txApp.Delete(existing); err != nil {
-						conflicts = append(conflicts, mutationResult{
-							Id:     recordId,
-							Action: action,
-							Status: "rejected",
-							Error:  err.Error(),
-						})
-					} else {
-						applied = append(applied, mutationResult{
-							Id:     recordId,
-							Action: action,
-							Status: "applied",
-						})
+				if existing != nil && !clientTime.IsZero() && clientTime.Before(existing.GetDateTime("updated").Time()) {
+					info := reqInfo.Clone()
+					info.Method, info.Context, info.Body = method, core.RequestInfoContextBatch, m.Data
+					ok, accessErr := mutationApp.CanAccessRecord(existing, info, accessRule)
+					if accessErr != nil || !ok {
+						return errors.New("mutation access denied")
 					}
+					result.Status, result.Error = "conflict_server_won", ""
+					// The canonical view endpoint may additionally hide fields via
+					// enrich hooks. Non-superusers must fetch Current through it.
+					if reqInfo.HasSuperuserAuth() {
+						result.Current = existing.PublicExport()
+					}
+					return nil
 				}
+
+				data := maps.Clone(m.Data)
+				if data == nil {
+					data = map[string]any{}
+				}
+				if method == http.MethodPost && id != "" {
+					data["id"] = id
+				}
+				// Reuse the regular CRUD permission, validation, manage-rule and
+				// request hook pipeline rather than directly loading/saving records.
+				ir := &core.InternalRequest{Method: method, URL: path, Body: data}
+				var savedID string
+				response, err := processInternalRequest(mutationApp, e, ir, core.RequestInfoContextBatch, func(value any) error {
+					rec, ok := value.(*core.Record)
+					if !ok || rec == nil {
+						return errors.New("missing mutation record")
+					}
+					if tenantScoped && rec.GetString(core.TenantIdField) != activeTenant {
+						return errors.New("mutation would change tenant scope")
+					}
+					savedID = rec.Id
+					return nil
+				})
+				if err != nil {
+					return err
+				}
+				if response == nil || response.Status < 200 || response.Status >= 300 || savedID == "" {
+					return errors.New("mutation did not complete")
+				}
+				result.Id, result.Status, result.Error = savedID, "applied", ""
+				return nil
+			})
+			if mutationErr != nil {
+				// Never expose database errors or inaccessible record data.
+				result = mutationResult{Id: id, Action: action, Status: "rejected", Error: "Mutation rejected"}
+			}
+			if result.Status == "applied" {
+				applied = append(applied, result)
+			} else {
+				conflicts = append(conflicts, result)
 			}
 		}
 		return nil
 	})
-
 	if err != nil {
 		return e.InternalServerError("Failed to execute sync batch", err)
 	}
-
 	return e.JSON(http.StatusOK, map[string]any{
 		"collection": col.Name,
 		"syncedAt":   syncTimestamp.UTC().Format(time.RFC3339Nano),
