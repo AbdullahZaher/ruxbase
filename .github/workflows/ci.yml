@@ -301,29 +301,7 @@ jobs:
           RUXBASE_TEST_PHYSICAL_CRASH_MAJOR: ${{ matrix.postgres }}
         run: |
           status=0
-          go test -count=1 -timeout 6m -json -run '^TestPostgreSQL_SyncJournalPhysicalCrash        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: test-output-pg${{ matrix.postgres }}
-          path: |
-            test-output.jsonl
-            strict-test-output.jsonl
-            race-regression.jsonl
-            physical-crash.jsonl
-          if-no-files-found: ignore
-
-      - name: Leftover test databases
-        if: always()
-        run: |
-          docker exec ruxbase_ci psql -U postgres -Atc "select datname from pg_database where starts_with(datname, 'ruxbase_t_') or starts_with(datname, 'ruxbase_fx_')"
-
-      - name: The main binary doesn't link SQLite
-        run: |
-          if go list -deps ./examples/base | grep -E 'modernc.org/sqlite|mattn/go-sqlite3'; then
-            echo "the ruxbase binary must not depend on a SQLite driver"
-            exit 1
-          fi
- ./core > physical-crash.jsonl || status=$?
+          go test -count=1 -timeout 6m -json -run '^TestPostgreSQL_SyncJournalPhysicalCrash$' ./core > physical-crash.jsonl || status=$?
           bash scripts/check-recovered-panics.sh physical-crash.jsonl || status=1
           jq -e -s 'any(.[]; .Action == "pass" and .Test == "TestPostgreSQL_SyncJournalPhysicalCrash")' physical-crash.jsonl >/dev/null || status=1
           if [ "$status" -ne 0 ]; then
@@ -340,6 +318,7 @@ jobs:
             test-output.jsonl
             strict-test-output.jsonl
             race-regression.jsonl
+            physical-crash.jsonl
           if-no-files-found: ignore
 
       - name: Leftover test databases

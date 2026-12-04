@@ -40,7 +40,10 @@ func TestPostgreSQL_SyncJournalPhysicalCrash(t *testing.T) {
 	}
 
 	image := "pgvector/pgvector:0.8.7-pg" + major + "-trixie"
-	id := mustDocker("run", "-d", "-p", "127.0.0.1::5432", "-e", "POSTGRES_PASSWORD=crash-ci-admin", "-e", "POSTGRES_DB=crash_recovery", image, "postgres", "-c", "fsync=on", "-c", "synchronous_commit=on", "-c", "full_page_writes=on")
+	if _, err := docker("image", "inspect", image); err != nil {
+		mustDocker("pull", image)
+	}
+	id := mustDocker("run", "--pull=never", "-d", "-p", "127.0.0.1::5432", "-e", "POSTGRES_PASSWORD=crash-ci-admin", "-e", "POSTGRES_DB=crash_recovery", image, "postgres", "-c", "fsync=on", "-c", "synchronous_commit=on", "-c", "full_page_writes=on")
 	// Use the ID returned by this invocation only, never a caller-supplied ID.
 	t.Cleanup(func() {
 		cleanupCtx, stop := context.WithTimeout(context.Background(), 30*time.Second)
@@ -74,12 +77,15 @@ func TestPostgreSQL_SyncJournalPhysicalCrash(t *testing.T) {
 		mustDocker("exec", id, "psql", "-U", "postgres", "-d", "crash_recovery", "-v", "ON_ERROR_STOP=1", "-c", sql)
 	}
 	adminSQL("CREATE ROLE crash_owner LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'crash-ci-owner'; CREATE ROLE ruxbase_anon NOLOGIN; CREATE ROLE ruxbase_authenticated NOLOGIN; CREATE ROLE ruxbase_api NOLOGIN; ALTER DATABASE crash_recovery OWNER TO crash_owner")
-	address := mustDocker("port", id, "5432/tcp")
-	if !strings.HasPrefix(address, "127.0.0.1:") || strings.Contains(address, "\n") {
-		t.Fatalf("unexpected isolated port mapping: %q", address)
+	connectionURL := func() string {
+		t.Helper()
+		address := mustDocker("port", id, "5432/tcp")
+		if !strings.HasPrefix(address, "127.0.0.1:") || strings.Contains(address, "\n") {
+			t.Fatalf("unexpected isolated port mapping: %q", address)
+		}
+		return "postgres://crash_owner:crash-ci-owner@" + address + "/crash_recovery?sslmode=disable"
 	}
-	dsn := "postgres://crash_owner:crash-ci-owner@" + address + "/crash_recovery?sslmode=disable"
-	db, err := dbx.Open("pgx", dsn)
+	db, err := dbx.Open("pgx", connectionURL())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +160,7 @@ func TestPostgreSQL_SyncJournalPhysicalCrash(t *testing.T) {
 	mustDocker("start", id)
 	waitReady()
 
-	peer, err := dbx.Open("pgx", dsn)
+	peer, err := dbx.Open("pgx", connectionURL())
 	if err != nil {
 		t.Fatal(err)
 	}
