@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Evaluate diagnostic inputs against proposed limits. Never issue qualification."""
 import argparse
+import datetime
 import hashlib
 import json
 import math
@@ -88,27 +89,63 @@ def fields(text, keys):
     return out
 
 
+MARKERS = {
+    "TestPostgreSQL_SyncJournalMatchedPerformance": "matched_perf_metric ",
+    "TestPostgreSQL_SyncJournalPhysicalCrash": "physical_crash_observation ",
+    "TestPostgreSQL_SyncJournalStandbyPromotion": "standby_promotion_observation ",
+    "TestRealtimeMatchedAuthenticatedFanout": "matched_fanout_metric ",
+    "TestRealtimeConcurrentTenantFanout": "concurrent_fanout_observation ",
+}
+
+
+def timestamp_ns(value):
+    m = re.fullmatch(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?(Z|[+-]\d\d:\d\d)", value)
+    require(m is not None, "missing or invalid Go event timestamp")
+    dt = datetime.datetime.fromisoformat(m[1] + m[3].replace("Z", "+00:00"))
+    delta = dt - datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
+    return (delta.days * 86400 + delta.seconds) * 10**9 + int((m[2] or "").ljust(9, "0"))
+
+
 def validate_test(path, package, test):
     passed = package_passed = 0
     started = 0
     ended = False
+    package_started = False
+    first_ns = last_ns = None
     for line in path.read_text().splitlines():
         row = read_json(line)
         require(isinstance(row, dict) and row.get("Package") == PACKAGE + package, "unexpected test package")
         require(not ended, "output after package completion")
         action, name = row.get("Action"), row.get("Test")
+        event_ns = timestamp_ns(row["Time"])
+        require(last_ns is None or event_ns >= last_ns, "Go event timestamps out of order")
+        last_ns = event_ns
+        require(action in ("start", "run", "output", "pass", "pause", "cont", "fail", "skip"), "unknown Go test action")
         require(action not in ("fail", "skip"), "failed or skipped test")
+        if action == "start":
+            require(not package_started and name is None, "duplicate package start")
+            package_started = True
+            first_ns = event_ns
+        require(package_started, "event before package start")
+        if any(marker in row.get("Output", "") for marker in MARKERS.values()):
+            require(action == "output" and name == test and started == 1 and passed == 0
+                    and MARKERS[test] in row["Output"], "metric outside exact running test")
         require("RECOVERED FROM PANIC:" not in row.get("Output", ""), "recovered panic")
         if name is not None:
             require(name == test or name.startswith(test + "/"), "unexpected test name")
         if action == "run" and name == test:
+            require(started == passed == 0, "duplicate root test run")
             started += 1
         if action == "pass" and name == test:
+            require(started == 1 and passed == 0, "invalid root test completion")
             passed += 1
         if action == "pass" and name is None:
+            require(started == passed == 1, "package completed before test")
             package_passed += 1
             ended = True
     require(started == passed == package_passed == 1, f"missing exact test/package pass: {test}")
+    require(first_ns is not None and last_ns > first_ns, "empty test time interval")
+    return first_ns, last_ns
 
 
 def read_run(root):
@@ -124,8 +161,13 @@ def read_run(root):
             and meta["fanout_events_per_arm"] == str(BUDGET["events"])
             and meta["classification"] == "DIAGNOSTIC_ONLY", "wrong major/profile")
     require(env_text.count("imageID=" + IMAGES[meta["major"]] + " ") == 1, "image identity missing")
+    windows = []
     for name, (package, test) in TESTS.items():
-        validate_test(root / (name + ".jsonl"), package, test)
+        windows.append(validate_test(root / (name + ".jsonl"), package, test))
+    windows.sort()
+    require(all(a[1] <= b[0] for a, b in zip(windows, windows[1:])), "overlapping sequential test intervals")
+    raw_hashes = {files[name + ".jsonl"] for name in TESTS}
+    require(len(raw_hashes) == len(TESTS), "reused raw log in one invocation")
     # Re-derive observations from the checksummed raw logs in an isolated
     # temporary directory. The original evidence is never written to.
     with tempfile.TemporaryDirectory() as tmp:
@@ -143,7 +185,11 @@ def read_run(root):
     require(observed["classification"] == "DIAGNOSTIC_ONLY"
             and observed["approved_budgets"] is None and observed["qualification_pass"] is False, "invalid diagnostic classification")
     require(checked_files(root) == (files, manifest_hash), "evidence changed during evaluation")
-    return meta["major"], manifest_hash, observed
+    for row in observed["capture"]:
+        validate_rate(row, "samples", "elapsed_us", "tps")
+    for row in observed["fanout"].values():
+        validate_rate(row, "events", "active_elapsed_us", "active_events_per_second")
+    return meta["major"], manifest_hash, observed, raw_hashes, (windows[0][0], windows[-1][1])
 
 
 def number(row, key):
@@ -152,15 +198,29 @@ def number(row, key):
     return value
 
 
+def validate_rate(row, count, elapsed, rate):
+    computed = number(row, count) * 1_000_000 / number(row, elapsed)
+    # Go formats throughput to three decimals and elapsed to integer microseconds.
+    require(math.isclose(number(row, rate), computed, rel_tol=0.001, abs_tol=0.002),
+            "inconsistent measured rate and duration")
+
+
 def evaluate(roots):
     require(len(roots) == 6, "three extended runs per major required")
     runs = {"17": [], "18": []}
     seen = set()
+    raw_seen = set()
+    windows = []
     for root in roots:
-        major, identity, observations = read_run(root)
+        major, identity, observations, raw_hashes, window = read_run(root)
         require(identity not in seen, "duplicate evidence manifest")
+        require(not raw_seen.intersection(raw_hashes), "reused raw test log across invocations")
         seen.add(identity)
+        raw_seen.update(raw_hashes)
+        windows.append(window)
         runs[major].append(observations)
+    windows.sort()
+    require(all(a[1] <= b[0] for a, b in zip(windows, windows[1:])), "overlapping campaign invocations")
     require(all(len(r) == BUDGET["runs_per_major"] for r in runs.values()), "wrong run count per major")
     limits = BUDGET["limits"]
     results = []

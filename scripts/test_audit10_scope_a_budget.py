@@ -1,3 +1,4 @@
+import datetime
 import hashlib
 import importlib.util
 import json
@@ -51,7 +52,7 @@ class ScopeABudgetTest(unittest.TestCase):
             "concurrent-fanout": ["concurrent_fanout_observation events=1200 authorized_clients=8 forbidden_clients=4 writers=4 delivered=9600 missing=0 unexpected=0 elapsed_ms=60000"],
             **{f"fanout-{a}-{r}": [fanout] for a in ("baseline", "candidate") for r in (1, 2)},
         }
-        for name, rows in observations.items():
+        for test_index, (name, rows) in enumerate(observations.items()):
             pkg, test = evaluator.TESTS[name]
             pkg = evaluator.PACKAGE + pkg
             log = [{"Action": "start", "Package": pkg},
@@ -59,6 +60,11 @@ class ScopeABudgetTest(unittest.TestCase):
             log.extend({"Action": "output", "Package": pkg, "Test": test, "Output": row} for row in rows)
             log.extend([{"Action": "pass", "Package": pkg, "Test": test},
                         {"Action": "pass", "Package": pkg}])
+            # Distinct, sequential synthetic invocations and test windows.
+            base = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
+            base += datetime.timedelta(hours=(int(major)-17)*3+trial, minutes=test_index*3)
+            for event_index, event in enumerate(log):
+                event["Time"] = (base + datetime.timedelta(seconds=event_index)).isoformat()
             (root / (name + ".jsonl")).write_text("".join(json.dumps(x) + "\n" for x in log))
         self.derive(root)
         self.seal(root)
@@ -120,6 +126,44 @@ class ScopeABudgetTest(unittest.TestCase):
     def test_missing_runs(self):
         with self.assertRaisesRegex(ValueError, "three extended"):
             evaluator.evaluate(self.runs[:-1])
+
+    def test_rewrapped_raw_log(self):
+        root = self.runs[1]
+        (root / "capture.jsonl").write_bytes((self.runs[0] / "capture.jsonl").read_bytes())
+        self.derive(root)
+        self.seal(root)
+        with self.assertRaisesRegex(ValueError, "reused raw test log|overlapping"):
+            evaluator.evaluate(self.runs)
+
+    def test_inconsistent_rate(self):
+        root = self.runs[0]
+        p = root / "capture.jsonl"
+        p.write_text(p.read_text().replace("tps=100 ", "tps=999 "))
+        self.derive(root)
+        self.seal(root)
+        with self.assertRaisesRegex(ValueError, "inconsistent measured rate"):
+            evaluator.evaluate(self.runs)
+
+    def test_metric_outside_test(self):
+        root = self.runs[0]
+        p = root / "capture.jsonl"
+        rows = [json.loads(line) for line in p.read_text().splitlines()]
+        del rows[2]["Test"]
+        p.write_text("".join(json.dumps(row) + "\n" for row in rows))
+        self.derive(root)
+        self.seal(root)
+        with self.assertRaisesRegex(ValueError, "metric outside exact"):
+            evaluator.evaluate(self.runs)
+
+    def test_test_pass_before_run(self):
+        root = self.runs[0]
+        p = root / "capture.jsonl"
+        rows = [json.loads(line) for line in p.read_text().splitlines()]
+        rows[1]["Action"] = "pass"
+        p.write_text("".join(json.dumps(row) + "\n" for row in rows))
+        self.seal(root)
+        with self.assertRaisesRegex(ValueError, "invalid root test completion"):
+            evaluator.evaluate(self.runs)
 
     def test_duplicate_json_key(self):
         with self.assertRaisesRegex(ValueError, "duplicate JSON key"):

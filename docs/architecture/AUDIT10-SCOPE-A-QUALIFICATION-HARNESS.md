@@ -257,3 +257,56 @@ Conditional extended command after applicable execution gates:
 Only use the independently verified disposable loopback fixture database
 and retain the complete raw output. The synthetic smoke CI matrix is
 PG17/18 on hosted runners with the race detector.
+
+## Stage 07 — integrated engineering audit, independent review pending
+
+The application candidate remains frozen at 8283d8efc5bd34673616a92b9ab5699aa5304d24.
+This tooling-only branch has separate identity. Do not merge the stacked
+PR into the frozen candidate while independent review is pending.
+
+Evidence audit findings and remediation in this increment:
+- A distinct SHA256SUMS manifest alone did not prove distinct executions.
+  Reject reuse of any exact raw test log (within or across invocations),
+  overlapping invocation windows, and out-of-order test lifecycle events.
+- The diagnostic rate was accepted as a positive number without checking its
+  relationship to count and elapsed time. Cross-check each capture TPS and
+  fanout throughput against count / elapsed, with a fixed tolerance for
+  the recorded microsecond duration and three-decimal rate.
+- Bind recognized diagnostic metric markers to output of the exact active
+  root test, not merely to a package or arbitrary subtest's text. Reject
+  unknown event actions, metrics outside the run/pass interval, missing
+  package start and completion before the root test passes.
+- Add negative tests for copied raw data in a newly sealed directory,
+  inconsistent rate, misplaced metrics and invalid test completion order.
+
+These are integrity checks, not cryptographic proof of independent
+execution. Anyone able to rewrite raw logs and timestamps and reseal
+files can fabricate internally consistent evidence. Trusted operator
+provenance, independent reviewer verification and immutable artifact
+retention remain mandatory. The comparator never returns formal PASS.
+
+### Integrated evidence matrix (historical diagnostic results)
+
+| Component | Evidence | Remaining prerequisite |
+| --- | --- | --- |
+| B02–B06 diagnostic comparator | Synthetic tests, optimized Python; application fixture diagnostic observations | Actual six extended invocations, approved budgets and independent provenance |
+| B07 network SSE | [PG17/18 smoke](https://github.com/AbdullahZaher/ruxbase/actions/runs/47424719902) | Continuous offered-load/reconnect contract, raw delivery inventory and 30-minute workload; segmented extended fixture not executed |
+| B08 visibility HTTP | [Four ordinary/strict smoke jobs](https://github.com/AbdullahZaher/ruxbase/actions/runs/47425641780) | Sustained workload, overlap/churn and fault recovery, independently replayable response inventory |
+| B09 host resources | Synthetic and Linux smoke | Dedicated host time series, resource attribution and complete workload windows |
+| B10/B11 recovery | Frozen candidate disposable CI | Approved runtime environment and formal trials |
+| B12 logical restore | [PG17/18 fixture](https://github.com/AbdullahZaher/ruxbase/actions/runs/47427949994) | Reviewed offline repair procedure for arbitrary approved schemas, fixture size approval and real recovery drills |
+| B13 capacity | [PG17/18 smoke](https://github.com/AbdullahZaher/ruxbase/actions/runs/47428956490) | Retention and capacity budgets, per-phase database memory, lock distributions, sustained growth and receipt policy |
+
+This table links prior exact-run evidence, not a certification of the
+current tooling revision. Recheck all exact-head workflows. The observed
+post-resync live-frame ambiguity on PR #78 remains open for independent
+review; test isolation on this branch does not change production behavior.
+
+**Review gate:** independent reviewer must establish independence, verify
+the complete tool-only delta and exact application/tooling identities,
+classify outstanding findings, confirm the scope of each diagnostic, and
+review negative fixtures and the candidate CI. A green job or synthetic
+comparator exit 0 does not authorize a VPS campaign or formal qualification.
+Budget approval, environment authorization and all remaining evidence
+requirements still apply. No merge, M07-A retry, Stage E closure, W11-05
+closure or production authorization follows from Stage 07.
