@@ -29,12 +29,18 @@ func realtimeRecordReplayGap(app core.App, collection string) {
 }
 
 func realtimeHistoryAvailable(app core.App, cursor time.Time, collections []any) (bool, error) {
-	var unavailable bool
-	err := app.ConcurrentDB().Select("count(*) > 0").
+	if len(collections) == 0 {
+		return false, errors.New("missing replay collection scope")
+	}
+	var affectedCollection string
+	err := app.ConcurrentDB().Select("collection_id").
 		From("_realtime_replay_gaps").
 		Where(dbx.And(dbx.In("collection_id", collections...), dbx.NewExp("gap_at >= {:cursor}", dbx.Params{"cursor": cursor.UTC()}))).
-		Row(&unavailable)
-	return !unavailable, err
+		Limit(1).Row(&affectedCollection)
+	if errors.Is(err, sql.ErrNoRows) {
+		return true, nil
+	}
+	return false, err
 }
 
 func syncReceiptDigest(value any) (string, error) {

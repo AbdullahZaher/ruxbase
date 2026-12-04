@@ -48,6 +48,13 @@ func TestRealtime_ObservedReplayGapAcrossNodes(t *testing.T) {
 	if rr.Code != http.StatusConflict {
 		t.Fatalf("delta crossed known gap: %d %s", rr.Code, rr.Body.String())
 	}
+	// Expired delta requests are rejected independently of a known gap.
+	expired := cursor.Add(-6 * time.Minute).UTC().Format(time.RFC3339Nano)
+	rr = httptest.NewRecorder()
+	muxes[1].ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection="+col.Id+"&since="+url.QueryEscape(expired), nil))
+	if rr.Code != http.StatusConflict || !strings.Contains(rr.Body.String(), "expired") {
+		t.Fatalf("expired history accepted: %d %s", rr.Code, rr.Body.String())
+	}
 	server := httptest.NewServer(muxes[1])
 	defer server.Close()
 	lines := readSSEReplayAfterSubscribe(t, server.URL, fmt.Sprintf("%d_gapcursor0", cursor.UnixMilli()), "", "", []string{col.Id + "/*"})

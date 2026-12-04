@@ -124,7 +124,7 @@ func TestPostgreSQL_M07A03_RealtimeSyncNoNPlusOneAndMemoizedIAM(t *testing.T) {
 		t.Fatalf("seed _realtime_events deletes: %v", err)
 	}
 
-	since := time.Now().UTC().Add(-5 * time.Minute).Format(time.RFC3339)
+	since := time.Now().UTC().Add(-4 * time.Minute).Format(time.RFC3339)
 	req := httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection=m07a_sync_items&since="+since, nil)
 	req.Header.Set("Authorization", tokA)
 	rr := httptest.NewRecorder()
@@ -260,7 +260,7 @@ func TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	since := time.Now().UTC().Add(-5 * time.Minute).Format(time.RFC3339)
+	since := time.Now().UTC().Add(-4 * time.Minute).Format(time.RFC3339)
 
 	// 1. Relation-based ListRule returns only Tenant A record (no ambiguous column error)
 	reqRel := httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection=m07a_rel_sync&since="+since, nil)
@@ -488,7 +488,7 @@ func TestPostgreSQL_M07A03_RealtimeSyncStrictRLSTenantIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	since := time.Now().UTC().Add(-5 * time.Minute).Format(time.RFC3339)
+	since := time.Now().UTC().Add(-4 * time.Minute).Format(time.RFC3339)
 	syncPath := "/api/realtime/sync?collection=m07a_strict_sync_items&since=" + since
 
 	// 1. Unauthenticated guest gets 0 records (tenant_id = NULL is false).
