@@ -70,7 +70,8 @@ jobs:
             ([.[] | select(.Package == "github.com/AbdullahZaher/ruxbase/tests/e2e" and .Test == "TestAudit10ScopeABackupRestore" and .Action == "pass")] | length) == 1
             and ([.[] | select(.Package == "github.com/AbdullahZaher/ruxbase/tests/e2e" and .Test == null and .Action == "pass")] | length) == 1
             and ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
-            and ([.[] | select(.Test == "TestAudit10ScopeABackupRestore" and .Action == "output" and (.Output | contains("audit10_restore_observation source_rows=512 journal_cut_rows=512 acknowledged_streams=1 pending_streams=1 backup_cut_verified=true post_cut_source_writes=1 post_cut_ack_advancements=1 oid_rebound=true old_history_removed=512 restricted_acl_verified=true epoch_rotated=true old_stream_rejected=true old_ack_rejected=true fresh_baseline_verified=true new_capture_verified=true")))] | length) == 1
+            and ([.[] | select(.Test == "TestAudit10ScopeABackupRestore" and .Action == "output" and (.Output | contains("audit10_restore_observation source_rows=512 journal_cut_rows=512 acknowledged_streams=2 pending_streams=2 backup_cut_verified=true post_cut_source_writes=1 post_cut_ack_advancements=1 oid_rebound=true old_history_removed=512 restricted_acl_verified=true epoch_rotated=true old_stream_rejected=true old_ack_rejected=true fresh_baseline_verified=true new_capture_verified=true")))] | length) == 1
+            and ([.[] | select(.Test == "TestAudit10ScopeABackupRestore" and .Action == "output" and (.Output | contains("audit10_restore_lifecycle profile=1 principals=4 tenants=2 legacy_cut_verified=true receipts_preserved=true")))] | length) == 1
           ' backup-restore.jsonl
           jq -r 'select(.Action == "output" and (.Output | contains("audit10_restore_observation "))) | .Output' backup-restore.jsonl
       - name: Preserve evidence

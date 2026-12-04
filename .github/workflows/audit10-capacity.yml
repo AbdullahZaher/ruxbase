@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'tests/e2e/audit10_capacity_test.go'
+      - 'tests/e2e/audit10_runtime_monitor_test.go'
+      - 'scripts/validate-audit10-runtime.py'
+      - 'scripts/test_audit10_runtime_validation.py'
+      - 'scripts/verify-audit10-runtime-bundle.py'
+      - 'scripts/test_audit10_runtime_bundle.py'
       - '.github/workflows/audit10-capacity.yml'
 permissions:
   contents: read
@@ -48,13 +53,33 @@ jobs:
           endpoint=$(docker port audit10-capacity-db 5432/tcp)
           [[ "$endpoint" =~ ^127\.0\.0\.1:[0-9]+$ ]]
           echo "RUXBASE_TEST_URL=postgres://ruxbase_app:ci-sse-app@$endpoint/ruxbase_test?sslmode=disable" >> "$GITHUB_ENV"
+      - name: Bind read-only runtime monitor to disposable container
+        run: |
+          set -euo pipefail
+          pid=$(docker inspect --format '{{.State.Pid}}' audit10-capacity-db)
+          [[ "$pid" =~ ^[1-9][0-9]*$ ]]
+          rel=$(awk -F: '$1 == "0" && $2 == "" {print $3}' "/proc/$pid/cgroup")
+          [[ "$rel" == /* && "$rel" != / ]]
+          cg=$(realpath -e "/sys/fs/cgroup$rel")
+          [[ "$cg" == /sys/fs/cgroup/* ]]
+          for file in memory.current memory.peak cpu.stat memory.events; do
+            test -r "$cg/$file"
+          done
+          echo "RUXBASE_AUDIT10_PG_CGROUP=$cg" >> "$GITHUB_ENV"
+          docker inspect --format '{{.Id}} {{.Image}} {{.State.Pid}}' audit10-capacity-db > capacity-container-before.txt
+          docker exec audit10-capacity-db psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -Atc \
+            "SELECT json_build_object('wal_files',count(*),'wal_file_bytes',COALESCE(sum(size),0),'slot_count',(SELECT count(*) FROM pg_replication_slots),'slot_max_lsn_lag_bytes',(SELECT COALESCE(max(pg_wal_lsn_diff(pg_current_wal_insert_lsn(),restart_lsn)),0) FROM pg_replication_slots WHERE restart_lsn IS NOT NULL)) FROM pg_ls_waldir()" > capacity-wal-before.json
       - name: Exercise bounded storage growth and cleanup
         env:
           AUDIT10_DISPOSABLE_HOST: 'YES'
           RUXBASE_AUDIT10_CAPACITY_PROFILE: smoke
         run: |
           set -euo pipefail
-          go test -race -count=1 -timeout 5m -json -run '^TestAudit10CapacityAccounting$' ./tests/e2e > capacity.jsonl
+          go test -race -count=1 -timeout 2m -run '^TestAudit10(LifecycleRowAdmission|RuntimeCounter)$' ./tests/e2e
+          if ! go test -race -count=1 -timeout 5m -json -run '^TestAudit10CapacityAccounting$' ./tests/e2e > capacity.jsonl; then
+            cat capacity.jsonl
+            exit 1
+          fi
           bash scripts/check-recovered-panics.sh capacity.jsonl
           jq -e -s '
             ([.[] | select(.Package == "github.com/AbdullahZaher/ruxbase/tests/e2e" and .Test == "TestAudit10CapacityAccounting" and .Action == "pass")] | length) == 1
@@ -63,14 +88,56 @@ jobs:
             and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("audit10_capacity_observation profile=smoke growth_rounds=2 source_rows=2000 journal_rows_before_cleanup=2000 journal_rows_after_cleanup=1000 receipts_added=2000 manifest_full=64 manifest_after_cleanup=62 expired_removed=2 locked_stream_skipped=true quota_verified=true lock_observed=true generation_rotated=true")))] | length) == 1
             and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("audit10_capacity_relation ")))] | length) == 35
             and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("audit10_capacity_phase ")))] | length) == 5
+            and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("audit10_lifecycle_capacity_guard ")) and (.Output | contains("within_limits=true")))] | length) == 5
+            and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("audit10_lifecycle_wal_guard ")) and (.Output | contains("within_limits=true")))] | length) == 5
+            and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("audit10_lifecycle_inventory source_preserved=true receipts_preserved=true active_manifests_preserved=true retained_journal_verified=true")))] | length) == 1
+            and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("audit10_runtime_phase ")))] | length) == 5
+            and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("audit10_runtime_sample ")))] | length) >= 10
+            and ([.[] | select(.Test == "TestAudit10CapacityAccounting" and .Action == "output" and (.Output | contains("sampled_server_wait_us=")))] | length) == 1
           ' capacity.jsonl
           jq -r 'select(.Action == "output" and (.Output | contains("audit10_capacity_"))) | .Output' capacity.jsonl
+      - name: Capture retained WAL inventory and verify container identity
+        if: always()
+        run: |
+          set -euo pipefail
+          docker inspect --format '{{.Id}} {{.Image}} {{.State.Pid}}' audit10-capacity-db > capacity-container-after.txt
+          cmp capacity-container-before.txt capacity-container-after.txt
+          docker exec audit10-capacity-db psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -Atc \
+            "SELECT json_build_object('wal_files',count(*),'wal_file_bytes',COALESCE(sum(size),0),'slot_count',(SELECT count(*) FROM pg_replication_slots),'slot_max_lsn_lag_bytes',(SELECT COALESCE(max(pg_wal_lsn_diff(pg_current_wal_insert_lsn(),restart_lsn)),0) FROM pg_replication_slots WHERE restart_lsn IS NOT NULL)) FROM pg_ls_waldir()" > capacity-wal-after.json
+          jq -e '.wal_files > 0 and .wal_file_bytes > 0 and .slot_count >= 0 and .slot_max_lsn_lag_bytes >= 0' capacity-wal-before.json capacity-wal-after.json
+      - name: Independently recompute diagnostic evidence
+        env:
+          PG_MAJOR: ${{ matrix.postgres }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s scripts -p 'test_audit10_runtime_*.py'
+          python3 -O -m unittest discover -s scripts -p 'test_audit10_runtime_*.py'
+          python3 -I scripts/validate-audit10-runtime.py capacity.jsonl --profile smoke > capacity-validated.json
+          jq -e '.classification == "DIAGNOSTIC_ONLY" and .formal_verdict == "NOT_EVALUABLE" and .qualification_pass == false and .production_authorized == false' capacity-validated.json
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          image=$(awk '{print $2}' capacity-container-before.txt)
+          jq -n --arg head "$EXPECTED_HEAD" --arg postgres_major "$PG_MAJOR" \
+            --arg run_id "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg image_id "$image" \
+            '{head:$head,postgres_major:$postgres_major,run_id:$run_id,attempt:$attempt,image_id:$image_id,profile:"smoke",classification:"DIAGNOSTIC_ONLY"}' > capacity-identity.json
+          mkdir capacity-sealed
+          cp capacity.jsonl capacity-validated.json capacity-container-before.txt capacity-container-after.txt capacity-wal-before.json capacity-wal-after.json capacity-identity.json capacity-sealed/
+          (cd capacity-sealed; sha256sum capacity.jsonl capacity-validated.json capacity-container-before.txt capacity-container-after.txt capacity-wal-before.json capacity-wal-after.json capacity-identity.json > capacity-SHA256SUMS.txt; sha256sum --strict -c capacity-SHA256SUMS.txt)
+          python3 -I scripts/verify-audit10-runtime-bundle.py capacity-sealed --head "$EXPECTED_HEAD" --major "$PG_MAJOR" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --profile smoke > capacity-bundle-verified.json
+          jq -e '.bundle_integrity == "VERIFIED" and .qualification_pass == false and .formal_verdict == "NOT_EVALUABLE"' capacity-bundle-verified.json
       - name: Preserve evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: audit10-capacity-pg${{ matrix.postgres }}
-          path: capacity.jsonl
+          path: |
+            capacity.jsonl
+            capacity-container-*.txt
+            capacity-wal-*.json
+            capacity-validated.json
+            capacity-identity.json
+            capacity-sealed/
+            capacity-bundle-verified.json
           if-no-files-found: warn
       - name: Remove disposable database
         if: always()

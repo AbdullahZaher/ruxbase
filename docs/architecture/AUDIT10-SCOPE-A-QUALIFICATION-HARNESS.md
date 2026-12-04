@@ -310,3 +310,159 @@ comparator exit 0 does not authorize a VPS campaign or formal qualification.
 Budget approval, environment authorization and all remaining evidence
 requirements still apply. No merge, M07-A retry, Stage E closure, W11-05
 closure or production authorization follows from Stage 07.
+
+## Stage 12 — owner lifecycle policy instrumentation (separate stacked delta)
+
+Owner decision: [AUDIT10-SCOPE-A-LIFECYCLE-V1](https://github.com/AbdullahZaher/ruxbase/pull/78#issuecomment-7425167373);
+complete policy [B12/B13 addendum](https://github.com/AbdullahZaher/ruxbase/pull/78#issuecomment-7425137735).
+Frozen app and preceding harness remain unchanged. This delta is test-only;
+no runtime quotas, automatic retention, receipt deletion, or authorization.
+
+The existing restore test now has two explicit profiles: "1" (512-row hosted
+smoke) and "lifecycle" (8,192 source/journal rows, 4,096 per tenant).
+Both seed 128-byte titles, four distinct principals/two tenants, two pending
+and two acknowledged streams, and synthetic legacy event/gap/receipt
+sentinels. Compare all six table fingerprints before offline repair, verify
+unchanged source/legacy/receipt inventory after repair and reject old
+streams/ACKs and reconcile new manifests for every principal. Limit the
+source database to 1 GiB and archive to 256 MiB; lock/statement timeouts
+apply in the repair transaction. No actual production restore recipe is
+established. The opt-in lifecycle profile has not been executed; the test
+currently has a stricter four-minute overall context than the approved
+15-minute restore ceiling, so timeout is diagnostic failure, not proof
+of budget violation. Formal runs need separately reviewed timing controls.
+
+Capacity checks apply the approved 100,000-row journal/receipt cap before
+each growth batch; allocated relation/aggregate/database and logical payload
+caps at measured phase boundaries; incremental cluster WAL cap at growth
+rounds and after manifest/cleanup phases; warnings at policy thresholds.
+Check exact fingerprints of source, receipts, active manifests and retained
+journal after cleanup. No receipt is deleted. Cleanup has a 30-second
+context, with two actual cleanup batches; journal reset uses transaction
+local lock/statement timeouts. This does not yet implement SQL lock_timeout
+on the separate manifest cleanup connection or per-stream byte projections;
+the fixture limits are observed at phase boundaries, not continuously
+enforced server quotas. Existing synthetic ID/receipt limitations remain.
+
+Hosted CI runs only the small diagnostic profiles, plus row-cap boundary
+tests; no extended profile or dedicated host execution authorized. Still
+required: database/cgroup per-phase memory, retained WAL/slots and disk
+time series, lock distributions and queues, full raw provenance and
+independent review; B12/B13 formal acceptance remains NOT_EVALUABLE.
+
+## Stage 13 — runtime instrumentation and capacity workflow repair
+
+The capacity workflow is rebuilt from the previously passing workflow
+because the Stage 12 YAML contained duplicated/truncated shell content
+and did not launch a dedicated capacity job. Do not claim a Stage 12
+capacity PASS. The new workflow runs the row-cap and counter parser unit
+tests and checks the exact smoke observations, raw samples and inventory.
+
+Only in the explicit disposable fixture, the runner resolves the pinned
+database container PID to its host cgroup v2 directory. The test reads
+memory.current, memory.peak, cpu.stat and memory.events without resetting
+counters; separate read-only database connections sample own-database
+backend activity, ungranted locks and oldest observed wait age, plus
+cluster replication-slot counts and maximum restart-LSN lag. It records
+raw observations with timestamps and phase summaries with endpoint
+samples and nominal 100 ms sampling. A changed cgroup inode, missing
+sample, counter regression, OOM increment or long sample gap fails.
+The monitor is scoped to the database container, not an individual query.
+The lifetime peak is not a phase-specific peak; the sampled maximum is
+a lower bound, not a kernel-measured exact peak. The database snapshots
+are not atomic with cgroup reads. Sampling itself adds overhead.
+
+The workflow independently captures pg_ls_waldir() file lengths and
+slot inventory before and after the test using the disposable container's
+local administrative connection; no new production grants or role changes.
+It verifies the same container/image/PID. These are WAL file lengths,
+not filesystem allocated blocks or per-phase retained-WAL measurements;
+LSN deltas and slot lag are distinct metrics. The deliberately contended
+lock probe also records actual server wait age, not only host elapsed
+time. A separate cleanup connection requests lock_timeout=2s and
+statement_timeout=30s, while the existing reset retains its local
+timeouts. No receipt deletion.
+
+Remaining: independently validated identity and time series on the
+authorized isolated host, sampled database/application memory for other
+workloads, actual lock-duration distributions and application queue
+depth, retained WAL and disk allocation time series, full B07/B08
+evidence, and extended B12/B13 execution. Hosted diagnostic results
+do not constitute formal qualification. No VPS or merge permission.
+
+## Stage 14 — integrated runtime evidence validation
+
+The Stage 13 capacity jobs on PG17/18 both failed in the cleanup
+connection startup: URL-encoded spaces in the options parameter were
+interpreted as literal plus signs (unrecognized "+lock_timeout").
+Use separate PostgreSQL startup parameters and verify the effective
+session values before maintenance. The earlier restore jobs passed;
+do not count the failed capacity runs as successful.
+
+Add monotonic per-phase offsets to raw runtime observations, preserve
+wall timestamps and require zero OOM counters on the fresh container.
+The separate Python validator consumes exact Go test JSONL; it verifies
+test/package lifecycle, phase and relation coverage, unique fields,
+sample order, clock agreement, memory and CPU counter consistency,
+OOM, sampled lock/connection/slot cardinalities, and recomputes every
+runtime phase summary. It recomputes the internal allocation sum and
+warning/limit predicates, checks exact expected fixture row counts and
+WAL ordering/limits, and cross-checks the terminal observation and
+cleanup/inventory markers. It rejects manipulated summary values,
+duplicate/missing samples or phases, OOM, clock jumps, incorrect
+aggregates, excessive WAL and metrics outside the exact running test.
+The negative fixtures run under normal and optimized Python in CI.
+
+The hosted workflow compares before/after container identity, checks
+WAL sidecars and seals raw JSONL, derived result and sidecars on success.
+Failure artifacts are retained by the always-upload step. Sealing is
+integrity only, not authenticated execution provenance; the Python
+validator is an independently implemented algorithm, not an independent
+A11 reviewer. It does not independently reconstruct row contents from
+PostgreSQL, raw WAL file lists, or application queue depth; database
+fingerprints and timeout observations are test assertions. Runtime
+statistics are sampled, not exact wait-duration distributions or
+phase-specific kernel peaks. No formal verdict can be returned by
+this validator, even on successful extended fixtures. Keep B12/B13
+formal qualification, VPS admission, A11 and production gates closed.
+
+## Stage 15 — bounded evidence security audit
+
+The preceding exact-head capacity jobs passed on PG17/18, including 11
+synthetic validator tests in both Python modes and six checksum checks.
+Full CI failed solely at gofmt in the restore principal struct. Correct
+the formatting without changing its behavior.
+
+This delta closes specific evidence-integrity gaps, not application
+security findings. The raw validator now checks Go event timestamps,
+phase order, process RSS phase coverage against monotonic sample windows,
+the actual observed lock probe and release duration, exact registry and
+empty legacy replay inventory for this fixture, database/relation size
+consistency and logical payload inventory. Add negative tests for these
+conditions. The sealed bundle verifier rejects extra/missing files,
+symlinks, nonregular and oversized files, duplicate/invalid manifest
+entries, checksum mismatch, wrong expected run/attempt/head/major/profile,
+changed container identity, inconsistent WAL sidecars and a derived
+report that differs from recomputation. Re-read bytes at the end.
+The expected identity must come from trusted CI metadata or a separate
+review record; supplying it from the bundle itself provides no proof
+of origin. The workflow records Git HEAD, pinned image and run identity,
+and uploads an isolated flat sealed directory plus the verification
+report. SHA256 and internal consistency are not an authenticated
+attestation. No verifier can prove that fabricated but internally
+consistent raw telemetry originated from PostgreSQL.
+
+Remaining formal gaps by criterion:
+B01: independently replayable exact response and mutation inventories;
+B02–B06: six authorized matched extended invocations and adjudication;
+B07–B08: sustained network/HTTP workload, unexpected reconnect and
+overlapping churn/fault recovery with exact inventory;
+B09: dedicated host telemetry and application/DB resource attribution;
+B10–B11: approved host recovery trials with explicit barriers;
+B12: expanded restore profile, six trials, complete provenance and
+review of fixture-specific repair; B13: extended capacity and continuous
+disk/retained-WAL/queue metrics, exact database phase peaks not established.
+The new checks do not change the owner-approved budgets or lifecycle
+policy. All three independent application/harness/lifecycle verdicts and
+independent budget review remain pending. No merge, VPS, receipt deletion,
+production authorization or formal qualification.
