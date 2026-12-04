@@ -286,8 +286,8 @@ The caller must authenticate the user for every request, supply the
 authoritative generation and external policy revision, and use this reader
 only for disposable qualification. The reader refreshes collection and
 auth metadata, verifies the current auth token key and token secret against
-the authenticated record, uses central tenant authorization, and checks
-active membership and tenant status. Identity metadata and the visible IDs
+the authenticated record, checks the exact tenant ID and active membership and tenant status
+using read-only queries. Identity metadata and the visible IDs
 are read in the same read-only repeatable-read transaction. Strict RLS
 executes the record-ID query using the existing RLS API-role path; a
 nontranslatable strict policy is denied. A bounded authorization fingerprint
@@ -507,3 +507,49 @@ EXECUTE), and explicitly repair/reprovision capture before admitting
 traffic. Do not copy old relation OIDs or trust old manifest handles.
 Automatic recovery fencing, logical-restore repair and actual PostgreSQL
 host crash/standby qualification are not implemented or certified here.
+
+### Bounded load regression and remaining qualification gates
+
+TestPostgreSQL_SyncJournalBoundedLoad uses only a disposable test database.
+It inserts 5000 rows in an uncaptured control table and an equivalent
+captured table, verifies the complete 5000-ID baseline, traverses all
+5000 journal entries in ten 500-entry pages, and checks each identifier
+exactly once. Eight competing opens across two connection pools must
+admit four streams and reject four for a single principal. Four streams
+then stage and acknowledge two complete identifier sets, including a
+known removal and replacement. The test verifies committed manifest
+state and reports microsecond timings for bulk insert, baseline, page,
+stage and acknowledgment. Timings have no pass/fail latency threshold.
+CI requires an explicit pass under the race detector on PostgreSQL 17
+and 18 and preserves the raw JSONL output.
+
+These are deliberately small synthetic database-level measurements:
+one bulk insert per table, ten page samples and eight stage/ACK samples.
+Fixed execution order, shared CI hardware, race instrumentation and
+synthetic visibility exclude these results from formal performance claims.
+The test does not measure public HTTP authorization latency, SSE delivery,
+record-body synchronization, CPU/RSS peaks or actual standby promotion.
+
+For independent qualification, pin the exact candidate commit/tree,
+disposable environment, tool versions, PostgreSQL settings and workload.
+Run matched capture-disabled/enabled write trials with randomized or
+alternating order, warmups and at least three measured trials. Measure
+committed writes per second, p50/p95/p99, CPU, memory, WAL bytes, journal
+and manifest relation sizes, lock waits, and reconnect/ACK error counts.
+Exercise authorized HTTP pull/ACK with both ordinary and strict RLS,
+multiple principals and nodes, sustained churn and quota saturation.
+Reconcile every expected source change and visibility set independently;
+zero missed or duplicate changes and zero cross-tenant disclosures are
+mandatory. Physical crash, restore, fenced standby promotion and measured
+RPO/RTO remain required. Agree on numeric performance budgets before
+formal measurement; do not invent or relax thresholds from CI timings.
+
+The cold-node authorization reader now checks the exact tenant ID and
+active membership in its read-only snapshot without invoking lazy IAM DDL.
+Missing rows or tables fail closed. The recovery regression exercises
+cold-node denial and revocation as well as successful handoff.
+
+The current prototype is restricted to identifier visibility. Full-record
+replication, durable browser storage, external epoch fencing automation
+and production rollout are still open. No CI result or self-review
+constitutes independent A11 acceptance or authorization to retry M07-A.
