@@ -19,8 +19,8 @@ The unified graph passes structural integrity and eligible-path coverage checks.
 ## Main synchronization and recovery
 
 - Tracked source delta from the prior qualified baseline: **0 file changes** (no dependency or architecture source changes); source main is exactly `origin/main`.
-- Baseline-only paths absent from target-main eligibility: **85**, all Git-ignored/untracked local paths and none copied as source files. The portable `.pi/mcp.json` config was explicitly transferred as the integration deliverable. Sensitive excluded path references in the delivered artifact set: **0** after redacting 0 node display fields and 2 unresolved link targets.
-- Carried scope artifacts sanitized: 24 scope graphs; stale/ignored source nodes and incident edges were removed before unification. Semantic fragments were reduced from 66 to 60; 177 stale-source semantic nodes and 86 edges were removed.
+- Baseline-only paths absent from target-main eligibility: **85**, all Git-ignored/untracked local paths and none copied as source files. The portable `.pi/mcp.json` config was explicitly transferred as the integration deliverable. Sensitive excluded path references in the delivered artifact set: **0** after redacting 10 source/display strings and 2 unresolved link targets.
+- Carried scope artifacts sanitized: 23 non-empty scope graphs; the empty `tests/data` graph was omitted so test-fixture directory cloning remains unaffected. Stale/ignored source nodes and incident edges were removed before unification. Semantic fragments were reduced from 66 to 60; 177 stale-source semantic nodes and 86 edges were removed.
 
 ## Recovery and relationship evidence
 

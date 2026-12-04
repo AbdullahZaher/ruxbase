@@ -26,7 +26,7 @@
     "project_mcp_config_transferred": true
   },
   "sanitization": {
-    "scope_graph_files": 24,
+    "scope_graph_files": 23,
     "scope_graph_sanitization": {
       ".github": {
         "nodes_before": 12,
@@ -186,16 +186,6 @@
         "nodes_removed_no_source": 0,
         "edges_before": 20,
         "edges_after": 20,
-        "edges_removed": 0
-      },
-      "tests/data": {
-        "nodes_before": 0,
-        "nodes_after": 0,
-        "nodes_removed_sensitive": 0,
-        "nodes_removed_noneligible": 0,
-        "nodes_removed_no_source": 0,
-        "edges_before": 0,
-        "edges_after": 0,
         "edges_removed": 0
       },
       "tests/e2e": {
@@ -375,7 +365,8 @@
   "notes": [
     "The baseline commit and target main have identical Git trees; no tracked source/dependency delta exists.",
     "Ignored/untracked paths from the prior working tree were not copied as source files. Carried extraction nodes/edges for non-eligible target paths were removed.",
-    "Sensitive source contents were not opened by this reconciliation script; only Graphify path metadata was used."
+    "Sensitive source contents were not opened by this reconciliation script; only Graphify path metadata was used.",
+      "The empty tests/data Graphify output was omitted from the integration commit to prevent adding files to test-fixture cloning."
   ],
   "sensitive_display_label_redactions": 0,
   "sensitive_local_link_target_redactions": 2
