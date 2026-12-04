@@ -56,9 +56,13 @@ func recordRequestVerification(e *core.RequestEvent) error {
 		}
 
 		// run in background because we don't need to show the result to the client
-		app := e.App
-		runAppBackgroundTask(app, func(context.Context) {
-			if err := mails.SendRecordVerification(app, e.Record); err != nil {
+		app, authRecord := e.App, e.Record.Clone()
+		// ruxbase: avoid retaining a mutable request event in background work.
+		runAppBackgroundTask(app, func(ctx context.Context) {
+			if ctx.Err() != nil {
+				return
+			}
+			if err := mails.SendRecordVerification(app, authRecord); err != nil {
 				app.Logger().Error("Failed to send verification email", "error", err)
 			}
 

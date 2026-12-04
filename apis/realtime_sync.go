@@ -1,6 +1,7 @@
 package apis
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -24,6 +25,9 @@ func bindRealtimeSync(app core.App, rg *router.RouterGroup[*core.RequestEvent]) 
 }
 
 func realtimeDeltaSync(e *core.RequestEvent) error {
+	ctx, cancel := context.WithTimeout(e.Request.Context(), 15*time.Second)
+	defer cancel()
+	e.Request = e.Request.WithContext(ctx)
 	collectionName := strings.TrimSpace(e.Request.URL.Query().Get("collection"))
 	if collectionName == "" {
 		return e.BadRequestError("collection query parameter is required", nil)
@@ -53,8 +57,12 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 	}
 
 	var syncTimestamp time.Time
-	if err := e.App.ConcurrentDB().NewQuery("SELECT clock_timestamp()").Row(&syncTimestamp); err != nil {
+	if err := e.App.ConcurrentDB().NewQuery("SELECT clock_timestamp()").WithContext(ctx).Row(&syncTimestamp); err != nil {
 		return e.InternalServerError("Failed to establish sync timestamp", err)
+	}
+
+	if sinceTime.After(syncTimestamp) {
+		return e.BadRequestError("Sync timestamp is in the future", nil)
 	}
 
 	reqInfo, err := e.RequestInfo()
@@ -107,7 +115,7 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		} else {
 			q.OrderBy("[[" + tableName + ".id]] ASC")
 		}
-		return q.All(&rawRecords)
+		return q.WithContext(ctx).All(&rawRecords)
 	}
 	if strict {
 		err = core.RunAsRLSRole(e.App, reqInfo.Auth, core.RLSRuleList, execSyncQuery)
@@ -127,6 +135,10 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		return e.Error(http.StatusConflict, "Sync window exceeds the supported limit; full resynchronization required.", nil)
 	}
 
+	// Apply the regular record-enrichment contract before exporting fields.
+	if err := EnrichRecords(e, rawRecords); err != nil {
+		return e.InternalServerError("Failed to enrich sync records", err)
+	}
 	accessibleRecords := make([]map[string]any, 0, len(rawRecords))
 	for _, rec := range rawRecords {
 		accessibleRecords = append(accessibleRecords, rec.PublicExport())
@@ -154,7 +166,7 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 			`).Bind(dbx.Params{
 				"colId": col.Id,
 				"since": sinceTime,
-			}).All(&rows); err != nil {
+			}).WithContext(ctx).All(&rows); err != nil {
 				return e.InternalServerError("Failed to query deleted records", err)
 			}
 			for _, row := range rows {
@@ -210,7 +222,7 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 			var rows []struct {
 				Id string `db:"id"`
 			}
-			if err := delQ.All(&rows); err != nil {
+			if err := delQ.WithContext(ctx).All(&rows); err != nil {
 				return e.InternalServerError("Failed to query authorized deletions", err)
 			}
 			for _, row := range rows {
@@ -221,6 +233,9 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		}
 	}
 
+	if err := ctx.Err(); err != nil {
+		return e.InternalServerError("Sync request deadline exceeded", err)
+	}
 	if len(deletedIds) > 500 {
 		return e.Error(http.StatusConflict, "Deletion window exceeds the supported limit; full resynchronization required.", nil)
 	}
@@ -268,11 +283,14 @@ func syncActiveTenant(e *core.RequestEvent, col *core.Collection, info *core.Req
 	if tenant == "" {
 		return "", false
 	}
-	member, err := e.App.GetTenantMembership(tenant, info.Auth.Id)
-	return tenant, err == nil && member != nil && member.Status == core.MembershipStatusActive
+	principal := core.NewUserPrincipal(info.Auth.Id, info.Auth.Collection().Id, tenant, nil)
+	return tenant, e.App.ValidateTenantAccess(principal, tenant) == nil
 }
 
 func realtimeBatchSync(e *core.RequestEvent) error {
+	ctx, cancel := context.WithTimeout(e.Request.Context(), 15*time.Second)
+	defer cancel()
+	e.Request = e.Request.WithContext(ctx)
 	form := new(batchSyncRequest)
 	if err := e.BindBody(form); err != nil {
 		return e.BadRequestError("Invalid batch sync payload", err)
@@ -298,13 +316,20 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 	tenantScoped := col.Fields.GetByName(core.TenantIdField) != nil && !reqInfo.HasSuperuserAuth()
 
 	var syncTimestamp time.Time
-	if err := e.App.DB().NewQuery("SELECT clock_timestamp()").Row(&syncTimestamp); err != nil {
+	if err := e.App.DB().NewQuery("SELECT clock_timestamp()").WithContext(ctx).Row(&syncTimestamp); err != nil {
 		return e.InternalServerError("Failed to establish sync timestamp", err)
 	}
 	applied := make([]mutationResult, 0)
 	conflicts := make([]mutationResult, 0)
-	err = e.App.RunInTransaction(func(txApp core.App) error {
+	err = e.App.RunInTransactionWithContext(ctx, func(txApp core.App) error {
+		// Bound individual statements and lock acquisition for nested CRUD work.
+		if _, err := txApp.DB().NewQuery("SELECT set_config('lock_timeout', '2s', true), set_config('statement_timeout', '5s', true)").WithContext(ctx).Execute(); err != nil {
+			return err
+		}
 		for _, m := range form.Mutations {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			action := strings.ToLower(strings.TrimSpace(m.Action))
 			id := strings.TrimSpace(m.Id)
 			result := mutationResult{Id: id, Action: action, Status: "rejected", Error: "Mutation rejected"}
@@ -323,24 +348,13 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 
 			// Each mutation uses a savepoint, so an invalid mutation cannot poison
 			// the remaining transaction or be reported as committed.
-			mutationErr := txApp.RunInTransaction(func(mutationApp core.App) error {
+			mutationErr := txApp.RunInTransactionWithContext(ctx, func(mutationApp core.App) error {
 				var existing *core.Record
 				if id != "" {
-					// Serialize existing-row authorization and LWW decisions with
-					// concurrent mutations of the same record.
-					var lockedID string
-					lockErr := mutationApp.NonconcurrentDB().NewQuery(
-						"SELECT [[id]] FROM {{"+inflector.Columnify(col.Name)+"}} WHERE [[id]] = {:id} FOR UPDATE",
-					).Bind(dbx.Params{"id": id}).Row(&lockedID)
-					if lockErr != nil && !errors.Is(lockErr, sql.ErrNoRows) {
-						return lockErr
-					}
-					if lockErr == nil {
-						var findErr error
-						existing, findErr = mutationApp.FindRecordById(col, id)
-						if findErr != nil {
-							return findErr
-						}
+					var findErr error
+					existing, findErr = mutationApp.FindRecordById(col, id)
+					if findErr != nil && !errors.Is(findErr, sql.ErrNoRows) {
+						return findErr
 					}
 				}
 				if existing != nil && tenantScoped && existing.GetString(core.TenantIdField) != activeTenant {
@@ -368,8 +382,7 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 						return errors.New("delete access denied")
 					}
 					if existing == nil {
-						result.Status, result.Error = "applied", ""
-						return nil
+						return errors.New("record unavailable")
 					}
 					method, accessRule = http.MethodDelete, col.DeleteRule
 				}
@@ -377,13 +390,30 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 					path += "/" + id
 				}
 
-				if existing != nil && !clientTime.IsZero() && clientTime.Before(existing.GetDateTime("updated").Time()) {
+				if existing != nil {
+					// Check access before locking, then recheck under the lock.
 					info := reqInfo.Clone()
 					info.Method, info.Context, info.Body = method, core.RequestInfoContextBatch, m.Data
 					ok, accessErr := mutationApp.CanAccessRecord(existing, info, accessRule)
 					if accessErr != nil || !ok {
 						return errors.New("mutation access denied")
 					}
+					var lockedID string
+					lockSQL := fmt.Sprintf("SELECT [[id]] FROM {{%s}} WHERE [[id]] = {:id} FOR UPDATE", inflector.Columnify(col.Name))
+					if err := mutationApp.NonconcurrentDB().NewQuery(lockSQL).Bind(dbx.Params{"id": id}).WithContext(ctx).Row(&lockedID); err != nil {
+						return err
+					}
+					existing, err = mutationApp.FindRecordById(col, id)
+					if err != nil || (tenantScoped && existing.GetString(core.TenantIdField) != activeTenant) {
+						return errors.New("record unavailable")
+					}
+					ok, accessErr = mutationApp.CanAccessRecord(existing, info, accessRule)
+					if accessErr != nil || !ok {
+						return errors.New("mutation access denied")
+					}
+				}
+
+				if existing != nil && !clientTime.IsZero() && clientTime.Before(existing.GetDateTime("updated").Time()) {
 					result.Status, result.Error = "conflict_server_won", ""
 					// The canonical view endpoint may additionally hide fields via
 					// enrich hooks. Non-superusers must fetch Current through it.
@@ -425,6 +455,9 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 				return nil
 			})
 			if mutationErr != nil {
+				if errors.Is(mutationErr, core.ErrSavepointRecovery) || ctx.Err() != nil {
+					return mutationErr
+				}
 				// Never expose database errors or inaccessible record data.
 				result = mutationResult{Id: id, Action: action, Status: "rejected", Error: "Mutation rejected"}
 			}

@@ -266,3 +266,8 @@ CRUD pipeline. Non-superuser conflict responses omit the optional `current`
 payload; use the normal view API to retrieve authorized record contents. See
 [REALTIME.md](REALTIME.md#offline-sync-safety-boundaries). This does not change
 the PocketBase CRUD route response contracts.
+
+Offline sync rejects future timestamps and missing delete targets; missing
+and inaccessible mutation targets use the same rejection result. Tenant
+lifecycle checks and record enrichment apply to sync. These restrictions
+affect the Ruxbase-specific extension, not ordinary CRUD golden responses.

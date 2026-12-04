@@ -125,3 +125,14 @@ hooks. Each rejected mutation is isolated with a savepoint. An existing-record
 create uses update authorization. Conflict responses do not expose record
 contents to non-superusers; clients should retrieve the record through its
 authorized view endpoint.
+
+Suspended and archived tenants are rejected by the central IAM validation.
+Delta records run regular record-enrichment hooks. Batch requests check access
+before locking a row and again after locking; a missing delete target is
+rejected like an unavailable target. Sync has a 15-second database operation
+budget, and the batch transaction has a two-second lock timeout and five-second
+statement timeout. These limits do not guarantee arbitrary user hooks or
+external services terminate within the budget.
+
+The legacy timestamp protocol still does not establish commit-order coverage.
+Concurrent-commit completeness remains an open qualification requirement.

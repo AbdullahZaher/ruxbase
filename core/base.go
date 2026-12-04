@@ -749,6 +749,7 @@ type bgTaskScope struct {
 	closing bool
 	active  int
 	drained chan struct{}
+	idle    chan struct{}
 	ctx     context.Context
 	cancel  context.CancelFunc
 }
@@ -783,6 +784,9 @@ func (s *bgTaskScope) admit(fn func(ctx context.Context)) bool {
 		return false
 	}
 	taskCtx := s.ctx
+	if s.active == 0 {
+		s.idle = make(chan struct{})
+	}
 	s.active++
 	s.mu.Unlock()
 
@@ -791,8 +795,11 @@ func (s *bgTaskScope) admit(fn func(ctx context.Context)) bool {
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			s.active--
-			if s.closing && s.active == 0 {
-				close(s.drained)
+			if s.active == 0 {
+				close(s.idle)
+				if s.closing {
+					close(s.drained)
+				}
 			}
 		}()
 		fn(taskCtx)
@@ -829,6 +836,28 @@ func (s *bgTaskScope) drain(timeout, gracePeriod time.Duration) error {
 		return nil
 	case <-grace.C:
 		return errors.New("background tasks did not drain; application resources remain open")
+	}
+}
+
+// AwaitBackgroundTasks waits for the current busy period without closing
+// admission. This is an observation method, not a teardown boundary.
+func (app *BaseApp) AwaitBackgroundTasks(ctx context.Context) error {
+	if app.bgTasks == nil {
+		return nil
+	}
+	s := app.bgTasks
+	s.mu.Lock()
+	if s.active == 0 {
+		s.mu.Unlock()
+		return nil
+	}
+	done := s.idle
+	s.mu.Unlock()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 

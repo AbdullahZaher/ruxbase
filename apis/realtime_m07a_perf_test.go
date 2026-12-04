@@ -363,6 +363,19 @@ func TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix(t *testing.T) {
 		t.Fatalf("empty ListRule on tenant-scoped collection leaked/failed deletedIds: got %v, want [et_rec_a]", etResp.Deleted)
 	}
 
+	// A suspended tenant is inaccessible even with an active membership.
+	if err := testApp.UpdateTenantStatus(tenA.Id, core.TenantStatusSuspended); err != nil {
+		t.Fatal(err)
+	}
+	rrSuspended := httptest.NewRecorder()
+	mux.ServeHTTP(rrSuspended, reqET)
+	if rrSuspended.Code != http.StatusForbidden {
+		t.Fatalf("suspended tenant sync status=%d", rrSuspended.Code)
+	}
+	if err := testApp.UpdateTenantStatus(tenA.Id, core.TenantStatusActive); err != nil {
+		t.Fatal(err)
+	}
+
 	// 5. Revoking uA's membership mid-run immediately blocks deletedIds in /api/realtime/sync
 	if err := testApp.RemoveTenantMember(tenA.Id, uA.Id); err != nil {
 		t.Fatal(err)

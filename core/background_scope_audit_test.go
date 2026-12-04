@@ -50,3 +50,29 @@ func TestBackgroundScopeDrainTimeoutKeepsAdmissionClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestBackgroundScopeAwaitDoesNotCloseAdmission(t *testing.T) {
+	app := NewBaseApp(BaseAppConfig{DatabaseURL: "postgres://dummy:dummy@127.0.0.1:5432/dummy"})
+	release := make(chan struct{})
+	if !app.RunBackgroundTask(func(context.Context) { <-release }) {
+		t.Fatal("initial admission failed")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err := app.AwaitBackgroundTasks(ctx)
+	close(release)
+	if err == nil {
+		t.Fatal("canceled wait falsely succeeded")
+	}
+	ctx, cancel = context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := app.AwaitBackgroundTasks(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !app.RunBackgroundTask(func(context.Context) {}) {
+		t.Fatal("await unexpectedly closed admission")
+	}
+	if err := app.WaitBackgroundTasks(); err != nil {
+		t.Fatal(err)
+	}
+}

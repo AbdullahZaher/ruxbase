@@ -122,7 +122,6 @@ func TestPostgreSQL_QUAL06_CrossNodeDDLSerialization(t *testing.T) {
 	}
 }
 
-
 // TestPostgreSQL_IAMColdInitializationLockOrdering covers a transaction
 // already holding the advisory lock while another goroutine initializes IAM.
 func TestPostgreSQL_IAMColdInitializationLockOrdering(t *testing.T) {

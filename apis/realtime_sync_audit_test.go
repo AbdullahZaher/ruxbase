@@ -126,3 +126,52 @@ func TestRealtimeSyncAuditOverflowDoesNotAdvanceCursor(t *testing.T) {
 		t.Fatal("partial sync must not advance the timestamp")
 	}
 }
+
+func TestRealtimeSyncAuditEnrichment(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+	public := ""
+	col := core.NewBaseCollection("sync_audit_enrichment")
+	col.ListRule = &public
+	col.Fields.Add(&core.TextField{Name: "privateNote"})
+	if err := app.Save(col); err != nil {
+		t.Fatal(err)
+	}
+	rec := core.NewRecord(col)
+	rec.Set("privateNote", "not-for-sync")
+	if err := app.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	app.OnRecordEnrich(col.Name).BindFunc(func(e *core.RecordEnrichEvent) error {
+		e.Record.Hide("privateNote")
+		return e.Next()
+	})
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection=sync_audit_enrichment", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("sync status=%d: %s", rr.Code, rr.Body.String())
+	}
+	var result struct {
+		Records []map[string]any
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Records) != 1 {
+		t.Fatalf("expected one record, got %d", len(result.Records))
+	}
+	if _, exists := result.Records[0]["privateNote"]; exists {
+		t.Fatal("sync bypassed dynamic field hiding")
+	}
+}
