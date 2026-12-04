@@ -616,3 +616,21 @@ campaign, sustained load certification, or an approved performance budget.
 Formal acceptance requires a frozen workload, matched environment, approved
 numeric budgets and independent review before execution. No production
 authorization follows from these diagnostic results.
+
+### Matched authenticated realtime revision diagnostics
+
+The same test fixture is run on the pinned pre-remediation revision
+`80fdc2be8cd00cbc3ccab199bed691284ce72285` and the candidate in AB/BA order on the
+same PostgreSQL matrix runner. Each run owns a fresh fixture database and
+uses real authenticated tenant members, 16 authorized subscribers and
+8 forbidden (foreign tenant or guest) subscribers. The workload measures
+64 committed creates after 8 warm-up events and validates every expected
+record identity and tenant, with no unexpected deliveries observed.
+P50/P95/P99/max and active event rate describe model-save-to-broker-drain
+time, not SSE socket latency or sustained HTTP RPS. Direct subscriber
+registration excludes the HTTP authentication handshake; real database
+authorization and rule checks remain in the broadcast path. The historical
+revision is only executed in disposable CI fixtures, never deployed.
+No performance threshold, production security certification, or VPS
+qualification is asserted. Raw JSONL and exact revision/fixture provenance
+are preserved in CI.

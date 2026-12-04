@@ -336,6 +336,42 @@ jobs:
             exit "$status"
           fi
 
+      - name: Matched authenticated realtime revision diagnostics
+        env:
+          RUXBASE_TEST_MATCHED_FANOUT: '1'
+          RUXBASE_TEST_URL: postgres://ruxbase_app:${{ env.APP_PASSWORD }}@localhost:5432/ruxbase_test?sslmode=disable
+        run: |
+          set -euo pipefail
+          baseline=80fdc2be8cd00cbc3ccab199bed691284ce72285
+          candidate=$(git rev-parse HEAD)
+          scratch=$(mktemp -d "$RUNNER_TEMP/matched-fanout.XXXXXX")
+          trap 'git worktree remove --force "$scratch/baseline" 2>/dev/null || true; rm -rf "$scratch"' EXIT
+          git fetch --no-tags --depth=1 origin "$baseline"
+          git worktree add --detach "$scratch/baseline" "$baseline"
+          test "$(git -C "$scratch/baseline" rev-parse HEAD)" = "$baseline"
+          fixture=apis/realtime_matched_fanout_test.go
+          test ! -e "$scratch/baseline/$fixture"
+          cp "$fixture" "$scratch/baseline/$fixture"
+          cmp "$fixture" "$scratch/baseline/$fixture"
+          printf 'baseline=%s\ncandidate=%s\n' "$baseline" "$candidate" > matched-fanout-provenance.txt
+          sha256sum "$fixture" >> matched-fanout-provenance.txt
+          run_arm() {
+            local arm="$1" round="$2" path="$3" output="$PWD/matched-fanout-$1-$2.jsonl"
+            local status=0
+            (cd "$path" && go test -count=1 -timeout 4m -json -run '^TestRealtimeMatchedAuthenticatedFanout$' ./apis) > "$output" || status=$?
+            bash scripts/check-recovered-panics.sh "$output" || status=1
+            jq -e -s 'any(.[]; .Action == "pass" and .Test == "TestRealtimeMatchedAuthenticatedFanout")' "$output" >/dev/null || status=1
+            jq -r 'select(.Action == "output" and .Test == "TestRealtimeMatchedAuthenticatedFanout") | .Output' "$output"
+            if [ "$status" -ne 0 ]; then
+              cat "$output"
+              return "$status"
+            fi
+          }
+          run_arm baseline 1 "$scratch/baseline"
+          run_arm candidate 1 "$PWD"
+          run_arm candidate 2 "$PWD"
+          run_arm baseline 2 "$scratch/baseline"
+
       - name: Upload the test output
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -348,6 +384,8 @@ jobs:
             physical-crash.jsonl
             standby-promotion.jsonl
             matched-perf.jsonl
+            matched-fanout-*.jsonl
+            matched-fanout-provenance.txt
           if-no-files-found: ignore
 
       - name: Leftover test databases

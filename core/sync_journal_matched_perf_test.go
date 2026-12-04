@@ -147,7 +147,7 @@ func TestPostgreSQL_SyncJournalMatchedPerformance(t *testing.T) {
 			attachCaptureFixture(t, ctx, db, table, table)
 		}
 		insert := func(i int) error {
-			_, err := db.NewQuery("INSERT INTO public."+table+" VALUES ({:id}, repeat('x', 128))").Bind(dbx.Params{"id": want[i]}).WithContext(ctx).Execute()
+			_, err := db.NewQuery("INSERT INTO public." + table + " VALUES ({:id}, repeat('x', 128))").Bind(dbx.Params{"id": want[i]}).WithContext(ctx).Execute()
 			return err
 		}
 		for i := range warmup {
@@ -197,11 +197,11 @@ func TestPostgreSQL_SyncJournalMatchedPerformance(t *testing.T) {
 			t.Fatalf("invalid phase: err=%v WAL=%d CPU=%d elapsed=%v", firstErr, wal, after.cpu-before.cpu, elapsed)
 		}
 		var source []string
-		if err := db.NewQuery("SELECT id FROM public."+table+" WHERE payload = repeat('x', 128) ORDER BY id").WithContext(ctx).Column(&source); err != nil || !slices.Equal(source, want) {
+		if err := db.NewQuery("SELECT id FROM public." + table + " WHERE payload = repeat('x', 128) ORDER BY id").WithContext(ctx).Column(&source); err != nil || !slices.Equal(source, want) {
 			t.Fatalf("source reconciliation %s: rows=%d err=%v", table, len(source), err)
 		}
 		var total int
-		if err := db.NewQuery("SELECT count(*) FROM public."+table).WithContext(ctx).Row(&total); err != nil || total != len(want) {
+		if err := db.NewQuery("SELECT count(*) FROM public." + table).WithContext(ctx).Row(&total); err != nil || total != len(want) {
 			t.Fatalf("source count %s: %d %v", table, total, err)
 		}
 		var journal []string
