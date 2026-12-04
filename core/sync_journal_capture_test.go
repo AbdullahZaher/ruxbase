@@ -27,10 +27,7 @@ func newCaptureFixture(t *testing.T) (*tests.TestApp, *dbx.DB, context.Context) 
 		t.Fatal("expected PostgreSQL connection pool")
 	}
 	if err := db.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
-		if err := syncjournal.Install(ctx, tx); err != nil {
-			return err
-		}
-		return syncjournal.InstallCapture(ctx, tx)
+		return syncjournal.Provision(ctx, tx)
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"encoding/json/v2"
 	"fmt"
 	"slices"
@@ -8,6 +9,7 @@ import (
 	"strings"
 
 	"ganigeorgiev.com/pocketbase/dbx"
+	"github.com/AbdullahZaher/ruxbase/internal/syncjournal"
 	"github.com/AbdullahZaher/ruxbase/tools/dbutils"
 	"github.com/AbdullahZaher/ruxbase/tools/hook"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
@@ -724,6 +726,11 @@ func onCollectionDeleteExecute(e *CollectionEvent) error {
 	txErr := e.App.RunInTransaction(withDDLLockTimeout(func(txApp App) error {
 		e.App = txApp
 
+		// ruxbase: captured collections must be detached before destructive DDL.
+		if err := syncjournal.GuardCollectionChange(context.Background(), txApp.DB(), e.Collection.Id, e.Collection.Name); err != nil {
+			return err
+		}
+
 		// delete the related view or records table
 		if e.Collection.IsView() {
 			if err := txApp.DeleteView(e.Collection.Name); err != nil {
@@ -890,6 +897,11 @@ func onCollectionSaveExecute(e *CollectionEvent) error {
 	// ruxbase: the table locks are waited at most CollectionDDLLockTimeout
 	txErr := e.App.RunInTransaction(withDDLLockTimeout(func(txApp App) error {
 		e.App = txApp
+
+		// ruxbase: protect registered capture relations and collection identity.
+		if err := syncjournal.GuardCollectionChange(context.Background(), txApp.DB(), e.Collection.Id, e.Collection.Name); err != nil {
+			return err
+		}
 
 		isView := e.Collection.IsView()
 

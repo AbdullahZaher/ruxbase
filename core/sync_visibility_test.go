@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/internal/syncjournal"
 )
@@ -153,9 +154,23 @@ func TestPostgreSQL_SyncJournalTenantVisibility(t *testing.T) {
 			// IDs under an approximation of the authorization rules.
 			restricted := "title = 'allowed'"
 			col.ListRule = &restricted
+			if err := app.Save(col); !errors.Is(err, syncjournal.ErrCaptureAttached) {
+				t.Fatalf("attached rule change should require detachment: %v", err)
+			}
+			if err := db.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
+				return syncjournal.DetachCapture(ctx, tx, col.Id)
+			}); err != nil {
+				t.Fatal(err)
+			}
+			col, err = app.FindCollectionByNameOrId(col.Id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			col.ListRule = &restricted
 			if err := app.Save(col); err != nil {
 				t.Fatal(err)
 			}
+			attachCaptureFixture(t, ctx, db, col.Name, col.Id)
 			if got, err := read(userB, tenantB.Id, "policy-1"); err == nil || got.Snapshot() != "" {
 				t.Fatal("unsupported rule was accepted")
 			}

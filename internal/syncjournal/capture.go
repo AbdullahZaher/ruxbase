@@ -21,7 +21,8 @@ func InstallCapture(ctx context.Context, tx *dbx.Tx) error {
 	_, err := tx.NewQuery(`
 		CREATE TABLE public._sync_capture_registry (
 			relation_id oid PRIMARY KEY,
-			collection_id text NOT NULL UNIQUE CHECK (collection_id <> '')
+			collection_id text NOT NULL UNIQUE CHECK (collection_id <> ''),
+			generation uuid NOT NULL DEFAULT pg_catalog.gen_random_uuid()
 		);
 		REVOKE ALL ON TABLE public._sync_capture_registry, public._sync_journal
 			FROM PUBLIC, ruxbase_anon, ruxbase_authenticated, ruxbase_api;
@@ -78,10 +79,15 @@ func InstallCapture(ctx context.Context, tx *dbx.Tx) error {
 // key. DDL and registration are atomic when the caller commits the supplied
 // transaction. Existing records need a separate consistent baseline.
 // The trusted owner must not disable triggers or drop/recreate registered
-// relations. Automated collection schema lifecycle is not implemented yet.
+// relations. Application collection changes require explicit detachment.
 func AttachCapture(ctx context.Context, tx *dbx.Tx, tableName, collectionID string) error {
 	if tx == nil || !captureIdentifier.MatchString(tableName) || collectionID == "" || len(collectionID) > 128 {
 		return errors.New("invalid sync capture attachment")
+	}
+
+	// Serialize registry lifecycle changes before acquiring source table locks.
+	if err := lockRegistry(ctx, tx); err != nil {
+		return err
 	}
 
 	// PostgreSQL formats the identifier; collectionID is always a bound value.

@@ -70,9 +70,12 @@ func ReadExperimentalSyncVisibility(ctx context.Context, app App, auth *Record, 
 
 		// Verify that the current source relation is explicitly registered.
 		// Schema lifecycle/trigger replacement is still a separate gate.
-		var qualified string
+		var captured struct {
+			Qualified  string `db:"qualified"`
+			Generation string `db:"generation"`
+		}
 		err = txApp.DB().NewQuery(`
-			SELECT format('%I.%I', n.nspname, c.relname)
+			SELECT format('%I.%I', n.nspname, c.relname) AS qualified, r.generation::text AS generation
 			FROM public._sync_capture_registry r
 			JOIN pg_catalog.pg_class c ON c.oid = r.relation_id
 			JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -81,8 +84,11 @@ func ReadExperimentalSyncVisibility(ctx context.Context, app App, auth *Record, 
 				AND NOT c.relispartition
 				AND (SELECT count(*) FROM pg_catalog.pg_trigger t
 					WHERE t.tgrelid = c.oid AND t.tgname IN ('ruxbase_sync_capture', 'ruxbase_sync_no_truncate')
-						AND t.tgenabled IN ('O', 'A')) = 2
-		`).Bind(dbx.Params{"collection": col.Id, "name": col.Name}).WithContext(ctx).Row(&qualified)
+						AND t.tgenabled IN ('O', 'A')
+						AND t.tgfoid = 'public._sync_capture_row()'::regprocedure
+						AND ((t.tgname = 'ruxbase_sync_capture' AND t.tgtype = 29)
+							OR (t.tgname = 'ruxbase_sync_no_truncate' AND t.tgtype = 34))) = 2
+		`).Bind(dbx.Params{"collection": col.Id, "name": col.Name}).WithContext(ctx).One(&captured)
 		if err != nil {
 			return err
 		}
@@ -100,8 +106,9 @@ func ReadExperimentalSyncVisibility(ctx context.Context, app App, auth *Record, 
 			return err
 		}
 		revision := sha256.Sum256(revisionData)
+		captureGeneration := sha256.Sum256([]byte(generation + ":" + captured.Generation))
 		scope := syncjournal.CursorScope{
-			Generation: generation, Principal: authCol.Id + ":" + fresh.Id,
+			Generation: hex.EncodeToString(captureGeneration[:]), Principal: authCol.Id + ":" + fresh.Id,
 			Tenant: tenantID, Collection: col.Id, PolicyRevision: hex.EncodeToString(revision[:]),
 		}
 
@@ -109,7 +116,7 @@ func ReadExperimentalSyncVisibility(ctx context.Context, app App, auth *Record, 
 			ID string `db:"id"`
 		}
 		read := func(readApp App) error {
-			return readApp.DB().NewQuery("SELECT left(id, 257) AS id FROM " + qualified +
+			return readApp.DB().NewQuery("SELECT left(id, 257) AS id FROM " + captured.Qualified +
 				" WHERE tenant_id = {:tenant} ORDER BY id COLLATE \"C\" LIMIT {:limit}").
 				Bind(dbx.Params{"tenant": tenantID, "limit": syncjournal.MaxBaselineIDs + 1}).
 				WithContext(ctx).All(&rows)

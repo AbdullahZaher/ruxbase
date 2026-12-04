@@ -307,3 +307,32 @@ capture integrity, authorization dependencies beyond this supported subset,
 retention, restore/failover invalidation and large-baseline pagination
 remain separate qualification gates. No existing HTTP routes, migrations,
 bootstrap behavior or live production sync semantics have changed.
+
+### Experimental schema lifecycle and transactional provisioning
+
+The explicit Provision entry point installs the journal, registry and trigger
+function in a single caller-owned transaction. It is suitable for a future
+opt-in migration during quiescent maintenance, and is tested for full rollback.
+No automatic system migration installs it yet.
+
+Each attachment now has a database-generated UUID generation. Collection
+save/delete hooks and direct record-table schema synchronization refuse
+operations against a registered collection or relation. The guard is a
+no-op when the experimental registry does not exist. Lifecycle operations
+serialize using a registry lock acquired before source-table DDL. A trusted
+owner must explicitly detach capture, change the schema, and reattach in a
+controlled transaction. Reattachment generates a new generation and requires
+a new baseline. Detachment rollback restores the old triggers and registration.
+The visibility reader binds the external restore generation together with the
+registered attachment generation and verifies the expected trigger function,
+events and enabled state. Old manifests cannot be reconciled across a new
+attachment generation.
+
+This is deliberately fail-closed for application-managed collection changes.
+Direct owner SQL DDL, schema/trigger tampering, restore and failover remain
+trusted maintenance operations requiring separate invalidation controls.
+The guard does not make arbitrary owner DDL safe, or enforce all lifecycle
+dependencies outside the supported collections. Detached journal rows remain
+internal pending retention policy; do not read a raw journal window across
+generations. No public endpoint, automatic capture, or production migration
+has been activated.
