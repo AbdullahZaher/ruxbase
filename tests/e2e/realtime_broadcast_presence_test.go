@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -249,6 +250,43 @@ func TestRealtime_PresenceTrackingAndSync(t *testing.T) {
 		ephemeralPresenceIDs(t, ephemeralReceive(t, c, topic).Data, alpha.Id, c1.Id())
 	}
 	expectNoClientMessage(t, foreign, 200*time.Millisecond)
+
+	// Reject an oversized replacement before mutating the existing roster.
+	oversized := track(c1.Id(), "track")
+	oversized["state"] = map[string]any{"oversized": strings.Repeat("x", 7000)}
+	ephemeralPost(t, ma, "/api/realtime/presence", alpha.Id, u, oversized, http.StatusBadRequest)
+	expectNoClientMessage(t, c1, 200*time.Millisecond)
+	expectNoClientMessage(t, remote, 200*time.Millisecond)
+	stored := a.Presence().ListForTenant(alpha.Id+"\x00lobby", alpha.Id)
+	if len(stored) != 1 || stored[0].SessionId != c1.Id() || stored[0].State["oversized"] != nil || stored[0].OwnerBinding == "" {
+		t.Fatal("rejected oversized request changed the roster")
+	}
+	encoded, err := json.Marshal(stored)
+	if err != nil || bytes.Contains(encoded, []byte(stored[0].OwnerBinding)) {
+		t.Fatal("private owner binding was serialized")
+	}
+
+	// A rotated auth generation must not resurrect the prior presence
+	// state after a valid subscription reauthentication.
+	rotated, err := a.FindRecordById("users", u.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotated.RefreshTokenKey()
+	if err := a.Save(rotated); err != nil {
+		t.Fatal(err)
+	}
+	ephemeralPost(t, ma, "/api/realtime", alpha.Id, rotated, map[string]any{
+		"clientId": c1.Id(), "subscriptions": []string{topic},
+	}, http.StatusNoContent)
+	rec = post(ma, alpha.Id, v, c2, "track", http.StatusOK)
+	ephemeralPresenceIDs(t, rec.Body.Bytes(), alpha.Id, c2.Id())
+	for _, c := range []*subscriptions.DefaultClient{c1, c2} {
+		ephemeralPresenceIDs(t, ephemeralReceive(t, c, topic).Data, alpha.Id, c2.Id())
+	}
+	// The reauthenticated client can explicitly track a new state.
+	rec = post(ma, alpha.Id, rotated, c1, "track", http.StatusOK)
+	ephemeralPresenceIDs(t, rec.Body.Bytes(), alpha.Id, c1.Id(), c2.Id())
 }
 
 func TestRealtime_BroadcastTenantIsolation(t *testing.T) {
