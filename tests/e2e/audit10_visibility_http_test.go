@@ -24,7 +24,7 @@ import (
 
 type visibilityLoadClient struct {
 	token, tenant, stream, ack string
-	previous                  []string
+	previous                   []string
 }
 
 type visibilityLoadResponse struct {
@@ -336,4 +336,3 @@ func TestAudit10VisibilityHTTP(t *testing.T) {
 	t.Logf("audit10_visibility_http_observation profile=%s strict=%s windows=%d cycles=%d scheduled_seconds=%d principals=4 tenants=2 ids_per_principal=5000 nodes=2 journal_rows=%d expected_denials=5 unexpected=0 pull_p95_us=%d pull_p99_us=%d ack_p95_us=%d ack_p99_us=%d scope=segmented_loopback_diagnostic",
 		profile, strict, windows, len(pullSamples), windows*cycles, journalRows, p(pullSamples, 95), p(pullSamples, 99), p(ackSamples, 95), p(ackSamples, 99))
 }
-

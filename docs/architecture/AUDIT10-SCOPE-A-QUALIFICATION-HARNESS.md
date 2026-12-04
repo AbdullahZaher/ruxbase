@@ -171,3 +171,45 @@ Conditional command reference only after execution gates:
 Run the other RLS mode separately and supply only a verified disposable
 loopback test database. Record exact application/tooling revisions,
 raw samples, test/package pass, image/config and host telemetry.
+
+## Stage 05 — bounded offline logical backup/restore diagnostic
+
+TestAudit10ScopeABackupRestore uses the actual application CreateBackup and
+RestoreBackupArchive entry points with pg_dump/pg_restore 18 against an
+isolated PostgreSQL 17 or 18 fixture, 512 captured rows across two tenants,
+one pending and one acknowledged manifest. A quiescent backup cut is
+fingerprinted independently from source rows, journal rows and complete
+manifest state before backup. A source write and ACK advancement after
+backup are explicitly outside that cut. Restore targets a separate
+disposable database and directory; exact restored state is checked before
+repair, never treating post-cut writes as unexpected loss within the cut.
+
+The test explicitly repairs only its known fixture while offline:
+validate restored trigger identity; revoke default/role access to capture
+objects (including function and sequence); rebind the exact old relation
+OID to its restored relation; reset old transaction history and rotate
+capture generation using the existing maintenance primitive. Bootstrap
+in strict RLS, check restricted role privileges, rotate the external
+epoch, reject prior stream/ACK, verify fresh visibility and ACK, and
+verify capture after recovery. The test records archive size, backup
+duration, time since backup completion and restore-to-reconciliation.
+It never reuses a pre-restore MVCC snapshot or serves the unrepaired
+database.
+
+This is fixture-specific repair code, not a deployable restore
+or automated fencing tool. The test deliberately has no production
+deployment, live writes during dump, server failure or separate-host
+restore. It does not establish an independent RPO/RTO budget, full
+storage/receipt/legacy replay inventory, operator runbook for arbitrary
+collections, or a formal B12 PASS. No claim of zero loss outside the
+backup cut. Existing pg_dump omits privileges; manual repair must be
+reviewed independently and cannot be assumed safe for a different
+schema. Any mismatch fails; no automatic fallback or ACL weakening.
+
+The short HTTP and SSE diagnostics are unchanged in scope. A prior
+Strict RLS run received a delayed cluster live create after the expected
+PB_RESYNC_REQUIRED frame. The replay regression now probes the same
+persisted gap on a non-cluster reader; separate live fallback tests
+remain. This is a test-isolation change, not evidence that a live
+notification can never arrive after resync. Independent review must
+consider the client contract before declaring this finding resolved.

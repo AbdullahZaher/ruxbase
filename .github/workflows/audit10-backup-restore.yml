@@ -1,0 +1,88 @@
+name: audit10 offline restore diagnostic
+on:
+  pull_request:
+    paths:
+      - 'tests/e2e/audit10_backup_restore_test.go'
+      - '.github/workflows/audit10-backup-restore.yml'
+permissions:
+  contents: read
+jobs:
+  backup-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: [17, 18]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.x'
+      - name: Start dedicated disposable database
+        env:
+          PG_MAJOR: ${{ matrix.postgres }}
+        run: |
+          set -euo pipefail
+          image="pgvector/pgvector:0.8.7-pg${PG_MAJOR}-trixie"
+          case "$PG_MAJOR" in
+            17) expected=sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7 ;;
+            18) expected=sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa ;;
+            *) exit 1 ;;
+          esac
+          docker pull "$image"
+          test "$(docker image inspect --format '{{.Id}}' "$image")" = "$expected"
+          docker run --pull=never -d --name audit10-restore-db -p 127.0.0.1::5432 \
+            -e POSTGRES_PASSWORD=ci-sse-disposable "$expected" \
+            postgres -c wal_level=logical -c fsync=on -c synchronous_commit=on -c full_page_writes=on
+          for i in $(seq 1 90); do
+            docker exec audit10-restore-db pg_isready -h 127.0.0.1 -U postgres -q && break
+            sleep 1
+          done
+          docker exec audit10-restore-db pg_isready -h 127.0.0.1 -U postgres -q
+          docker exec -i audit10-restore-db psql -X -U postgres -v ON_ERROR_STOP=1 \
+            -v app_password=ci-sse-app < scripts/ci-db-setup.sql
+          endpoint=$(docker port audit10-restore-db 5432/tcp)
+          [[ "$endpoint" =~ ^127\.0\.0\.1:[0-9]+$ ]]
+          echo "RUXBASE_TEST_URL=postgres://ruxbase_app:ci-sse-app@$endpoint/ruxbase_test?sslmode=disable" >> "$GITHUB_ENV"
+      - name: Install PostgreSQL backup tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-18
+          /usr/lib/postgresql/18/bin/pg_dump --version
+          /usr/lib/postgresql/18/bin/pg_restore --version
+      - name: Exercise offline logical restore and scoped recovery
+        env:
+          AUDIT10_DISPOSABLE_HOST: 'YES'
+          RUXBASE_AUDIT10_RESTORE: '1'
+          RUXBASE_PG_DUMP: /usr/lib/postgresql/18/bin/pg_dump
+          RUXBASE_PG_RESTORE: /usr/lib/postgresql/18/bin/pg_restore
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -timeout 5m -json -run '^TestAudit10ScopeABackupRestore$' ./tests/e2e > backup-restore.jsonl
+          bash scripts/check-recovered-panics.sh backup-restore.jsonl
+          jq -e -s '
+            ([.[] | select(.Package == "github.com/AbdullahZaher/ruxbase/tests/e2e" and .Test == "TestAudit10ScopeABackupRestore" and .Action == "pass")] | length) == 1
+            and ([.[] | select(.Package == "github.com/AbdullahZaher/ruxbase/tests/e2e" and .Test == null and .Action == "pass")] | length) == 1
+            and ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Test == "TestAudit10ScopeABackupRestore" and .Action == "output" and (.Output | contains("audit10_restore_observation source_rows=512 journal_cut_rows=512 acknowledged_streams=1 pending_streams=1 backup_cut_verified=true post_cut_source_writes=1 post_cut_ack_advancements=1 oid_rebound=true old_history_removed=512 restricted_acl_verified=true epoch_rotated=true old_stream_rejected=true old_ack_rejected=true fresh_baseline_verified=true new_capture_verified=true")))] | length) == 1
+          ' backup-restore.jsonl
+          jq -r 'select(.Action == "output" and (.Output | contains("audit10_restore_observation "))) | .Output' backup-restore.jsonl
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: audit10-backup-restore-pg${{ matrix.postgres }}
+          path: backup-restore.jsonl
+          if-no-files-found: warn
+      - name: Remove disposable database
+        if: always()
+        run: |
+          if docker container inspect audit10-restore-db >/dev/null 2>&1; then
+            docker rm -f -v audit10-restore-db
+          fi
