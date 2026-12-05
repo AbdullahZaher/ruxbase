@@ -1478,10 +1478,21 @@ func mandatorySSERecoveryEvidenceReasons(r *SSERecoveryEvidenceReport) (missing,
 		missing = append(missing, "mandatory SSE recovery evidence is absent")
 	case !r.EvidenceValid || !r.Finalized || len(r.FailureReasons) > 0:
 		missing = append(missing, fmt.Sprintf("mandatory SSE recovery evidence is invalid or incomplete: %s", strings.Join(r.FailureReasons, "; ")))
-	case len(r.UnresolvedGenerations) > 0 || r.FormalRecoveryCompleted || r.ReplayCoverageEstablished:
-		// Formal completion/replay can only come from a future verified protocol; the
-		// diagnostic report must never carry it, and unresolved generations are pending.
-		failures = append(failures, fmt.Sprintf("mandatory SSE recovery evidence leaves %d unresolved generation(s); formal recovery is not established", len(r.UnresolvedGenerations)))
+	case r.SchemaVersion != state.SSERecoveryEvidenceSchemaV2:
+		// Schema V1 is diagnostic only: it can never carry formal completion or replay credit.
+		if len(r.UnresolvedGenerations) > 0 || r.FormalRecoveryCompleted || r.ReplayCoverageEstablished {
+			failures = append(failures, fmt.Sprintf("diagnostic (V1) SSE recovery evidence leaves %d unresolved generation(s); formal recovery is not established", len(r.UnresolvedGenerations)))
+		}
+	default:
+		if len(r.UnresolvedGenerations) > 0 || !r.FormalRecoveryCompleted {
+			failures = append(failures, fmt.Sprintf("SSE recovery evidence leaves %d unresolved generation(s); formal recovery is not established", len(r.UnresolvedGenerations)))
+		}
+		if !r.ReplayCoverageEstablished {
+			failures = append(failures, "SSE replay coverage is not established by independently reconciled evidence")
+		}
+		// An interrupted process with verified continuity stays eligible under the existing approved
+		// interruption policy (enforced elsewhere); its unsigned work earns no credit, and any
+		// generation it left outstanding is already counted as unresolved above.
 	}
 	return missing, failures
 }
@@ -1923,6 +1934,15 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 			})
 		}
 	}
+	// Every verified continuity record must correspond to a real soak process restart recorded in the
+	// checkpoint; a ledger with more process instances than restarts contains a forged or hidden process.
+	if rep.SSERecoveryEvidence != nil && rep.SSERecoveryEvidence.SchemaVersion == state.SSERecoveryEvidenceSchemaV2 &&
+		rep.SSERecoveryEvidence.ContinuityVerified > max(cp.ProcessStarts-1, 0) {
+		rep.SSERecoveryEvidence.EvidenceValid = false
+		rep.SSERecoveryEvidence.FailureReasons = append(rep.SSERecoveryEvidence.FailureReasons,
+			fmt.Sprintf("ledger records %d process restart(s) but the checkpoint records %d", rep.SSERecoveryEvidence.ContinuityVerified, max(cp.ProcessStarts-1, 0)))
+	}
+
 	// Diagnostic evidence is verdict-neutral. Only an explicit mandatory request
 	// lets absent, invalid, incomplete or unresolved evidence withhold PASS.
 	rep.SSERecoveryEvidenceRole = SSERecoveryEvidenceRoleDiagnostic

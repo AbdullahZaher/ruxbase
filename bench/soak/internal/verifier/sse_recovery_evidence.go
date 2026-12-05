@@ -41,6 +41,13 @@ type SSERecoveryEvidenceReport struct {
 	VerificationAttempts      int                               `json:"verificationAttempts"`
 	DiagnosticVerifications   int                               `json:"diagnosticVerifications"`
 	UnresolvedGenerations     []SSERecoveryUnresolvedGeneration `json:"unresolvedGenerations,omitempty"`
+	SchemaVersion             int                               `json:"schemaVersion,omitempty"`
+	ReplayWindows             int                               `json:"replayWindows,omitempty"`
+	ReplayFrames              int                               `json:"replayFrames,omitempty"`
+	UnexplainedMissing        int                               `json:"unexplainedMissing,omitempty"`
+	VerifiedGenerations       int                               `json:"verifiedGenerations,omitempty"`
+	InterruptedProcesses      []string                          `json:"interruptedProcesses,omitempty"`
+	ContinuityVerified        int                               `json:"continuityVerified,omitempty"`
 	FormalRecoveryCompleted   bool                              `json:"formalRecoveryCompleted"`
 	ReplayCoverageEstablished bool                              `json:"replayCoverageEstablished"`
 	FailureReasons            []string                          `json:"failureReasons,omitempty"`
@@ -63,6 +70,7 @@ type sseEvidenceGeneration struct {
 	tenant             string
 	unresolved         bool
 	diagnosticVerified bool
+	formalVerified     bool // V2: recovery_verified outcome "verified" (independently reconciled boundary)
 }
 
 type sseEvidenceSubscriber struct {
@@ -113,12 +121,47 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 
 	processes := make(map[string]map[string]*sseEvidenceSubscriber)
 	resyncCount := int64(0)
-	for _, event := range events {
-		process := processes[event.ProcessInstance]
-		if process == nil {
-			process = make(map[string]*sseEvidenceSubscriber)
-			processes[event.ProcessInstance] = process
+	v2 := opts.Identity.SchemaVersion == state.SSERecoveryEvidenceSchemaV2
+	report.SchemaVersion = opts.Identity.SchemaVersion
+	var processOrder []string
+	var prev *state.SSERecoveryEvidenceEvent
+	replayEvents, replayBad := 0, false
+	for ei := range events {
+		event := events[ei]
+		previous := prev
+		prev = &events[ei]
+
+		// Process continuity: every process after the first must begin with a signed record that
+		// names its predecessor's exact ledger tail; nothing may be appended for an earlier process.
+		if _, known := processes[event.ProcessInstance]; !known {
+			if v2 && len(processOrder) > 0 && event.EventType != state.SSERecoveryEvidenceProcessStarted {
+				return fail(fmt.Sprintf("process %s begins without a signed continuity record", event.ProcessInstance))
+			}
+			processOrder = append(processOrder, event.ProcessInstance)
+			processes[event.ProcessInstance] = make(map[string]*sseEvidenceSubscriber)
+		} else if event.EventType == state.SSERecoveryEvidenceProcessStarted {
+			return fail("SSE recovery evidence contains a duplicate process instance")
 		}
+		if v2 && event.ProcessInstance != processOrder[len(processOrder)-1] {
+			return fail(fmt.Sprintf("SSE recovery evidence appends events for process %s after a successor started", event.ProcessInstance))
+		}
+		if event.EventType == state.SSERecoveryEvidenceProcessStarted {
+			if !v2 {
+				return fail("process_started requires evidence schema V2")
+			}
+			if event.Outcome != "continuity_verified" {
+				return fail("process restart continuity could not be verified")
+			}
+			if previous == nil || previous.ProcessInstance == event.ProcessInstance ||
+				event.PredecessorProcess != previous.ProcessInstance ||
+				event.PredecessorSeq != previous.Sequence || event.PredecessorHash != previous.Hash {
+				return fail("process_started does not name the exact ledger tail of its predecessor")
+			}
+			report.ContinuityVerified++
+			continue
+		}
+
+		process := processes[event.ProcessInstance]
 		subscriber := process[event.SubscriberID]
 		if subscriber == nil {
 			subscriber = &sseEvidenceSubscriber{
@@ -239,6 +282,25 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 				return fail("SSE recovery evidence has an invalid disconnect transition")
 			}
 			connection.disconnected = true
+		case state.SSERecoveryEvidenceReplayReconciled:
+			if !v2 || !connection.disconnected {
+				return fail("replay_reconciled requires schema V2 and a closed connection")
+			}
+			replayEvents++
+			report.ReplayWindows += event.ReplayWindows
+			report.ReplayFrames += event.ReplayFrames
+			report.UnexplainedMissing += event.UnexplainedMissing
+			if event.Outcome != "complete" || event.UnexplainedMissing != 0 {
+				replayBad = true
+			}
+		case state.SSERecoveryEvidenceRecoveryVerified:
+			generation := subscriber.generations[event.Generation]
+			if !v2 || generation == nil || !connection.connected {
+				return fail("recovery_verified requires schema V2 and a known generation")
+			}
+			if event.Outcome == "verified" {
+				generation.formalVerified = true
+			}
 		case state.SSERecoveryEvidenceFinalized:
 			if event.ConnectionID != subscriber.lastConnection {
 				return fail("SSE recovery finalization does not reference the last connection")
@@ -249,7 +311,7 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 				}
 			}
 			for _, generation := range subscriber.generations {
-				if !generation.unresolved {
+				if !generation.unresolved && !generation.formalVerified {
 					return fail("SSE recovery subscriber finalized without recording an unresolved generation")
 				}
 			}
@@ -273,7 +335,23 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 	for i := range opts.ExpectedSubscribers {
 		expectedIDs[fmt.Sprintf("subscriber-%d", i)] = true
 	}
-	for processID, subscribers := range processes {
+	for pi, processID := range processOrder {
+		subscribers := processes[processID]
+		if v2 && pi < len(processOrder)-1 {
+			// A process with a verified successor may have been interrupted: its missing
+			// finalization is reported, its outstanding generations stay unresolved, and nothing is
+			// credited for work that has no signed outcome. It is never completed on its behalf.
+			unfinal := 0
+			for _, sub := range subscribers {
+				if !sub.finalized {
+					unfinal++
+				}
+			}
+			if unfinal > 0 || len(subscribers) != opts.ExpectedSubscribers {
+				report.InterruptedProcesses = append(report.InterruptedProcesses, processID)
+			}
+			continue
+		}
 		if len(subscribers) != opts.ExpectedSubscribers {
 			return fail(fmt.Sprintf("process %s has %d subscribers; expected %d", processID, len(subscribers), opts.ExpectedSubscribers))
 		}
@@ -295,6 +373,10 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 			}
 			for generationID, generation := range subscriber.generations {
 				report.GenerationCount++
+				if generation.formalVerified {
+					report.VerifiedGenerations++
+					continue // independently reconciled: not unresolved
+				}
 				report.UnresolvedGenerations = append(report.UnresolvedGenerations, SSERecoveryUnresolvedGeneration{
 					ProcessInstance:    processID,
 					SubscriberID:       subscriberID,
@@ -319,5 +401,12 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 	})
 	report.EvidenceValid = true
 	report.Finalized = true
+	if v2 {
+		// Positive credit exists only in schema V2 and only from signed, independently reconciled
+		// outcomes. Replay: at least one reconciled chain that delivered replayed frames, none
+		// incomplete or with unexplained loss. Recovery: every generation verified, none unresolved.
+		report.ReplayCoverageEstablished = replayEvents > 0 && !replayBad && report.ReplayFrames > 0 && report.UnexplainedMissing == 0
+		report.FormalRecoveryCompleted = len(report.UnresolvedGenerations) == 0 && report.GenerationCount == report.VerifiedGenerations
+	}
 	return report, nil
 }

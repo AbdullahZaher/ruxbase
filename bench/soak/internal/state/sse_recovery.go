@@ -34,6 +34,8 @@ type SSERecoveryEvidenceIdentity struct {
 	ToolRevision     string `json:"toolRevision"`
 	ToolBinarySHA256 string `json:"toolBinarySha256"`
 	SignerKeySHA256  string `json:"signerKeySha256"`
+	// SchemaVersion is 0 for the diagnostic V1 ledger and 2 for the formal V2 schema.
+	SchemaVersion int `json:"schemaVersion,omitempty"`
 }
 
 // SSERecoveryEvidenceEvent is a bounded, secret-free observation from one SSE subscriber generation.
@@ -52,9 +54,19 @@ type SSERecoveryEvidenceEvent struct {
 	Outcome         string                      `json:"outcome,omitempty"`
 	FailureClass    string                      `json:"failureClass,omitempty"`
 	BaselineSHA256  string                      `json:"baselineSha256,omitempty"`
-	PreviousHash    string                      `json:"previousHash,omitempty"`
-	Hash            string                      `json:"hash"`
-	Signature       string                      `json:"signature"`
+	// V2 fields (all omitted by V1 events).
+	InventorySHA256    string `json:"inventorySha256,omitempty"`
+	ReplayWindows      int    `json:"replayWindows,omitempty"`
+	ReplayFrames       int    `json:"replayFrames,omitempty"`
+	UnexplainedMissing int    `json:"unexplainedMissing,omitempty"`
+	// process_started: binds a successor process to the exact ledger tail of its predecessor.
+	PredecessorProcess  string `json:"predecessorProcess,omitempty"`
+	PredecessorSeq      int64  `json:"predecessorSeq,omitempty"`
+	PredecessorHash     string `json:"predecessorHash,omitempty"`
+	RestoredStateSHA256 string `json:"restoredStateSha256,omitempty"`
+	PreviousHash        string `json:"previousHash,omitempty"`
+	Hash                string `json:"hash"`
+	Signature           string `json:"signature"`
 }
 
 const (
@@ -71,6 +83,16 @@ const (
 	SSERecoveryEvidenceTimedOut            = "timed_out"
 	SSERecoveryEvidenceUnresolved          = "unresolved"
 	SSERecoveryEvidenceFinalized           = "finalized"
+
+	// Evidence schema V2: positive, independently reconciled outcomes and process continuity.
+	SSERecoveryEvidenceReplayReconciled = "replay_reconciled"
+	SSERecoveryEvidenceRecoveryVerified = "recovery_verified"
+	SSERecoveryEvidenceProcessStarted   = "process_started"
+
+	// SSERecoveryEvidenceSchemaV2 is required by the formal qualification profile.
+	SSERecoveryEvidenceSchemaV2 = 2
+	// ProcessScopeID is the subscriber/principal/tenant/connection placeholder of process-level events.
+	ProcessScopeID = "process"
 )
 
 // SSERecoveryEvidencePublicKeyHash returns the stable public identity of an Ed25519 key.
@@ -381,6 +403,10 @@ func validateSSERecoveryEvent(event SSERecoveryEvidenceEvent, expected SSERecove
 		SSERecoveryEvidenceTimedOut,
 		SSERecoveryEvidenceUnresolved,
 		SSERecoveryEvidenceFinalized:
+	case SSERecoveryEvidenceReplayReconciled, SSERecoveryEvidenceRecoveryVerified, SSERecoveryEvidenceProcessStarted:
+		if event.Identity.SchemaVersion != SSERecoveryEvidenceSchemaV2 {
+			return fmt.Errorf("event %q requires evidence schema V2", event.EventType)
+		}
 	default:
 		return fmt.Errorf("unknown SSE recovery evidence event type %q", event.EventType)
 	}
@@ -401,7 +427,9 @@ func validateSSERecoveryEvent(event SSERecoveryEvidenceEvent, expected SSERecove
 		}
 	}
 	switch event.Outcome {
-	case "", "ok", "failed", "canceled", "timeout", "unresolved":
+	case "", "ok", "failed", "canceled", "timeout", "unresolved",
+		// V2 outcomes
+		"complete", "gap", "ambiguous", "violation", "verified", "continuity_verified", "continuity_unverified":
 	default:
 		return errors.New("invalid SSE recovery evidence outcome")
 	}
@@ -418,6 +446,32 @@ func validateSSERecoveryEvent(event SSERecoveryEvidenceEvent, expected SSERecove
 	}
 	if event.BaselineSHA256 != "" && !isHexDigest(event.BaselineSHA256, 32) {
 		return errors.New("invalid SSE recovery baseline digest")
+	}
+	for _, d := range []string{event.InventorySHA256, event.PredecessorHash, event.RestoredStateSHA256} {
+		if d != "" && !isHexDigest(d, 32) {
+			return errors.New("invalid SSE recovery V2 digest")
+		}
+	}
+	if event.ReplayWindows < 0 || event.ReplayFrames < 0 || event.UnexplainedMissing < 0 || event.PredecessorSeq < 0 {
+		return errors.New("negative SSE recovery V2 counter")
+	}
+	switch event.EventType {
+	case SSERecoveryEvidenceReplayReconciled:
+		if event.InventorySHA256 == "" || (event.Outcome != "complete" && event.Outcome != "gap" && event.Outcome != "ambiguous" && event.Outcome != "violation") {
+			return errors.New("replay_reconciled requires an inventory digest and a reconciliation outcome")
+		}
+	case SSERecoveryEvidenceRecoveryVerified:
+		if event.Generation == 0 || (event.Outcome != "verified" && event.Outcome != "unresolved" && event.Outcome != "ambiguous") ||
+			(event.Outcome == "verified") != (event.BaselineSHA256 != "") {
+			return errors.New("recovery_verified requires a generation, an outcome and a digest exactly when verified")
+		}
+	case SSERecoveryEvidenceProcessStarted:
+		if event.Outcome != "continuity_verified" && event.Outcome != "continuity_unverified" {
+			return errors.New("process_started requires a continuity outcome")
+		}
+		if event.Outcome == "continuity_verified" && (event.PredecessorProcess == "" || event.PredecessorSeq <= 0 || event.PredecessorHash == "" || event.RestoredStateSHA256 == "") {
+			return errors.New("verified continuity must name the predecessor tail and the restored state digest")
+		}
 	}
 	return nil
 }
