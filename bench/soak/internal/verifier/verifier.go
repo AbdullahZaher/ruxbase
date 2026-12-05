@@ -1427,6 +1427,15 @@ func EvaluateSSECoverage(cp state.Checkpoint, elapsed time.Duration, th SSECover
 	if cp.SSEResyncRequests > 0 || cp.SSEOutstandingResync > 0 {
 		reasons = append(reasons, fmt.Sprintf("SSE resynchronization incomplete: %d request(s), %d outstanding; independently verified baseline unavailable", cp.SSEResyncRequests, cp.SSEOutstandingResync))
 	}
+	if cp.SSERecoveryEvidenceMode != "" && cp.SSERecoveryEvidenceMode != state.SSERecoveryEvidenceContainmentV1 {
+		reasons = append(reasons, "SSE recovery evidence mode unsupported")
+	}
+	if cp.SSERecoveryEvidenceMode == state.SSERecoveryEvidenceContainmentV1 && cp.SSEUnknownOriginEvents != cp.SSEEventsRecv {
+		reasons = append(reasons, "SSE containment origin inventory does not match delivered application frames")
+	}
+	if cp.SSERecoveryEvidenceMode == "" && (cp.SSEUnknownOriginEvents != 0 || cp.SSEEventsDuringRecovery != 0 || cp.SSEOutstandingResync != 0) {
+		reasons = append(reasons, "SSE containment counters lack evidence mode")
+	}
 	if cp.SSEOutstandingResync != cp.SSEResyncRequests || cp.SSEUnknownOriginEvents > cp.SSEEventsRecv ||
 		cp.SSEEventsDuringRecovery > cp.SSEUnknownOriginEvents {
 		reasons = append(reasons, "SSE recovery or origin counters are inconsistent")
@@ -1485,6 +1494,7 @@ type ReconciliationReport struct {
 	SSEOutstandingResync    int64        `json:"sseOutstandingResync,omitempty"`
 	SSEResyncRequests       int64        `json:"sseResyncRequests,omitempty"`
 	SSEResyncCompleted      int64        `json:"sseResyncCompleted,omitempty"`
+	SSERecoveryEvidenceMode string       `json:"sseRecoveryEvidenceMode,omitempty"`
 	SSEPlannedReconnects    int64        `json:"ssePlannedReconnects,omitempty"`
 	SSEUnexpectedReconnects int64        `json:"sseUnexpectedReconnects,omitempty"`
 	IntegrityViolations     int64        `json:"integrityViolations"`
@@ -1803,6 +1813,7 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 		rep.SSEOutstandingResync = cp.SSEOutstandingResync
 		rep.SSEResyncRequests = cp.SSEResyncRequests
 		rep.SSEResyncCompleted = cp.SSEResyncCompleted
+		rep.SSERecoveryEvidenceMode = cp.SSERecoveryEvidenceMode
 		rep.SSEPlannedReconnects = cp.SSEPlannedReconnects
 		rep.SSEUnexpectedReconnects = cp.SSEUnexpectedReconnects
 		var sseElapsed time.Duration

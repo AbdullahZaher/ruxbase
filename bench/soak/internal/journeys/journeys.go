@@ -1242,9 +1242,10 @@ type SSESnapshot struct {
 	ReplayEventsRecv         int64            `json:"replayEventsRecv"`
 	ResyncRequests           int64            `json:"resyncRequests"`
 	ResyncCompleted          int64            `json:"resyncCompleted"`
+	RecoveryEvidenceMode     string           `json:"recoveryEvidenceMode"`
 	UnknownOriginEvents      int64            `json:"unknownOriginEvents"`
 	EventsDuringRecovery     int64            `json:"eventsDuringRecovery"`
-	OutstandingResync       int64            `json:"outstandingResync"`
+	OutstandingResync        int64            `json:"outstandingResync"`
 	DuplicateEvents          int64            `json:"duplicateEvents"`
 	MalformedEvents          int64            `json:"malformedEvents"`
 	ConsecutiveAuthErrors    int64            `json:"consecutiveAuthErrors"`
@@ -1333,9 +1334,10 @@ func (p *SSEPool) Snapshot() SSESnapshot {
 		ReplayEventsRecv:         p.ReplayEventsRecv.Load(),
 		ResyncRequests:           requests,
 		ResyncCompleted:          p.ResyncCompleted.Load(),
+		RecoveryEvidenceMode:     state.SSERecoveryEvidenceContainmentV1,
 		UnknownOriginEvents:      events,
 		EventsDuringRecovery:     duringRecovery,
-		OutstandingResync:       requests,
+		OutstandingResync:        requests,
 		DuplicateEvents:          p.DuplicateEvents.Load(),
 		MalformedEvents:          p.MalformedEvents.Load(),
 		ConsecutiveAuthErrors:    p.ConsecutiveAuthErrors.Load(),

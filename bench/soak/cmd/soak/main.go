@@ -757,6 +757,7 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				"sseReplayEventsRecv":         sseSnap.ReplayEventsRecv,
 				"sseResyncRequests":           sseSnap.ResyncRequests,
 				"sseResyncCompleted":          sseSnap.ResyncCompleted,
+				"sseRecoveryEvidenceMode":     sseSnap.RecoveryEvidenceMode,
 				"sseUnknownOriginEvents":      sseSnap.UnknownOriginEvents,
 				"sseEventsDuringRecovery":     sseSnap.EventsDuringRecovery,
 				"sseOutstandingResync":        sseSnap.OutstandingResync,
@@ -829,6 +830,7 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				c.SSEReplayEventsRecv = sseSnap.ReplayEventsRecv
 				c.SSEResyncRequests = sseSnap.ResyncRequests
 				c.SSEResyncCompleted = sseSnap.ResyncCompleted
+				c.SSERecoveryEvidenceMode = sseSnap.RecoveryEvidenceMode
 				c.SSEUnknownOriginEvents = sseSnap.UnknownOriginEvents
 				c.SSEEventsDuringRecovery = sseSnap.EventsDuringRecovery
 				c.SSEOutstandingResync = sseSnap.OutstandingResync
@@ -1077,6 +1079,7 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			c.SSEReplayEventsRecv = finalSSESnap.ReplayEventsRecv
 			c.SSEResyncRequests = finalSSESnap.ResyncRequests
 			c.SSEResyncCompleted = finalSSESnap.ResyncCompleted
+			c.SSERecoveryEvidenceMode = finalSSESnap.RecoveryEvidenceMode
 			c.SSEUnknownOriginEvents = finalSSESnap.UnknownOriginEvents
 			c.SSEEventsDuringRecovery = finalSSESnap.EventsDuringRecovery
 			c.SSEOutstandingResync = finalSSESnap.OutstandingResync

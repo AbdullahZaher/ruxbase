@@ -12,10 +12,10 @@ import (
 
 // The server withholds its POST acknowledgment until the subscriber actually
 // processes the control frame. It then optionally sends a delayed application
-// frame. A second GET is a barrier proving the first subscriber loop exited.
+// frame before or after acknowledgment. A second GET is a barrier proving the first subscriber loop exited.
 func TestAudit10ResyncDoesNotCompleteWithoutBaseline(t *testing.T) {
-	for _, withEvent := range []bool{false, true} {
-		t.Run(fmt.Sprintf("delayedEvent=%t", withEvent), func(t *testing.T) {
+	for _, eventMode := range []string{"none", "before_ack", "after_ack"} {
+		t.Run(eventMode, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			var pool *SSEPool
@@ -55,17 +55,34 @@ func TestAudit10ResyncDoesNotCompleteWithoutBaseline(t *testing.T) {
 					flusher := w.(http.Flusher)
 					_, _ = fmt.Fprint(w, "event:PB_CONNECT\ndata:{\"clientId\":\"c1\"}\n\nevent:PB_RESYNC_REQUIRED\ndata:{\"code\":\"replay_unavailable\"}\n\n")
 					flusher.Flush()
+					sendEvent := func() {
+						_, _ = fmt.Fprintf(w, "id:1_delayed\nevent:%s\ndata:{\"action\":\"update\",\"record\":{\"id\":\"rec1\",\"tenant_id\":\"ten000000000001\"}}\n\n", SoakItemsCollection)
+						flusher.Flush()
+					}
+					if eventMode == "before_ack" {
+						sendEvent()
+						// A following malformed frame is a scanner progress barrier.
+						_, _ = fmt.Fprintf(w, "event:%s\ndata:invalid\n\n", SoakItemsCollection)
+						flusher.Flush()
+					}
 					if !wait(r, func() bool { return acked.Load() && pool.SubSuccess.Load() == 1 }) {
 						return
 					}
-					if withEvent {
-						_, _ = fmt.Fprintf(w, "id:1_delayed\nevent:%s\ndata:{\"action\":\"update\",\"record\":{\"id\":\"rec1\",\"tenant_id\":\"ten000000000001\"}}\n\n", SoakItemsCollection)
-						flusher.Flush()
+					if eventMode == "after_ack" {
+						sendEvent()
 						_ = wait(r, func() bool { return pool.EventsRecv.Load() == 1 })
 					}
 				case http.MethodPost:
 					if !wait(r, func() bool { return pool.ResyncRequests.Load() == 1 }) {
 						return
+					}
+					if eventMode == "before_ack" {
+						if !wait(r, func() bool { return pool.MalformedEvents.Load() == 1 }) {
+							return
+						}
+						if pool.ResyncCompleted.Load() != 0 {
+							t.Error("application frame falsely completed recovery before POST acknowledgment")
+						}
 					}
 					w.WriteHeader(http.StatusNoContent)
 					acked.Store(true)
@@ -89,7 +106,7 @@ func TestAudit10ResyncDoesNotCompleteWithoutBaseline(t *testing.T) {
 			if snap.SubSuccess != 1 || snap.ResyncRequests != 1 || snap.ResyncCompleted != 0 || snap.OutstandingResync != 1 {
 				t.Fatalf("false completion or missing recovery request: %+v", snap)
 			}
-			if withEvent && (snap.EventsRecv != 1 || snap.UnknownOriginEvents != 1 || snap.EventsDuringRecovery != 1) {
+			if eventMode != "none" && (snap.EventsRecv != 1 || snap.UnknownOriginEvents != 1 || snap.EventsDuringRecovery != 1) {
 				t.Fatalf("delayed frame not classified as unknown during recovery: %+v", snap)
 			}
 			if snap.ReplayEventsRecv != 0 {

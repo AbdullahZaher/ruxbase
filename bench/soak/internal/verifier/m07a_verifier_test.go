@@ -517,13 +517,14 @@ func TestM07A02_SSECoverageGatesFailClosed(t *testing.T) {
 	}
 	healthyCP.SSEReplayEventsRecv = 0
 	healthyCP.SSEUnknownOriginEvents = healthyCP.SSEEventsRecv
+	healthyCP.SSERecoveryEvidenceMode = state.SSERecoveryEvidenceContainmentV1
 	diagnostic := DefaultSSECoverageThresholds(12, 12, 10*time.Minute, 8469)
 	if got := EvaluateSSECoverage(healthyCP, 10*time.Minute, diagnostic); len(got) != 0 {
 		t.Fatalf("expected ordinary short delivery diagnostic to pass without recovery, got failures: %v", got)
 	}
 	// An otherwise healthy short diagnostic must reject unsupported recovery claims.
 	for _, tc := range []struct {
-		name                                     string
+		name                                    string
 		requests, completed, outstanding, replay int64
 	}{
 		{"outstanding", 1, 0, 1, 0},
@@ -552,6 +553,12 @@ func TestM07A02_SSECoverageGatesFailClosed(t *testing.T) {
 
 	// 4. Malformed non-control events MUST FAIL.
 	malformedCP := healthyCP
+	// A containment report with omitted origin observations is not valid.
+	missingOrigin := healthyCP
+	missingOrigin.SSEUnknownOriginEvents = 0
+	if got := EvaluateSSECoverage(missingOrigin, 10*time.Minute, diagnostic); len(got) == 0 {
+		t.Fatal("expected missing containment origin inventory to fail closed")
+	}
 	malformedCP.SSEMalformedEvents = 1
 	if got := EvaluateSSECoverage(malformedCP, 10*time.Minute, diagnostic); len(got) == 0 {
 		t.Fatal("expected malformed SSE event payload to fail closed")

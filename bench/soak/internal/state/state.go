@@ -135,14 +135,18 @@ type Checkpoint struct {
 	SSEReplayEventsRecv         int64            `json:"sseReplayEventsRecv,omitempty"`
 	SSEResyncRequests           int64            `json:"sseResyncRequests,omitempty"`
 	SSEResyncCompleted          int64            `json:"sseResyncCompleted,omitempty"`
-	SSEUnknownOriginEvents       int64            `json:"sseUnknownOriginEvents,omitempty"`
-	SSEEventsDuringRecovery      int64            `json:"sseEventsDuringRecovery,omitempty"`
-	SSEOutstandingResync         int64            `json:"sseOutstandingResync,omitempty"`
+	SSERecoveryEvidenceMode     string           `json:"sseRecoveryEvidenceMode,omitempty"`
+	SSEUnknownOriginEvents      int64            `json:"sseUnknownOriginEvents,omitempty"`
+	SSEEventsDuringRecovery     int64            `json:"sseEventsDuringRecovery,omitempty"`
+	SSEOutstandingResync        int64            `json:"sseOutstandingResync,omitempty"`
 	SSEDuplicateEvents          int64            `json:"sseDuplicateEvents,omitempty"`
 	SSEMalformedEvents          int64            `json:"sseMalformedEvents,omitempty"`
 	LastBackupStatus            string           `json:"lastBackupStatus,omitempty"`
 	LastBackupUTC               string           `json:"lastBackupUtc,omitempty"`
 }
+
+// SSERecoveryEvidenceContainmentV1 identifies observation-only containment; it is not baseline or replay proof.
+const SSERecoveryEvidenceContainmentV1 = "CONTAINMENT_V1"
 
 // LeakEvidence records a secret-free diagnostic entry for any cross-tenant leak.
 type LeakEvidence struct {

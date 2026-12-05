@@ -20,7 +20,7 @@ delivery; it cannot complete recovery. Aggregate requests remain outstanding.
 No baseline or replay evidence is synthesized; any recovery request, positive
 legacy completion/replay count, or required replay fails closed. Ordinary short
 delivery diagnostics without recovery are still evaluated by existing thresholds.
-Checkpoint, workload samples, metrics and reconciliation report expose the new
+Checkpoint and reconciliation report carry the explicit CONTAINMENT_V1 mode, not a formal evidence schema. Checkpoint, workload samples, metrics and reconciliation report expose the new
 unknown/during-recovery/outstanding counters. These are diagnostic observations,
 not a proof of consistency or generation identity. No protocol change.
 
@@ -34,7 +34,7 @@ rotation, membership changes, outstanding recovery across process restarts,
 stale attempt fencing, failure durations and persisted generation identities
 remain unimplemented. No completion transition exists in containment. The
 bounded HTTP tests use httptest, not an authenticated two-tenant Ruxbase runtime.
-Actual PG17/18, race, full CI, raw artifact reconciliation and real recovery
+A dedicated exact-head hosted workflow runs formatting, targeted race tests and state tests and preserves JSON logs; results must be checked, not inferred. Actual PG17/18, full CI, raw artifact reconciliation and real recovery
 diagnostics must be verified before any re-review. Historical positive counters
 cannot establish replay/recovery; no old counters are reinterpreted.
 
