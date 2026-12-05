@@ -63,7 +63,20 @@ type ObsFrame struct {
 	Op           string `json:"op,omitempty"`
 	Enqueued     bool   `json:"enqueued"`
 	Written      bool   `json:"written"`
+	WriteSeq     int64  `json:"writeSeq,omitempty"`
 	WriteError   bool   `json:"writeError,omitempty"`
+}
+
+// writtenInOrder returns the frames the server flushed, in the order the single writer flushed them.
+func writtenInOrder(frames []ObsFrame) []ObsFrame {
+	var out []ObsFrame
+	for _, f := range frames {
+		if f.Written {
+			out = append(out, f)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].WriteSeq < out[j].WriteSeq })
+	return out
 }
 
 type Observation struct {
@@ -89,6 +102,10 @@ type ClientFrame struct {
 	Name     string
 	RecordID string
 	Action   string
+	// Version and Digest identify the record state carried by a create/update frame
+	// (its "updated" value and a digest of its application fields); empty for deletes.
+	Version string
+	Digest  string
 }
 
 // JournalRow is one row of the legacy _realtime_events journal read independently of the server.
@@ -257,21 +274,19 @@ func ReconcileChain(in ChainInput) ChainReport {
 		lastClose = closeAt
 
 		// Writer sequence vs. the stream the client actually parsed.
-		var written []ObsFrame
 		seen := map[string]bool{}
 		for _, f := range o.Frames {
 			if f.Enqueued && !f.Written && f.Origin != originControl {
 				gap("%s: frame %s was enqueued but never written", tag, f.SSEID)
 			}
-			if !f.Written {
-				continue
-			}
+		}
+		written := writtenInOrder(o.Frames)
+		for _, f := range written {
 			k := f.SSEID + "\x00" + f.Name
 			if seen[k] {
 				ambiguous("%s: duplicate written frame %s/%s", tag, f.SSEID, f.Name)
 			}
 			seen[k] = true
-			written = append(written, f)
 		}
 		if len(c.Client) > len(written) {
 			ambiguous("%s: client parsed %d frames but the server wrote %d", tag, len(c.Client), len(written))

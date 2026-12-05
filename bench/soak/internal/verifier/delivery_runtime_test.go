@@ -74,6 +74,7 @@ func (rt *deliveryRuntime) open(lastEventID string) *rtConn {
 		rt.t.Fatal(err)
 	}
 	c := &rtConn{t: rt.t, cancel: cancel, done: make(chan struct{})}
+	rt.t.Cleanup(c.close) // an open SSE stream would otherwise block server.Close after a failure
 	connected := make(chan string, 1)
 	go func() {
 		defer close(c.done)
@@ -101,11 +102,16 @@ func (rt *deliveryRuntime) open(lastEventID string) *rtConn {
 					var d struct {
 						Action string `json:"action"`
 						Record struct {
-							ID string `json:"id"`
+							ID      string `json:"id"`
+							Updated string `json:"updated"`
+							Label   string `json:"label"`
 						} `json:"record"`
 					}
 					_ = json.Unmarshal([]byte(payload), &d)
 					f.RecordID, f.Action = d.Record.ID, d.Action
+					if d.Action != "delete" {
+						f.Version, f.Digest = d.Record.Updated, d.Record.Label
+					}
 				}
 				c.mu.Lock()
 				c.frames = append(c.frames, f)
@@ -289,7 +295,11 @@ func newDeliveryRuntime(t *testing.T, strict bool) *deliveryRuntime {
 	rule := "@request.auth.id != ''"
 	col := core.NewBaseCollection("del_items")
 	col.ListRule, col.ViewRule = &rule, &rule
-	col.Fields.Add(&core.TextField{Name: core.TenantIdField}, &core.TextField{Name: "label"})
+	col.Fields.Add(
+		&core.TextField{Name: core.TenantIdField}, &core.TextField{Name: "label"},
+		&core.AutodateField{Name: "created", OnCreate: true},
+		&core.AutodateField{Name: "updated", OnCreate: true, OnUpdate: true}, // the record version token
+	)
 	if err := app.Save(col); err != nil {
 		t.Fatal(err)
 	}
@@ -387,11 +397,20 @@ func TestPostgreSQL_DeliveryReconciliationCompleteChain_PositiveAndNegative(t *t
 				{"bound twice", func(in *recovery.ChainInput) { in.Connections[1].Observation.BindCount = 2 }, recovery.VerdictAmbiguous},
 				{"foreign principal", func(in *recovery.ChainInput) { in.Connections[1].Observation.PrincipalID = "someoneelse" }, recovery.VerdictViolation},
 				{"server says a frame was never written but the client has it", func(in *recovery.ChainInput) {
-					in.Connections[1].Observation.Frames[2].Written = false
+					o := &in.Connections[1].Observation
+					for i := range o.Frames {
+						if o.Frames[i].WriteSeq == 3 {
+							o.Frames[i].Written = false
+						}
+					}
 				}, recovery.VerdictAmbiguous},
 				{"enqueued but never written or received", func(in *recovery.ChainInput) {
-					f := &in.Connections[1].Observation.Frames[2]
-					f.Written = false
+					o := &in.Connections[1].Observation
+					for i := range o.Frames {
+						if o.Frames[i].WriteSeq == 3 { // third frame in write order
+							o.Frames[i].Written = false
+						}
+					}
 					c := &in.Connections[1]
 					c.Client = append(c.Client[:2], c.Client[3:]...)
 				}, recovery.VerdictGap}, // an enqueued-but-unwritten frame is a gap, not an attribution ambiguity
@@ -474,6 +493,8 @@ func TestPostgreSQL_DeliveryReconciliationCompleteChain_PositiveAndNegative(t *t
 func TestPostgreSQL_DeliveryReconciliationUnderConcurrentChurn_VerdictMatchesGroundTruth(t *testing.T) {
 	rt := newDeliveryRuntime(t, false)
 	stop := make(chan struct{})
+	var stopOnce sync.Once
+	t.Cleanup(func() { stopOnce.Do(func() { close(stop) }) })
 	var wg sync.WaitGroup
 	var ids []string
 	var idMu sync.Mutex
@@ -523,7 +544,7 @@ func TestPostgreSQL_DeliveryReconciliationUnderConcurrentChurn_VerdictMatchesGro
 	}
 	c := rt.open(cursor)
 	time.Sleep(250 * time.Millisecond)
-	close(stop)
+	stopOnce.Do(func() { close(stop) })
 	wg.Wait()
 	time.Sleep(300 * time.Millisecond)
 	c.close()

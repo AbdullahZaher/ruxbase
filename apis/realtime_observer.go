@@ -91,7 +91,10 @@ type RealtimeFrame struct {
 	Op           string `json:"op,omitempty"`
 	Enqueued     bool   `json:"enqueued"`
 	Written      bool   `json:"written"` // WriteSSE and Flush both succeeded
-	WriteError   bool   `json:"writeError,omitempty"`
+	// WriteSeq is the order in which the single SSE writer flushed the frame. It can differ from
+	// Seq (queue admission order) because concurrent producers enqueue in a different order.
+	WriteSeq   int64 `json:"writeSeq,omitempty"`
+	WriteError bool  `json:"writeError,omitempty"`
 }
 
 // RealtimeConnectionObservation is the exported per-connection record.
@@ -113,9 +116,10 @@ type RealtimeConnectionObservation struct {
 }
 
 type observedConnection struct {
-	obs      RealtimeConnectionObservation
-	nextSeq  int64
-	closedAt time.Time
+	obs       RealtimeConnectionObservation
+	nextSeq   int64
+	nextWrite int64
+	closedAt  time.Time
 }
 
 // RealtimeObserver collects qualification observations for one app.
@@ -338,6 +342,10 @@ func (o *RealtimeObserver) written(clientID string, msg *subscriptions.Message, 
 	if p := msg.Provenance; p != nil && p.Seq > 0 {
 		if i := int(p.Seq) - 1; i < len(c.obs.Frames) && c.obs.Frames[i].Seq == p.Seq {
 			c.obs.Frames[i].Written, c.obs.Frames[i].WriteError = err == nil, err != nil
+			if err == nil {
+				c.nextWrite++
+				c.obs.Frames[i].WriteSeq = c.nextWrite
+			}
 			return
 		}
 	}
@@ -356,9 +364,12 @@ func (o *RealtimeObserver) written(clientID string, msg *subscriptions.Message, 
 		sseID = clientID // mirrors Message.WriteSSE, which falls back to the client id
 	}
 	c.nextSeq++
-	c.obs.Frames = append(c.obs.Frames, RealtimeFrame{
-		Seq: c.nextSeq, SSEID: sseID, Name: msg.Name, Origin: origin, Written: err == nil, WriteError: err != nil,
-	})
+	fr := RealtimeFrame{Seq: c.nextSeq, SSEID: sseID, Name: msg.Name, Origin: origin, Written: err == nil, WriteError: err != nil}
+	if err == nil {
+		c.nextWrite++
+		fr.WriteSeq = c.nextWrite
+	}
+	c.obs.Frames = append(c.obs.Frames, fr)
 }
 
 func (o *RealtimeObserver) closed(clientID string) {

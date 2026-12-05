@@ -1,6 +1,7 @@
 package apis_test
 
 import (
+	"sort"
 	"bufio"
 	"bytes"
 	"context"
@@ -304,6 +305,7 @@ func TestRealtimeObserver_ReplayAndLiveProvenanceTenantIsolationAndWriterReconci
 	if len(written) != len(frames) {
 		t.Fatalf("written=%d client=%d", len(written), len(frames))
 	}
+	sort.SliceStable(written, func(i, j int) bool { return written[i].WriteSeq < written[j].WriteSeq })
 	origins := map[string]string{}
 	for i, fr := range written {
 		if fr.SSEID != frames[i].id || fr.Name != frames[i].event {
