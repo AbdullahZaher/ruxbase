@@ -266,9 +266,9 @@ func TestRealtimeObserver_ReplayAndLiveProvenanceTenantIsolationAndWriterReconci
 	conn.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 3 }) // PB_CONNECT + 2 replay
 	live := f.create(t, f.tenantA, "live-a")
 	f.create(t, f.tenantB, "live-b")
-	frames := conn.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 4 })
+	conn.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 4 })
 	time.Sleep(100 * time.Millisecond) // allow any (forbidden) extra frame to arrive
-	frames = conn.snapshot()
+	frames := conn.snapshot()
 	conn.close()
 
 	var o apis.RealtimeConnectionObservation

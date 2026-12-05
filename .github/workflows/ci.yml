@@ -269,6 +269,16 @@ jobs:
           RUXBASE_SSE_RECOVERY_ARTIFACT_DIR: ${{ runner.temp }}/sse-recovery-evidence
         run: go test -count=1 -timeout 2m -run '^TestPostgreSQL_RealtimeRecoveryDiagnostic$' ./bench/soak/internal/verifier
 
+      # Real two-tenant HTTP/SSE runtime, race detector: server-side replay/live provenance, independent
+      # journal reconciliation under concurrent churn, authorized baseline-to-stream boundary, revocation,
+      # and the end-to-end flow into signed schema-V2 evidence.
+      - name: Verify replay provenance, recovery boundary and V2 evidence (race)
+        env:
+          RUXBASE_TEST_URL: postgres://ruxbase_app:${{ env.APP_PASSWORD }}@localhost:5432/ruxbase_test?sslmode=disable
+        run: |
+          go test -count=1 -race -timeout 5m -run '^TestRealtimeObserver_' ./apis
+          go test -count=1 -race -timeout 12m -run '^(TestPostgreSQL_DeliveryReconciliation|TestPostgreSQL_RecoveryBoundary|TestPostgreSQL_RuntimeEvidenceFlows)' ./bench/soak/internal/verifier
+
       - name: Upload signed SSE recovery JSONL and public trust inputs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

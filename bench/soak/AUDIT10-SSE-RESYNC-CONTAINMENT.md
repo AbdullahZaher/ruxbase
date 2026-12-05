@@ -1,8 +1,9 @@
 # AUDIT10-RSYNC-P1-01 — Stage 18 containment
 
-**Status:** Engineering delta complete pending exact-head hosted verification (see
-"Gate 01 closure"). Formal SSE recovery/replay completion is NOT established and
-cannot be by this client-side harness. Not A11 certification.
+**Status:** Gate 01 containment delta complete at ce4198ca. The "Formal realtime closure"
+delta at the end of this document is NOT independently reviewed. Formal SSE recovery/replay
+completion is NOT established for any campaign; a demonstrated application defect blocks it.
+Not A11 certification.
 **Frozen parent:** 084458f29bbcdab9262aa6ac5c7c03d198214ca2 / 54856982e7f9194aececb66e8f510262bfdffba0.
 
 ## Root cause and containment
@@ -243,3 +244,113 @@ No formal baseline/replay completion, B01-B13 acceptance, threshold or protocol 
 made. Restricted Scope A, AUDIT10-SCOPE-A-BUDGET-V1 and AUDIT10-SCOPE-A-LIFECYCLE-V1 are
 unchanged. Stage E HOLD; W11-05 BLOCKED; production NO-GO. M07-A retry, dedicated VPS
 preflight and extended qualification remain NOT AUTHORIZED. No merge is requested.
+
+## Formal realtime closure — Packages 1–4 (owner-authorized, restricted qualification scope)
+
+Starting candidate `ce4198ca` (tree `4d470ec6`, review 6204253584 approved that revision only). This delta
+is incremental on the same branch; the approval does not transfer to it. No public SSE wire change, no
+change to restart eligibility, thresholds, workloads or durations. Stage E HOLD, W11-05 BLOCKED, production NO-GO.
+
+### Package 1 — authoritative replay provenance (no wire change)
+
+`apis/realtime_observer.go` (disabled unless `BindRealtimeQualificationObserver` is called; the export route
+`GET /api/realtime/qualification/connections/{clientId}` is superuser-only and absent by default). A non-serialized
+`Provenance` field on `subscriptions.Message` carries origin from the producer to the SSE writer; `WriteSSE`
+is unchanged, so the stream bytes are unchanged (`TestRealtimeObserver_DisabledByDefaultAndWireInvariant`
+compares the normalized stream with and without the observer). Per connection the observer records the
+authenticated bind and the journal position after subscription registration, every replay window decision
+and candidate disposition, queue admission and the writer's flush with its real write order (`WriteSeq`).
+A flush proves a server write, never client receipt. `recovery.ReconcileChain` joins that with the stream the
+client actually parsed and an independently read `_realtime_events` inventory and an independent authorizer;
+anything not uniquely attributable is `ambiguous`, an unauthorized delivery is a `violation`, missing rows are a
+`gap` split into server-declared (resync) and **unexplained**. Origin never comes from time, POST order or mutation timing.
+
+### Package 2 — authorized baseline-to-stream boundary
+
+`recovery.VerifyBoundary`: the baseline must be read after the bind response; the post-bind stream must be complete;
+baseline overlaid with the client-confirmed stream (last-writer-wins on the record version) must equal an
+independently read final authorized state, except records the journal shows changed after the connection closed;
+authorization must still hold at the end. Equal-version conflicting states are `ambiguous` (the version has
+millisecond precision). Runtime tests cover a multi-page baseline under concurrent create/update/delete, a pagination
+skip caused by a pre-bind delete (detected, not credited), reordered/duplicated frames, membership revocation and
+credential rotation (no delivery afterwards; credit withdrawn). This is **not** a gapless, exactly-once or atomic
+revoke-to-wire guarantee, and the identifier-only visibility cohort is not represented as full-record recovery.
+
+### Package 3 — mandatory formal evidence binding
+
+`state.FormalRealtimeProfile()` (`W11-05-FORMAL-REALTIME-V1`) is compiled into the tool and is the only source of the
+requirements. It is bound into the candidate manifest at `freeze` and into the checkpoint at start; a qualifying
+campaign refuses to start without `--sse-recovery-evidence` and a trust file; `reconcile`/`audit` force SSE
+coverage and the mandatory evidence path for every qualifying campaign regardless of flags, checkpoint edits or
+trust inputs, require schema V2, cross-check the evidence identity against the frozen candidate and the ledger's
+restarts against the checkpoint, and require all four dimensions (SSE coverage, replay evidence, recovery
+evidence, signed ledger) to be evaluated. `TestFormalProfileCannotBeDowngraded` runs 14 attacks (profile removed or
+replaced, relabelled development, shortened duration, coverage disabled, counters rewritten, candidate replaced,
+trust removed, unrelated or V1 evidence) against a passing control. Positive replay/recovery credit exists only in
+schema V2 from signed reconciled outcomes; legacy aggregate counters still earn nothing.
+
+### Package 4 — interruption and restart continuity
+
+Schema V2 adds `process_started`, which binds a successor to its predecessor's exact ledger tail, and a durable,
+digest-protected `sse-recovery-state.json` accepted only if its anchor is an ancestor of the verified ledger. A restart
+restores replay cursors (only for the same principal and tenant). A missing, corrupt, foreign, rewound or future state,
+a torn ledger write, a stale checkpoint, a duplicate or zombie process, or a forged tail makes the evidence invalid.
+An interrupted process is reported, its outstanding generations stay unresolved, and nothing is ever finalized on its
+behalf; eligibility of the interruption remains governed by the existing 300 s rule.
+
+### Demonstrated application finding (mandatory blocker for formal replay qualification)
+
+`bindRealtimeEvents` (live fan-out) is registered before `bindRealtimeClusterEvents` (journal insert), both at hook
+priority -99, so a record is broadcast before its journal row exists. A client that subscribes in that window receives
+neither the live frame (it was not subscribed) nor the row in its replay query. Runtime evidence (temporary tracing,
+removed): the lost row's broadcast reached the connected client with `no_matched_prefix`. The independent reconciler
+reproduces it under concurrent churn (3 writers, ~1000 events/s, 4 connections per run): of the final soak
+(PostgreSQL 18, `-race`, 80 runs, 320 connections, 240 replay windows, 6,700 replayed and 22,363 live frames): 44 runs
+complete; 34 runs (42.5%) contained 1-2 unexplained lost rows (25 with one, 9 with two); 2 runs had only
+server-declared (explained) gaps; 0 ambiguous, 0 authorization violations, 0 data races, 0 test failures. The verdict
+agreed with independently computed ground truth in every run. That is about 14% of connections under ~1000 events/s.
+If the loss rate scales linearly with event rate (an assumption, not a measurement), the approved ~20 events/s
+implies about 0.3% per reconnect, i.e. on the order of 50 unexplained gaps over ~19,000 planned reconnects in 168 h. B07 requires zero unexplained gaps, so formal replay qualification cannot pass until the application
+ordering is corrected. A local experiment that only swapped the hook priorities did not remove the gaps and is not
+committed; a durable fix (journal visibility before fan-out and a cursor that follows journal order) changes realtime
+delivery semantics and needs separate owner authorization. Larger gaps in the same runs are the server's own
+`replay_window_exceeded` resync decisions (100-event cap) and are reported as explained.
+
+### Defects found and fixed
+
+* Inherited `DefaultClient.Send` sent outside the lock under which `Discard` closes the channel (data race, caught by
+  `-race` under disconnect-during-broadcast). Send now holds the read lock across its non-blocking send
+  (`tools/subscriptions/client.go`, marked `// ruxbase:`; regression `TestDefaultClientConcurrentSendAndDiscardIsRaceFree`
+  fails on the old code).
+* The observer first indexed frames by enqueue order; concurrent producers can flush in a different order. It now
+  records the real write order, found by the soak (one `ambiguous` verdict).
+* Reconciler and test defects found by the runtime suite itself and corrected without relaxing any assertion
+  (written-but-unparsed frames counted as delivered, explained vs unexplained gaps, equal-version ties,
+  millisecond cursor rows, paginated-baseline page counts, fixtures without a version field).
+
+### Resource bounds (V2 schema; no limit raised)
+
+Ledger caps unchanged (16 KiB/record, 250,000 events, 256 MiB). Measured signed sizes (1,062–1,362 B) over the
+actual reconnect schedule (19,188 cycles in 168 h): clean reconnect 38% of both caps; every connection resynchronized
+and verified 69%/70%; every connection resynchronized and left unresolved 77%/77%. Exhaustion still fails closed with a
+valid unfinalized prefix. Observer: ~222 ns and 687 B allocated per frame, retained memory bounded at about 46 MiB
+(64 connections x 4096 frames; the bounds are enforced and a truncated or evicted connection is `ambiguous`). The
+persisted state is bounded by the subscriber count.
+
+### Verification performed
+
+PostgreSQL 17.12 and 18.7 (pgvector 0.8.7, non-superuser `ruxbase_app`), ordinary and strict RLS, `-race`: observer,
+delivery reconciliation, boundary and end-to-end evidence tests; existing `Realtime` tests of `apis` and `tests/e2e`
+in both RLS modes; official JS SDK suite 28/28 against a server built from this tree; golangci-lint v2.14.0 0 issues;
+actionlint clean. The SSE wire is unchanged (normalized stream comparison); no golden file was modified.
+
+### Remaining blockers (not implemented or not verified here)
+
+Mandatory before formal qualification: (1) the application ordering defect above (owner authorization to change
+realtime delivery semantics); (2) campaign wiring: the live SSEPool does not yet fetch observations, run the journal
+and boundary reconciliation and sign `replay_reconciled`/`recovery_verified` (producers and converters exist and are
+tested end to end in-process; the staging server must also bind the observer); (3) deployment wiring (key custody,
+clean tooling checkout inside the soak container, external trust path) — the launcher now fails closed without it;
+(4) multi-node (cluster) recovery tests were not written; (5) full-record recovery against its own authorized state
+contract; (6) independent A11 review of this exact revision and the Gate 02 combined assessment.
+Optional: tightening observer defaults, a monotonic record version token, richer fault injection for the ledger writer.

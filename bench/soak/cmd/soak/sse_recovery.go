@@ -1,9 +1,6 @@
 package main
 
 import (
-	"log"
-	"time"
-
 	"bytes"
 	"crypto/ed25519"
 	cryptorand "crypto/rand"
@@ -12,14 +9,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/journeys"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime/debug"
 	"strings"
+	"time"
 
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/journeys"
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/state"
 )
 

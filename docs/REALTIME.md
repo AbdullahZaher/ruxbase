@@ -94,6 +94,16 @@ Clients reconnecting to `GET /api/realtime` may supply a `Last-Event-ID` header 
 ## Limitations
 
 - Reconnect replay is bounded to 5 minutes and at most 100 events per subscribed client; gaps beyond either bound require a full REST resynchronization upon `PB_RESYNC_REQUIRED`.
+
+### Qualification-only delivery observer (disabled by default)
+
+`apis.BindRealtimeQualificationObserver` records, for qualification campaigns only, where each delivered frame came
+from (replay or live), the replay window decisions and each frame's real write order. It does not change the SSE
+stream: it is not enabled by `NewRouter` or the normal server, its export route is superuser-only, and its memory is
+bounded. A flushed frame proves a server write, not client receipt. Findings from using it: realtime fan-out is
+registered before the journal insert, so a client that subscribes in that window can miss a committed event on both
+the live and the replay path; this is why replay completeness is not guaranteed (see the durable-gap-fence note
+below). Details and measurements: `bench/soak/AUDIT10-SSE-RESYNC-CONTAINMENT.md`.
 - The API rule of a deleted record is checked against its last state. A rule
   that relies on a parent record deleted in the same transaction (eg. a cascade
   delete) doesn't match.

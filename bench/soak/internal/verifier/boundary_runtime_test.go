@@ -281,16 +281,11 @@ func TestPostgreSQL_RecoveryBoundaryUnderChurn_PositiveAndNegative(t *testing.T)
 }
 
 func TestPostgreSQL_RecoveryBoundaryDetectsPaginationSkipUnderPreBindDelete(t *testing.T) {
-	rt := newDeliveryRuntime(t, false)
-	run := rt.runBoundaryRecovery(5, nil) // establishes fixtures only
-	_ = run
-
-	// Fresh scenario: delete a pre-bind record between two baseline pages. The next record shifts
+	// Scenario: delete a pre-bind record between two baseline pages. The next record shifts
 	// into the already-read page, is never read, never changes, and so can never be restored.
 	rt2 := newDeliveryRuntime(t, false)
-	var pre []string
 	for i := 0; i < 12; i++ {
-		pre = append(pre, rt2.create(rt2.tenantA, fmt.Sprintf("p-%d", i)))
+		rt2.create(rt2.tenantA, fmt.Sprintf("p-%d", i))
 	}
 	conn := rt2.open("")
 	base := map[string]recovery.RecordVersion{}

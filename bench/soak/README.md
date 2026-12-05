@@ -94,3 +94,15 @@ For short non-qualifying engineering smoke runs, pass `--dev-non-qualifying` on 
 - **Storage-object payloads:** `pg_dump`/`pg_restore` restores `_storage_objects` SQL metadata rows (`storagePayloadsRestored: false`), **not** the binary file bytes residing on the Ruxbase storage volume (`/app/ruxbase_data/storage`). Full payload recovery requires `ruxbase backup create` / `ruxbase restore` (which packages both `data.dump` and storage files) or consistent filesystem/S3 volume snapshots.
 - **Incomplete restoration proof:** Both `state.BackupRecord.ValidateComplete()` and `verifier` reject `passed: true` backup entries that omit mandatory restoration verification booleans (`rolesVerified`, `ownershipVerified`, `grantsVerified`, `policiesVerified`, `tenantIsolationVerified`, `dataIntegrityVerified`, `storageMetadataVerified`, `rlsEnabled`, `databaseRestored`) or PostgreSQL/runtime telemetry metrics.
 - **Ephemeral `soak-engine` service discovery:** `docker-compose.staging.yml` configures `monitoring_internal.aliases: [soak-engine]`, and `run-pilot-and-launch.sh` launches ephemeral `soak-engine` runs with `--use-aliases` so Prometheus scrapes `soak-engine:9108` reliably in both pilot/dev runs and 168-hour supervised runs.
+
+## Formal qualification profile (W11-05-FORMAL-REALTIME-V1)
+
+A qualifying (non-`--dev-non-qualifying`) campaign is bound to the profile compiled into the tool: `freeze` records it
+in the candidate manifest, `pilot`/`run` record it in the checkpoint and **refuse to start** without
+`--sse-recovery-evidence` and `--sse-recovery-trust-file`, and `reconcile`/`audit` enforce it independent of any flag:
+SSE coverage, signed schema-V2 recovery evidence (replay and recovery outcomes from independently reconciled runtime
+evidence) and process-restart continuity must all be evaluated and satisfied. `--require-sse-recovery-evidence` has no
+effect on a formal campaign; it only matters for diagnostic reconciliation. Supply the external trust file to
+`reconcile`, `audit` and `freeze --pilot-dir`. Restart continuity restores replay cursors from `sse-recovery-state.json`
+only when its anchor is an ancestor of the verified signed ledger; otherwise the evidence is invalid. See
+`AUDIT10-SSE-RESYNC-CONTAINMENT.md` for the evidence contract, measured limits and the remaining blockers.

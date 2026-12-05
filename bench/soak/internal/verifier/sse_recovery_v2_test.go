@@ -93,10 +93,6 @@ func (l *v2Ledger) reconcile() (*SSERecoveryEvidenceReport, error) {
 	})
 }
 
-func (l *v2Ledger) setExpected() {
-	_ = l.store.Update(func(cp *state.Checkpoint) { cp.ExpectedSSEClients = 1 })
-}
-
 func strp(s string) *string { return &s }
 
 func TestV2PositiveCreditComesOnlyFromSignedReconciledOutcomes(t *testing.T) {
