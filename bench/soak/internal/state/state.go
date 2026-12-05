@@ -135,11 +135,18 @@ type Checkpoint struct {
 	SSEReplayEventsRecv         int64            `json:"sseReplayEventsRecv,omitempty"`
 	SSEResyncRequests           int64            `json:"sseResyncRequests,omitempty"`
 	SSEResyncCompleted          int64            `json:"sseResyncCompleted,omitempty"`
+	SSERecoveryEvidenceMode     string           `json:"sseRecoveryEvidenceMode,omitempty"`
+	SSEUnknownOriginEvents      int64            `json:"sseUnknownOriginEvents,omitempty"`
+	SSEEventsDuringRecovery     int64            `json:"sseEventsDuringRecovery,omitempty"`
+	SSEOutstandingResync        int64            `json:"sseOutstandingResync,omitempty"`
 	SSEDuplicateEvents          int64            `json:"sseDuplicateEvents,omitempty"`
 	SSEMalformedEvents          int64            `json:"sseMalformedEvents,omitempty"`
 	LastBackupStatus            string           `json:"lastBackupStatus,omitempty"`
 	LastBackupUTC               string           `json:"lastBackupUtc,omitempty"`
 }
+
+// SSERecoveryEvidenceContainmentV1 identifies observation-only containment; it is not baseline or replay proof.
+const SSERecoveryEvidenceContainmentV1 = "CONTAINMENT_V1"
 
 // LeakEvidence records a secret-free diagnostic entry for any cross-tenant leak.
 type LeakEvidence struct {
@@ -797,9 +804,12 @@ func (s *Store) MetricsHandler() http.Handler {
 		writeMetric("ruxbase_soak_sse_planned_reconnect_overlap_total", "counter", "Total planned reconnects observed while sibling subscribers remained active.", cp.SSEPlannedReconnectOverlap)
 		writeMetric("ruxbase_soak_sse_unexpected_reconnects_total", "counter", "Total unexpected SSE reconnects.", cp.SSEUnexpectedReconnects)
 		writeMetric("ruxbase_soak_sse_events_received_total", "counter", "Total valid application record SSE events received.", cp.SSEEventsRecv)
-		writeMetric("ruxbase_soak_sse_replay_events_received_total", "counter", "Total valid replayed SSE events received after reconnect.", cp.SSEReplayEventsRecv)
+		writeMetric("ruxbase_soak_sse_replay_events_received_total", "counter", "Total independently verified replay events (unavailable in containment).", cp.SSEReplayEventsRecv)
 		writeMetric("ruxbase_soak_sse_resync_requests_total", "counter", "Total PB_RESYNC_REQUIRED control events received.", cp.SSEResyncRequests)
-		writeMetric("ruxbase_soak_sse_resync_completed_total", "counter", "Total PB_RESYNC_REQUIRED events followed by completed post-resync recovery.", cp.SSEResyncCompleted)
+		writeMetric("ruxbase_soak_sse_resync_completed_total", "counter", "Total independently verified baseline recovery completions (unavailable in containment).", cp.SSEResyncCompleted)
+		writeMetric("ruxbase_soak_sse_unknown_origin_events_total", "counter", "Total valid application frames without independently verified replay/live origin.", cp.SSEUnknownOriginEvents)
+		writeMetric("ruxbase_soak_sse_events_during_recovery_total", "counter", "Total valid application frames observed during outstanding recovery.", cp.SSEEventsDuringRecovery)
+		writeMetric("ruxbase_soak_sse_outstanding_resync", "gauge", "Total unresolved recovery requests; no baseline verification is implemented.", cp.SSEOutstandingResync)
 		writeMetric("ruxbase_soak_sse_duplicate_events_total", "counter", "Total duplicate SSE event IDs observed.", cp.SSEDuplicateEvents)
 		writeMetric("ruxbase_soak_sse_malformed_events_total", "counter", "Total malformed non-control SSE event payloads observed.", cp.SSEMalformedEvents)
 		writeMetric("ruxbase_soak_cross_tenant_checks_total", "counter", "Total negative cross-tenant RLS checks executed.", cp.CrossTenantChecks)

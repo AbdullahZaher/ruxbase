@@ -512,21 +512,55 @@ func TestM07A02_SSECoverageGatesFailClosed(t *testing.T) {
 		SSEEventsRecv:               1200,
 		SSEReplayEventsRecv:         48,
 	}
-	if got := EvaluateSSECoverage(healthyCP, 35*time.Minute, th); len(got) != 0 {
-		t.Fatalf("expected healthy SSE coverage to pass, got failures: %v", got)
+	if got := EvaluateSSECoverage(healthyCP, 35*time.Minute, th); len(got) == 0 {
+		t.Fatal("historical aggregate replay counter cannot establish formal replay coverage")
+	}
+	healthyCP.SSEReplayEventsRecv = 0
+	healthyCP.SSEUnknownOriginEvents = healthyCP.SSEEventsRecv
+	healthyCP.SSERecoveryEvidenceMode = state.SSERecoveryEvidenceContainmentV1
+	diagnostic := DefaultSSECoverageThresholds(12, 12, 10*time.Minute, 8469)
+	if got := EvaluateSSECoverage(healthyCP, 10*time.Minute, diagnostic); len(got) != 0 {
+		t.Fatalf("expected ordinary short delivery diagnostic to pass without recovery, got failures: %v", got)
+	}
+	// An otherwise healthy short diagnostic must reject unsupported recovery claims.
+	for _, tc := range []struct {
+		name                                     string
+		requests, completed, outstanding, replay int64
+	}{
+		{"outstanding", 1, 0, 1, 0},
+		{"fabricatedCompletion", 1, 1, 0, 0},
+		{"completionWithoutRequest", 0, 1, 0, 0},
+		{"negative", -1, -1, 0, 0},
+		{"legacyReplay", 0, 0, 0, 1},
+		{"inconsistentOutstanding", 0, 0, 1, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cp := healthyCP
+			cp.SSEResyncRequests, cp.SSEResyncCompleted = tc.requests, tc.completed
+			cp.SSEOutstandingResync, cp.SSEReplayEventsRecv = tc.outstanding, tc.replay
+			if got := EvaluateSSECoverage(cp, 10*time.Minute, diagnostic); len(got) == 0 {
+				t.Fatal("unverified recovery evidence accepted")
+			}
+		})
 	}
 
 	incompleteResyncCP := healthyCP
 	incompleteResyncCP.SSEResyncRequests = 2
 	incompleteResyncCP.SSEResyncCompleted = 1
-	if got := EvaluateSSECoverage(incompleteResyncCP, 35*time.Minute, th); len(got) == 0 {
+	if got := EvaluateSSECoverage(incompleteResyncCP, 10*time.Minute, diagnostic); len(got) == 0 {
 		t.Fatal("expected incomplete resync recovery to fail closed")
 	}
 
 	// 4. Malformed non-control events MUST FAIL.
 	malformedCP := healthyCP
+	// A containment report with omitted origin observations is not valid.
+	missingOrigin := healthyCP
+	missingOrigin.SSEUnknownOriginEvents = 0
+	if got := EvaluateSSECoverage(missingOrigin, 10*time.Minute, diagnostic); len(got) == 0 {
+		t.Fatal("expected missing containment origin inventory to fail closed")
+	}
 	malformedCP.SSEMalformedEvents = 1
-	if got := EvaluateSSECoverage(malformedCP, 35*time.Minute, th); len(got) == 0 {
+	if got := EvaluateSSECoverage(malformedCP, 10*time.Minute, diagnostic); len(got) == 0 {
 		t.Fatal("expected malformed SSE event payload to fail closed")
 	}
 

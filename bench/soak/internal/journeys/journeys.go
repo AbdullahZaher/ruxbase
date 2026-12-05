@@ -21,12 +21,12 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/recovery"
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/state"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -1243,13 +1243,17 @@ type SSESnapshot struct {
 	ReplayEventsRecv         int64            `json:"replayEventsRecv"`
 	ResyncRequests           int64            `json:"resyncRequests"`
 	ResyncCompleted          int64            `json:"resyncCompleted"`
+	RecoveryEvidenceMode     string           `json:"recoveryEvidenceMode"`
+	UnknownOriginEvents      int64            `json:"unknownOriginEvents"`
+	EventsDuringRecovery     int64            `json:"eventsDuringRecovery"`
+	OutstandingResync        int64            `json:"outstandingResync"`
 	DuplicateEvents          int64            `json:"duplicateEvents"`
 	MalformedEvents          int64            `json:"malformedEvents"`
 	ConsecutiveAuthErrors    int64            `json:"consecutiveAuthErrors"`
 }
 
 // SSEPool maintains persistent multi-tenant SSE subscriptions with periodic planned reconnects,
-// replay verification, secret-free observability, and cross-tenant event isolation checks (Journey D).
+// cursor reconnect attempts, secret-free observability, and cross-tenant event isolation checks (Journey D).
 type SSEPool struct {
 	baseURL  string
 	fixtures *Fixtures
@@ -1275,6 +1279,7 @@ type SSEPool struct {
 	ReplayEventsRecv        atomic.Int64
 	ResyncRequests          atomic.Int64
 	ResyncCompleted         atomic.Int64
+	EventsDuringRecovery    atomic.Int64
 	DuplicateEvents         atomic.Int64
 	MalformedEvents         atomic.Int64
 	ConsecutiveAuthErrors   atomic.Int64
@@ -1307,6 +1312,10 @@ func (p *SSEPool) Snapshot() SSESnapshot {
 	distTenants := len(p.deliveredTenants)
 	p.diagMu.Unlock()
 
+	// Read recovery-event count before total delivery to avoid an inverted concurrent sample.
+	duringRecovery := p.EventsDuringRecovery.Load()
+	events := p.EventsRecv.Load()
+	requests := p.ResyncRequests.Load()
 	return SSESnapshot{
 		ConnAttempts:             p.ConnAttempts.Load(),
 		ConnSuccess:              p.ConnSuccess.Load(),
@@ -1322,10 +1331,14 @@ func (p *SSEPool) Snapshot() SSESnapshot {
 		PlannedReconnects:        p.PlannedReconnects.Load(),
 		PlannedReconnectOverlap:  p.PlannedReconnectOverlap.Load(),
 		UnexpectedReconnects:     p.UnexpectedReconnects.Load(),
-		EventsRecv:               p.EventsRecv.Load(),
+		EventsRecv:               events,
 		ReplayEventsRecv:         p.ReplayEventsRecv.Load(),
-		ResyncRequests:           p.ResyncRequests.Load(),
+		ResyncRequests:           requests,
 		ResyncCompleted:          p.ResyncCompleted.Load(),
+		RecoveryEvidenceMode:     state.SSERecoveryEvidenceContainmentV1,
+		UnknownOriginEvents:      events,
+		EventsDuringRecovery:     duringRecovery,
+		OutstandingResync:        requests,
 		DuplicateEvents:          p.DuplicateEvents.Load(),
 		MalformedEvents:          p.MalformedEvents.Load(),
 		ConsecutiveAuthErrors:    p.ConsecutiveAuthErrors.Load(),
@@ -1387,18 +1400,6 @@ func classifySSESubFailure(status int, err error) (class string, isAuthFailure b
 	default:
 		return fmt.Sprintf("unexpected_status_%d", status), false
 	}
-}
-
-func parseSSEEventTimestampMs(eventID string) (int64, bool) {
-	tsStr, _, ok := strings.Cut(eventID, "_")
-	if !ok || tsStr == "" {
-		return 0, false
-	}
-	ts, err := strconv.ParseInt(tsStr, 10, 64)
-	if err != nil || ts <= 0 {
-		return 0, false
-	}
-	return ts, true
 }
 
 // DrainLeaks returns and clears accumulated secret-free SSE leak evidence records.
@@ -1479,7 +1480,9 @@ func (p *SSEPool) nextBackoff(failures int) time.Duration {
 func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 	lastEventID := ""
 	consecFailures := 0
-	var pendingResync atomic.Bool
+	// Ordinary soak uses the generation fence without invoking diagnostic Verify.
+	// Formal recovery remains outstanding until a continuous boundary is proven.
+	var recoveryMachine recovery.Machine
 	seenEventIDs := make(map[string]struct{})
 	streamClient := &http.Client{Transport: p.client.Transport}
 	for ctx.Err() == nil {
@@ -1507,14 +1510,18 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		}
 		connTTL := baseTTL + time.Duration(idx%4)*(baseTTL/5)
 		connCtx, connCancel := context.WithTimeout(ctx, connTTL)
+		session, scopeChanged := recoveryMachine.Connect(connCtx, recovery.Scope{Principal: user.UserID, Tenant: user.TenantID, Token: user.Token})
+		if scopeChanged {
+			lastEventID = ""
+			clear(seenEventIDs)
+		}
 		req, err := http.NewRequestWithContext(connCtx, http.MethodGet, p.baseURL+"/api/realtime", nil)
 		if err != nil {
 			connCancel()
+			recoveryMachine.Disconnect(session)
 			return
 		}
-		hadCursor := lastEventID != ""
-		cursorBeforeSub := lastEventID
-		if hadCursor {
+		if !recoveryMachine.Snapshot().Pending && lastEventID != "" {
 			req.Header.Set("Last-Event-ID", lastEventID)
 		}
 
@@ -1525,6 +1532,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 				_ = resp.Body.Close()
 			}
 			connCancel()
+			recoveryMachine.Disconnect(session)
 			consecFailures++
 			p.recordDisconnect("connect_failed")
 			p.Reconnects.Add(1)
@@ -1543,7 +1551,6 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		var subscribed atomic.Bool
 		var subFailed atomic.Bool
 		subIssued := false
-		var subStartMs int64
 		var subWG sync.WaitGroup
 		var curEvent, curID string
 		var discMu sync.Mutex
@@ -1585,7 +1592,6 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 				}
 				if json.Unmarshal([]byte(payload), &d) == nil && d.ClientId != "" {
 					subIssued = true
-					subStartMs = time.Now().UnixMilli()
 					clientID := d.ClientId
 					// Issue POST /api/realtime concurrently so server replay events written during
 					// subscription binding can be drained without TCP buffer deadlock, and so
@@ -1603,19 +1609,18 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 							if isAuth {
 								p.ConsecutiveAuthErrors.Add(1)
 							}
+							recoveryMachine.Invalidate(session)
 							subFailed.Store(true)
 							setDisconnectCause("subscription_rejected")
 							connCancel()
 							return
 						}
 						if subscribed.CompareAndSwap(false, true) {
+							recoveryMachine.Acknowledge(session)
 							p.ConsecutiveAuthErrors.Store(0)
 							p.SubSuccess.Add(1)
 							p.ActiveClients.Add(1)
 							p.recordSubscriberBound(idx)
-							if pendingResync.CompareAndSwap(true, false) {
-								p.ResyncCompleted.Add(1)
-							}
 						}
 					}()
 				} else {
@@ -1628,10 +1633,10 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 				continue
 			}
 			if curEvent == "PB_RESYNC_REQUIRED" {
-				p.ResyncRequests.Add(1)
-				pendingResync.Store(true)
+				if recoveryMachine.Require(session) {
+					p.ResyncRequests.Add(1)
+				}
 				lastEventID = ""
-				hadCursor = false
 				continue
 			}
 			if curEvent == "PB_CONNECT" || strings.HasPrefix(curEvent, "PB_") {
@@ -1662,18 +1667,14 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			}
 			p.EventsRecv.Add(1)
 			p.recordSubscriberDelivered(idx, evt.Record.TenantID)
-			if pendingResync.CompareAndSwap(true, false) {
-				p.ResyncCompleted.Add(1)
+			// The wire record frame has no trustworthy replay/live discriminator.
+			// All such frames are unknown-origin delivery, not verified replay.
+			duringRecovery := recoveryMachine.Observe(session)
+			if duringRecovery {
+				p.EventsDuringRecovery.Add(1)
 			}
-			if hadCursor && curID != "" && curID != cursorBeforeSub {
-				if evTs, ok := parseSSEEventTimestampMs(curID); ok && subStartMs > 0 && evTs <= subStartMs {
-					p.ReplayEventsRecv.Add(1)
-				} else if !subscribed.Load() {
-					// Arrived before POST /api/realtime returned 204 during cursor replay
-					p.ReplayEventsRecv.Add(1)
-				}
-			}
-			if curID != "" {
+			// Never establish a new replay cursor from an unverified recovery generation.
+			if !duringRecovery && curID != "" {
 				lastEventID = curID
 			}
 			if evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
@@ -1695,6 +1696,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		_ = resp.Body.Close()
 		planned := ctx.Err() == nil && errors.Is(connCtx.Err(), context.DeadlineExceeded) && !subFailed.Load() && subscribed.Load()
 		connCancel()
+		recoveryMachine.Disconnect(session)
 		subWG.Wait()
 		if subscribed.Load() {
 			p.ActiveClients.Add(-1)

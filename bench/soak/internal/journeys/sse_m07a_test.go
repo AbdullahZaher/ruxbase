@@ -268,7 +268,7 @@ func TestM07A02_SSEPoolObservabilityBackoffAndReplayCoverage(t *testing.T) {
 		}
 	})
 
-	t.Run("authenticated_live_events_control_filtering_and_planned_reconnect_replay", func(t *testing.T) {
+	t.Run("authenticated_events_control_filtering_and_planned_reconnect_unknown_origin", func(t *testing.T) {
 		var connNum atomic.Int64
 		var sawLastEventID atomic.Bool
 		var subDoneCh = make(chan string, 4)
@@ -302,7 +302,7 @@ func TestM07A02_SSEPoolObservabilityBackoffAndReplayCoverage(t *testing.T) {
 						flusher.Flush()
 					}
 				} else {
-					// Reconnect with Last-Event-ID: emit a replayed event (timestamp <= subStartMs) + a live event.
+					// Reconnect with Last-Event-ID: an older timestamp is not proof of replay.
 					replayID := fmt.Sprintf("%d_repl000001", time.Now().UnixMilli()-500)
 					_, _ = fmt.Fprintf(w, "id:%s\nevent:%s\ndata:{\"action\":\"update\",\"record\":{\"id\":\"rec2\",\"tenant_id\":\"ten000000000001\"}}\n\n", replayID, SoakItemsCollection)
 					if flusher != nil {
@@ -341,8 +341,8 @@ func TestM07A02_SSEPoolObservabilityBackoffAndReplayCoverage(t *testing.T) {
 		if snap.PlannedReconnects < 1 || !sawLastEventID.Load() {
 			t.Fatalf("expected planned reconnect with Last-Event-ID header, got snap=%+v sawLastEventID=%v", snap, sawLastEventID.Load())
 		}
-		if snap.EventsRecv < 2 || snap.ReplayEventsRecv < 1 || snap.DistinctSubscribersDeliv != 1 || snap.DistinctTenantsDeliv != 1 {
-			t.Fatalf("expected >=2 valid record events, >=1 replay event, and per-subscriber/tenant delivery=1, got %+v", snap)
+		if snap.EventsRecv < 2 || snap.ReplayEventsRecv != 0 || snap.UnknownOriginEvents != snap.EventsRecv || snap.DistinctSubscribersDeliv != 1 || snap.DistinctTenantsDeliv != 1 {
+			t.Fatalf("expected >=2 valid unknown-origin record events, zero confirmed replay, and per-subscriber/tenant delivery=1, got %+v", snap)
 		}
 		if snap.SubFailures != 0 || snap.MalformedEvents != 0 || pool.Leaks.Load() != 0 || snap.ActiveClients != 0 {
 			t.Fatalf("expected 0 subFailures, 0 malformed events, 0 leaks, and 0 active clients after shutdown, got %+v", snap)
