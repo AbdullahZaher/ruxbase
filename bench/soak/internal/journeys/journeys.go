@@ -8,6 +8,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	cryptorand "crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -1225,31 +1226,35 @@ func RunExplainProbe(ctx context.Context, pool *pgxpool.Pool, tenantID string) (
 
 // SSESnapshot holds secret-free cumulative SSE observability counters and per-subscriber/tenant coverage breakdowns.
 type SSESnapshot struct {
-	ConnAttempts             int64            `json:"connAttempts"`
-	ConnSuccess              int64            `json:"connSuccess"`
-	SubSuccess               int64            `json:"subSuccess"`
-	DistinctSubscribersBound int              `json:"distinctSubscribersBound"`
-	DistinctSubscribersDeliv int              `json:"distinctSubscribersDelivered"`
-	DistinctTenantsDeliv     int              `json:"distinctTenantsDelivered"`
-	ActiveClients            int64            `json:"activeSubscribedClients"`
-	SubFailures              int64            `json:"subFailures"`
-	SubFailuresByClass       map[string]int64 `json:"subFailuresByClass,omitempty"`
-	DisconnectCauses         map[string]int64 `json:"disconnectCauses,omitempty"`
-	Reconnects               int64            `json:"reconnectAttempts"`
-	PlannedReconnects        int64            `json:"plannedReconnects"`
-	PlannedReconnectOverlap  int64            `json:"plannedReconnectOverlap"`
-	UnexpectedReconnects     int64            `json:"unexpectedReconnects"`
-	EventsRecv               int64            `json:"eventsRecv"`
-	ReplayEventsRecv         int64            `json:"replayEventsRecv"`
-	ResyncRequests           int64            `json:"resyncRequests"`
-	ResyncCompleted          int64            `json:"resyncCompleted"`
-	RecoveryEvidenceMode     string           `json:"recoveryEvidenceMode"`
-	UnknownOriginEvents      int64            `json:"unknownOriginEvents"`
-	EventsDuringRecovery     int64            `json:"eventsDuringRecovery"`
-	OutstandingResync        int64            `json:"outstandingResync"`
-	DuplicateEvents          int64            `json:"duplicateEvents"`
-	MalformedEvents          int64            `json:"malformedEvents"`
-	ConsecutiveAuthErrors    int64            `json:"consecutiveAuthErrors"`
+	ConnAttempts                 int64            `json:"connAttempts"`
+	ConnSuccess                  int64            `json:"connSuccess"`
+	SubSuccess                   int64            `json:"subSuccess"`
+	DistinctSubscribersBound     int              `json:"distinctSubscribersBound"`
+	DistinctSubscribersDeliv     int              `json:"distinctSubscribersDelivered"`
+	DistinctTenantsDeliv         int              `json:"distinctTenantsDelivered"`
+	ActiveClients                int64            `json:"activeSubscribedClients"`
+	SubFailures                  int64            `json:"subFailures"`
+	SubFailuresByClass           map[string]int64 `json:"subFailuresByClass,omitempty"`
+	DisconnectCauses             map[string]int64 `json:"disconnectCauses,omitempty"`
+	Reconnects                   int64            `json:"reconnectAttempts"`
+	PlannedReconnects            int64            `json:"plannedReconnects"`
+	PlannedReconnectOverlap      int64            `json:"plannedReconnectOverlap"`
+	UnexpectedReconnects         int64            `json:"unexpectedReconnects"`
+	EventsRecv                   int64            `json:"eventsRecv"`
+	ReplayEventsRecv             int64            `json:"replayEventsRecv"`
+	ResyncRequests               int64            `json:"resyncRequests"`
+	ResyncCompleted              int64            `json:"resyncCompleted"`
+	RecoveryEvidenceMode         string           `json:"recoveryEvidenceMode"`
+	UnknownOriginEvents          int64            `json:"unknownOriginEvents"`
+	EventsDuringRecovery         int64            `json:"eventsDuringRecovery"`
+	OutstandingResync            int64            `json:"outstandingResync"`
+	DuplicateEvents              int64            `json:"duplicateEvents"`
+	MalformedEvents              int64            `json:"malformedEvents"`
+	ConsecutiveAuthErrors        int64            `json:"consecutiveAuthErrors"`
+	RecoveryEvidenceEnabled      bool             `json:"recoveryEvidenceEnabled,omitempty"`
+	RecoveryEvidenceFailed       bool             `json:"recoveryEvidenceFailed,omitempty"`
+	RecoveryEvidenceFinalized    bool             `json:"recoveryEvidenceFinalized,omitempty"`
+	RecoveryEvidenceFailureClass string           `json:"recoveryEvidenceFailureClass,omitempty"`
 }
 
 // SSEPool maintains persistent multi-tenant SSE subscriptions with periodic planned reconnects,
@@ -1294,6 +1299,123 @@ type SSEPool struct {
 
 	leakMu     sync.Mutex
 	leakEvents []state.LeakEvidence
+
+	evidenceEnabled              atomic.Bool
+	evidenceMu                   sync.Mutex
+	evidenceIdentity             state.SSERecoveryEvidenceIdentity
+	evidenceProcess              string
+	evidenceRecorder             func(state.SSERecoveryEvidenceEvent) error
+	evidenceOracleProvider       func(SyntheticUser) (*recovery.FixtureOracle, int, bool)
+	evidenceRunStarted           bool
+	evidenceFailed               bool
+	evidenceErr                  error
+	evidenceFailureClass         string
+	evidenceFinalized            bool
+	evidenceFinalizedSubscribers map[int]bool
+}
+
+// SSERecoveryOracleProvider returns an independently planned oracle only for a
+// caller-controlled fixture. Ordinary soak callers leave it unset.
+type SSERecoveryOracleProvider func(SyntheticUser) (*recovery.FixtureOracle, int, bool)
+
+// ConfigureSSERecoveryEvidence explicitly enables secret-free lifecycle recording.
+// The recorder owns signing and durable persistence; no signing key is retained by SSEPool.
+func (p *SSEPool) ConfigureSSERecoveryEvidence(
+	identity state.SSERecoveryEvidenceIdentity,
+	processInstance string,
+	recorder func(state.SSERecoveryEvidenceEvent) error,
+	oracleProvider SSERecoveryOracleProvider,
+) error {
+	p.evidenceMu.Lock()
+	defer p.evidenceMu.Unlock()
+	if p.evidenceRunStarted {
+		return errors.New("cannot configure SSE recovery evidence after pool start")
+	}
+	if recorder == nil || processInstance == "" || identity.CampaignID == "" {
+		return errors.New("SSE recovery evidence requires identity, process instance, and recorder")
+	}
+	p.evidenceIdentity = identity
+	p.evidenceProcess = processInstance
+	p.evidenceRecorder = recorder
+	p.evidenceOracleProvider = oracleProvider
+	p.evidenceFinalizedSubscribers = make(map[int]bool)
+	p.evidenceEnabled.Store(true)
+	return nil
+}
+
+// SSERecoveryEvidenceError returns the in-process error that made diagnostic
+// evidence incomplete. It is never serialized into the evidence ledger.
+func (p *SSEPool) SSERecoveryEvidenceError() error {
+	p.evidenceMu.Lock()
+	defer p.evidenceMu.Unlock()
+	return p.evidenceErr
+}
+
+func (p *SSEPool) recordRecoveryEvidence(
+	idx int,
+	user SyntheticUser,
+	connectionID string,
+	generation uint64,
+	eventType string,
+	outcome string,
+	failureClass string,
+	baselineSHA256 string,
+) error {
+	if !p.evidenceEnabled.Load() {
+		return nil
+	}
+	p.evidenceMu.Lock()
+	defer p.evidenceMu.Unlock()
+	if p.evidenceFailed {
+		return p.evidenceErr
+	}
+	event := state.SSERecoveryEvidenceEvent{
+		EventType:       eventType,
+		Identity:        p.evidenceIdentity,
+		SubscriberID:    fmt.Sprintf("subscriber-%d", idx),
+		PrincipalID:     user.UserID,
+		TenantID:        user.TenantID,
+		ProcessInstance: p.evidenceProcess,
+		ConnectionID:    connectionID,
+		Generation:      generation,
+		Outcome:         outcome,
+		FailureClass:    failureClass,
+		BaselineSHA256:  baselineSHA256,
+	}
+	if err := p.evidenceRecorder(event); err != nil {
+		p.evidenceFailed = true
+		p.evidenceErr = err
+		p.evidenceFailureClass = "persistence"
+		return err
+	}
+	return nil
+}
+
+func (p *SSEPool) failRecoveryEvidence(err error, class string) {
+	if err == nil || !p.evidenceEnabled.Load() {
+		return
+	}
+	p.evidenceMu.Lock()
+	defer p.evidenceMu.Unlock()
+	if !p.evidenceFailed {
+		p.evidenceFailed = true
+		p.evidenceErr = err
+		switch class {
+		case "transport", "authorization", "baseline_mismatch", "canceled", "timeout", "persistence", "other":
+			p.evidenceFailureClass = class
+		default:
+			p.evidenceFailureClass = "other"
+		}
+	}
+}
+
+func (p *SSEPool) finishRecoveryEvidence() {
+	if !p.evidenceEnabled.Load() {
+		return
+	}
+	p.evidenceMu.Lock()
+	defer p.evidenceMu.Unlock()
+	p.evidenceFinalized = !p.evidenceFailed && len(p.evidenceFinalizedSubscribers) == p.count
 }
 
 // Snapshot returns a secret-free copy of all SSE diagnostic counters and breakdowns.
@@ -1312,36 +1434,47 @@ func (p *SSEPool) Snapshot() SSESnapshot {
 	distTenants := len(p.deliveredTenants)
 	p.diagMu.Unlock()
 
+	p.evidenceMu.Lock()
+	evidenceEnabled := p.evidenceEnabled.Load()
+	evidenceFailed := p.evidenceFailed
+	evidenceFinalized := p.evidenceFinalized
+	evidenceFailureClass := p.evidenceFailureClass
+	p.evidenceMu.Unlock()
+
 	// Read recovery-event count before total delivery to avoid an inverted concurrent sample.
 	duringRecovery := p.EventsDuringRecovery.Load()
 	events := p.EventsRecv.Load()
 	requests := p.ResyncRequests.Load()
 	return SSESnapshot{
-		ConnAttempts:             p.ConnAttempts.Load(),
-		ConnSuccess:              p.ConnSuccess.Load(),
-		SubSuccess:               p.SubSuccess.Load(),
-		DistinctSubscribersBound: distBound,
-		DistinctSubscribersDeliv: distDeliv,
-		DistinctTenantsDeliv:     distTenants,
-		ActiveClients:            p.ActiveClients.Load(),
-		SubFailures:              p.SubFailures.Load(),
-		SubFailuresByClass:       subByClass,
-		DisconnectCauses:         discByCause,
-		Reconnects:               p.Reconnects.Load(),
-		PlannedReconnects:        p.PlannedReconnects.Load(),
-		PlannedReconnectOverlap:  p.PlannedReconnectOverlap.Load(),
-		UnexpectedReconnects:     p.UnexpectedReconnects.Load(),
-		EventsRecv:               events,
-		ReplayEventsRecv:         p.ReplayEventsRecv.Load(),
-		ResyncRequests:           requests,
-		ResyncCompleted:          p.ResyncCompleted.Load(),
-		RecoveryEvidenceMode:     state.SSERecoveryEvidenceContainmentV1,
-		UnknownOriginEvents:      events,
-		EventsDuringRecovery:     duringRecovery,
-		OutstandingResync:        requests,
-		DuplicateEvents:          p.DuplicateEvents.Load(),
-		MalformedEvents:          p.MalformedEvents.Load(),
-		ConsecutiveAuthErrors:    p.ConsecutiveAuthErrors.Load(),
+		ConnAttempts:                 p.ConnAttempts.Load(),
+		ConnSuccess:                  p.ConnSuccess.Load(),
+		SubSuccess:                   p.SubSuccess.Load(),
+		DistinctSubscribersBound:     distBound,
+		DistinctSubscribersDeliv:     distDeliv,
+		DistinctTenantsDeliv:         distTenants,
+		ActiveClients:                p.ActiveClients.Load(),
+		SubFailures:                  p.SubFailures.Load(),
+		SubFailuresByClass:           subByClass,
+		DisconnectCauses:             discByCause,
+		Reconnects:                   p.Reconnects.Load(),
+		PlannedReconnects:            p.PlannedReconnects.Load(),
+		PlannedReconnectOverlap:      p.PlannedReconnectOverlap.Load(),
+		UnexpectedReconnects:         p.UnexpectedReconnects.Load(),
+		EventsRecv:                   events,
+		ReplayEventsRecv:             p.ReplayEventsRecv.Load(),
+		ResyncRequests:               requests,
+		ResyncCompleted:              p.ResyncCompleted.Load(),
+		RecoveryEvidenceMode:         state.SSERecoveryEvidenceContainmentV1,
+		UnknownOriginEvents:          events,
+		EventsDuringRecovery:         duringRecovery,
+		OutstandingResync:            requests,
+		DuplicateEvents:              p.DuplicateEvents.Load(),
+		MalformedEvents:              p.MalformedEvents.Load(),
+		ConsecutiveAuthErrors:        p.ConsecutiveAuthErrors.Load(),
+		RecoveryEvidenceEnabled:      evidenceEnabled,
+		RecoveryEvidenceFailed:       evidenceFailed,
+		RecoveryEvidenceFinalized:    evidenceFinalized,
+		RecoveryEvidenceFailureClass: evidenceFailureClass,
 	}
 }
 
@@ -1446,6 +1579,9 @@ func NewSSEPool(baseURL string, fixtures *Fixtures, count int) *SSEPool {
 
 // Run launches persistent SSE subscribers until ctx is canceled.
 func (p *SSEPool) Run(ctx context.Context) {
+	p.evidenceMu.Lock()
+	p.evidenceRunStarted = true
+	p.evidenceMu.Unlock()
 	var wg sync.WaitGroup
 	for i := range p.count {
 		wg.Add(1)
@@ -1455,6 +1591,35 @@ func (p *SSEPool) Run(ctx context.Context) {
 		}(i)
 	}
 	wg.Wait()
+	p.finishRecoveryEvidence()
+}
+
+func newSSERecoveryConnectionID() (string, error) {
+	var raw [16]byte
+	if _, err := cryptorand.Read(raw[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(raw[:]), nil
+}
+
+func recoveryEvidenceFailureClass(status int, err error) string {
+	if errors.Is(err, context.Canceled) {
+		return "canceled"
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "timeout"
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return "timeout"
+	}
+	if err != nil {
+		return "transport"
+	}
+	if status == http.StatusUnauthorized || status == http.StatusForbidden {
+		return "authorization"
+	}
+	return "other"
 }
 
 func (p *SSEPool) nextBackoff(failures int) time.Duration {
@@ -1483,8 +1648,28 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 	// Ordinary soak uses the generation fence without invoking diagnostic Verify.
 	// Formal recovery remains outstanding until a continuous boundary is proven.
 	var recoveryMachine recovery.Machine
+	var evidenceGeneration atomic.Uint64
+	lastEvidenceUser := SyntheticUser{}
+	lastEvidenceConnection := ""
+	hasEvidenceConnection := false
+	defer func() {
+		if !p.evidenceEnabled.Load() || !hasEvidenceConnection {
+			return
+		}
+		if evidenceGeneration.Load() > 0 && recoveryMachine.Snapshot().Pending {
+			_ = p.recordRecoveryEvidence(idx, lastEvidenceUser, lastEvidenceConnection, evidenceGeneration.Load(),
+				state.SSERecoveryEvidenceUnresolved, "unresolved", "", "")
+		}
+		if err := p.recordRecoveryEvidence(idx, lastEvidenceUser, lastEvidenceConnection, evidenceGeneration.Load(),
+			state.SSERecoveryEvidenceFinalized, "ok", "", ""); err == nil {
+			p.evidenceMu.Lock()
+			p.evidenceFinalizedSubscribers[idx] = true
+			p.evidenceMu.Unlock()
+		}
+	}()
 	seenEventIDs := make(map[string]struct{})
 	streamClient := &http.Client{Transport: p.client.Transport}
+	successfulConnections := 0
 	for ctx.Err() == nil {
 		p.fixtures.mu.RLock()
 		if len(p.fixtures.Users) == 0 {
@@ -1511,12 +1696,34 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		connTTL := baseTTL + time.Duration(idx%4)*(baseTTL/5)
 		connCtx, connCancel := context.WithTimeout(ctx, connTTL)
 		session, scopeChanged := recoveryMachine.Connect(connCtx, recovery.Scope{Principal: user.UserID, Tenant: user.TenantID, Token: user.Token})
+		connectionID := ""
+		if p.evidenceEnabled.Load() {
+			var idErr error
+			connectionID, idErr = newSSERecoveryConnectionID()
+			if idErr != nil {
+				p.failRecoveryEvidence(idErr, "other")
+			} else {
+				lastEvidenceUser = user
+				lastEvidenceConnection = connectionID
+				hasEvidenceConnection = true
+				initialGeneration := recoveryMachine.Snapshot().Generation
+				if scopeChanged {
+					initialGeneration = 0
+				}
+				evidenceGeneration.Store(initialGeneration)
+				_ = p.recordRecoveryEvidence(idx, user, connectionID, initialGeneration,
+					state.SSERecoveryEvidenceConnectionAttempted, "", "", "")
+			}
+		}
 		if scopeChanged {
 			lastEventID = ""
 			clear(seenEventIDs)
 		}
 		req, err := http.NewRequestWithContext(connCtx, http.MethodGet, p.baseURL+"/api/realtime", nil)
 		if err != nil {
+			// Unreachable with a validated base URL; keep the attempt terminal anyway.
+			_ = p.recordRecoveryEvidence(idx, user, connectionID, evidenceGeneration.Load(),
+				state.SSERecoveryEvidenceConnectionFailed, "failed", "other", "")
 			connCancel()
 			recoveryMachine.Disconnect(session)
 			return
@@ -1527,11 +1734,32 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 
 		p.ConnAttempts.Add(1)
 		resp, err := streamClient.Do(req)
-		if err != nil || resp.StatusCode != http.StatusOK {
+		if err != nil || resp == nil || resp.StatusCode != http.StatusOK {
+			status := 0
+			if resp != nil {
+				status = resp.StatusCode
+			}
+			failureClass := recoveryEvidenceFailureClass(status, err)
+			outcome := "failed"
+			failureEvent := state.SSERecoveryEvidenceConnectionFailed
+			switch failureClass {
+			case "timeout":
+				outcome = "timeout"
+				failureEvent = state.SSERecoveryEvidenceTimedOut
+			case "canceled":
+				outcome = "canceled"
+				failureEvent = state.SSERecoveryEvidenceCanceled
+			}
+			_ = p.recordRecoveryEvidence(idx, user, connectionID, evidenceGeneration.Load(),
+				failureEvent, outcome, failureClass, "")
 			if resp != nil {
 				_ = resp.Body.Close()
 			}
 			connCancel()
+			if evidenceGeneration.Load() > 0 && recoveryMachine.Snapshot().Pending {
+				_ = p.recordRecoveryEvidence(idx, user, connectionID, evidenceGeneration.Load(),
+					state.SSERecoveryEvidenceUnresolved, "unresolved", "", "")
+			}
 			recoveryMachine.Disconnect(session)
 			consecFailures++
 			p.recordDisconnect("connect_failed")
@@ -1545,6 +1773,12 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			}
 		}
 		p.ConnSuccess.Add(1)
+		connectedEvent := state.SSERecoveryEvidenceConnected
+		if successfulConnections > 0 {
+			connectedEvent = state.SSERecoveryEvidenceReconnected
+		}
+		successfulConnections++
+		_ = p.recordRecoveryEvidence(idx, user, connectionID, evidenceGeneration.Load(), connectedEvent, "ok", "", "")
 
 		scanner := bufio.NewScanner(resp.Body)
 		scanner.Buffer(make([]byte, 32*1024), 512*1024)
@@ -1552,6 +1786,9 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		var subFailed atomic.Bool
 		subIssued := false
 		var subWG sync.WaitGroup
+		var verifyWG sync.WaitGroup
+		var verifyMu sync.Mutex
+		verifyStarted := make(map[uint64]bool)
 		var curEvent, curID string
 		var discMu sync.Mutex
 		disconnectCause := ""
@@ -1561,6 +1798,63 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 				disconnectCause = c
 			}
 			discMu.Unlock()
+		}
+		tryVerify := func() {
+			if !p.evidenceEnabled.Load() || !subscribed.Load() {
+				return
+			}
+			p.evidenceMu.Lock()
+			oracleProvider := p.evidenceOracleProvider
+			p.evidenceMu.Unlock()
+			if oracleProvider == nil {
+				return
+			}
+			snapshot := recoveryMachine.Snapshot()
+			if !snapshot.Pending || snapshot.Generation == 0 {
+				return
+			}
+			generation := snapshot.Generation
+			verifyMu.Lock()
+			if verifyStarted[generation] {
+				verifyMu.Unlock()
+				return
+			}
+			verifyStarted[generation] = true
+			verifyMu.Unlock()
+			oracle, perPage, ok := oracleProvider(user)
+			if !ok || oracle == nil || perPage <= 0 {
+				return
+			}
+			verifyWG.Add(1)
+			go func() {
+				defer verifyWG.Done()
+				if err := p.recordRecoveryEvidence(idx, user, connectionID, generation,
+					state.SSERecoveryEvidenceVerificationStarted, "", "", ""); err != nil {
+					return
+				}
+				diagnostic, verifyErr := recoveryMachine.Verify(connCtx, session, oracle, p.client, p.baseURL, perPage)
+				outcome, failureClass, baselineHash := "ok", "", ""
+				if verifyErr != nil {
+					outcome = "failed"
+					failureClass = recoveryEvidenceFailureClass(0, verifyErr)
+				} else if raw, marshalErr := json.Marshal(diagnostic.Baseline); marshalErr == nil {
+					sum := sha256.Sum256(raw)
+					baselineHash = hex.EncodeToString(sum[:])
+				} else {
+					outcome = "failed"
+					failureClass = "other"
+				}
+				_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
+					state.SSERecoveryEvidenceVerificationResult, outcome, failureClass, baselineHash)
+				switch failureClass {
+				case "canceled":
+					_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
+						state.SSERecoveryEvidenceCanceled, "canceled", failureClass, "")
+				case "timeout":
+					_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
+						state.SSERecoveryEvidenceTimedOut, "timeout", failureClass, "")
+				}
+			}()
 		}
 
 		for scanner.Scan() {
@@ -1617,10 +1911,13 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 						}
 						if subscribed.CompareAndSwap(false, true) {
 							recoveryMachine.Acknowledge(session)
+							_ = p.recordRecoveryEvidence(idx, user, connectionID, evidenceGeneration.Load(),
+								state.SSERecoveryEvidenceSubscribed, "ok", "", "")
 							p.ConsecutiveAuthErrors.Store(0)
 							p.SubSuccess.Add(1)
 							p.ActiveClients.Add(1)
 							p.recordSubscriberBound(idx)
+							tryVerify()
 						}
 					}()
 				} else {
@@ -1635,6 +1932,16 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			if curEvent == "PB_RESYNC_REQUIRED" {
 				if recoveryMachine.Require(session) {
 					p.ResyncRequests.Add(1)
+					generation := recoveryMachine.Snapshot().Generation
+					// A repeated control frame supersedes the previous generation;
+					// close it explicitly so finalization can account for it.
+					if previous := evidenceGeneration.Swap(generation); previous > 0 && previous != generation {
+						_ = p.recordRecoveryEvidence(idx, user, connectionID, previous,
+							state.SSERecoveryEvidenceUnresolved, "unresolved", "", "")
+					}
+					_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
+						state.SSERecoveryEvidenceResyncRequired, "", "", "")
+					tryVerify()
 				}
 				lastEventID = ""
 				continue
@@ -1698,6 +2005,12 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		connCancel()
 		recoveryMachine.Disconnect(session)
 		subWG.Wait()
+		verifyWG.Wait()
+		generation := evidenceGeneration.Load()
+		if generation > 0 && recoveryMachine.Snapshot().Pending {
+			_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
+				state.SSERecoveryEvidenceUnresolved, "unresolved", "", "")
+		}
 		if subscribed.Load() {
 			p.ActiveClients.Add(-1)
 			consecFailures = 0
@@ -1722,6 +2035,25 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			}
 		}
 		p.recordDisconnect(cause)
+		disconnectOutcome, disconnectClass := "ok", ""
+		if ctx.Err() != nil {
+			_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
+				state.SSERecoveryEvidenceCanceled, "canceled", "canceled", "")
+		} else if !planned && scanErr != nil {
+			// The connection was established before this read failure, so its
+			// terminal event must be a failure-classified disconnect rather than
+			// a second connect attempt.
+			disconnectClass = recoveryEvidenceFailureClass(0, scanErr)
+			disconnectOutcome = "failed"
+			switch disconnectClass {
+			case "timeout":
+				disconnectOutcome = "timeout"
+			case "canceled":
+				disconnectOutcome = "canceled"
+			}
+		}
+		_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
+			state.SSERecoveryEvidenceDisconnected, disconnectOutcome, disconnectClass, "")
 
 		if ctx.Err() == nil {
 			p.Reconnects.Add(1)

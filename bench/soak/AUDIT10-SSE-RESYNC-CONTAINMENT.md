@@ -101,6 +101,51 @@ or unobserved membership change is fenced by this client-side mechanism.
 
 The ordinary campaign does not invoke Machine.Verify. No completion count,
 formal replay count, threshold or release gate changes. The next increment
-must connect Verify to a controlled two-tenant real Ruxbase runtime diagnostic,
-persist generation evidence and reconcile it independently. Hosted tests for
-this increment must be verified before any further acceptance.
+must verify hosted tests for the controlled two-tenant real Ruxbase runtime
+diagnostic, persisted generation evidence and independent reconciliation before
+any further acceptance.
+
+## Stage 18 continuation — opt-in signed SSEPool evidence (not accepted)
+
+The current local delta adds an explicitly default-off `--sse-recovery-evidence`
+path for `pilot` and `run`. It requires the campaign's frozen candidate,
+an unmodified tooling checkout/build identity, a base64 Ed25519 private key
+provided through an environment variable, and a new external trust-file path.
+The public trust file contains identity plus the public key only; it must be
+outside both the campaign evidence directory and tooling checkout. The private
+key is removed from the process environment after loading and is never stored
+in campaign evidence. Key rotation within a campaign is unsupported.
+
+The SSEPool event ledger is bounded, signed and checkpoint-anchored. Its hard
+limits are 16 KiB per record, 256 MiB and 250,000 events, sized for the
+documented 168-hour, 12-subscriber run at a 5-8m planned reconnect TTL.
+Exceeding either aggregate limit fails only the opt-in diagnostic. A separate
+`reconcile` or read-only `audit` invocation may receive the external trust file
+and reports validity, verification attempts, unresolved generations and
+finalization independently. Recorder failures and incomplete finalization make
+only this diagnostic incomplete; ordinary traffic and campaign verdicts do
+not change. Even a valid controlled baseline remains diagnostic: formal
+recovery/replay counters, thresholds, historical evidence and release gates
+remain untouched. The default-off path creates no SSE recovery ledger.
+
+Two boundaries are explicit. First, if the recorder fails before its first
+append, no ledger exists, so `reconcile` and `audit` omit the SSE subreport;
+the campaign's `sse-recovery-diagnostic-status.json` is the authoritative
+record of that failure. Second, absent, incomplete or invalid evidence never
+changes the campaign verdict by design; evidence supports acceptance review
+only when the external trust file is supplied and the diagnostic subreport is
+valid, and it is not itself a verdict input.
+
+The authenticated PostgreSQL runtime regression now drives two tenant-scoped
+SSEPool subscribers through genuine expired-cursor resync, controlled paginated
+`Machine.Verify`, persisted-ledger reconciliation after reopening the store,
+cross-tenant isolation, and an injected incomplete-finalization failure under
+ordinary and strict RLS. CI runs that exact test on PostgreSQL 17 and 18 and
+retains the signed JSONL, checkpoint and public trust input when available.
+Local PostgreSQL 18 ordinary/strict RLS passed; PostgreSQL 17 and full CI on
+this exact uncommitted candidate remain NOT RUN. Race checks and exact-head
+hosted results remain required before engineering acceptance.
+
+This is an incomplete engineering delta, not A11 certification or qualification.
+No push or A11 request is authorized; Stage E remains HOLD, W11-05 remains
+BLOCKED, and production remains NO-GO.

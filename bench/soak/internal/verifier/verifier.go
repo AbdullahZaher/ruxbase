@@ -8,6 +8,7 @@ package verifier
 import (
 	"bufio"
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -1451,61 +1452,64 @@ func EvaluateSSECoverage(cp state.Checkpoint, elapsed time.Duration, th SSECover
 
 // ReconcileOptions parameterizes reconciliation and audit duration/mode validation.
 type ReconcileOptions struct {
-	RequiredHours      float64
-	RequiredSeconds    int64
-	ExpectedMode       string // optional: "pilot" or "soak"
-	RequireSSECoverage bool
-	SSECoverage        *SSECoverageThresholds
+	RequiredHours                float64
+	RequiredSeconds              int64
+	ExpectedMode                 string // optional: "pilot" or "soak"
+	RequireSSECoverage           bool
+	SSECoverage                  *SSECoverageThresholds
+	SSERecoveryEvidenceIdentity  *state.SSERecoveryEvidenceIdentity
+	SSERecoveryEvidencePublicKey ed25519.PublicKey
 }
 
 // ReconciliationReport is the Phase 11 formal qualification evaluation.
 type ReconciliationReport struct {
-	CampaignID              string       `json:"campaignId"`
-	Mode                    string       `json:"mode,omitempty"`
-	LifecycleStatus         string       `json:"lifecycleStatus,omitempty"`
-	NonQualifyingDevMode    bool         `json:"nonQualifyingDevMode,omitempty"`
-	GeneratedAtUTC          string       `json:"generatedAtUtc"`
-	VerifierVersion         string       `json:"verifierVersion"`
-	Verdict                 string       `json:"verdict"` // PASS, FAIL, INCOMPLETE
-	OfficialStartUTC        string       `json:"officialStartUtc"`
-	FinalTimestampUTC       string       `json:"finalTimestampUtc"`
-	ElapsedSeconds          float64      `json:"elapsedSeconds"`
-	RequiredSeconds         int64        `json:"requiredSeconds"`
-	ElapsedHours            float64      `json:"elapsedHours"`
-	RequiredHours           float64      `json:"requiredHours"`
-	CandidateFrozen         bool         `json:"candidateFrozen"`
-	DeployedBinaryVerified  bool         `json:"deployedBinaryVerified"`
-	IsolationPassed         bool         `json:"isolationPassed"`
-	WorkerHeartbeatVerified bool         `json:"workerHeartbeatVerified"`
-	IntegrityChecksPassed   int          `json:"integrityChecksPassed"`
-	IntegrityChecksFailed   int          `json:"integrityChecksFailed"`
-	Trends                  TrendMetrics `json:"trends"`
-	CrossTenantLeaks        int64        `json:"crossTenantLeaks"`
-	HTTPCrossTenantLeaks    int64        `json:"httpCrossTenantLeaks"`
-	SSECrossTenantLeaks     int64        `json:"sseCrossTenantLeaks"`
-	SSECoverageChecked      bool         `json:"sseCoverageChecked,omitempty"`
-	SSECoveragePassed       bool         `json:"sseCoveragePassed,omitempty"`
-	SSESubSuccess           int64        `json:"sseSubSuccess,omitempty"`
-	SSESubFailures          int64        `json:"sseSubFailures,omitempty"`
-	SSEEventsRecv           int64        `json:"sseEventsRecv,omitempty"`
-	SSEReplayEventsRecv     int64        `json:"sseReplayEventsRecv,omitempty"`
-	SSEUnknownOriginEvents  int64        `json:"sseUnknownOriginEvents,omitempty"`
-	SSEEventsDuringRecovery int64        `json:"sseEventsDuringRecovery,omitempty"`
-	SSEOutstandingResync    int64        `json:"sseOutstandingResync,omitempty"`
-	SSEResyncRequests       int64        `json:"sseResyncRequests,omitempty"`
-	SSEResyncCompleted      int64        `json:"sseResyncCompleted,omitempty"`
-	SSERecoveryEvidenceMode string       `json:"sseRecoveryEvidenceMode,omitempty"`
-	SSEPlannedReconnects    int64        `json:"ssePlannedReconnects,omitempty"`
-	SSEUnexpectedReconnects int64        `json:"sseUnexpectedReconnects,omitempty"`
-	IntegrityViolations     int64        `json:"integrityViolations"`
-	LedgerPersistErrors     int64        `json:"ledgerPersistErrors"`
-	DisqualifyingInterrupts int          `json:"disqualifyingInterruptions"`
-	BackupVerificationsOK   int          `json:"backupVerificationsOk"`
-	BackupVerificationsFail int          `json:"backupVerificationsFail"`
-	BackupRecoveryScope     string       `json:"backupRecoveryScope,omitempty"`
-	FaultDrillsCompleted    []string     `json:"faultDrillsCompleted"`
-	MissingEvidence         []string     `json:"missingEvidence,omitempty"`
-	FailureReasons          []string     `json:"failureReasons,omitempty"`
+	CampaignID              string                     `json:"campaignId"`
+	Mode                    string                     `json:"mode,omitempty"`
+	LifecycleStatus         string                     `json:"lifecycleStatus,omitempty"`
+	NonQualifyingDevMode    bool                       `json:"nonQualifyingDevMode,omitempty"`
+	GeneratedAtUTC          string                     `json:"generatedAtUtc"`
+	VerifierVersion         string                     `json:"verifierVersion"`
+	Verdict                 string                     `json:"verdict"` // PASS, FAIL, INCOMPLETE
+	OfficialStartUTC        string                     `json:"officialStartUtc"`
+	FinalTimestampUTC       string                     `json:"finalTimestampUtc"`
+	ElapsedSeconds          float64                    `json:"elapsedSeconds"`
+	RequiredSeconds         int64                      `json:"requiredSeconds"`
+	ElapsedHours            float64                    `json:"elapsedHours"`
+	RequiredHours           float64                    `json:"requiredHours"`
+	CandidateFrozen         bool                       `json:"candidateFrozen"`
+	DeployedBinaryVerified  bool                       `json:"deployedBinaryVerified"`
+	IsolationPassed         bool                       `json:"isolationPassed"`
+	WorkerHeartbeatVerified bool                       `json:"workerHeartbeatVerified"`
+	IntegrityChecksPassed   int                        `json:"integrityChecksPassed"`
+	IntegrityChecksFailed   int                        `json:"integrityChecksFailed"`
+	Trends                  TrendMetrics               `json:"trends"`
+	CrossTenantLeaks        int64                      `json:"crossTenantLeaks"`
+	HTTPCrossTenantLeaks    int64                      `json:"httpCrossTenantLeaks"`
+	SSECrossTenantLeaks     int64                      `json:"sseCrossTenantLeaks"`
+	SSECoverageChecked      bool                       `json:"sseCoverageChecked,omitempty"`
+	SSECoveragePassed       bool                       `json:"sseCoveragePassed,omitempty"`
+	SSESubSuccess           int64                      `json:"sseSubSuccess,omitempty"`
+	SSESubFailures          int64                      `json:"sseSubFailures,omitempty"`
+	SSEEventsRecv           int64                      `json:"sseEventsRecv,omitempty"`
+	SSEReplayEventsRecv     int64                      `json:"sseReplayEventsRecv,omitempty"`
+	SSEUnknownOriginEvents  int64                      `json:"sseUnknownOriginEvents,omitempty"`
+	SSEEventsDuringRecovery int64                      `json:"sseEventsDuringRecovery,omitempty"`
+	SSEOutstandingResync    int64                      `json:"sseOutstandingResync,omitempty"`
+	SSEResyncRequests       int64                      `json:"sseResyncRequests,omitempty"`
+	SSEResyncCompleted      int64                      `json:"sseResyncCompleted,omitempty"`
+	SSERecoveryEvidenceMode string                     `json:"sseRecoveryEvidenceMode,omitempty"`
+	SSERecoveryEvidence     *SSERecoveryEvidenceReport `json:"sseRecoveryEvidence,omitempty"`
+	SSEPlannedReconnects    int64                      `json:"ssePlannedReconnects,omitempty"`
+	SSEUnexpectedReconnects int64                      `json:"sseUnexpectedReconnects,omitempty"`
+	IntegrityViolations     int64                      `json:"integrityViolations"`
+	LedgerPersistErrors     int64                      `json:"ledgerPersistErrors"`
+	DisqualifyingInterrupts int                        `json:"disqualifyingInterruptions"`
+	BackupVerificationsOK   int                        `json:"backupVerificationsOk"`
+	BackupVerificationsFail int                        `json:"backupVerificationsFail"`
+	BackupRecoveryScope     string                     `json:"backupRecoveryScope,omitempty"`
+	FaultDrillsCompleted    []string                   `json:"faultDrillsCompleted"`
+	MissingEvidence         []string                   `json:"missingEvidence,omitempty"`
+	FailureReasons          []string                   `json:"failureReasons,omitempty"`
 }
 
 // Reconcile evaluates a completed campaign directory using requiredHours converted to exact seconds.
@@ -1874,6 +1878,34 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 		rep.Verdict = "PASS"
 	}
 
+	_, ledgerStatErr := os.Stat(filepath.Join(dir, "sse-recovery.jsonl"))
+	ledgerEnabled := cp.SSERecoveryEvidenceSeq > 0 || cp.SSERecoveryEvidenceHash != "" ||
+		ledgerStatErr == nil || !os.IsNotExist(ledgerStatErr)
+	if ledgerEnabled {
+		if opts.SSERecoveryEvidenceIdentity == nil || len(opts.SSERecoveryEvidencePublicKey) != ed25519.PublicKeySize {
+			rep.SSERecoveryEvidence = &SSERecoveryEvidenceReport{
+				CampaignID:                cp.CampaignID,
+				FormalRecoveryCompleted:   false,
+				ReplayCoverageEstablished: false,
+				FailureReasons:            []string{"external expected identity and trusted public key are required"},
+			}
+		} else if ledgerStatErr != nil && !os.IsNotExist(ledgerStatErr) {
+			rep.SSERecoveryEvidence = &SSERecoveryEvidenceReport{
+				CampaignID:                cp.CampaignID,
+				FormalRecoveryCompleted:   false,
+				ReplayCoverageEstablished: false,
+				FailureReasons:            []string{"cannot inspect SSE recovery evidence file"},
+			}
+		} else {
+			rep.SSERecoveryEvidence, _ = ReconcileSSERecoveryEvidence(SSERecoveryEvidenceReconcileOptions{
+				EvidenceDir:         dir,
+				Identity:            *opts.SSERecoveryEvidenceIdentity,
+				PublicKey:           opts.SSERecoveryEvidencePublicKey,
+				Checkpoint:          cp,
+				ExpectedSubscribers: cp.ExpectedSSEClients,
+			})
+		}
+	}
 	return rep, nil
 }
 

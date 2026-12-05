@@ -136,6 +136,8 @@ type Checkpoint struct {
 	SSEResyncRequests           int64            `json:"sseResyncRequests,omitempty"`
 	SSEResyncCompleted          int64            `json:"sseResyncCompleted,omitempty"`
 	SSERecoveryEvidenceMode     string           `json:"sseRecoveryEvidenceMode,omitempty"`
+	SSERecoveryEvidenceSeq      int64            `json:"sseRecoveryEvidenceSeq,omitempty"`
+	SSERecoveryEvidenceHash     string           `json:"sseRecoveryEvidenceHash,omitempty"`
 	SSEUnknownOriginEvents      int64            `json:"sseUnknownOriginEvents,omitempty"`
 	SSEEventsDuringRecovery     int64            `json:"sseEventsDuringRecovery,omitempty"`
 	SSEOutstandingResync        int64            `json:"sseOutstandingResync,omitempty"`
@@ -223,12 +225,18 @@ type AlertEvent struct {
 
 // Store provides thread-safe durable persistence for a single campaign directory.
 type Store struct {
-	mu           sync.Mutex
-	dir          string
-	checkpoint   Checkpoint
-	bootTimeMono time.Time
-	ledgerSeq    int64
-	nowFn        func() time.Time
+	mu                     sync.Mutex
+	dir                    string
+	checkpoint             Checkpoint
+	bootTimeMono           time.Time
+	ledgerSeq              int64
+	nowFn                  func() time.Time
+	sseEvidencePoisoned    bool
+	sseEvidenceInitialized bool
+	sseEvidenceIdentity    SSERecoveryEvidenceIdentity
+	sseEvidenceSize        int64
+	sseEvidenceSequence    int64
+	sseEvidenceHash        string
 }
 
 // OpenOptions configures campaign store initialization and optional deterministic clock injection.

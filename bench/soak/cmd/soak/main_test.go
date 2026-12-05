@@ -1,14 +1,298 @@
 package main
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/state"
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/verifier"
 )
+
+func TestSSERecoveryPrivateKeyRequiresExplicitValidEnvironmentValue(t *testing.T) {
+	t.Setenv("TEST_SSE_RECOVERY_KEY", "")
+	if _, err := readSSERecoveryPrivateKey("TEST_SSE_RECOVERY_KEY"); err == nil {
+		t.Fatal("missing opt-in signing key was accepted")
+	}
+	t.Setenv("TEST_SSE_RECOVERY_KEY", "not-base64")
+	if _, err := readSSERecoveryPrivateKey("TEST_SSE_RECOVERY_KEY"); err == nil {
+		t.Fatal("invalid signing key encoding was accepted")
+	}
+	t.Setenv("TEST_SSE_RECOVERY_KEY", base64.StdEncoding.EncodeToString(make([]byte, ed25519.PrivateKeySize)))
+	if _, err := readSSERecoveryPrivateKey("TEST_SSE_RECOVERY_KEY"); err == nil {
+		t.Fatal("inconsistent Ed25519 private key was accepted")
+	}
+	_, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TEST_SSE_RECOVERY_KEY", base64.StdEncoding.EncodeToString(privateKey))
+	got, err := readSSERecoveryPrivateKey("TEST_SSE_RECOVERY_KEY")
+	if err != nil || !got.Equal(privateKey) {
+		t.Fatalf("valid signing key not loaded: err=%v", err)
+	}
+}
+
+func TestSSERecoveryPrivateKeyIsRemovedFromChildProcessEnvironment(t *testing.T) {
+	_, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TEST_SSE_RECOVERY_KEY", base64.StdEncoding.EncodeToString(privateKey))
+	got, err := consumeSSERecoveryPrivateKey("TEST_SSE_RECOVERY_KEY")
+	if err != nil || !got.Equal(privateKey) {
+		t.Fatalf("valid signing key not consumed: err=%v", err)
+	}
+	if _, exists := os.LookupEnv("TEST_SSE_RECOVERY_KEY"); exists {
+		t.Fatal("private signing key remains in the child process environment")
+	}
+}
+
+func TestCmdRunCampaignKeepsSSERecoveryEvidenceDisabledByDefault(t *testing.T) {
+	evidenceRoot := t.TempDir()
+	campaignID := "SSE-DEFAULT-OFF"
+	t.Setenv("RUXBASE_SSE_RECOVERY_PRIVATE_KEY", "")
+	err := cmdRunCampaign([]string{
+		"--campaign-id", campaignID,
+		"--evidence-dir", evidenceRoot,
+		"--data-dir", t.TempDir(),
+		"--superuser-email", "soak-test@example.invalid",
+		"--superuser-password", "unused-test-password",
+		"--db", "invalid-dsn",
+		"--duration", "1s",
+		"--dev-non-qualifying",
+		"--metrics-addr", "",
+	}, true)
+	if err == nil || strings.Contains(err.Error(), "SSE recovery") {
+		t.Fatalf("default CLI path unexpectedly entered SSE recovery opt-in: %v", err)
+	}
+
+	campaignDir := filepath.Join(evidenceRoot, campaignID)
+	raw, err := os.ReadFile(filepath.Join(campaignDir, "state.json"))
+	if err != nil {
+		t.Fatalf("legacy campaign state was not initialized: %v", err)
+	}
+	var checkpoint state.Checkpoint
+	if err := json.Unmarshal(raw, &checkpoint); err != nil {
+		t.Fatal(err)
+	}
+	if checkpoint.SSERecoveryEvidenceSeq != 0 || checkpoint.SSERecoveryEvidenceHash != "" {
+		t.Fatalf("default campaign checkpoint changed SSE evidence anchor: %+v", checkpoint)
+	}
+	if _, err := os.Stat(filepath.Join(campaignDir, "sse-recovery.jsonl")); !os.IsNotExist(err) {
+		t.Fatalf("default campaign unexpectedly created SSE evidence: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(campaignDir, "sse-recovery-trust.json")); !os.IsNotExist(err) {
+		t.Fatalf("default campaign unexpectedly created an in-campaign trust file: %v", err)
+	}
+}
+
+func TestSSERecoveryIdentityRequiresFrozenCandidateAndCleanMatchingTool(t *testing.T) {
+	campaignDir := t.TempDir()
+	repoDir := filepath.Join(t.TempDir(), "tool")
+	if err := os.Mkdir(repoDir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	runGit := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", repoDir}, args...)...)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	runGit("init", "-q")
+	runGit("config", "user.email", "soak-test@example.invalid")
+	runGit("config", "user.name", "Soak Test")
+	if err := os.WriteFile(filepath.Join(repoDir, "tool.go"), []byte("package tool\n"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	runGit("add", "tool.go")
+	runGit("commit", "-q", "-m", "tool")
+	revision := runGit("rev-parse", "HEAD")
+	binaryPath := filepath.Join(t.TempDir(), "soak")
+	if err := os.WriteFile(binaryPath, []byte("test binary"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	_, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const campaignID = "W11-05-SSE-TOOL-IDENTITY"
+	if _, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, revision, "false", privateKey); err == nil {
+		t.Fatal("missing candidate manifest was accepted")
+	}
+	appBinaryHash, err := state.FileSHA256(binaryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := state.WriteJSON(filepath.Join(campaignDir, "candidate-manifest.json"), state.CandidateManifest{
+		CampaignID:        campaignID,
+		GitCommitSHA:      strings.Repeat("a", 40),
+		LinuxBinarySHA256: appBinaryHash,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	identity, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, revision, "false", privateKey)
+	if err != nil {
+		t.Fatalf("clean matching tooling identity rejected: %v", err)
+	}
+	if identity.CampaignID != campaignID || identity.ToolRevision != revision || identity.AppBinarySHA256 != appBinaryHash {
+		t.Fatalf("unexpected provenance identity: %+v", identity)
+	}
+	if _, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, strings.Repeat("0", 40), "false", privateKey); err == nil {
+		t.Fatal("tool binary revision mismatch was accepted")
+	}
+	if err := os.WriteFile(filepath.Join(repoDir, "untracked"), []byte("dirty"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, revision, "false", privateKey); err == nil {
+		t.Fatal("dirty tooling checkout was accepted")
+	}
+}
+
+func TestSSERecoveryTrustFileIsExternalPublicIdentityOnly(t *testing.T) {
+	dir := t.TempDir()
+	evidenceDir := filepath.Join(dir, "campaign")
+	if err := os.Mkdir(evidenceDir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity := state.SSERecoveryEvidenceIdentity{
+		CampaignID:       "TRUST-FILE-CAMPAIGN",
+		AppRevision:      strings.Repeat("a", 40),
+		AppBinarySHA256:  strings.Repeat("b", 64),
+		ToolRevision:     strings.Repeat("c", 40),
+		ToolBinarySHA256: strings.Repeat("d", 64),
+		SignerKeySHA256:  state.SSERecoveryEvidencePublicKeyHash(publicKey),
+	}
+	trustPath := filepath.Join(dir, "sse-recovery-trust.json")
+	if err := writeSSERecoveryTrustFile(trustPath, evidenceDir, identity, publicKey); err != nil {
+		t.Fatal(err)
+	}
+	gotIdentity, gotPublicKey, err := readSSERecoveryTrustFile(trustPath, evidenceDir)
+	if err != nil || gotIdentity != identity || !gotPublicKey.Equal(publicKey) {
+		t.Fatalf("external trust identity mismatch: identity=%+v err=%v", gotIdentity, err)
+	}
+	raw, err := os.ReadFile(trustPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), base64.StdEncoding.EncodeToString(privateKey)) {
+		t.Fatal("private signing key was written to trust file")
+	}
+	if err := writeSSERecoveryTrustFile(trustPath, evidenceDir, identity, publicKey); err != nil {
+		t.Fatalf("same pinned signer could not reuse external trust file after restart: %v", err)
+	}
+	changedIdentity := identity
+	changedIdentity.AppRevision = strings.Repeat("e", 40)
+	if err := writeSSERecoveryTrustFile(trustPath, evidenceDir, changedIdentity, publicKey); err == nil {
+		t.Fatal("trust output accepted an existing file with a different identity")
+	}
+	if err := writeSSERecoveryTrustFile(filepath.Join(evidenceDir, "trust.json"), evidenceDir, identity, publicKey); err == nil {
+		t.Fatal("trust output inside the evidence directory was accepted")
+	}
+}
+
+func TestCmdReconcileAddsTrustedSSERecoverySubreport(t *testing.T) {
+	dir := t.TempDir()
+	const campaignID = "RECONCILE-SSE-TRUSTED"
+	store, err := state.Open(dir, campaignID, "pilot", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity := state.SSERecoveryEvidenceIdentity{
+		CampaignID:       campaignID,
+		AppRevision:      strings.Repeat("a", 40),
+		AppBinarySHA256:  strings.Repeat("b", 64),
+		ToolRevision:     strings.Repeat("c", 40),
+		ToolBinarySHA256: strings.Repeat("d", 64),
+		SignerKeySHA256:  state.SSERecoveryEvidencePublicKeyHash(publicKey),
+	}
+	connection := "connection-1"
+	for _, eventType := range []string{
+		state.SSERecoveryEvidenceConnectionAttempted,
+		state.SSERecoveryEvidenceConnected,
+		state.SSERecoveryEvidenceSubscribed,
+		state.SSERecoveryEvidenceResyncRequired,
+		state.SSERecoveryEvidenceUnresolved,
+		state.SSERecoveryEvidenceDisconnected,
+		state.SSERecoveryEvidenceFinalized,
+	} {
+		generation := uint64(0)
+		outcome := ""
+		if eventType == state.SSERecoveryEvidenceResyncRequired || eventType == state.SSERecoveryEvidenceUnresolved {
+			generation = 1
+		}
+		if eventType == state.SSERecoveryEvidenceUnresolved {
+			outcome = "unresolved"
+		}
+		if eventType == state.SSERecoveryEvidenceFinalized {
+			generation = 1
+			outcome = "ok"
+		}
+		if err := store.AppendSSERecoveryEvidence(state.SSERecoveryEvidenceEvent{
+			EventType:       eventType,
+			Identity:        identity,
+			SubscriberID:    "subscriber-0",
+			PrincipalID:     "user-000000000001",
+			TenantID:        "tenant-000000000001",
+			ProcessInstance: "process-1",
+			ConnectionID:    connection,
+			Generation:      generation,
+			Outcome:         outcome,
+		}, privateKey); err != nil {
+			t.Fatalf("append %s: %v", eventType, err)
+		}
+	}
+	if err := store.Update(func(cp *state.Checkpoint) {
+		cp.ExpectedSSEClients = 1
+		cp.SSEResyncRequests = 1
+	}); err != nil {
+		t.Fatal(err)
+	}
+	trustPath := filepath.Join(t.TempDir(), "sse-recovery-trust.json")
+	if err := writeSSERecoveryTrustFile(trustPath, dir, identity, publicKey); err != nil {
+		t.Fatal(err)
+	}
+
+	// The diagnostic is valid, but the pilot's ordinary formal evidence remains incomplete.
+	if err := cmdReconcile([]string{
+		"--evidence-dir", dir,
+		"--mode", "pilot",
+		"--required-seconds", "1",
+		"--sse-recovery-trust-file", trustPath,
+	}); err == nil {
+		t.Fatal("incomplete pilot should retain its ordinary non-PASS exit status")
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "final-reconciliation.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report verifier.ReconciliationReport
+	if err := json.Unmarshal(raw, &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.SSERecoveryEvidence == nil || !report.SSERecoveryEvidence.EvidenceValid ||
+		report.SSERecoveryEvidence.FormalRecoveryCompleted || report.SSERecoveryEvidence.ReplayCoverageEstablished {
+		t.Fatalf("trusted opt-in subreport missing or promoted: %+v", report.SSERecoveryEvidence)
+	}
+}
 
 func validBackupProofLine(cid string) string {
 	return `{"campaignId":"` + cid + `","timestampUtc":"2026-11-23T00:00:00Z","restoreExitCode":0,"recoveryScope":"DATABASE_AND_STORAGE_METADATA_ONLY_EXCLUDES_OBJECT_PAYLOADS","databaseRestored":true,"storagePayloadsRestored":false,"migrationsCount":15,"restoredItemsCount":100,"rlsEnabled":true,"rolesVerified":true,"ownershipVerified":true,"grantsVerified":true,"policiesVerified":true,"tenantIsolationVerified":true,"dataIntegrityVerified":true,"storageMetadataVerified":true,"passed":true}` + "\n"

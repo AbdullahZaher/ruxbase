@@ -1,0 +1,317 @@
+package main
+
+import (
+	"bytes"
+	"crypto/ed25519"
+	cryptorand "crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime/debug"
+	"strings"
+
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/state"
+)
+
+type sseRecoveryTrustFile struct {
+	Version   int                               `json:"version"`
+	Identity  state.SSERecoveryEvidenceIdentity `json:"identity"`
+	PublicKey string                            `json:"publicKey"`
+}
+
+func readSSERecoveryPrivateKey(envName string) (ed25519.PrivateKey, error) {
+	if envName == "" {
+		return nil, errors.New("SSE recovery signing-key environment variable name is required")
+	}
+	value, ok := os.LookupEnv(envName)
+	if !ok || value == "" {
+		return nil, fmt.Errorf("SSE recovery signing key is missing from environment variable %s", envName)
+	}
+	raw, err := base64.StdEncoding.DecodeString(value)
+	if err != nil {
+		raw, err = base64.RawStdEncoding.DecodeString(value)
+	}
+	if err != nil || len(raw) != ed25519.PrivateKeySize {
+		return nil, errors.New("SSE recovery signing key must be a base64-encoded 64-byte Ed25519 private key")
+	}
+	if !bytes.Equal(raw, ed25519.NewKeyFromSeed(raw[:ed25519.SeedSize])) {
+		return nil, errors.New("SSE recovery signing key is not a valid Ed25519 private key")
+	}
+	return ed25519.PrivateKey(raw), nil
+}
+
+func consumeSSERecoveryPrivateKey(envName string) (ed25519.PrivateKey, error) {
+	key, err := readSSERecoveryPrivateKey(envName)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Unsetenv(envName); err != nil {
+		return nil, fmt.Errorf("remove SSE recovery signing key from child process environment: %w", err)
+	}
+	return key, nil
+}
+
+func buildSSERecoveryEvidenceIdentity(
+	campaignID string,
+	campaignDir string,
+	toolRepoDir string,
+	toolBinaryPath string,
+	buildRevision string,
+	buildModified string,
+	privateKey ed25519.PrivateKey,
+) (state.SSERecoveryEvidenceIdentity, error) {
+	if len(privateKey) != ed25519.PrivateKeySize {
+		return state.SSERecoveryEvidenceIdentity{}, errors.New("invalid SSE recovery signing key")
+	}
+	raw, err := os.ReadFile(filepath.Join(campaignDir, "candidate-manifest.json"))
+	if err != nil {
+		return state.SSERecoveryEvidenceIdentity{}, fmt.Errorf("read frozen candidate manifest: %w", err)
+	}
+	var candidate state.CandidateManifest
+	if err := json.Unmarshal(raw, &candidate); err != nil {
+		return state.SSERecoveryEvidenceIdentity{}, fmt.Errorf("parse frozen candidate manifest: %w", err)
+	}
+	if candidate.CampaignID != campaignID {
+		return state.SSERecoveryEvidenceIdentity{}, errors.New("frozen candidate campaign does not match requested campaign")
+	}
+	if !validSSEGitRevision(candidate.GitCommitSHA) || !validSSESHA256(candidate.LinuxBinarySHA256) {
+		return state.SSERecoveryEvidenceIdentity{}, errors.New("frozen candidate lacks a valid revision or binary SHA-256")
+	}
+
+	cmd := exec.Command("git", "-C", toolRepoDir, "rev-parse", "HEAD")
+	output, err := cmd.Output()
+	if err != nil {
+		return state.SSERecoveryEvidenceIdentity{}, fmt.Errorf("read tooling checkout revision: %w", err)
+	}
+	revision := strings.TrimSpace(string(output))
+	if !validSSEGitRevision(revision) || revision != buildRevision || buildModified != "false" {
+		return state.SSERecoveryEvidenceIdentity{}, errors.New("running soak binary is not identified as an unmodified build of the tooling checkout")
+	}
+	cmd = exec.Command("git", "-C", toolRepoDir, "status", "--porcelain", "--untracked-files=all")
+	output, err = cmd.Output()
+	if err != nil {
+		return state.SSERecoveryEvidenceIdentity{}, fmt.Errorf("inspect tooling checkout cleanliness: %w", err)
+	}
+	if len(strings.TrimSpace(string(output))) != 0 {
+		return state.SSERecoveryEvidenceIdentity{}, errors.New("tooling checkout is dirty")
+	}
+	toolBinarySHA256, err := state.FileSHA256(toolBinaryPath)
+	if err != nil {
+		return state.SSERecoveryEvidenceIdentity{}, fmt.Errorf("hash running soak binary: %w", err)
+	}
+	return state.SSERecoveryEvidenceIdentity{
+		CampaignID:       campaignID,
+		AppRevision:      candidate.GitCommitSHA,
+		AppBinarySHA256:  strings.ToLower(candidate.LinuxBinarySHA256),
+		ToolRevision:     revision,
+		ToolBinarySHA256: toolBinarySHA256,
+		SignerKeySHA256:  state.SSERecoveryEvidencePublicKeyHash(privateKey.Public().(ed25519.PublicKey)),
+	}, nil
+}
+
+func currentSSERecoveryBuildVCS() (revision, modified string, err error) {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "", "", errors.New("running soak binary has no Go build information")
+	}
+	for _, setting := range info.Settings {
+		switch setting.Key {
+		case "vcs.revision":
+			revision = setting.Value
+		case "vcs.modified":
+			modified = setting.Value
+		}
+	}
+	if revision == "" || modified == "" {
+		return "", "", errors.New("running soak binary is missing VCS build metadata")
+	}
+	return revision, modified, nil
+}
+
+func newSSERecoveryProcessInstance() (string, error) {
+	var raw [16]byte
+	if _, err := cryptorand.Read(raw[:]); err != nil {
+		return "", fmt.Errorf("create SSE recovery process identity: %w", err)
+	}
+	return "process-" + hex.EncodeToString(raw[:]), nil
+}
+
+func validSSEGitRevision(value string) bool {
+	if len(value) != 40 && len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
+
+func validSSESHA256(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
+
+func writeSSERecoveryTrustFile(
+	path string,
+	evidenceDir string,
+	identity state.SSERecoveryEvidenceIdentity,
+	publicKey ed25519.PublicKey,
+) error {
+	if len(publicKey) != ed25519.PublicKeySize ||
+		identity.SignerKeySHA256 != state.SSERecoveryEvidencePublicKeyHash(publicKey) {
+		return errors.New("SSE recovery trust identity does not match public key")
+	}
+	if path == "" {
+		return errors.New("SSE recovery trust-file path is required")
+	}
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return err
+	}
+	absEvidence, err := filepath.Abs(evidenceDir)
+	if err != nil {
+		return err
+	}
+	if isPathWithin(absPath, absEvidence) {
+		return errors.New("SSE recovery trust file must be outside campaign evidence")
+	}
+	if err := os.MkdirAll(filepath.Dir(absPath), 0o700); err != nil {
+		return fmt.Errorf("create SSE recovery trust-file directory: %w", err)
+	}
+	if err := ensureExternalSSETrustPath(absPath, absEvidence); err != nil {
+		return err
+	}
+	raw, err := json.MarshalIndent(sseRecoveryTrustFile{
+		Version:   1,
+		Identity:  identity,
+		PublicKey: hex.EncodeToString(publicKey),
+	}, "", "  ")
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(absPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		if os.IsExist(err) {
+			existingIdentity, existingPublicKey, readErr := readSSERecoveryTrustFile(absPath, absEvidence)
+			if readErr != nil {
+				return fmt.Errorf("existing external SSE recovery trust file is not reusable: %w", readErr)
+			}
+			if existingIdentity != identity || !bytes.Equal(existingPublicKey, publicKey) {
+				return errors.New("existing external SSE recovery trust file does not match the pinned identity and key")
+			}
+			return nil
+		}
+		return fmt.Errorf("create external SSE recovery trust file: %w", err)
+	}
+	if _, err := f.Write(append(raw, '\n')); err != nil {
+		_ = f.Close()
+		_ = os.Remove(absPath)
+		return fmt.Errorf("write external SSE recovery trust file: %w", err)
+	}
+	if err := f.Sync(); err != nil {
+		_ = f.Close()
+		_ = os.Remove(absPath)
+		return fmt.Errorf("sync external SSE recovery trust file: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(absPath)
+		return fmt.Errorf("close external SSE recovery trust file: %w", err)
+	}
+	return nil
+}
+
+func readSSERecoveryTrustFile(path string, evidenceDir string) (state.SSERecoveryEvidenceIdentity, ed25519.PublicKey, error) {
+	if path == "" {
+		return state.SSERecoveryEvidenceIdentity{}, nil, errors.New("SSE recovery trust-file path is required")
+	}
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return state.SSERecoveryEvidenceIdentity{}, nil, err
+	}
+	absEvidence, err := filepath.Abs(evidenceDir)
+	if err != nil {
+		return state.SSERecoveryEvidenceIdentity{}, nil, err
+	}
+	if err := ensureExternalSSETrustPath(absPath, absEvidence); err != nil {
+		return state.SSERecoveryEvidenceIdentity{}, nil, err
+	}
+	raw, err := os.ReadFile(absPath)
+	if err != nil {
+		return state.SSERecoveryEvidenceIdentity{}, nil, fmt.Errorf("read external SSE recovery trust file: %w", err)
+	}
+	decoder := json.NewDecoder(strings.NewReader(string(raw)))
+	decoder.DisallowUnknownFields()
+	var trust sseRecoveryTrustFile
+	if err := decoder.Decode(&trust); err != nil {
+		return state.SSERecoveryEvidenceIdentity{}, nil, fmt.Errorf("parse external SSE recovery trust file: %w", err)
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		return state.SSERecoveryEvidenceIdentity{}, nil, errors.New("external SSE recovery trust file contains trailing data")
+	}
+	publicKeyRaw, err := hex.DecodeString(trust.PublicKey)
+	if err != nil || len(publicKeyRaw) != ed25519.PublicKeySize {
+		return state.SSERecoveryEvidenceIdentity{}, nil, errors.New("external SSE recovery trust file has an invalid public key")
+	}
+	publicKey := ed25519.PublicKey(publicKeyRaw)
+	if trust.Version != 1 || trust.Identity.SignerKeySHA256 != state.SSERecoveryEvidencePublicKeyHash(publicKey) {
+		return state.SSERecoveryEvidenceIdentity{}, nil, errors.New("external SSE recovery trust identity is invalid")
+	}
+	return trust.Identity, publicKey, nil
+}
+
+func ensureExternalSSETrustPath(path, evidenceDir string) error {
+	realEvidence, err := resolveSSEPath(evidenceDir)
+	if err != nil {
+		return fmt.Errorf("resolve campaign evidence directory: %w", err)
+	}
+	realPath, err := resolveSSEPath(path)
+	if err != nil {
+		return fmt.Errorf("resolve SSE recovery trust path: %w", err)
+	}
+	if isPathWithin(realPath, realEvidence) {
+		return errors.New("SSE recovery trust file must be outside campaign evidence")
+	}
+	return nil
+}
+
+func resolveSSEPath(path string) (string, error) {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	current := absolute
+	var suffix []string
+	for {
+		resolved, resolveErr := filepath.EvalSymlinks(current)
+		if resolveErr == nil {
+			for i := len(suffix) - 1; i >= 0; i-- {
+				resolved = filepath.Join(resolved, suffix[i])
+			}
+			return resolved, nil
+		}
+		if !os.IsNotExist(resolveErr) {
+			return "", resolveErr
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return "", resolveErr
+		}
+		suffix = append(suffix, filepath.Base(current))
+		current = parent
+	}
+}
+
+func isPathWithin(path, dir string) bool {
+	relative, err := filepath.Rel(dir, path)
+	if err != nil {
+		return false
+	}
+	return relative == "." || (relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)))
+}

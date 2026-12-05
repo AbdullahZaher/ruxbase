@@ -14,6 +14,7 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -401,6 +402,10 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	sseClients := fs.Int("sse-clients", 12, "Persistent multi-tenant SSE subscribers")
 	tenants := fs.Int("tenants", journeys.DefaultTenantCount, "Number of synthetic tenants")
 	metricsAddr := fs.String("metrics-addr", ":9108", "Soak engine Prometheus /metrics & /healthz address")
+	sseRecoveryEvidence := fs.Bool("sse-recovery-evidence", false, "Enable signed diagnostic SSEPool evidence (does not affect campaign verdicts)")
+	sseRecoveryKeyEnv := fs.String("sse-recovery-key-env", "RUXBASE_SSE_RECOVERY_PRIVATE_KEY", "Environment variable containing a base64 Ed25519 private key")
+	sseRecoveryTrustFile := fs.String("sse-recovery-trust-file", "", "New external trust file to create for later diagnostic reconciliation")
+	toolRepoDir := fs.String("tool-repo-dir", ".", "Tooling repository checkout path used for opt-in provenance")
 	_ = fs.Parse(args)
 
 	if !*devNonQualifying {
@@ -428,6 +433,57 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 		}
 		cid = prefix + time.Now().UTC().Format("20060102T150405Z")
 	}
+	var err error
+	var sseRecoveryPrivateKey ed25519.PrivateKey
+	var sseRecoveryIdentity state.SSERecoveryEvidenceIdentity
+	var sseRecoveryProcess string
+	var sseRecoveryTrustPath string
+	if *sseRecoveryEvidence {
+		if *sseRecoveryTrustFile == "" {
+			return errors.New("--sse-recovery-trust-file is required with --sse-recovery-evidence")
+		}
+		sseRecoveryPrivateKey, err = consumeSSERecoveryPrivateKey(*sseRecoveryKeyEnv)
+		if err != nil {
+			return err
+		}
+		buildRevision, buildModified, err := currentSSERecoveryBuildVCS()
+		if err != nil {
+			return err
+		}
+		executable, err := os.Executable()
+		if err != nil {
+			return fmt.Errorf("resolve running soak binary: %w", err)
+		}
+		campDir := filepath.Join(*evidenceRoot, cid)
+		sseRecoveryIdentity, err = buildSSERecoveryEvidenceIdentity(
+			cid,
+			campDir,
+			*toolRepoDir,
+			executable,
+			buildRevision,
+			buildModified,
+			sseRecoveryPrivateKey,
+		)
+		if err != nil {
+			return err
+		}
+		absTrust, err := filepath.Abs(*sseRecoveryTrustFile)
+		if err != nil {
+			return err
+		}
+		absToolRepo, err := filepath.Abs(*toolRepoDir)
+		if err != nil {
+			return err
+		}
+		if err := ensureExternalSSETrustPath(absTrust, absToolRepo); err != nil {
+			return fmt.Errorf("SSE recovery trust file must not modify tooling checkout: %w", err)
+		}
+		sseRecoveryTrustPath = absTrust
+		sseRecoveryProcess, err = newSSERecoveryProcessInstance()
+		if err != nil {
+			return err
+		}
+	}
 
 	schedCfg := schedule.DefaultConfig(*capacityRPS)
 	if err := schedCfg.Validate(); err != nil {
@@ -448,6 +504,17 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	})
 	if err != nil {
 		return err
+	}
+	if *sseRecoveryEvidence {
+		if err := writeSSERecoveryTrustFile(
+			sseRecoveryTrustPath,
+			campDir,
+			sseRecoveryIdentity,
+			sseRecoveryPrivateKey.Public().(ed25519.PublicKey),
+		); err != nil {
+			return err
+		}
+		log.Printf("[soak] opt-in SSE recovery evidence enabled; public trust file: %s", sseRecoveryTrustPath)
 	}
 	if err := state.WriteJSON(filepath.Join(campDir, "schedule.json"), schedCfg); err != nil {
 		return fmt.Errorf("write schedule.json: %w", err)
@@ -528,6 +595,18 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 
 	runner := journeys.NewRunner(client, *baseURL, fixtures, store)
 	ssePool := journeys.NewSSEPool(*baseURL, fixtures, *sseClients)
+	if *sseRecoveryEvidence {
+		if err := ssePool.ConfigureSSERecoveryEvidence(
+			sseRecoveryIdentity,
+			sseRecoveryProcess,
+			func(event state.SSERecoveryEvidenceEvent) error {
+				return store.AppendSSERecoveryEvidence(event, sseRecoveryPrivateKey)
+			},
+			nil,
+		); err != nil {
+			return fmt.Errorf("configure SSE recovery evidence recorder: %w", err)
+		}
+	}
 	_ = store.Update(func(c *state.Checkpoint) {
 		c.ExpectedSSEClients = *sseClients
 		c.ExpectedTenants = *tenants
@@ -1002,6 +1081,23 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	sseCancel()
 	sseWG.Wait()
 	finalSSESnap := ssePool.Snapshot()
+	if *sseRecoveryEvidence {
+		checkpoint := store.Snapshot()
+		if err := state.WriteJSON(filepath.Join(campDir, "sse-recovery-diagnostic-status.json"), map[string]any{
+			"version":               1,
+			"campaignId":            cid,
+			"processInstance":       sseRecoveryProcess,
+			"enabled":               finalSSESnap.RecoveryEvidenceEnabled,
+			"failed":                finalSSESnap.RecoveryEvidenceFailed,
+			"failureClass":          finalSSESnap.RecoveryEvidenceFailureClass,
+			"finalized":             finalSSESnap.RecoveryEvidenceFinalized,
+			"eventSequence":         checkpoint.SSERecoveryEvidenceSeq,
+			"eventHash":             checkpoint.SSERecoveryEvidenceHash,
+			"formalRecoveryChanged": false,
+		}); err != nil {
+			log.Printf("[soak] could not persist SSE diagnostic status; diagnostic reconciliation will be incomplete")
+		}
+	}
 
 	// Flush any operations that finished while draining (never advances FinalWorkloadHeartbeatUTC).
 	remAtt := winAttempt.Swap(0)
@@ -1239,15 +1335,28 @@ func cmdReconcile(args []string) error {
 	requiredHours := fs.Float64("required-hours", 168.0, "Required consecutive wall-clock hours")
 	requiredSeconds := fs.Int64("required-seconds", 0, "Optional exact required consecutive seconds (overrides --required-hours)")
 	expectedMode := fs.String("mode", "", "Optional expected campaign mode (pilot or soak)")
+	sseRecoveryTrustFile := fs.String("sse-recovery-trust-file", "", "External SSE recovery trust file created during opt-in campaign run")
 	_ = fs.Parse(args)
 	if *evidenceDir == "" {
 		return errors.New("--evidence-dir is required")
 	}
 
+	var sseRecoveryIdentity *state.SSERecoveryEvidenceIdentity
+	var sseRecoveryPublicKey ed25519.PublicKey
+	if *sseRecoveryTrustFile != "" {
+		identity, publicKey, err := readSSERecoveryTrustFile(*sseRecoveryTrustFile, *evidenceDir)
+		if err != nil {
+			return err
+		}
+		sseRecoveryIdentity = &identity
+		sseRecoveryPublicKey = publicKey
+	}
 	rep, err := verifier.ReconcileWithOptions(*evidenceDir, verifier.ReconcileOptions{
-		RequiredHours:   *requiredHours,
-		RequiredSeconds: *requiredSeconds,
-		ExpectedMode:    *expectedMode,
+		RequiredHours:                *requiredHours,
+		RequiredSeconds:              *requiredSeconds,
+		ExpectedMode:                 *expectedMode,
+		SSERecoveryEvidenceIdentity:  sseRecoveryIdentity,
+		SSERecoveryEvidencePublicKey: sseRecoveryPublicKey,
 	})
 	if err != nil {
 		return err
@@ -1286,15 +1395,28 @@ func cmdAudit(args []string) error {
 	requiredHours := fs.Float64("required-hours", 168.0, "Required consecutive wall-clock hours")
 	requiredSeconds := fs.Int64("required-seconds", 0, "Optional exact required consecutive seconds (overrides --required-hours)")
 	expectedMode := fs.String("mode", "", "Optional expected campaign mode (pilot or soak)")
+	sseRecoveryTrustFile := fs.String("sse-recovery-trust-file", "", "External SSE recovery trust file created during opt-in campaign run")
 	_ = fs.Parse(args)
 	if *evidenceDir == "" {
 		return errors.New("--evidence-dir is required")
 	}
 
+	var sseRecoveryIdentity *state.SSERecoveryEvidenceIdentity
+	var sseRecoveryPublicKey ed25519.PublicKey
+	if *sseRecoveryTrustFile != "" {
+		identity, publicKey, err := readSSERecoveryTrustFile(*sseRecoveryTrustFile, *evidenceDir)
+		if err != nil {
+			return err
+		}
+		sseRecoveryIdentity = &identity
+		sseRecoveryPublicKey = publicKey
+	}
 	verdict, err := verifier.AuditCampaignWithOptions(*evidenceDir, verifier.ReconcileOptions{
-		RequiredHours:   *requiredHours,
-		RequiredSeconds: *requiredSeconds,
-		ExpectedMode:    *expectedMode,
+		RequiredHours:                *requiredHours,
+		RequiredSeconds:              *requiredSeconds,
+		ExpectedMode:                 *expectedMode,
+		SSERecoveryEvidenceIdentity:  sseRecoveryIdentity,
+		SSERecoveryEvidencePublicKey: sseRecoveryPublicKey,
 	})
 	if err != nil {
 		return err

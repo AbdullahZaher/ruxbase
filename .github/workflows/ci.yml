@@ -263,6 +263,20 @@ jobs:
           CREATE ROLE ruxbase_ci_wal LOGIN REPLICATION NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD 'ci-ruxbase-wal';
           SQL
 
+      - name: Verify authenticated SSEPool generation evidence
+        env:
+          RUXBASE_TEST_URL: postgres://ruxbase_app:${{ env.APP_PASSWORD }}@localhost:5432/ruxbase_test?sslmode=disable
+          RUXBASE_SSE_RECOVERY_ARTIFACT_DIR: ${{ runner.temp }}/sse-recovery-evidence
+        run: go test -count=1 -timeout 2m -run '^TestPostgreSQL_RealtimeRecoveryDiagnostic$' ./bench/soak/internal/verifier
+
+      - name: Upload signed SSE recovery JSONL and public trust inputs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sse-recovery-evidence-pg${{ matrix.postgres }}
+          path: ${{ runner.temp }}/sse-recovery-evidence/
+          if-no-files-found: ignore
+
       # The whole suite against RUXBASE_TEST_URL with the non-superuser role
       # ruxbase_app and the parity check with the PocketBase v0.42.3 tests.
       - name: Test
