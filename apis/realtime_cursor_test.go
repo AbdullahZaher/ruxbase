@@ -1,6 +1,7 @@
 package apis
 
 import (
+	"crypto/sha256"
 	"testing"
 
 	"github.com/AbdullahZaher/ruxbase/core"
@@ -22,5 +23,32 @@ func TestRealtimeQueueSuppressesOnlySameJournalFrameInBoundedWindow(t *testing.T
 	}
 	if got := len(client.Channel()); got != 4 {
 		t.Fatalf("queued %d frames, want 4", got)
+	}
+}
+
+func TestRealtimeQueueDoesNotCreditRejectedReservation(t *testing.T) {
+	app := core.NewBaseApp(core.BaseAppConfig{})
+	client := subscriptions.NewDefaultClient()
+	recent := cluster.NewEventsDeduplicator(2)
+	client.Set(realtimeClientRecentJournalKey, recent)
+	ch := client.Channel()
+	for range cap(ch) {
+		client.Send(subscriptions.Message{Name: "already queued"})
+	}
+	msg := subscriptions.Message{Id: "123_j.not_admitted", Name: "items/*"}
+	if realtimeQueueRecord(app, client, &msg) {
+		t.Fatal("queue exhaustion was reported as admission")
+	}
+	if !client.IsDiscarded() {
+		t.Fatal("overflow did not close the client")
+	}
+	key := sha256.Sum256([]byte(msg.Id + "\x00" + msg.Name))
+	if len(recent.Filter([]string{string(key[:])})) != 1 {
+		t.Fatal("rejected admission retained a deduplication reservation")
+	}
+	for frame := range ch {
+		if frame.Id == msg.Id {
+			t.Fatal("the rejected frame was queued")
+		}
 	}
 }

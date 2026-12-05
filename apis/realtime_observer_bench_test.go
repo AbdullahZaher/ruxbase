@@ -21,7 +21,7 @@ func BenchmarkRealtimeObserverPerFrame(b *testing.B) {
 		id := "client-" + string(rune('a'+i%26)) // many short connections keep the frame bound out of the way
 		msg := &subscriptions.Message{Id: "1796488000000_abcdefghij", Name: "items/*",
 			Provenance: &subscriptions.Provenance{Origin: RealtimeOriginLive, CollectionID: "c", RecordID: "r", Op: "update"}}
-		o.enqueue(id, msg)
+		o.admitted(id, o.queueAttempt(id, msg))
 		o.written(id, msg, nil)
 		if i%2000 == 1999 {
 			o.mu.Lock()
@@ -43,7 +43,7 @@ func TestRealtimeObserverWorstCaseMemoryIsBounded(t *testing.T) {
 		for f := 0; f < defaultObserverMaxFrames+10; f++ {
 			msg := &subscriptions.Message{Id: "1796488000000_abcdefghij", Name: "obs_items/*",
 				Provenance: &subscriptions.Provenance{Origin: RealtimeOriginLive, CollectionID: "pbc_0123456789", RecordID: "abcdefghijklmno", Op: "update"}}
-			o.enqueue(id, msg)
+			o.admitted(id, o.queueAttempt(id, msg))
 			o.written(id, msg, errors.New("x"))
 		}
 		o.closed2(id)

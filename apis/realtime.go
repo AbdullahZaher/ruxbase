@@ -1506,6 +1506,9 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 				realtimeTagReplay(win, &msg, ev)
 				if realtimeQueueRecord(app, client, &msg) {
 					win.sent(ev.Id)
+				} else if client.IsDiscarded() {
+					win.decide("aborted")
+					return
 				} else {
 					win.disposition(ev.Id, RealtimeDispositionOverlap)
 				}

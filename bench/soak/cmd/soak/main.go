@@ -416,6 +416,7 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	metricsAddr := fs.String("metrics-addr", ":9108", "Soak engine Prometheus /metrics & /healthz address")
 	sseRecoveryEvidence := fs.Bool("sse-recovery-evidence", false, "Enable signed diagnostic SSEPool evidence (verdict-neutral unless reconcile/audit/freeze use --require-sse-recovery-evidence)")
 	sseRecoveryKeyEnv := fs.String("sse-recovery-key-env", "RUXBASE_SSE_RECOVERY_PRIVATE_KEY", "Environment variable containing a base64 Ed25519 private key")
+	sseRecoveryKeyFile := fs.String("sse-recovery-key-file", "", "Owner-only file containing the base64 Ed25519 private key, instead of the environment variable")
 	sseRecoveryTrustFile := fs.String("sse-recovery-trust-file", "", "New external trust file to create for later diagnostic reconciliation")
 	toolRepoDir := fs.String("tool-repo-dir", ".", "Tooling repository checkout path used for opt-in provenance")
 	_ = fs.Parse(args)
@@ -460,7 +461,14 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 		if *sseRecoveryTrustFile == "" {
 			return errors.New("--sse-recovery-trust-file is required with --sse-recovery-evidence")
 		}
-		sseRecoveryPrivateKey, err = consumeSSERecoveryPrivateKey(*sseRecoveryKeyEnv)
+		if *sseRecoveryKeyFile == "" {
+			sseRecoveryPrivateKey, err = consumeSSERecoveryPrivateKey(*sseRecoveryKeyEnv)
+		} else {
+			if os.Getenv(*sseRecoveryKeyEnv) != "" {
+				return errors.New("choose one SSE recovery signing key source (file or environment)")
+			}
+			sseRecoveryPrivateKey, err = readSSERecoveryPrivateKeyFile(*sseRecoveryKeyFile)
+		}
 		if err != nil {
 			return err
 		}

@@ -229,7 +229,8 @@ func newTestApp(config core.BaseAppConfig) (*TestApp, error) {
 
 	// force disable request logs because the logs db call execute in a separate
 	// go routine and it is possible to panic due to earlier api test completion.
-	app.Settings().Logs.MaxDays = 0
+	// ruxbase: cluster resync may be reloading settings during test initialization.
+	app.Settings().SetLogsMaxDays(0)
 
 	t := &TestApp{
 		BaseApp:    app,

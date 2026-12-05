@@ -185,7 +185,8 @@ func TestLogRequestBenignErrors(t *testing.T) {
 	app, _ := tests.NewTestApp()
 	defer app.Cleanup()
 
-	app.Settings().Logs.MaxDays = 1
+	// ruxbase: synchronize with background cluster settings reload.
+	app.Settings().SetLogsMaxDays(1)
 	app.Settings().Logs.MinLevel = 0
 	if err := app.DeleteOldLogs(time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)

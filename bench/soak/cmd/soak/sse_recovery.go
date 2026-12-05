@@ -36,6 +36,35 @@ func readSSERecoveryPrivateKey(envName string) (ed25519.PrivateKey, error) {
 	if !ok || value == "" {
 		return nil, fmt.Errorf("SSE recovery signing key is missing from environment variable %s", envName)
 	}
+	return decodeSSERecoveryPrivateKey(value)
+}
+
+func readSSERecoveryPrivateKeyFile(path string) (ed25519.PrivateKey, error) {
+	const maxEncodedKey = 128
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, fmt.Errorf("inspect SSE recovery signing key file: %w", err)
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 || info.Size() > maxEncodedKey {
+		return nil, errors.New("SSE recovery signing key file must be a small regular file accessible only to its owner")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("open SSE recovery signing key file: %w", err)
+	}
+	defer f.Close()
+	opened, err := f.Stat()
+	if err != nil || !os.SameFile(info, opened) || opened.Mode().Perm()&0o077 != 0 {
+		return nil, errors.New("SSE recovery signing key file changed while opening it")
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxEncodedKey+1))
+	if err != nil || len(data) > maxEncodedKey {
+		return nil, errors.New("could not read a bounded SSE recovery signing key file")
+	}
+	return decodeSSERecoveryPrivateKey(string(bytes.TrimSpace(data)))
+}
+
+func decodeSSERecoveryPrivateKey(value string) (ed25519.PrivateKey, error) {
 	raw, err := base64.StdEncoding.DecodeString(value)
 	if err != nil {
 		raw, err = base64.RawStdEncoding.DecodeString(value)

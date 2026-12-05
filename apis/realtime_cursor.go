@@ -23,17 +23,35 @@ const realtimeClientRecentJournalKey = "pbRealtimeRecentJournal"
 // Replay and live producers share one bounded reservation per connection.
 // Reservations only suppress overlap; they do not prove queue admission or receipt.
 func realtimeQueueRecord(app core.App, client subscriptions.Client, msg *subscriptions.Message) bool {
+	var recent *cluster.EventsDeduplicator
+	var reservation []string
 	if _, exact := realtimeCursorJournalID(msg.Id); exact {
-		if recent, _ := client.Get(realtimeClientRecentJournalKey).(*cluster.EventsDeduplicator); recent != nil {
+		if recent, _ = client.Get(realtimeClientRecentJournalKey).(*cluster.EventsDeduplicator); recent != nil {
 			key := sha256.Sum256([]byte(msg.Id + "\x00" + msg.Name))
-			if len(recent.Filter([]string{string(key[:])})) == 0 {
+			reservation = []string{string(key[:])}
+			if len(recent.Filter(reservation)) == 0 {
 				return false
 			}
 		}
 	}
-	realtimeObserveEnqueue(app, client, msg)
+	observe, seq := realtimeObserveQueueAttempt(app, client, msg)
+	if sender, ok := client.(interface {
+		TrySend(subscriptions.Message) bool
+	}); ok {
+		if !sender.TrySend(*msg) {
+			if recent != nil {
+				recent.Forget(reservation)
+			}
+			return false
+		}
+		if observe != nil {
+			observe.admitted(client.Id(), seq)
+		}
+		return true
+	}
+	// Preserve the behavior of custom clients without claiming queue admission in the observer.
 	client.Send(*msg)
-	return true
+	return !client.IsDiscarded()
 }
 
 type realtimeJournalAnchor struct {

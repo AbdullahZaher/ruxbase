@@ -155,6 +155,14 @@ func (s *Settings) LogsConfig() LogsConfig {
 	return s.Logs
 }
 
+// SetLogsMaxDays updates in-memory log retention without persisting it.
+// ruxbase: test setup can overlap a cluster settings reload.
+func (s *Settings) SetLogsMaxDays(days int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Logs.MaxDays = days
+}
+
 func (s *Settings) logsConfig() LogsConfig {
 	return s.LogsConfig()
 }

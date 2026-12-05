@@ -16,6 +16,51 @@ import (
 	"github.com/AbdullahZaher/ruxbase/core"
 )
 
+func TestSSEPoolDoesNotResumeFromAnUnterminatedFrame(t *testing.T) {
+	const completeID = "123_complete"
+	const incompleteID = "124_incomplete"
+	bound := make(chan struct{}, 1)
+	resume := make(chan string, 1)
+	var opened atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusNoContent)
+			bound <- struct{}{}
+			return
+		}
+		if opened.Add(1) != 1 {
+			resume <- r.Header.Get("Last-Event-ID")
+			<-r.Context().Done()
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprint(w, "event:PB_CONNECT\ndata:{\"clientId\":\"client-1\"}\n\n")
+		w.(http.Flusher).Flush()
+		select {
+		case <-bound:
+		case <-r.Context().Done():
+			return
+		}
+		const record = `{"action":"create","record":{"id":"item1","tenant_id":"tenant1"}}`
+		_, _ = fmt.Fprintf(w, "id:%s\nevent:%s\ndata:%s\n\nid:%s\nevent:%s\ndata:%s\n", completeID, SoakItemsCollection, record, incompleteID, SoakItemsCollection, record)
+	}))
+	defer srv.Close()
+	pool := NewSSEPool(srv.URL, &Fixtures{Users: []SyntheticUser{{TenantID: "tenant1", UserID: "user1", Token: "token1"}}}, 1)
+	pool.BackoffBase = time.Millisecond
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	done := make(chan struct{})
+	go func() { defer close(done); pool.Run(ctx) }()
+	defer func() { cancel(); <-done }()
+	select {
+	case got := <-resume:
+		if got != completeID || pool.EventsRecv.Load() != 1 {
+			t.Fatalf("reconnect used %q after %d received events; want only the terminated frame", got, pool.EventsRecv.Load())
+		}
+	case <-ctx.Done():
+		t.Fatal("subscriber did not reconnect")
+	}
+}
+
 type fakeTenantProvisioner struct {
 	mu           sync.Mutex
 	tenantsByID  map[string]*core.Tenant

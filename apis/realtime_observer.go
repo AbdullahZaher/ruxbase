@@ -94,7 +94,7 @@ type RealtimeFrame struct {
 	Enqueued     bool   `json:"enqueued"`
 	Written      bool   `json:"written"` // WriteSSE and Flush both succeeded
 	// WriteSeq is the order in which the single SSE writer flushed the frame. It can differ from
-	// Seq (queue admission order) because concurrent producers enqueue in a different order.
+	// Seq (producer attempt order) because concurrent producers enqueue in a different order.
 	WriteSeq   int64 `json:"writeSeq,omitempty"`
 	WriteError bool  `json:"writeError,omitempty"`
 }
@@ -323,25 +323,31 @@ func (c *observedConnection) observedTopic(name string) string {
 	return topic
 }
 
-// enqueue tags msg and records its queue admission. It must run before client.Send.
-func (o *RealtimeObserver) enqueue(clientID string, msg *subscriptions.Message) {
-	if msg == nil || msg.Provenance == nil {
-		return
-	}
+// queueAttempt tags the message before it can become visible to the writer.
+func (o *RealtimeObserver) queueAttempt(clientID string, msg *subscriptions.Message) int64 {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	c := o.connLocked(clientID)
 	if len(c.obs.Frames) >= o.cfg.MaxFramesPerConnection {
 		c.obs.Truncated = true
-		return
+		return 0
 	}
 	c.nextSeq++
-	msg.Provenance.Seq = c.nextSeq
 	p := msg.Provenance
+	p.Seq = c.nextSeq
 	c.obs.Frames = append(c.obs.Frames, RealtimeFrame{
-		Seq: c.nextSeq, SSEID: msg.Id, Name: c.observedTopic(msg.Name), Origin: p.Origin, Window: p.Window, JournalID: p.JournalID,
-		CollectionID: p.CollectionID, RecordID: p.RecordID, Op: p.Op, Enqueued: true,
+		Seq: p.Seq, SSEID: msg.Id, Name: c.observedTopic(msg.Name), Origin: p.Origin, Window: p.Window, JournalID: p.JournalID,
+		CollectionID: p.CollectionID, RecordID: p.RecordID, Op: p.Op,
 	})
+	return p.Seq
+}
+
+func (o *RealtimeObserver) admitted(clientID string, seq int64) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if c := o.conns[clientID]; c != nil && seq > 0 && seq <= int64(len(c.obs.Frames)) {
+		c.obs.Frames[seq-1].Enqueued = true
+	}
 }
 
 // written runs after the SSE writer attempted a message.
@@ -354,6 +360,7 @@ func (o *RealtimeObserver) written(clientID string, msg *subscriptions.Message, 
 	c := o.connLocked(clientID)
 	if p := msg.Provenance; p != nil && p.Seq > 0 {
 		if i := int(p.Seq) - 1; i < len(c.obs.Frames) && c.obs.Frames[i].Seq == p.Seq {
+			c.obs.Frames[i].Enqueued = true // The writer can run before the producer records admission.
 			c.obs.Frames[i].Written, c.obs.Frames[i].WriteError = err == nil, err != nil
 			if err == nil {
 				c.nextWrite++
@@ -493,15 +500,15 @@ func realtimeTagLive(app core.App, msg *subscriptions.Message, collectionID, rec
 	}
 }
 
-// realtimeObserveEnqueue records queue admission of a tagged message before client.Send.
-// A dry-cached message is tagged at creation but enqueued only when finally sent.
-func realtimeObserveEnqueue(app core.App, client subscriptions.Client, msg *subscriptions.Message) {
+// realtimeObserveQueueAttempt records an attempt, never crediting admission up front.
+func realtimeObserveQueueAttempt(app core.App, client subscriptions.Client, msg *subscriptions.Message) (*RealtimeObserver, int64) {
 	if o := realtimeObserverFor(app); o != nil && msg.Provenance != nil {
-		// copy: the same pending message must not share a sequence across clients
+		// A dry-cached message must not share a sequence across clients.
 		p := *msg.Provenance
 		msg.Provenance = &p
-		o.enqueue(client.Id(), msg)
+		return o, o.queueAttempt(client.Id(), msg)
 	}
+	return nil, 0
 }
 
 func realtimeTagReplay(w *replayWindowObserver, msg *subscriptions.Message, ev realtimeReplayStoredEvent) {

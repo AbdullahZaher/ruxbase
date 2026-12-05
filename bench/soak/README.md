@@ -104,5 +104,11 @@ SSE coverage, signed schema-V2 recovery evidence (replay and recovery outcomes f
 evidence) and process-restart continuity must all be evaluated and satisfied. `--require-sse-recovery-evidence` has no
 effect on a formal campaign; it only matters for diagnostic reconciliation. Supply the external trust file to
 `reconcile`, `audit` and `freeze --pilot-dir`. Restart continuity restores replay cursors from `sse-recovery-state.json`
-only when its anchor is an ancestor of the verified signed ledger; otherwise the evidence is invalid. See
-`AUDIT10-SSE-RESYNC-CONTAINMENT.md` for the evidence contract, measured limits and the remaining blockers.
+only when its anchor is an ancestor of the verified signed ledger; otherwise the evidence is invalid.
+
+Prefer `--sse-recovery-key-file` when launching a runner under a service account. Mount an owner-only (`0400` or `0600`)
+regular file containing the base64 Ed25519 private key, read-only for the runner, outside the checkout and evidence tree.
+Do not also set the signing-key environment variable. Keep the public `--sse-recovery-trust-file` in a separate external
+location writable by the producer for its first publication; the verifier needs only this public trust file, not the key.
+
+See `AUDIT10-SSE-RESYNC-CONTAINMENT.md` for the evidence contract, measured limits and the remaining blockers.

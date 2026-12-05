@@ -1837,8 +1837,9 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		successfulConnections++
 		_ = p.recordRecoveryEvidence(idx, user, connectionID, evidenceGeneration.Load(), connectedEvent, "ok", "", "")
 
+		const maxSSEFrame = 512 * 1024
 		scanner := bufio.NewScanner(resp.Body)
-		scanner.Buffer(make([]byte, 32*1024), 512*1024)
+		scanner.Buffer(make([]byte, 32*1024), maxSSEFrame)
 		var subscribed atomic.Bool
 		var subFailed atomic.Bool
 		subIssued := false
@@ -1846,7 +1847,9 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		var verifyWG sync.WaitGroup
 		var verifyMu sync.Mutex
 		verifyStarted := make(map[uint64]bool)
-		var curEvent, curID string
+		var pendingEvent, pendingID string
+		var pendingData strings.Builder
+		var frameErr error
 		var discMu sync.Mutex
 		disconnectCause := ""
 		setDisconnectCause := func(c string) {
@@ -1920,23 +1923,36 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			}
 
 			line := scanner.Text()
-			if line == "" {
-				curEvent = ""
-				curID = ""
+			if line != "" {
+				field, value, _ := strings.Cut(line, ":")
+				value = strings.TrimPrefix(value, " ")
+				switch field {
+				case "id":
+					pendingID = value
+				case "event":
+					pendingEvent = value
+				case "data":
+					if pendingData.Len()+len(value)+1 > maxSSEFrame {
+						frameErr = errors.New("SSE frame exceeds size limit")
+					} else {
+						pendingData.WriteString(value)
+						pendingData.WriteByte('\n')
+					}
+				}
+				if frameErr != nil {
+					p.MalformedEvents.Add(1)
+					break
+				}
 				continue
 			}
-			if strings.HasPrefix(line, "id:") {
-				curID = strings.TrimSpace(strings.TrimPrefix(line, "id:"))
+			// A complete data line at EOF is not a received SSE event without its blank terminator.
+			curEvent, curID := pendingEvent, pendingID
+			pendingEvent, pendingID = "", ""
+			if pendingData.Len() == 0 {
 				continue
 			}
-			if strings.HasPrefix(line, "event:") {
-				curEvent = strings.TrimSpace(strings.TrimPrefix(line, "event:"))
-				continue
-			}
-			if !strings.HasPrefix(line, "data:") {
-				continue
-			}
-			payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+			payload := pendingData.String()
+			pendingData.Reset()
 			if curEvent == "PB_CONNECT" && !subIssued {
 				var d struct {
 					ClientId string `json:"clientId"`
@@ -2058,7 +2074,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			}
 		}
 
-		scanErr := scanner.Err()
+		scanErr := errors.Join(frameErr, scanner.Err())
 		_ = resp.Body.Close()
 		planned := ctx.Err() == nil && errors.Is(connCtx.Err(), context.DeadlineExceeded) && !subFailed.Load() && subscribed.Load()
 		connCancel()

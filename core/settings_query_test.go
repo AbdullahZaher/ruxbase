@@ -126,6 +126,40 @@ func TestReloadSettingsDoesNotApplyStaleRow(t *testing.T) {
 	}
 }
 
+func TestLogRetentionOverrideDuringSettingsReload(t *testing.T) {
+	app, err := tests.NewEmptyTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(app.Cleanup)
+	started := make(chan struct{})
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		close(started)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				app.Settings().SetLogsMaxDays(0)
+			}
+		}
+	}()
+	defer func() { close(stop); <-done }()
+	<-started
+	for range 20 {
+		if err := app.ReloadSettings(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app.Settings().SetLogsMaxDays(0)
+	if got := app.Settings().LogsConfig().MaxDays; got != 0 {
+		t.Fatalf("log retention override = %d, want 0", got)
+	}
+}
+
 func TestReloadSettingsWithEncryption(t *testing.T) {
 	app, _ := tests.NewTestApp()
 	defer app.Cleanup()

@@ -10,7 +10,34 @@
 | Multi-node recovery | Real nodes agree on canonical create/update/delete cursors. The complete multi-node recovery and interruption matrix is not closed. |
 | Full-record recovery | Existing independent fixture boundary checks do not qualify production campaign recovery. |
 
-Independent A11 acceptance is not requested until an exact candidate meets the engineering gates. Historical records follow.
+Independent A11 acceptance is not requested until an exact candidate meets the engineering gates.
+
+On `1cd024fc868732d76b425c01eb2ce2ada0513218`, the serial PG18 race-enabled
+80-run diagnostic finished: 61 complete and 19 gap verdicts, of which 15 had
+16 unexplained missing rows in total. The test's PASS validates verdict accuracy,
+not lossless delivery. Unlike the previous parallel attempt, all 80 reached a
+verdict. Two deterministic SSE regressions exercised both orderings: an earlier
+committed row stalled at record enrichment, and an earlier journal tuple stalled
+before commit. In each case a later frame reached the client, and a reconnect
+using its exact cursor skipped the earlier applicable row. Both still fail after
+queue admission and receipt hardening. This does not attribute every historical
+gap to one mechanism. The failing assertions and logs are preserved separately
+from the passing regression suite; the continuity blocker remains open.
+
+Queue saturation also reproduced a false admission report. Default clients now
+close atomically on a full buffer, the failed reservation is released, and an
+aborted replay cannot be reported as a complete window. The observer separates a
+producer attempt from actual queue admission and SSE writer output. SSEPool
+also waits for a terminating blank line before advancing its last observed ID.
+Neither change makes a scalar journal event identity a durable continuity position.
+
+The reported settings stack included a direct test-app assignment to
+`Logs.MaxDays` during a cluster reload. Test setup now applies its in-memory log
+retention override through the same mutex as reload, with a concurrent reload
+regression. This addresses the confirmed test initialization race, not every
+possible unsynchronized settings field access by application extensions.
+
+Historical records follow.
 
 **Status:** Gate 01 containment delta complete at ce4198ca. The "Formal realtime closure"
 delta at the end of this document is NOT independently reviewed. Formal SSE recovery/replay

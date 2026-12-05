@@ -41,6 +41,39 @@ func TestSSERecoveryPrivateKeyRequiresExplicitValidEnvironmentValue(t *testing.T
 	}
 }
 
+func TestSSERecoveryPrivateKeyFileRejectsSharedNonregularAndOversizeFiles(t *testing.T) {
+	_, key, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "signer.key")
+	encoded := base64.StdEncoding.EncodeToString(key) + "\n"
+	if err := os.WriteFile(path, []byte(encoded), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readSSERecoveryPrivateKeyFile(path)
+	if err != nil || !got.Equal(key) {
+		t.Fatalf("owner-only key not loaded: %v", err)
+	}
+	if err := os.Chmod(path, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readSSERecoveryPrivateKeyFile(path); err == nil {
+		t.Fatal("accepted a group-readable key file")
+	}
+	if _, err := readSSERecoveryPrivateKeyFile(dir); err == nil {
+		t.Fatal("accepted a directory as a key file")
+	}
+	big := filepath.Join(dir, "oversize.key")
+	if err := os.WriteFile(big, []byte(strings.Repeat(" ", 129)+encoded), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readSSERecoveryPrivateKeyFile(big); err == nil {
+		t.Fatal("accepted an oversized key file")
+	}
+}
+
 func TestSSERecoveryPrivateKeyIsRemovedFromChildProcessEnvironment(t *testing.T) {
 	_, privateKey, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
