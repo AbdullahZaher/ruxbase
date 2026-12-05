@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"regexp"
 	"sort"
@@ -19,6 +20,7 @@ import (
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
+	"github.com/AbdullahZaher/ruxbase/tools/hook"
 )
 
 type observerSSEFrame struct{ id, event, data string }
@@ -223,6 +225,110 @@ func normalizeObserverFrames(frames []observerSSEFrame) []string {
 	return out
 }
 
+func TestRealtimeJournalPublicationDuringSubscription(t *testing.T) {
+	f, _ := newObserverFixture(t, false)
+	topic := []string{f.collection.Name + "/*"}
+	first := openObserverSSE(t, f.server.URL, "", f.tokenA, f.tenantA, topic)
+	seed := f.create(t, f.tenantA, "seed")
+	cursor := first.waitFor(func(fr []observerSSEFrame) bool {
+		return len(fr) == 2 && strings.Contains(fr[1].data, seed)
+	})[1].id
+	first.close()
+
+	// Block only the journal INSERT, not reads or the record mutation. Wait for
+	// PostgreSQL to confirm the writer reached that barrier before rebinding.
+	journalPaused := make(chan struct{})
+	releaseJournal := make(chan struct{})
+	transactionDone := make(chan error, 1)
+	go func() {
+		transactionDone <- f.app.RunInTransaction(func(tx core.App) error {
+			if _, err := tx.DB().NewQuery("LOCK TABLE public._realtime_events IN SHARE MODE").Execute(); err != nil {
+				return err
+			}
+			close(journalPaused)
+			<-releaseJournal
+			return nil
+		})
+	}()
+	var once sync.Once
+	release := func() { once.Do(func() { close(releaseJournal) }) }
+	defer release()
+	select {
+	case <-journalPaused:
+	case err := <-transactionDone:
+		t.Fatalf("cannot hold journal barrier: %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("journal barrier timed out")
+	}
+
+	// Capture the record ID after commit, before production delivery hooks run.
+	completed := make(chan error, 1)
+	committed := make(chan string, 1)
+	f.app.OnModelAfterCreateSuccess(f.collection.Name).Bind(&hook.Handler[*core.ModelEvent]{
+		Priority: -100,
+		Func: func(e *core.ModelEvent) error {
+			committed <- fmt.Sprint(e.Model.PK())
+			return e.Next()
+		},
+	})
+	go func() {
+		r := core.NewRecord(f.collection)
+		r.Set(core.TenantIdField, f.tenantA)
+		r.Set("label", "during transition")
+		completed <- f.app.Save(r)
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var id string
+	select {
+	case id = <-committed:
+	case err := <-completed:
+		t.Fatalf("writer exited early: %v", err)
+	case <-ctx.Done():
+		t.Fatal("record commit timed out")
+	}
+	for {
+		var waiting bool
+		err := f.app.ConcurrentDB().NewQuery(`
+			SELECT EXISTS (SELECT FROM pg_locks
+			WHERE relation = 'public._realtime_events'::regclass
+			AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+			AND mode = 'RowExclusiveLock' AND NOT granted)
+		`).WithContext(ctx).Row(&waiting)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	second := openObserverSSE(t, f.server.URL, cursor, f.tokenA, f.tenantA, topic)
+	defer second.close()
+	release()
+	if err := <-transactionDone; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-completed; err != nil {
+		t.Fatal(err)
+	}
+	// A committed sentinel drains the actual stream. The event blocked at the
+	// journal must precede it, even though replay ran while the insert was blocked.
+	sentinel := f.create(t, f.tenantA, "sentinel")
+	frames := second.waitFor(func(fr []observerSSEFrame) bool {
+		return len(fr) > 1 && strings.Contains(fr[len(fr)-1].data, sentinel)
+	})
+	var matching int
+	for _, frame := range frames {
+		if strings.Contains(frame.data, id) {
+			matching++
+		}
+	}
+	if matching != 1 {
+		t.Fatalf("committed record crossed neither replay nor live exactly once: got %d", matching)
+	}
+}
+
 func TestRealtimeObserver_DisabledByDefaultAndWireInvariant(t *testing.T) {
 	var normalized [2][]string
 	for i, bind := range []bool{false, true} {
@@ -362,6 +468,42 @@ func TestRealtimeObserver_ExportRequiresSuperuserAndReleases(t *testing.T) {
 	}
 	if _, still := obs.Observation(conn.clientID, false); still {
 		t.Fatal("released observation was retained")
+	}
+}
+
+func TestRealtimeObserver_PreBindResyncAndRedactedOptions(t *testing.T) {
+	f, obs := newObserverFixture(t, true)
+	const topic = "obs_items/*"
+	const sentinel = "fixture-header-value"
+	withOptions := topic + "?options=" + url.QueryEscape(`{"headers":{"X-Fixture":"`+sentinel+`"}}`)
+	conn := openObserverSSE(t, f.server.URL, "expired", f.tokenA, f.tenantA, []string{withOptions})
+	defer conn.close()
+	f.create(t, f.tenantA, "live")
+	frames := conn.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 3 })
+	if frames[1].event != "PB_RESYNC_REQUIRED" || frames[2].event != withOptions {
+		t.Fatal("qualification observer must not change the client stream")
+	}
+
+	// The client may parse the bytes just before the observer records the flush.
+	conn.waitFor(func(_ []observerSSEFrame) bool {
+		o, _ := obs.Observation(conn.clientID, false)
+		for _, fr := range o.Frames {
+			if fr.Name == topic && fr.Written {
+				return true
+			}
+		}
+		return false
+	})
+	o, ok := obs.Observation(conn.clientID, false)
+	if !ok || !o.Truncated || len(o.Subscriptions) != 1 || o.Subscriptions[0] != topic {
+		t.Fatal("redacted bindings must not qualify")
+	}
+	if len(o.Frames) != 3 || o.Frames[1].Name != "PB_RESYNC_REQUIRED" || !o.Frames[1].Written || o.Frames[1].WriteSeq != 2 {
+		t.Fatal("early resync frame is not accounted for in write order")
+	}
+	raw, err := json.Marshal(o)
+	if err != nil || bytes.Contains(raw, []byte(sentinel)) {
+		t.Fatal("export must not contain the subscription header value")
 	}
 }
 

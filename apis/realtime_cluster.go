@@ -21,8 +21,8 @@ import (
 // Realtime events between the app instances (nodes) that share the same database
 // (the "hooks" realtime source).
 //
-// The node that changes a record broadcasts the event to its own clients
-// (see bindRealtimeEvents) and in cluster mode it also publishes a cluster message:
+// The node that changes a record attempts journal publication after commit,
+// before broadcasting to its own clients or notifying the other nodes:
 //   - for a created or updated record the message has only the record ids
 //     and the other nodes load the current record from the database;
 //   - for a deleted record the node stores a snapshot of the deleted row in the
@@ -175,41 +175,36 @@ func bindRealtimeClusterEvents(app core.App) {
 		Priority: -99,
 	})
 
-	app.OnModelAfterCreateSuccess().Bind(&hook.Handler[*core.ModelEvent]{
-		Func: func(e *core.ModelEvent) error {
-			if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
-				if eventId, err := realtimeStoreHookEvent(e.App, "create", collection.Id, fmt.Sprint(e.Model.PK())); err != nil || eventId == "" {
-					// Live delivery can still load the committed record.
+	writeAndBroadcast := func(op string) *hook.Handler[*core.ModelEvent] {
+		return &hook.Handler[*core.ModelEvent]{
+			Func: func(e *core.ModelEvent) error {
+				collection := realtimeResolveRecordCollection(e.App, e.Model)
+				if collection == nil {
+					return e.Next()
+				}
+				if _, err := realtimeStoreHookEvent(e.App, op, collection.Id, fmt.Sprint(e.Model.PK())); err != nil {
+					// Preserve best-effort live delivery, but record the gap before it can advance a cursor.
 					app.Cluster().AddRealtimeFailure()
-					app.Logger().Warn("Realtime replay gap after committed create", slog.String("collectionId", collection.Id))
+					app.Logger().Warn("Realtime replay gap after committed mutation", slog.String("operation", op), slog.String("collectionId", collection.Id))
 					realtimeRecordReplayGap(app, collection.Id)
 				}
-				if app.Cluster().Enabled() && !realtimeFromReplication(app) {
-					notify(clusterTopicRealtimeRecord, realtimeRecordPayload("create", collection, e.Model.PK()))
+				if !realtimeFromReplication(app) {
+					if record := realtimeResolveRecord(e.App, e.Model, ""); record != nil {
+						if err := realtimeBroadcastRecord(e.App, op, record, false); err != nil {
+							app.Logger().Debug("Failed to broadcast record mutation", slog.String("operation", op), slog.String("id", record.Id), slog.String("error", err.Error()))
+						}
+					}
+					if app.Cluster().Enabled() {
+						notify(clusterTopicRealtimeRecord, realtimeRecordPayload(op, collection, e.Model.PK()))
+					}
 				}
-			}
-			return e.Next()
-		},
-		Priority: -99,
-	})
-
-	app.OnModelAfterUpdateSuccess().Bind(&hook.Handler[*core.ModelEvent]{
-		Func: func(e *core.ModelEvent) error {
-			if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
-				if eventId, err := realtimeStoreHookEvent(e.App, "update", collection.Id, fmt.Sprint(e.Model.PK())); err != nil || eventId == "" {
-					// Live delivery can still load the committed record.
-					app.Cluster().AddRealtimeFailure()
-					app.Logger().Warn("Realtime replay gap after committed update", slog.String("collectionId", collection.Id))
-					realtimeRecordReplayGap(app, collection.Id)
-				}
-				if app.Cluster().Enabled() && !realtimeFromReplication(app) {
-					notify(clusterTopicRealtimeRecord, realtimeRecordPayload("update", collection, e.Model.PK()))
-				}
-			}
-			return e.Next()
-		},
-		Priority: -99,
-	})
+				return e.Next()
+			},
+			Priority: -99,
+		}
+	}
+	app.OnModelAfterCreateSuccess().Bind(writeAndBroadcast("create"))
+	app.OnModelAfterUpdateSuccess().Bind(writeAndBroadcast("update"))
 
 	// delete: snapshot the record row before the delete (inside the delete transaction)
 	app.OnModelDelete().Bind(&hook.Handler[*core.ModelEvent]{
@@ -235,34 +230,36 @@ func bindRealtimeClusterEvents(app core.App) {
 		Priority: 99, // execute as later as possible
 	})
 
-	// delete: store the snapshot and publish the event id
+	// delete: publish the journal snapshot before releasing the locally authorized messages.
 	app.OnModelAfterDeleteSuccess().Bind(&hook.Handler[*core.ModelEvent]{
 		Func: func(e *core.ModelEvent) error {
-			snapshot, ok := snapshots.LoadAndDelete(getDryCacheKey("delete", e.Model))
+			key := getDryCacheKey("delete", e.Model)
+			snapshot, ok := snapshots.LoadAndDelete(key)
+			collection := realtimeResolveRecordCollection(e.App, e.Model)
+			if collection == nil || (!ok && realtimeFromReplication(app)) {
+				return e.Next()
+			}
+			var eventID string
 			if ok {
-				collection := realtimeResolveRecordCollection(e.App, e.Model)
-				if collection != nil {
-					eventId, err := realtimeStoreDeleteEvent(app, collection.Id, e.Model.PK(), snapshot.(string))
-					if err != nil {
-						app.Cluster().AddRealtimeFailure()
-						realtimeRecordReplayGap(app, collection.Id)
-						app.Logger().Warn(
-							"Failed to store the cluster realtime delete event",
-							slog.Any("id", e.Model.PK()),
-							slog.String("collectionName", collection.Name),
-							slog.String("error", err.Error()),
-						)
-					} else if eventId != "" && app.Cluster().Enabled() {
-						notify(clusterTopicRealtimeRecord, "delete|"+eventId+"|"+collection.Name)
-					}
-				}
-			} else if !realtimeFromReplication(app) {
-				if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
-					app.Cluster().AddRealtimeFailure()
-					realtimeRecordReplayGap(app, collection.Id)
+				var err error
+				eventID, err = realtimeStoreDeleteEvent(app, collection.Id, e.Model.PK(), snapshot.(string))
+				if err != nil {
+					eventID = ""
+					app.Logger().Warn("Failed to store the cluster realtime delete event", slog.String("collectionName", collection.Name), slog.String("error", err.Error()))
 				}
 			}
-
+			if eventID == "" {
+				app.Cluster().AddRealtimeFailure()
+				realtimeRecordReplayGap(app, collection.Id)
+			}
+			if !realtimeFromReplication(app) {
+				if err := realtimeBroadcastDryCacheKey(e.App, key); err != nil {
+					app.Logger().Debug("Failed to broadcast record delete", slog.Any("id", e.Model.PK()), slog.String("error", err.Error()))
+				}
+			}
+			if eventID != "" && app.Cluster().Enabled() {
+				notify(clusterTopicRealtimeRecord, "delete|"+eventID+"|"+collection.Name)
+			}
 			return e.Next()
 		},
 		Priority: -99,

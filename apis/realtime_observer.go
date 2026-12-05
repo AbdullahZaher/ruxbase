@@ -16,6 +16,7 @@ package apis
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -301,13 +302,24 @@ func (o *RealtimeObserver) bound(client subscriptions.Client, auth *core.Record,
 	c.obs.BindCount++
 	c.obs.BindJournal = pos
 	c.obs.TenantID = tenant
-	c.obs.Subscriptions = append([]string(nil), subs...)
+	c.obs.Subscriptions = make([]string, 0, len(subs))
+	for _, sub := range subs {
+		c.obs.Subscriptions = append(c.obs.Subscriptions, c.observedTopic(sub))
+	}
 	if auth != nil {
 		c.obs.PrincipalID = auth.Id
 		if auth.Collection() != nil {
 			c.obs.PrincipalColl = auth.Collection().Name
 		}
 	}
+}
+
+// Subscription options can include credentials. Redacted bindings cannot prove
+// the exact authorized projection, so they cannot receive qualification credit.
+func (c *observedConnection) observedTopic(name string) string {
+	topic, _, redacted := strings.Cut(name, "?")
+	c.obs.Truncated = c.obs.Truncated || redacted
+	return topic
 }
 
 // enqueue tags msg and records its queue admission. It must run before client.Send.
@@ -326,7 +338,7 @@ func (o *RealtimeObserver) enqueue(clientID string, msg *subscriptions.Message) 
 	msg.Provenance.Seq = c.nextSeq
 	p := msg.Provenance
 	c.obs.Frames = append(c.obs.Frames, RealtimeFrame{
-		Seq: c.nextSeq, SSEID: msg.Id, Name: msg.Name, Origin: p.Origin, Window: p.Window, JournalID: p.JournalID,
+		Seq: c.nextSeq, SSEID: msg.Id, Name: c.observedTopic(msg.Name), Origin: p.Origin, Window: p.Window, JournalID: p.JournalID,
 		CollectionID: p.CollectionID, RecordID: p.RecordID, Op: p.Op, Enqueued: true,
 	})
 }
@@ -364,7 +376,7 @@ func (o *RealtimeObserver) written(clientID string, msg *subscriptions.Message, 
 		sseID = clientID // mirrors Message.WriteSSE, which falls back to the client id
 	}
 	c.nextSeq++
-	fr := RealtimeFrame{Seq: c.nextSeq, SSEID: sseID, Name: msg.Name, Origin: origin, Written: err == nil, WriteError: err != nil}
+	fr := RealtimeFrame{Seq: c.nextSeq, SSEID: sseID, Name: c.observedTopic(msg.Name), Origin: origin, Written: err == nil, WriteError: err != nil}
 	if err == nil {
 		c.nextWrite++
 		fr.WriteSeq = c.nextWrite

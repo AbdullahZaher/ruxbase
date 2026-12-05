@@ -163,8 +163,17 @@ func realtimeConnect(e *core.RequestEvent) error {
 		}
 
 		if pendingResyncMsg != nil {
-			_ = pendingResyncMsg.WriteSSE(ce.Response, ce.Client.Id())
-			_ = ce.Flush()
+			err := pendingResyncMsg.WriteSSE(ce.Response, ce.Client.Id())
+			if err == nil {
+				err = ce.Flush()
+			}
+			// ruxbase: this pre-bind control bypasses the message hook to preserve its contract.
+			if o := realtimeObserverFor(ce.App); o != nil {
+				o.written(ce.Client.Id(), pendingResyncMsg, err)
+			}
+			if err != nil {
+				return nil
+			}
 		}
 
 		// start a max lifetime timer to prevent accumulating too much
@@ -337,7 +346,8 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 		e.App.Logger().Debug(
 			"Realtime subscriptions updated",
 			slog.String("clientId", e.Client.Id()),
-			slog.Any("subscriptions", e.Subscriptions),
+			// ruxbase: subscription options can contain request header values.
+			slog.Int("subscriptionCount", len(e.Subscriptions)),
 		)
 
 		// ruxbase: consume any pending reconnect cursor once auth, tenant, and subscriptions are bound
@@ -558,55 +568,8 @@ func bindRealtimeEvents(app core.App) {
 		Priority: -99,
 	})
 
-	app.OnModelAfterCreateSuccess().Bind(&hook.Handler[*core.ModelEvent]{
-		Func: func(e *core.ModelEvent) error {
-			// ruxbase: broadcasted from the replication events
-			if realtimeFromReplication(e.App) {
-				return e.Next()
-			}
-
-			record := realtimeResolveRecord(e.App, e.Model, "")
-			if record != nil {
-				err := realtimeBroadcastRecord(e.App, "create", record, false)
-				if err != nil {
-					app.Logger().Debug(
-						"Failed to broadcast record create",
-						slog.String("id", record.Id),
-						slog.String("collectionName", record.Collection().Name),
-						slog.String("error", err.Error()),
-					)
-				}
-			}
-
-			return e.Next()
-		},
-		Priority: -99,
-	})
-
-	app.OnModelAfterUpdateSuccess().Bind(&hook.Handler[*core.ModelEvent]{
-		Func: func(e *core.ModelEvent) error {
-			// ruxbase: broadcasted from the replication events
-			if realtimeFromReplication(e.App) {
-				return e.Next()
-			}
-
-			record := realtimeResolveRecord(e.App, e.Model, "")
-			if record != nil {
-				err := realtimeBroadcastRecord(e.App, "update", record, false)
-				if err != nil {
-					app.Logger().Debug(
-						"Failed to broadcast record update",
-						slog.String("id", record.Id),
-						slog.String("collectionName", record.Collection().Name),
-						slog.String("error", err.Error()),
-					)
-				}
-			}
-
-			return e.Next()
-		},
-		Priority: -99,
-	})
+	// ruxbase: post-commit record fan-out is owned by bindRealtimeClusterEvents
+	// so journaling and local/remote delivery cannot run in independent hooks.
 
 	// delete: dry cache
 	app.OnModelDelete().Bind(&hook.Handler[*core.ModelEvent]{
@@ -637,36 +600,7 @@ func bindRealtimeEvents(app core.App) {
 		Priority: 99, // execute as later as possible
 	})
 
-	// delete: broadcast
-	app.OnModelAfterDeleteSuccess().Bind(&hook.Handler[*core.ModelEvent]{
-		Func: func(e *core.ModelEvent) error {
-			// ruxbase: broadcasted from the replication events
-			if realtimeFromReplication(e.App) {
-				return e.Next()
-			}
-
-			// note: only ensure that it is a collection record
-			// and don't use realtimeResolveRecord because in case of a
-			// custom model it'll fail to resolve since the record is already deleted
-			collection := realtimeResolveRecordCollection(e.App, e.Model)
-			if collection != nil {
-				err := realtimeBroadcastDryCacheKey(e.App, getDryCacheKey("delete", e.Model))
-				if err != nil {
-					app.Logger().Debug(
-						"Failed to broadcast record delete",
-						slog.Any("id", e.Model.PK()),
-						slog.String("collectionName", collection.Name),
-						slog.String("error", err.Error()),
-					)
-				}
-			}
-
-			return e.Next()
-		},
-		Priority: -99,
-	})
-
-	// delete: failure
+	// delete: failure (ruxbase: success is handled after the journal attempt)
 	app.OnModelAfterDeleteError().Bind(&hook.Handler[*core.ModelErrorEvent]{
 		Func: func(e *core.ModelErrorEvent) error {
 			record := realtimeResolveRecord(e.App, e.Model, "")

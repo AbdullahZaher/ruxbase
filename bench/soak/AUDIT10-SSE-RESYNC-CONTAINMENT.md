@@ -300,8 +300,11 @@ behalf; eligibility of the interruption remains governed by the existing 300 s r
 
 ### Demonstrated application finding (mandatory blocker for formal replay qualification)
 
-(`docs/REALTIME.md` is hash-pinned reference evidence and is intentionally unchanged: the realtime contract did not
-change. It already states that "a durable gap fence is still required for a formal replay guarantee".)
+Historical baseline: `0ddcb9e4e2eecd13d3a3f589f8224082e94f24f2`, tree
+`e9eb961eb647a325f2b040f787fe53747337b6ed`. The reference blobs before the
+owner-authorized journal publication change were `54652cc90bbe0caf78f827ab4a555f8690063ab2`
+(`docs/REALTIME.md`) and `9929549bc1ca224c78b317a04b85738986de11ca`
+(`apis/realtime.go`). The following observations describe that baseline.
 
 `bindRealtimeEvents` (live fan-out) is registered before `bindRealtimeClusterEvents` (journal insert), both at hook
 priority -99, so a record is broadcast before its journal row exists. A client that subscribes in that window receives
@@ -318,6 +321,16 @@ ordering is corrected. A local experiment that only swapped the hook priorities 
 committed; a durable fix (journal visibility before fan-out and a cursor that follows journal order) changes realtime
 delivery semantics and needs separate owner authorization. Larger gaps in the same runs are the server's own
 `replay_window_exceeded` resync decisions (100-event cap) and are reported as explained.
+
+In the follow-up, `TestRealtimeJournalPublicationDuringSubscription` held a
+PostgreSQL lock that blocked the post-commit insert but allowed replay reads.
+It failed at the baseline (zero frames for the committed record) and passed
+when the same hook attempted journal publication before fan-out. The public
+SSE frame format and the best-effort live fallback on a known journal failure
+are unchanged. A subsequent PG18 churn run still reported an unexplained
+missing create even though the test process passed: that test checks verdict
+accuracy, not absence of gaps. Live IDs and replay positions are still
+independent; journal-before-fan-out alone does not close the ordering finding.
 
 ### Defects found and fixed
 

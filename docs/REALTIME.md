@@ -732,10 +732,25 @@ A durable per-collection watermark records observed hook insert/snapshot
 failures. Replay and timestamp delta requests spanning that watermark fail
 closed rather than returning a known incomplete history. Timestamp deltas
 also reject windows beyond the five-minute retention period. The watermark
-is checked before and after reading, but the legacy hooks still run after
-commit: an unobserved crash before recording an event or a gap, direct SQL
-writes, concurrent ordering, and a failure of the gap write itself remain
-outside this guarantee. Experimental transactional Journal is distinct.
+is checked before and after reading. In hooks mode, after commit the writer
+attempts to persist the replay row before local fan-out or cluster
+notification. On journal failure, create and update still have best-effort
+live delivery after the gap-marker attempt. A local delete still requires
+its pre-delete authorization and post-commit session check; a remote delete
+requires the stored snapshot.
+
+The journal write is not atomic with the application mutation. A crash
+before recording an event or a gap, direct SQL writes, and failure of the
+gap write itself remain outside this guarantee. Live IDs are not journal
+positions, and concurrent writers or queue delivery can still reorder
+frames relative to the journal. Journal-before-fan-out closes one transition
+window, not concurrent replay completeness. The experimental transactional
+Journal is distinct.
+
+The opt-in qualification observer remains disabled in normal deployments.
+When bound, it records pre-subscription resync frames at the SSE writer.
+It does not export subscription query options, which can contain credentials;
+a redacted observation cannot prove completeness for qualification.
 
 Authenticated delete requests may opt into `mutationId` (16–128 ASCII
 letters/digits, hyphen, underscore). The original successful authorized
