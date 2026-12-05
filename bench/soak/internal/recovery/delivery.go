@@ -190,6 +190,21 @@ func cursorTime(cursor string) (time.Time, bool) {
 	return time.UnixMilli(n), true
 }
 
+// Resolve the exact lower bound from the independent inventory, not from
+// the observer's candidate list or the cursor's rounded timestamp prefix.
+func cursorPosition(cursor string, journal map[string]position) (position, bool) {
+	t, ok := cursorTime(cursor)
+	if !ok {
+		return position{}, false
+	}
+	_, suffix, _ := strings.Cut(cursor, "_")
+	if id, exact := strings.CutPrefix(suffix, "j."); exact {
+		p, found := journal[id]
+		return p, found && p.t.UnixMilli() == t.UnixMilli()
+	}
+	return position{t: t}, true
+}
+
 func rowKey(collection, record, op string) string { return collection + "|" + record + "|" + op }
 
 // ReconcileChain verifies replay/live delivery completeness for one subscriber chain.
@@ -223,13 +238,18 @@ func ReconcileChain(in ChainInput) ChainReport {
 	rows := make([]JournalRow, len(in.Journal))
 	copy(rows, in.Journal)
 	pos := make(map[string]position, len(rows))
+	byID := make(map[string]JournalRow, len(rows))
 	for _, row := range rows {
 		p, err := parsePosition(row.Created, row.ID)
 		if err != nil {
 			ambiguous("unparseable independent journal position %q", row.Created)
 			return finish()
 		}
-		pos[row.ID] = p
+		if _, dup := byID[row.ID]; dup {
+			ambiguous("duplicate row in independent journal inventory")
+			return finish()
+		}
+		pos[row.ID], byID[row.ID] = p, row
 	}
 	sort.Slice(rows, func(i, j int) bool { return pos[rows[j].ID].after(pos[rows[i].ID]) })
 	authz := make(map[string]Authz, len(rows))
@@ -237,7 +257,8 @@ func ReconcileChain(in ChainInput) ChainReport {
 		authz[row.ID] = in.Authorize(row)
 	}
 
-	covered := map[string]int{} // (collection|record|op) -> frames written across the chain
+	covered := map[string]int{} // legacy (collection|record|op) -> client-confirmed frame count
+	exactCovered := map[string]bool{}
 	type interval struct{ lo, hi position }
 	var declared []interval // (cursor, bind] ranges of windows the server declared unresolved
 	var inventory []string
@@ -305,6 +326,7 @@ func ReconcileChain(in ChainInput) ChainReport {
 		for i := range o.Replay {
 			windows[o.Replay[i].Window] = &o.Replay[i]
 		}
+		confirmedHere := map[string]bool{}
 		replayed := map[string]bool{}  // journal id -> a replay frame was written
 		unwritten := map[string]bool{} // journal id -> a replay frame was enqueued but never written (a gap, already reported)
 		for _, f := range o.Frames {
@@ -338,7 +360,15 @@ func ReconcileChain(in ChainInput) ChainReport {
 				ambiguous("%s: frame %s/%s has no unique origin (%q)", tag, f.SSEID, f.Name, f.Origin)
 				continue
 			}
-			if confirmed {
+			if _, suffix, _ := strings.Cut(f.SSEID, "_"); strings.HasPrefix(suffix, "j.") {
+				p, valid := cursorPosition(f.SSEID, pos)
+				row := byID[p.id]
+				if !valid || row.CollectionID != f.CollectionID || row.RecordID != f.RecordID || row.Op != f.Op || (f.Origin == originReplay && row.ID != f.JournalID) {
+					ambiguous("%s: journal-backed frame %s has no matching independent row", tag, f.SSEID)
+				} else if confirmed {
+					confirmedHere[row.ID], exactCovered[row.ID] = true, true
+				}
+			} else if confirmed {
 				covered[rowKey(f.CollectionID, f.RecordID, f.Op)]++
 			}
 			if a := authzForRecord(rows, authz, f.CollectionID, f.RecordID); a.Known && !a.Allowed {
@@ -347,11 +377,11 @@ func ReconcileChain(in ChainInput) ChainReport {
 		}
 
 		for _, w := range o.Replay {
-			cur, curOK := cursorTime(w.Cursor)
+			cur, curOK := cursorPosition(w.Cursor, pos)
 			if w.Decision != "complete" {
 				gap("%s: replay window %s decision %q is not complete; resynchronization remains required", tag, w.Window, w.Decision)
-				if lo, ok := cursorTime(w.Cursor); ok && strings.HasPrefix(w.Decision, "resync:") {
-					declared = append(declared, interval{lo: position{t: lo}, hi: bind})
+				if curOK && strings.HasPrefix(w.Decision, "resync:") {
+					declared = append(declared, interval{lo: cur, hi: bind})
 				}
 				continue
 			}
@@ -365,12 +395,24 @@ func ReconcileChain(in ChainInput) ChainReport {
 			}
 			for _, row := range rows { // independent rows the window was responsible for
 				p := pos[row.ID]
-				if !p.t.After(cur) || p.after(bind) {
+				// Legacy cursors use a strict timestamp boundary; exact cursors
+				// use the full timestamp/ID tuple (including same-tick rows).
+				afterCursor := p.after(cur)
+				if cur.id == "" {
+					afterCursor = p.t.After(cur.t)
+				}
+				if !afterCursor || p.after(bind) {
 					continue
 				}
 				cd, ok := cand[row.ID]
 				if !ok {
 					gap("%s: journal row %s (%s %s) after the cursor was not considered by the replay window", tag, row.ID, row.Op, row.RecordID)
+					continue
+				}
+				if cd.Disposition == "skipped_overlap" {
+					if !confirmedHere[row.ID] || !authz[row.ID].Known || !authz[row.ID].Allowed {
+						gap("%s: overlapping row %s has no authorized, client-confirmed frame", tag, row.ID)
+					}
 					continue
 				}
 				validateDisposition(cd, authz[row.ID], replayed[row.ID] || unwritten[row.ID], w.Cursor, ambiguous, gap, violation, tag)
@@ -399,7 +441,7 @@ func ReconcileChain(in ChainInput) ChainReport {
 				ambiguous("authorization of journal row %s is unknown", row.ID)
 				continue
 			}
-			if !a.Allowed || (a.RecordGone && row.Op != "delete") {
+			if !a.Allowed || (a.RecordGone && row.Op != "delete") || exactCovered[row.ID] {
 				continue
 			}
 			k := rowKey(row.CollectionID, row.RecordID, row.Op)

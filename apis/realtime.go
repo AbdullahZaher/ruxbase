@@ -14,12 +14,12 @@ import (
 	"ganigeorgiev.com/pocketbase/dbx"
 	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/core/cluster"
 	"github.com/AbdullahZaher/ruxbase/tools/hook"
 	"github.com/AbdullahZaher/ruxbase/tools/picker"
 	"github.com/AbdullahZaher/ruxbase/tools/router"
 	"github.com/AbdullahZaher/ruxbase/tools/routine"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
-	"github.com/AbdullahZaher/ruxbase/tools/security"
 	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
 	"github.com/spf13/cast"
 	"golang.org/x/sync/errgroup"
@@ -340,7 +340,8 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 		// unsubscribe from any previous existing subscriptions
 		e.Client.Unsubscribe()
 
-		// subscribe to the new subscriptions
+		// ruxbase: bound duplicate suppression is local to this subscription binding.
+		e.Client.Set(realtimeClientRecentJournalKey, cluster.NewEventsDeduplicator(subscriptions.DefaultChannelBufferSize))
 		e.Client.Subscribe(e.Subscriptions...)
 
 		e.App.Logger().Debug(
@@ -584,7 +585,7 @@ func bindRealtimeEvents(app core.App) {
 				// note: use the outside scoped app instance for the access checks so that the API rules
 				// are performed out of the delete transaction ensuring that they would still work even if
 				// a cascade-deleted record's API rule relies on an already deleted parent record
-				err := realtimeBroadcastRecord(e.App, "delete", record, true, app)
+				err := realtimeBroadcastRecord(e.App, "delete", record, true, "", app)
 				if err != nil {
 					app.Logger().Debug(
 						"Failed to dry cache record delete",
@@ -687,7 +688,8 @@ type recordData struct {
 // to be performed against different db app context (e.g. out of a transaction).
 // If set, it is expected that optAccessCheckApp instance is used for read-only operations to avoid deadlocks.
 // If not set, it fallbacks to app.
-func realtimeBroadcastRecord(app core.App, action string, record *core.Record, dryCache bool, optAccessCheckApp ...core.App) error {
+// ruxbase: cursor identifies the same durable journal row on every node.
+func realtimeBroadcastRecord(app core.App, action string, record *core.Record, dryCache bool, cursor string, optAccessCheckApp ...core.App) error {
 	accessCheckApp := app
 	if len(optAccessCheckApp) > 0 {
 		accessCheckApp = optAccessCheckApp[0]
@@ -697,7 +699,7 @@ func realtimeBroadcastRecord(app core.App, action string, record *core.Record, d
 		return realtimeCanAccessRecord(accessCheckApp, record, requestInfo, rule)
 	}
 
-	return realtimeBroadcastRecordWithAccessCheck(app, action, record, dryCache, canAccess)
+	return realtimeBroadcastRecordWithAccessCheck(app, action, record, dryCache, canAccess, cursor)
 }
 
 // realtimeBroadcastRecordWithAccessCheck is similar to realtimeBroadcastRecord
@@ -709,6 +711,7 @@ func realtimeBroadcastRecordWithAccessCheck(
 	record *core.Record,
 	dryCache bool,
 	canAccess func(record *core.Record, requestInfo *core.RequestInfo, rule *string) bool,
+	cursor string,
 ) error {
 	collection := record.Collection()
 	if collection == nil {
@@ -774,7 +777,10 @@ func realtimeBroadcastRecordWithAccessCheck(
 							continue
 						}
 						auth := realtimeSessionStamp(clientAuth)
-						eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
+						eventId := cursor
+						if eventId == "" {
+							eventId = realtimeUnbackedCursor()
+						}
 						msg, ok := realtimeBuildRecordMessage(
 							app,
 							collection,
@@ -798,8 +804,7 @@ func realtimeBroadcastRecordWithAccessCheck(
 							messages = append(messages, realtimePendingDelivery{message: msg, auth: auth, tenant: recordTenant})
 							client.Set(dryCacheKey, messages)
 						} else if realtimeDeliveryAuthorized(app, client, auth, recordTenant, sub) {
-							realtimeObserveEnqueue(app, client, &msg)
-							client.Send(msg)
+							realtimeQueueRecord(app, client, &msg)
 						}
 					}
 				}
@@ -1013,7 +1018,7 @@ func realtimeBuildRecordMessage(
 }
 
 // realtimeBroadcastDryCacheKey broadcasts the dry cached key related messages.
-func realtimeBroadcastDryCacheKey(app core.App, key string) error {
+func realtimeBroadcastDryCacheKey(app core.App, key, cursor string) error {
 	chunks := app.SubscriptionsBroker().ChunkedClients(clientsChunkSize)
 	if len(chunks) == 0 {
 		return nil // no subscribers
@@ -1033,8 +1038,11 @@ func realtimeBroadcastDryCacheKey(app core.App, key string) error {
 
 				for _, pending := range messages {
 					if realtimeDeliveryAuthorized(app, client, pending.auth, pending.tenant, pending.message.Name) {
-						realtimeObserveEnqueue(app, client, &pending.message) // ruxbase: qualification-only
-						client.Send(pending.message)
+						// ruxbase: the delete only gets a journal position after commit.
+						if cursor != "" {
+							pending.message.Id = cursor
+						}
+						realtimeQueueRecord(app, client, &pending.message) // ruxbase: share the replay overlap fence
 					}
 				}
 			}
@@ -1225,7 +1233,8 @@ func realtimePrepareReconnectCursor(client subscriptions.Client, lastEventId str
 }
 
 type realtimeReplayStoredEvent struct {
-	Id           string `db:"id"`
+	realtimeJournalAnchor
+
 	Op           string `db:"op"`
 	CollectionId string `db:"collection_id"`
 	RecordId     string `db:"record_id"`
@@ -1338,11 +1347,28 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		colIds = append(colIds, colId)
 	}
 
+	// ruxbase: new live and replay cursors name a persisted row, not an application clock sample.
+	unavailable := func() {
+		win.decide("resync:replay_unavailable")
+		client.Send(realtimeResyncRequiredMessage("replay_unavailable", "Unable to verify missed events; full collection resync required."))
+	}
+	replayLower := dbx.NewExp("[[created]] > {:cursorTime}", dbx.Params{"cursorTime": parsed.cursorTime.UTC()})
+	historySince := parsed.cursorTime
+	id, exact := realtimeCursorJournalID(lastEventId)
+	if exact {
+		var anchor realtimeJournalAnchor
+		err := app.ConcurrentDB().Select("id", "created").From(realtimeEventsTable).
+			Where(dbx.And(dbx.HashExp{"id": id}, dbx.In("collection_id", colIds...))).One(&anchor)
+		if err != nil || anchor.cursor() != lastEventId || time.Since(anchor.Created) > realtimeReplayRetention {
+			unavailable()
+			return
+		}
+		historySince, replayLower = anchor.Created, anchor.after()
+	}
 	historyOK := func() bool {
-		ok, err := realtimeHistoryAvailable(app, parsed.cursorTime, colIds)
+		ok, err := realtimeHistoryAvailable(app, historySince, colIds)
 		if err != nil || !ok {
-			win.decide("resync:replay_unavailable")
-			client.Send(realtimeResyncRequiredMessage("replay_unavailable", "Unable to verify missed events; full collection resync required."))
+			unavailable()
 			return false
 		}
 		return true
@@ -1353,24 +1379,15 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 
 	var events []realtimeReplayStoredEvent
 	err := app.ConcurrentDB().
-		Select("id", "op", "collection_id", "record_id", "coalesce([[snapshot]]::text, '') AS [[snapshot]]").
+		Select("id", "created", "op", "collection_id", "record_id", "coalesce([[snapshot]]::text, '') AS [[snapshot]]").
 		From(realtimeEventsTable).
-		Where(dbx.And(
-			dbx.NewExp("[[created]] > {:cursorTime}", dbx.Params{
-				"cursorTime": parsed.cursorTime.UTC().Format("2006-01-02 15:04:05.000000Z07:00"),
-			}),
-			dbx.In("collection_id", colIds...),
-		)).
+		Where(dbx.And(replayLower, dbx.In("collection_id", colIds...))).
 		OrderBy("created ASC", "id ASC").
 		Limit(realtimeMaxReplayEvents + 1).
 		All(&events)
 	if err != nil {
 		app.Logger().Warn("Failed to query replay events", slog.String("error", err.Error()))
-		win.decide("resync:replay_unavailable")
-		client.Send(realtimeResyncRequiredMessage(
-			"replay_unavailable",
-			"Unable to verify missed events; full collection resync required.",
-		))
+		unavailable()
 		return
 	}
 
@@ -1480,15 +1497,18 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 					options,
 					rule,
 					ev.Op,
-					ev.Id,
+					ev.replayCursor(exact),
 					canAccess,
 				)
 				if !ok || !realtimeDeliveryAuthorized(app, client, auth, recordTenant, sub) {
 					continue
 				}
-				realtimeObserveReplay(app, client, win, &msg, ev)
-				client.Send(msg)
-				win.sent(ev.Id)
+				realtimeTagReplay(win, &msg, ev)
+				if realtimeQueueRecord(app, client, &msg) {
+					win.sent(ev.Id)
+				} else {
+					win.disposition(ev.Id, RealtimeDispositionOverlap)
+				}
 			}
 		}
 	}

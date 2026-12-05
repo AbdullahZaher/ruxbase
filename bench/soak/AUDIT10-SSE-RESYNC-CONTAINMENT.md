@@ -1,4 +1,16 @@
-# AUDIT10-RSYNC-P1-01 — Stage 18 containment
+# AUDIT10-RSYNC-P1-01 — SSE recovery and cursor consistency
+
+**Current blocker register (PR #82):** Gate 01 OPEN · Gate 02 NOT READY · Stage E HOLD · W11-05 BLOCKED · production NO-GO. No merge or VPS qualification is authorized.
+
+| Required engineering package | Disposition |
+| --- | --- |
+| Delivery integrity | Journal-before-fan-out and exact journal cursor regressions pass. Concurrent delivery still has unexplained gaps; cursor identity is not a proof of prior receipt or visibility. |
+| Live formal evidence | Independent reconciliation understands exact journal identities. Actual SSEPool V2 production and restart verification remain open. |
+| Deployment | The stock server and staging Compose support explicit observer activation, off by default. Disposable application-container smoke verified route activation and anonymous denial, not end-to-end campaign deployment, trust or key custody. |
+| Multi-node recovery | Real nodes agree on canonical create/update/delete cursors. The complete multi-node recovery and interruption matrix is not closed. |
+| Full-record recovery | Existing independent fixture boundary checks do not qualify production campaign recovery. |
+
+Independent A11 acceptance is not requested until an exact candidate meets the engineering gates. Historical records follow.
 
 **Status:** Gate 01 containment delta complete at ce4198ca. The "Formal realtime closure"
 delta at the end of this document is NOT independently reviewed. Formal SSE recovery/replay
@@ -331,6 +343,25 @@ are unchanged. A subsequent PG18 churn run still reported an unexplained
 missing create even though the test process passed: that test checks verdict
 accuracy, not absence of gaps. Live IDs and replay positions are still
 independent; journal-before-fan-out alone does not close the ordering finding.
+
+At the next baseline, `9c096061d1101f6d4e9df3b52cd2b81b94d2035e` (tree
+`47ef9456571d408d512388cf2a9e01974623a283`), the pinned blobs were
+`337eedd8532aa462dc3e1644175a53fc26f52800` (`docs/REALTIME.md`) and
+`3b254d80c3fd704ed4a03eb1edf1ed512d5e36b2` (`apis/realtime.go`).
+`TestRealtimeCursorUsesJournalPositionAfterDelayedPublication` held one
+journal insert, let an independent writer commit another record, then
+released the first insert and reconnected using the first record's live ID.
+On that baseline, the live timestamp was newer than the second journal row
+and replay silently skipped it. Resolving the cursor by persisted identity
+instead of send time passes that regression. Missing anchors require resync;
+legacy cursor input and legacy replay IDs are covered by the existing wire tests.
+
+A follow-up PG18 churn diagnostic with exact cursors and bounded duplicate
+suppression reported five complete reconciliations and three runs with one
+unexplained missing create each, out of eight. The diagnostic exit status is
+not a readiness result. A later journal position can still reach a client
+before an earlier row is visible or delivered; a scalar row ID is not a
+continuity checkpoint. No approved-rate or soak result is implied.
 
 ### Defects found and fixed
 

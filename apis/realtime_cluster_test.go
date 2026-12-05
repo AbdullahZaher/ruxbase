@@ -66,7 +66,7 @@ func receiveRealtimeMessage(t *testing.T, client subscriptions.Client, timeout t
 	}
 }
 
-func expectRealtimeMessage(t *testing.T, client subscriptions.Client, action string, recordId string) {
+func expectRealtimeMessage(t *testing.T, client subscriptions.Client, action string, recordId string) subscriptions.Message {
 	t.Helper()
 
 	msg, ok := receiveRealtimeMessage(t, client, 5*time.Second)
@@ -82,6 +82,7 @@ func expectRealtimeMessage(t *testing.T, client subscriptions.Client, action str
 	if data.Action != action || data.Record["id"] != recordId {
 		t.Fatalf("Expected %s message for record %s, got %s", action, recordId, msg.Data)
 	}
+	return msg
 }
 
 func expectNoRealtimeMessage(t *testing.T, client subscriptions.Client) {
@@ -108,6 +109,18 @@ func TestRealtimeClusterRecordEvents(t *testing.T) {
 	restricted.Subscribe("demo3/*")
 	nodeA.SubscriptionsBroker().Register(restricted)
 
+	localClient := subscriptions.NewDefaultClient()
+	localClient.Subscribe("demo2/*")
+	nodeB.SubscriptionsBroker().Register(localClient)
+	checkSharedCursor := func(action, recordID string) {
+		t.Helper()
+		local := expectRealtimeMessage(t, localClient, action, recordID)
+		remote := expectRealtimeMessage(t, public, action, recordID)
+		if local.Id != remote.Id || !strings.Contains(local.Id, "_j.") {
+			t.Fatalf("%s must have one journal-backed cursor across nodes", action)
+		}
+	}
+
 	// create on node B
 	collection, err := nodeB.FindCollectionByNameOrId("demo2")
 	if err != nil {
@@ -118,20 +131,20 @@ func TestRealtimeClusterRecordEvents(t *testing.T) {
 	if err := nodeB.Save(record); err != nil {
 		t.Fatal(err)
 	}
-	expectRealtimeMessage(t, public, "create", record.Id)
+	checkSharedCursor("create", record.Id)
 
 	// update on node B
 	record.Set("title", "cluster_test_updated")
 	if err := nodeB.Save(record); err != nil {
 		t.Fatal(err)
 	}
-	expectRealtimeMessage(t, public, "update", record.Id)
+	checkSharedCursor("update", record.Id)
 
 	// delete on node B
 	if err := nodeB.Delete(record); err != nil {
 		t.Fatal(err)
 	}
-	expectRealtimeMessage(t, public, "delete", record.Id)
+	checkSharedCursor("delete", record.Id)
 
 	// no access
 	restrictedRecord, err := nodeB.FindRecordById("demo3", "mk5fmymtx4wsprk")
@@ -145,10 +158,6 @@ func TestRealtimeClusterRecordEvents(t *testing.T) {
 	expectNoRealtimeMessage(t, restricted)
 
 	// the events are not broadcasted twice to the clients of the node that changed the record
-	localClient := subscriptions.NewDefaultClient()
-	localClient.Subscribe("demo2/*")
-	nodeB.SubscriptionsBroker().Register(localClient)
-
 	record2 := core.NewRecord(collection)
 	record2.Set("title", "cluster_test2")
 	if err := nodeB.Save(record2); err != nil {

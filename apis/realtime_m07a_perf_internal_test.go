@@ -121,7 +121,7 @@ func TestRealtimeAuthorizationRevocationWithinBroadcast(t *testing.T) {
 			}
 			first.onSend, second.onSend = revoke, revoke
 			allow := func(*core.Record, *core.RequestInfo, *string) bool { return true }
-			if err := realtimeBroadcastRecordWithAccessCheck(app, "update", record, false, allow); err != nil {
+			if err := realtimeBroadcastRecordWithAccessCheck(app, "update", record, false, allow, ""); err != nil {
 				t.Fatal(err)
 			}
 			// Both subscribers are in one chunk. The first actual send changes
@@ -142,7 +142,7 @@ func TestRealtimeAuthorizationRechecksPreparedDelivery(t *testing.T) {
 			app, record := newRealtimeAuthorizationFixture()
 			client := newRealtimeAuthorizationClient(app, record)
 			allow := func(*core.Record, *core.RequestInfo, *string) bool { return true }
-			if err := realtimeBroadcastRecordWithAccessCheck(app, "delete", record, true, allow); err != nil {
+			if err := realtimeBroadcastRecordWithAccessCheck(app, "delete", record, true, allow, ""); err != nil {
 				t.Fatal(err)
 			}
 			key := getDryCacheKey("delete", record)
@@ -157,7 +157,7 @@ func TestRealtimeAuthorizationRechecksPreparedDelivery(t *testing.T) {
 			case "unsubscribed":
 				client.Unsubscribe()
 			}
-			if err := realtimeBroadcastDryCacheKey(app, key); err != nil {
+			if err := realtimeBroadcastDryCacheKey(app, key, ""); err != nil {
 				t.Fatal(err)
 			}
 			want := 0

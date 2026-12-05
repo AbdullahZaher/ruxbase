@@ -329,6 +329,147 @@ func TestRealtimeJournalPublicationDuringSubscription(t *testing.T) {
 	}
 }
 
+func TestRealtimeCursorUsesJournalPositionAfterDelayedPublication(t *testing.T) {
+	f, _ := newObserverFixture(t, false)
+	writer, err := tests.NewTestAppWithConfig(core.BaseAppConfig{DatabaseURL: f.app.(*tests.TestApp).DatabaseURL()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(writer.Cleanup)
+	// This writer has no live path to the receiving node, as when a cluster
+	// notification is unavailable. It still publishes to the shared journal.
+	if _, err := apis.NewRouter(writer); err != nil {
+		t.Fatal(err)
+	}
+	const pausedID = "delayedanchor00"
+	if _, err := f.app.DB().NewQuery(`
+		CREATE FUNCTION cursor_pause_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			IF NEW.record_id = 'delayedanchor00' THEN PERFORM pg_advisory_xact_lock(825234); END IF;
+			RETURN NEW;
+		END
+		$$;
+		CREATE TRIGGER cursor_pause BEFORE INSERT ON public._realtime_events
+		FOR EACH ROW EXECUTE FUNCTION cursor_pause_insert();
+	`).Execute(); err != nil {
+		t.Fatal(err)
+	}
+
+	topics := []string{f.collection.Name + "/*"}
+	first := openObserverSSE(t, f.server.URL, "", f.tokenA, f.tenantA, topics)
+	defer first.close()
+	ready, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	unlock := func() { once.Do(func() { close(release) }) }
+	defer unlock()
+	finished := make(chan error, 1)
+	go func() {
+		finished <- writer.RunInTransaction(func(tx core.App) error {
+			if _, err := tx.DB().NewQuery("SELECT pg_advisory_xact_lock(825234)").Execute(); err != nil {
+				return err
+			}
+			close(ready)
+			<-release
+			return nil
+		})
+	}()
+	select {
+	case <-ready:
+	case err := <-finished:
+		t.Fatalf("barrier failed: %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("missing barrier")
+	}
+	delayed := core.NewRecord(f.collection)
+	delayed.Id = pausedID
+	delayed.Set(core.TenantIdField, f.tenantA)
+	committed := make(chan error, 1)
+	go func() { committed <- f.app.Save(delayed) }()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	for {
+		var waiting bool
+		err := f.app.ConcurrentDB().NewQuery(`SELECT EXISTS (
+			SELECT FROM pg_locks WHERE locktype = 'advisory' AND objid = 825234 AND NOT granted
+			AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+		)`).WithContext(ctx).Row(&waiting)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	collection, err := writer.FindCollectionByNameOrId(f.collection.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	missed := core.NewRecord(collection)
+	missed.Set(core.TenantIdField, f.tenantA)
+	if err := writer.Save(missed); err != nil {
+		t.Fatal(err)
+	}
+	// Make the missed journal row strictly older than the old cursor's
+	// millisecond wall clock, without depending on a sleep duration.
+	var created time.Time
+	if err := writer.DB().NewQuery(`SELECT created FROM public._realtime_events WHERE record_id = {:id}`).Bind(map[string]any{"id": missed.Id}).Row(&created); err != nil {
+		t.Fatal(err)
+	}
+	for time.Now().UnixMilli() <= created.UnixMilli() {
+		if ctx.Err() != nil {
+			t.Fatal("local clock did not pass publication time")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	unlock()
+	if err := <-finished; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-committed; err != nil {
+		t.Fatal(err)
+	}
+	frames := first.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 2 })
+	if len(frames) != 2 || !strings.Contains(frames[1].data, pausedID) {
+		t.Fatal("expected exactly one live record on the first node")
+	}
+	first.close()
+	second := openObserverSSE(t, f.server.URL, frames[1].id, f.tokenA, f.tenantA, topics)
+	defer second.close()
+	sentinel := f.create(t, f.tenantA, "after replay")
+	replayed := second.waitFor(func(fr []observerSSEFrame) bool {
+		return len(fr) > 1 && strings.Contains(fr[len(fr)-1].data, sentinel)
+	})
+	for _, frame := range replayed {
+		if strings.Contains(frame.data, missed.Id) {
+			return
+		}
+	}
+	t.Fatal("replay silently skipped a committed journal row before the live frame's send time")
+}
+
+func TestRealtimeCursorMissingAnchorRequiresResync(t *testing.T) {
+	f, _ := newObserverFixture(t, false)
+	topics := []string{f.collection.Name + "/*"}
+	first := openObserverSSE(t, f.server.URL, "", f.tokenA, f.tenantA, topics)
+	defer first.close()
+	id := f.create(t, f.tenantA, "anchor")
+	cursor := first.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 2 })[1].id
+	first.close()
+	if _, err := f.app.DB().NewQuery(`DELETE FROM public._realtime_events WHERE record_id = {:id}`).Bind(map[string]any{"id": id}).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	second := openObserverSSE(t, f.server.URL, cursor, f.tokenA, f.tenantA, topics)
+	defer second.close()
+	sentinel := f.create(t, f.tenantA, "after failed replay")
+	frames := second.waitFor(func(fr []observerSSEFrame) bool {
+		return len(fr) > 1 && strings.Contains(fr[len(fr)-1].data, sentinel)
+	})
+	if len(frames) != 3 || frames[1].event != "PB_RESYNC_REQUIRED" || !strings.Contains(frames[1].data, "replay_unavailable") {
+		t.Fatal("reconnect must require resynchronization when the journal anchor disappeared")
+	}
+}
+
 func TestRealtimeObserver_DisabledByDefaultAndWireInvariant(t *testing.T) {
 	var normalized [2][]string
 	for i, bind := range []bool{false, true} {

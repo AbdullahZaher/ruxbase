@@ -42,6 +42,7 @@ const (
 	RealtimeDispositionSkippedAuth    = "skipped_unauthorized"
 	RealtimeDispositionSkippedColl    = "skipped_collection"
 	RealtimeDispositionSkippedSelf    = "skipped_already_sent"
+	RealtimeDispositionOverlap        = "skipped_overlap"
 	RealtimeDispositionResyncRequired = "resync_required"
 	RealtimeDispositionPending        = "pending"
 
@@ -153,7 +154,7 @@ func realtimeObserverFor(app core.App) *RealtimeObserver {
 
 // BindRealtimeQualificationObserver enables the observer for app and, when r is not
 // nil, registers GET /api/realtime/qualification/connections/{clientId} (superuser
-// only). NewRouter and the normal server never call it.
+// only). The stock server binds it only when explicitly enabled for qualification.
 func BindRealtimeQualificationObserver(app core.App, r *router.Router[*core.RequestEvent], cfg RealtimeObserverConfig) (*RealtimeObserver, error) {
 	if app == nil {
 		return nil, errors.New("missing app")
@@ -461,7 +462,7 @@ func (w *replayWindowObserver) disposition(journalID, disposition string) {
 func (w *replayWindowObserver) sent(journalID string) {
 	w.update(func(r *RealtimeReplayWindow) {
 		for i := range r.Candidates {
-			if r.Candidates[i].JournalID == journalID && (r.Candidates[i].Disposition == RealtimeDispositionPending) {
+			if r.Candidates[i].JournalID == journalID && (r.Candidates[i].Disposition == RealtimeDispositionPending || r.Candidates[i].Disposition == RealtimeDispositionOverlap) {
 				r.Candidates[i].Disposition = RealtimeDispositionSent
 				return
 			}
@@ -503,7 +504,7 @@ func realtimeObserveEnqueue(app core.App, client subscriptions.Client, msg *subs
 	}
 }
 
-func realtimeObserveReplay(app core.App, client subscriptions.Client, w *replayWindowObserver, msg *subscriptions.Message, ev realtimeReplayStoredEvent) {
+func realtimeTagReplay(w *replayWindowObserver, msg *subscriptions.Message, ev realtimeReplayStoredEvent) {
 	if w == nil {
 		return
 	}
@@ -511,5 +512,4 @@ func realtimeObserveReplay(app core.App, client subscriptions.Client, w *replayW
 		Origin: RealtimeOriginReplay, Window: w.window, JournalID: ev.Id,
 		CollectionID: ev.CollectionId, RecordID: ev.RecordId, Op: ev.Op,
 	}
-	w.o.enqueue(client.Id(), msg)
 }

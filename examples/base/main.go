@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/AbdullahZaher/ruxbase"
 	"github.com/AbdullahZaher/ruxbase/apis"
@@ -99,6 +100,27 @@ func main() {
 		Automigrate:  automigrate,
 		Dir:          migrationsDir,
 	})
+
+	// ruxbase: only an isolated qualification deployment should enable this route.
+	if value := os.Getenv("RUXBASE_REALTIME_QUALIFICATION_OBSERVER"); value != "" {
+		enabled, err := strconv.ParseBool(value)
+		if err != nil {
+			log.Fatal("RUXBASE_REALTIME_QUALIFICATION_OBSERVER must be a boolean")
+		}
+		if enabled {
+			app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+				observer, err := apis.BindRealtimeQualificationObserver(e.App, e.Router, apis.RealtimeObserverConfig{})
+				if err != nil {
+					return err
+				}
+				app.OnTerminate().BindFunc(func(te *core.TerminateEvent) error {
+					observer.Unbind()
+					return te.Next()
+				})
+				return e.Next()
+			})
+		}
+	}
 
 	// ruxbase: there is no update command (it downloads the PocketBase releases)
 	// static route to serves files from the provided public dir

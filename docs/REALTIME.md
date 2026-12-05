@@ -88,7 +88,7 @@ Clients reconnecting to `GET /api/realtime` may supply a `Last-Event-ID` header 
 - **No pre-auth or pre-subscription replay:** During `GET /api/realtime`, the server validates the cursor format and age before sending `PB_CONNECT`, and never replays record events before `POST /api/realtime` completes authentication, tenant binding, and subscription registration.
 - **Tenant membership enforcement:** On `POST /api/realtime`, if `X-Tenant-Id` is provided (or derived from the authenticated record), non-superuser requests require an active membership (`GetTenantMembership`) and fail closed with `403 Forbidden` if unauthenticated or unauthorized. Live broadcasts and replayed events enforce active tenant membership and collection/record access rules (`ListRule`/`ViewRule` and subscription filters).
 - **Per-delivery authorization:** Record broadcasts and cursor replay do not share positive session or membership decisions across subscribers or messages. The current token key and tenant membership are checked before preparing each delivery and again before queueing it. Deferred delete messages retain the authorizing session identity and tenant and are rechecked after commit. Guest and explicitly foreign-tenant short-circuits are retained. This deliberately increases database lookups; prior broadcast deduplication performance evidence is not transferable. The check is not an atomic database-revocation/SSE-write fence, and bytes already queued or transmitted cannot be recalled. These changes do not establish production certification.
-- **Cursor validation & bounded replay window:** Cursors must be at most 128 bytes in `<timestamp_ms>_<suffix>` format, within the 5-minute retention window (`_realtime_events`), and not more than 5 seconds in the future. Replay is scoped to the client's subscribed collections, ordered deterministically by `(created ASC, id ASC)`, batch-loaded per collection, and capped at **100 events**.
+- **Cursor validation & bounded replay window:** Cursors must be at most 128 bytes in `<timestamp_ms>_<suffix>` format, within the 5-minute retention window (`_realtime_events`), and not more than 5 seconds in the future. Echo the event ID unchanged; the timestamp prefix is not a replay cutoff for journal-backed IDs. New journal-backed live frames use the persisted event's ID and database timestamp on both the originating and receiving nodes. Replay resolves an exact cursor in the subscribed scope and starts after its full `(created, id)` position, including later rows with the same timestamp. An absent or unverifiable anchor returns `replay_unavailable`. Legacy timestamp cursors remain supported. Replay is batch-loaded per collection, ordered by `(created ASC, id ASC)`, and capped at **100 events**. A connection suppresses recent replay/live duplicates of the same journal event and topic; this does not imply exactly-once delivery.
 - **Fail-closed resynchronization (`PB_RESYNC_REQUIRED`):** The server emits `PB_RESYNC_REQUIRED` (with codes `invalid_cursor`, `cursor_expired`, `replay_window_exceeded`, `replay_unverifiable`, or `replay_unavailable`) whenever a cursor is invalid, future-dated, expired, exceeds 100 missed events, or a deleted event lacks a verifiable snapshot (including `id` and `tenant_id` on tenant-scoped collections).
 
 ## Limitations
@@ -741,14 +741,20 @@ requires the stored snapshot.
 
 The journal write is not atomic with the application mutation. A crash
 before recording an event or a gap, direct SQL writes, and failure of the
-gap write itself remain outside this guarantee. Live IDs are not journal
-positions, and concurrent writers or queue delivery can still reorder
-frames relative to the journal. Journal-before-fan-out closes one transition
-window, not concurrent replay completeness. The experimental transactional
+gap write itself remain outside this guarantee. Exact cursor identity fixes
+the mismatch between journal publication time and the time a live frame
+was prepared. It does not prove commit order or that earlier journal rows
+reached the client. Concurrent publishers or fan-out can still reorder
+frames across a disconnect. Journal-before-fan-out and duplicate suppression
+do not establish concurrent replay completeness. The experimental transactional
 Journal is distinct.
 
 The opt-in qualification observer remains disabled in normal deployments.
-When bound, it records pre-subscription resync frames at the SSE writer.
+Only on isolated qualification servers, set
+`RUXBASE_REALTIME_QUALIFICATION_OBSERVER=true` before starting the stock
+server to bind the superuser-only observation route. Never enable it on
+production or use production credentials for qualification. When bound, it
+records pre-subscription resync frames at the SSE writer.
 It does not export subscription query options, which can contain credentials;
 a redacted observation cannot prove completeness for qualification.
 
