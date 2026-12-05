@@ -78,3 +78,29 @@ all 13 pagination subtests. The exact local source blob hashes are
 0b35966e99993ef60a1a86537f1981373b2f3aa1 and
 e68525a4719af4d80dba4f40c3b7f6c16ca5f06b. Hosted Go 1.27 CI remains
 required. No release or qualification gate is opened.
+
+## Stage 18 continuation — subscriber generation fencing
+
+Candidate d8fcc1af completed all 19 reported checks successfully, including
+PG17/18 and the containment race workflow. The prior PG18 settings test failure
+did not recur; its original cause is unproven.
+
+The ordinary subscriber now uses recovery.Machine for session identity,
+subscription acknowledgment, resync requests, unknown-frame observation,
+credential-scope changes and disconnects. Recovery remains outstanding;
+no verified diagnostic baseline is promoted to formal completion. A new
+session cannot accept an old session's actions. Changed credentials clear the
+previous cursor and duplicate-ID cache. An observed application frame during
+an in-flight diagnostic attempt invalidates its boundary, rather than buffering
+and claiming losslessness. The optional diagnostic Verify method commits its
+result only while the independent fixture oracle's mutation gate is held and
+the exact session, generation, attempt, scope and cancellation fence hold.
+One diagnostic verification per generation is allowed. The state is bounded,
+subscriber-local and not persisted across process restarts. No external writer
+or unobserved membership change is fenced by this client-side mechanism.
+
+The ordinary campaign does not invoke Machine.Verify. No completion count,
+formal replay count, threshold or release gate changes. The next increment
+must connect Verify to a controlled two-tenant real Ruxbase runtime diagnostic,
+persist generation evidence and reconcile it independently. Hosted tests for
+this increment must be verified before any further acceptance.

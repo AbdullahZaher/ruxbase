@@ -26,6 +26,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/recovery"
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/state"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -1479,9 +1480,9 @@ func (p *SSEPool) nextBackoff(failures int) time.Duration {
 func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 	lastEventID := ""
 	consecFailures := 0
-	// No completion transition exists until an independent baseline oracle is available.
-	// This generation survives connection failures and repeated subscription acknowledgments.
-	var recoveryGeneration uint64
+	// Ordinary soak uses the generation fence without invoking diagnostic Verify.
+	// Formal recovery remains outstanding until a continuous boundary is proven.
+	var recoveryMachine recovery.Machine
 	seenEventIDs := make(map[string]struct{})
 	streamClient := &http.Client{Transport: p.client.Transport}
 	for ctx.Err() == nil {
@@ -1509,12 +1510,18 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		}
 		connTTL := baseTTL + time.Duration(idx%4)*(baseTTL/5)
 		connCtx, connCancel := context.WithTimeout(ctx, connTTL)
+		session, scopeChanged := recoveryMachine.Connect(connCtx, recovery.Scope{Principal: user.UserID, Tenant: user.TenantID, Token: user.Token})
+		if scopeChanged {
+			lastEventID = ""
+			clear(seenEventIDs)
+		}
 		req, err := http.NewRequestWithContext(connCtx, http.MethodGet, p.baseURL+"/api/realtime", nil)
 		if err != nil {
 			connCancel()
+			recoveryMachine.Disconnect(session)
 			return
 		}
-		if recoveryGeneration == 0 && lastEventID != "" {
+		if !recoveryMachine.Snapshot().Pending && lastEventID != "" {
 			req.Header.Set("Last-Event-ID", lastEventID)
 		}
 
@@ -1525,6 +1532,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 				_ = resp.Body.Close()
 			}
 			connCancel()
+			recoveryMachine.Disconnect(session)
 			consecFailures++
 			p.recordDisconnect("connect_failed")
 			p.Reconnects.Add(1)
@@ -1601,12 +1609,14 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 							if isAuth {
 								p.ConsecutiveAuthErrors.Add(1)
 							}
+							recoveryMachine.Invalidate(session)
 							subFailed.Store(true)
 							setDisconnectCause("subscription_rejected")
 							connCancel()
 							return
 						}
 						if subscribed.CompareAndSwap(false, true) {
+							recoveryMachine.Acknowledge(session)
 							p.ConsecutiveAuthErrors.Store(0)
 							p.SubSuccess.Add(1)
 							p.ActiveClients.Add(1)
@@ -1623,8 +1633,9 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 				continue
 			}
 			if curEvent == "PB_RESYNC_REQUIRED" {
-				p.ResyncRequests.Add(1)
-				recoveryGeneration++
+				if recoveryMachine.Require(session) {
+					p.ResyncRequests.Add(1)
+				}
 				lastEventID = ""
 				continue
 			}
@@ -1658,11 +1669,12 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			p.recordSubscriberDelivered(idx, evt.Record.TenantID)
 			// The wire record frame has no trustworthy replay/live discriminator.
 			// All such frames are unknown-origin delivery, not verified replay.
-			if recoveryGeneration != 0 {
+			duringRecovery := recoveryMachine.Observe(session)
+			if duringRecovery {
 				p.EventsDuringRecovery.Add(1)
 			}
 			// Never establish a new replay cursor from an unverified recovery generation.
-			if recoveryGeneration == 0 && curID != "" {
+			if !duringRecovery && curID != "" {
 				lastEventID = curID
 			}
 			if evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
@@ -1684,6 +1696,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		_ = resp.Body.Close()
 		planned := ctx.Err() == nil && errors.Is(connCtx.Err(), context.DeadlineExceeded) && !subFailed.Load() && subscribed.Load()
 		connCancel()
+		recoveryMachine.Disconnect(session)
 		subWG.Wait()
 		if subscribed.Load() {
 			p.ActiveClients.Add(-1)

@@ -19,9 +19,9 @@ const maxPageBytes = 2 << 20
 // Scope binds the fixture to one principal, tenant and exact credential.
 // Never serialize Scope: Token is secret.
 type Scope struct {
-	Principal string
-	Tenant    string
-	Token     string
+	Principal string `json:"principal"`
+	Tenant    string `json:"tenant"`
+	Token     string `json:"-"`
 }
 
 // Record is the complete controlled mutable soak_items fixture projection.
@@ -149,6 +149,12 @@ func (o *FixtureOracle) Invalidate(ctx context.Context) error {
 // compares the exact projected state against the independently planned map.
 // No evidence is returned unless all pages and the boundary are verified.
 func (o *FixtureOracle) Verify(ctx context.Context, client *http.Client, baseURL string, scope Scope, perPage int) (Evidence, error) {
+	return o.verify(ctx, client, baseURL, scope, perPage, nil)
+}
+
+// verify optionally commits diagnostic evidence while the controlled fixture
+// boundary is still held. The callback must not acquire the oracle again.
+func (o *FixtureOracle) verify(ctx context.Context, client *http.Client, baseURL string, scope Scope, perPage int, accept func(context.Context, Evidence) error) (Evidence, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	if err := o.acquire(ctx); err != nil {
@@ -225,5 +231,11 @@ func (o *FixtureOracle) Verify(ctx context.Context, client *http.Client, baseURL
 	if len(observed) != count {
 		return Evidence{}, errors.New("missing fixture records")
 	}
-	return Evidence{Principal: scope.Principal, Tenant: scope.Tenant, Epoch: o.epoch, Pages: max(1, pages), Duration: time.Since(start), Records: observed}, nil
+	evidence := Evidence{Principal: scope.Principal, Tenant: scope.Tenant, Epoch: o.epoch, Pages: max(1, pages), Duration: time.Since(start), Records: observed}
+	if accept != nil {
+		if err := accept(ctx, evidence); err != nil {
+			return Evidence{}, err
+		}
+	}
+	return evidence, nil
 }

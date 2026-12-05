@@ -25,7 +25,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git rev-parse HEAD 'HEAD^{tree}' > containment-identity.txt
-          gofmt -l bench/soak/internal/recovery/fixture.go bench/soak/internal/recovery/fixture_test.go bench/soak/internal/journeys/journeys.go bench/soak/internal/journeys/sse_m07a_test.go bench/soak/internal/journeys/sse_resync_containment_test.go bench/soak/internal/state/state.go bench/soak/internal/verifier/verifier.go bench/soak/internal/verifier/m07a_verifier_test.go bench/soak/cmd/soak/main.go | tee containment-gofmt.txt
+          gofmt -l bench/soak/internal/recovery/machine.go bench/soak/internal/recovery/machine_test.go bench/soak/internal/recovery/fixture.go bench/soak/internal/recovery/fixture_test.go bench/soak/internal/journeys/journeys.go bench/soak/internal/journeys/sse_m07a_test.go bench/soak/internal/journeys/sse_resync_containment_test.go bench/soak/internal/state/state.go bench/soak/internal/verifier/verifier.go bench/soak/internal/verifier/m07a_verifier_test.go bench/soak/cmd/soak/main.go | tee containment-gofmt.txt
           test ! -s containment-gofmt.txt
       - name: Targeted race regression tests (diagnostic only)
         run: |
@@ -46,6 +46,8 @@ jobs:
             ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
             and ([.[] | select(.Action == "pass" and .Test == "TestFixtureOraclePagination")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == "TestFixtureOracleMutationBoundary")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestMachineGenerationFencing")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestMachineDiagnosticVerification")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 1
           ' containment-fixture.jsonl
       - name: State and checkpoint race tests
