@@ -1377,6 +1377,15 @@ func DefaultSSECoverageThresholds(expectedClients, expectedTenants int, elapsed 
 // EvaluateSSECoverage enforces fail-closed SSE subscription, per-subscriber/tenant delivery,
 // replay, resync-completion, and malformed-event gates.
 func EvaluateSSECoverage(cp state.Checkpoint, elapsed time.Duration, th SSECoverageThresholds) []string {
+	return EvaluateSSECoverageWithEvidence(cp, elapsed, th, nil)
+}
+
+// EvaluateSSECoverageWithEvidence is EvaluateSSECoverage with optional positive credit. Credit comes
+// only from a valid, finalized, signed V2 evidence report; legacy aggregate counters never earn any.
+func EvaluateSSECoverageWithEvidence(cp state.Checkpoint, elapsed time.Duration, th SSECoverageThresholds, ev *SSERecoveryEvidenceReport) []string {
+	credited := ev != nil && ev.SchemaVersion == state.SSERecoveryEvidenceSchemaV2 && ev.EvidenceValid && ev.Finalized
+	replayCredit := credited && ev.ReplayCoverageEstablished
+	recoveryCredit := credited && ev.FormalRecoveryCompleted && int64(ev.GenerationCount) == cp.SSEResyncRequests
 	var reasons []string
 	// Evaluation is only called when SSE coverage is required.
 	if cp.ExpectedSSEClients <= 0 {
@@ -1412,7 +1421,7 @@ func EvaluateSSECoverage(cp state.Checkpoint, elapsed time.Duration, th SSECover
 	if cp.SSEReplayEventsRecv != 0 {
 		reasons = append(reasons, "SSE replay counter lacks independently verified origin evidence")
 	}
-	if th.RequireReplay {
+	if th.RequireReplay && !replayCredit {
 		reasons = append(reasons, "SSE reconnect replay coverage missing: independently verified replay unavailable")
 	}
 	if cp.SSEResyncRequests < 0 || cp.SSEResyncCompleted < 0 || cp.SSEOutstandingResync < 0 ||
@@ -1425,7 +1434,7 @@ func EvaluateSSECoverage(cp state.Checkpoint, elapsed time.Duration, th SSECover
 	if cp.SSEResyncCompleted > cp.SSEResyncRequests {
 		reasons = append(reasons, "SSE recovery completions exceed requests")
 	}
-	if cp.SSEResyncRequests > 0 || cp.SSEOutstandingResync > 0 {
+	if (cp.SSEResyncRequests > 0 || cp.SSEOutstandingResync > 0) && !recoveryCredit {
 		reasons = append(reasons, fmt.Sprintf("SSE resynchronization incomplete: %d request(s), %d outstanding; independently verified baseline unavailable", cp.SSEResyncRequests, cp.SSEOutstandingResync))
 	}
 	if cp.SSERecoveryEvidenceMode != "" && cp.SSERecoveryEvidenceMode != state.SSERecoveryEvidenceContainmentV1 {
@@ -1462,6 +1471,69 @@ type ReconcileOptions struct {
 	// RequireSSERecoveryEvidence makes signed SSE recovery evidence a mandatory
 	// formal-acceptance input. It needs the external identity and public key.
 	RequireSSERecoveryEvidence bool
+}
+
+// FormalProfileReport records which qualification profile was enforced and which of its mandatory
+// dimensions were actually evaluated. A qualifying verdict requires every dimension evaluated.
+type FormalProfileReport struct {
+	ID        string   `json:"id"`
+	SHA256    string   `json:"sha256"`
+	Bound     bool     `json:"bound"`    // manifest and checkpoint both carry this tool's profile
+	Tampered  bool     `json:"tampered"` // a binding is present but differs from the compiled-in profile
+	Required  []string `json:"required"`
+	Evaluated []string `json:"evaluated"`
+}
+
+// verifyFormalProfile enforces the compiled-in profile for a qualifying campaign. The profile is not
+// read from the evidence directory and cannot be removed, weakened or replaced by editing it.
+func verifyFormalProfile(rep *ReconciliationReport, cp state.Checkpoint, manifest state.BoundProfile, candidate state.CandidateManifest, identity *state.SSERecoveryEvidenceIdentity) {
+	want := state.CurrentProfileBinding()
+	profile := state.FormalRealtimeProfile()
+	pr := &FormalProfileReport{ID: want.ID, SHA256: want.SHA256, Required: profile.Dimensions}
+	rep.FormalProfile = pr
+
+	cpBound := state.BoundProfile{ID: cp.QualificationProfileID, SHA256: cp.QualificationProfileSHA256}
+	switch {
+	case manifest == (state.BoundProfile{}) || cpBound == (state.BoundProfile{}):
+		rep.MissingEvidence = append(rep.MissingEvidence, "qualification profile "+want.ID+" is not bound to the frozen candidate and checkpoint")
+	case manifest != want || cpBound != want:
+		pr.Tampered = true
+		rep.FailureReasons = append(rep.FailureReasons, "qualification profile binding does not match the profile of this verifier ("+want.ID+")")
+	default:
+		pr.Bound = true
+	}
+
+	// The signed evidence must be about THIS frozen candidate, not a replaced or unrelated one.
+	if identity != nil && candidate.GitCommitSHA != "" {
+		if identity.AppRevision != candidate.GitCommitSHA || !strings.EqualFold(identity.AppBinarySHA256, candidate.LinuxBinarySHA256) {
+			rep.FailureReasons = append(rep.FailureReasons, "signed evidence identity does not match the frozen candidate revision/binary")
+		}
+	}
+
+	ev := rep.SSERecoveryEvidence
+	if cp.ExpectedSSEClients <= 0 {
+		rep.FailureReasons = append(rep.FailureReasons, "SSE coverage was not evaluated for a formal qualification campaign")
+	}
+	if rep.SSECoverageChecked {
+		pr.Evaluated = append(pr.Evaluated, state.DimSSECoverage)
+	}
+	if ev != nil && ev.EvidenceValid && ev.Finalized {
+		if ev.SchemaVersion != profile.EvidenceSchemaVersion {
+			rep.FailureReasons = append(rep.FailureReasons, "the formal profile requires signed SSE recovery evidence schema V2")
+		} else {
+			// Signed, reconciled outcomes exist; whether they pass is decided by the mandatory gate.
+			pr.Evaluated = append(pr.Evaluated, state.DimSignedLedger, state.DimReplayEvidence, state.DimRecoveryEvidence)
+		}
+	}
+	for _, dim := range profile.Dimensions {
+		found := false
+		for _, e := range pr.Evaluated {
+			found = found || e == dim
+		}
+		if !found {
+			rep.MissingEvidence = append(rep.MissingEvidence, "qualification profile dimension not evaluated: "+dim)
+		}
+	}
 }
 
 const (
@@ -1536,6 +1608,7 @@ type ReconciliationReport struct {
 	SSERecoveryEvidenceMode string                     `json:"sseRecoveryEvidenceMode,omitempty"`
 	SSERecoveryEvidence     *SSERecoveryEvidenceReport `json:"sseRecoveryEvidence,omitempty"`
 	SSERecoveryEvidenceRole string                     `json:"sseRecoveryEvidenceRole,omitempty"`
+	FormalProfile           *FormalProfileReport       `json:"formalProfile,omitempty"`
 	SSEPlannedReconnects    int64                      `json:"ssePlannedReconnects,omitempty"`
 	SSEUnexpectedReconnects int64                      `json:"sseUnexpectedReconnects,omitempty"`
 	IntegrityViolations     int64                      `json:"integrityViolations"`
@@ -1671,11 +1744,15 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 
 	// 2. Verify candidate provenance manifest & deployed executable digest
 	manPath := filepath.Join(dir, "candidate-manifest.json")
+	var manifestProfile state.BoundProfile
+	var manifestCandidate state.CandidateManifest
 	if manRaw, err := os.ReadFile(manPath); err == nil {
 		var man state.CandidateManifest
 		if uErr := json.Unmarshal(manRaw, &man); uErr != nil {
 			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("corrupt candidate-manifest.json: %v", uErr))
 		} else {
+			manifestProfile = state.BoundProfile{ID: man.QualificationProfileID, SHA256: man.QualificationProfileSHA256}
+			manifestCandidate = man
 			if man.CampaignID != "" && cp.CampaignID != "" && man.CampaignID != cp.CampaignID {
 				rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("candidate-manifest campaign ID mismatch: %q != %q", man.CampaignID, cp.CampaignID))
 			}
@@ -1843,67 +1920,12 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 	if cp.IntegrityViolations > 0 {
 		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("CRITICAL: %d integrity violation(s)", cp.IntegrityViolations))
 	}
-	if cp.ExpectedSSEClients > 0 || opts.RequireSSECoverage || opts.SSECoverage != nil {
-		rep.SSECoverageChecked = true
-		rep.SSESubSuccess = cp.SSESubSuccess
-		rep.SSESubFailures = cp.SSESubFailures
-		rep.SSEEventsRecv = cp.SSEEventsRecv
-		rep.SSEReplayEventsRecv = cp.SSEReplayEventsRecv
-		rep.SSEUnknownOriginEvents = cp.SSEUnknownOriginEvents
-		rep.SSEEventsDuringRecovery = cp.SSEEventsDuringRecovery
-		rep.SSEOutstandingResync = cp.SSEOutstandingResync
-		rep.SSEResyncRequests = cp.SSEResyncRequests
-		rep.SSEResyncCompleted = cp.SSEResyncCompleted
-		rep.SSERecoveryEvidenceMode = cp.SSERecoveryEvidenceMode
-		rep.SSEPlannedReconnects = cp.SSEPlannedReconnects
-		rep.SSEUnexpectedReconnects = cp.SSEUnexpectedReconnects
-		var sseElapsed time.Duration
-		if !cp.OfficialStartUTC.IsZero() && !cp.FinalWorkloadHeartbeatUTC.IsZero() {
-			sseElapsed = cp.FinalWorkloadHeartbeatUTC.Sub(cp.OfficialStartUTC)
-		}
-		th := DefaultSSECoverageThresholds(cp.ExpectedSSEClients, cp.ExpectedTenants, sseElapsed, cp.MutationsCommitted)
-		if custom := opts.SSECoverage; custom != nil {
-			th.MinAuthenticatedSubscriptions = max(th.MinAuthenticatedSubscriptions, custom.MinAuthenticatedSubscriptions)
-			th.MinDistinctSubscribersBound = max(th.MinDistinctSubscribersBound, custom.MinDistinctSubscribersBound)
-			th.MinDistinctSubscribersDeliv = max(th.MinDistinctSubscribersDeliv, custom.MinDistinctSubscribersDeliv)
-			th.MinDistinctTenantsDelivered = max(th.MinDistinctTenantsDelivered, custom.MinDistinctTenantsDelivered)
-			th.MinValidEventsReceived = max(th.MinValidEventsReceived, custom.MinValidEventsReceived)
-			th.MinPlannedReconnects = max(th.MinPlannedReconnects, custom.MinPlannedReconnects)
-			th.RequireReplay = th.RequireReplay || custom.RequireReplay
-			th.MaxMalformedEvents = min(th.MaxMalformedEvents, custom.MaxMalformedEvents)
-		}
-		sseReasons := EvaluateSSECoverage(cp, sseElapsed, th)
-		if len(sseReasons) == 0 {
-			rep.SSECoveragePassed = true
-		} else {
-			rep.FailureReasons = append(rep.FailureReasons, sseReasons...)
-		}
-	}
-	if cp.EmergencyStopped {
-		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("emergency stop triggered: %s", cp.EmergencyStopReason))
-	}
-	if rep.Trends.SampleCount > 0 {
-		if rep.Trends.HeapBaselineMiB <= 0 {
-			rep.FailureReasons = append(rep.FailureReasons, "missing /api/ops/metrics runtime heap telemetry across collected samples")
-		}
-		if rep.Trends.PGMetricSamples == 0 {
-			rep.FailureReasons = append(rep.FailureReasons, "missing PostgreSQL metrics telemetry across collected samples")
-		}
-		if rep.Trends.TelemetryCoveragePct < 95.0 {
-			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("telemetry coverage %.2f%% < 95.0%%", rep.Trends.TelemetryCoveragePct))
-		}
-		if rep.Trends.MaxSampleGapSec > 300.0 {
-			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("telemetry collection gap %.1fs > 300s ceiling", rep.Trends.MaxSampleGapSec))
-		}
-		if rep.Trends.WorkloadWindows > 0 && rep.Trends.WorkloadCoveragePct < 95.0 {
-			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("active HTTP workload coverage %.2f%% < 95.0%% (idle worker cannot satisfy load continuity)", rep.Trends.WorkloadCoveragePct))
-		}
-		if rep.Trends.HeapDriftPct > 5.0 {
-			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("sustained memory drift (%s) %.2f%% > 5.0%% criterion", rep.Trends.MemoryMetricUsed, rep.Trends.HeapDriftPct))
-		}
-		if rep.Trends.GoroutinesDriftPct > 25.0 {
-			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("sustained goroutine growth %.2f%% > 25.0%% threshold", rep.Trends.GoroutinesDriftPct))
-		}
+	// Formal qualification profile: when the campaign is qualifying, the requirements come from the profile
+	// compiled into this tool, never from flags or from values the evidence directory could edit.
+	formal := !(cp.NonQualifyingDevMode || cp.Mode == "dev" || (cp.TargetDurationSec > 0 && cp.TargetDurationSec < float64(state.PilotRequiredSeconds)))
+	if formal {
+		opts.RequireSSERecoveryEvidence = true
+		opts.RequireSSECoverage = true
 	}
 
 	_, ledgerStatErr := os.Stat(filepath.Join(dir, "sse-recovery.jsonl"))
@@ -1943,6 +1965,69 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 			fmt.Sprintf("ledger records %d process restart(s) but the checkpoint records %d", rep.SSERecoveryEvidence.ContinuityVerified, max(cp.ProcessStarts-1, 0)))
 	}
 
+	if cp.ExpectedSSEClients > 0 || opts.RequireSSECoverage || opts.SSECoverage != nil {
+		rep.SSECoverageChecked = true
+		rep.SSESubSuccess = cp.SSESubSuccess
+		rep.SSESubFailures = cp.SSESubFailures
+		rep.SSEEventsRecv = cp.SSEEventsRecv
+		rep.SSEReplayEventsRecv = cp.SSEReplayEventsRecv
+		rep.SSEUnknownOriginEvents = cp.SSEUnknownOriginEvents
+		rep.SSEEventsDuringRecovery = cp.SSEEventsDuringRecovery
+		rep.SSEOutstandingResync = cp.SSEOutstandingResync
+		rep.SSEResyncRequests = cp.SSEResyncRequests
+		rep.SSEResyncCompleted = cp.SSEResyncCompleted
+		rep.SSERecoveryEvidenceMode = cp.SSERecoveryEvidenceMode
+		rep.SSEPlannedReconnects = cp.SSEPlannedReconnects
+		rep.SSEUnexpectedReconnects = cp.SSEUnexpectedReconnects
+		var sseElapsed time.Duration
+		if !cp.OfficialStartUTC.IsZero() && !cp.FinalWorkloadHeartbeatUTC.IsZero() {
+			sseElapsed = cp.FinalWorkloadHeartbeatUTC.Sub(cp.OfficialStartUTC)
+		}
+		th := DefaultSSECoverageThresholds(cp.ExpectedSSEClients, cp.ExpectedTenants, sseElapsed, cp.MutationsCommitted)
+		if custom := opts.SSECoverage; custom != nil {
+			th.MinAuthenticatedSubscriptions = max(th.MinAuthenticatedSubscriptions, custom.MinAuthenticatedSubscriptions)
+			th.MinDistinctSubscribersBound = max(th.MinDistinctSubscribersBound, custom.MinDistinctSubscribersBound)
+			th.MinDistinctSubscribersDeliv = max(th.MinDistinctSubscribersDeliv, custom.MinDistinctSubscribersDeliv)
+			th.MinDistinctTenantsDelivered = max(th.MinDistinctTenantsDelivered, custom.MinDistinctTenantsDelivered)
+			th.MinValidEventsReceived = max(th.MinValidEventsReceived, custom.MinValidEventsReceived)
+			th.MinPlannedReconnects = max(th.MinPlannedReconnects, custom.MinPlannedReconnects)
+			th.RequireReplay = th.RequireReplay || custom.RequireReplay
+			th.MaxMalformedEvents = min(th.MaxMalformedEvents, custom.MaxMalformedEvents)
+		}
+		sseReasons := EvaluateSSECoverageWithEvidence(cp, sseElapsed, th, rep.SSERecoveryEvidence)
+		if len(sseReasons) == 0 {
+			rep.SSECoveragePassed = true
+		} else {
+			rep.FailureReasons = append(rep.FailureReasons, sseReasons...)
+		}
+	}
+	if cp.EmergencyStopped {
+		rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("emergency stop triggered: %s", cp.EmergencyStopReason))
+	}
+	if rep.Trends.SampleCount > 0 {
+		if rep.Trends.HeapBaselineMiB <= 0 {
+			rep.FailureReasons = append(rep.FailureReasons, "missing /api/ops/metrics runtime heap telemetry across collected samples")
+		}
+		if rep.Trends.PGMetricSamples == 0 {
+			rep.FailureReasons = append(rep.FailureReasons, "missing PostgreSQL metrics telemetry across collected samples")
+		}
+		if rep.Trends.TelemetryCoveragePct < 95.0 {
+			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("telemetry coverage %.2f%% < 95.0%%", rep.Trends.TelemetryCoveragePct))
+		}
+		if rep.Trends.MaxSampleGapSec > 300.0 {
+			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("telemetry collection gap %.1fs > 300s ceiling", rep.Trends.MaxSampleGapSec))
+		}
+		if rep.Trends.WorkloadWindows > 0 && rep.Trends.WorkloadCoveragePct < 95.0 {
+			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("active HTTP workload coverage %.2f%% < 95.0%% (idle worker cannot satisfy load continuity)", rep.Trends.WorkloadCoveragePct))
+		}
+		if rep.Trends.HeapDriftPct > 5.0 {
+			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("sustained memory drift (%s) %.2f%% > 5.0%% criterion", rep.Trends.MemoryMetricUsed, rep.Trends.HeapDriftPct))
+		}
+		if rep.Trends.GoroutinesDriftPct > 25.0 {
+			rep.FailureReasons = append(rep.FailureReasons, fmt.Sprintf("sustained goroutine growth %.2f%% > 25.0%% threshold", rep.Trends.GoroutinesDriftPct))
+		}
+	}
+
 	// Diagnostic evidence is verdict-neutral. Only an explicit mandatory request
 	// lets absent, invalid, incomplete or unresolved evidence withhold PASS.
 	rep.SSERecoveryEvidenceRole = SSERecoveryEvidenceRoleDiagnostic
@@ -1951,6 +2036,10 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 		missing, failures := mandatorySSERecoveryEvidenceReasons(rep.SSERecoveryEvidence)
 		rep.MissingEvidence = append(rep.MissingEvidence, missing...)
 		rep.FailureReasons = append(rep.FailureReasons, failures...)
+	}
+
+	if formal {
+		verifyFormalProfile(rep, cp, manifestProfile, manifestCandidate, opts.SSERecoveryEvidenceIdentity)
 	}
 
 	switch {
@@ -2045,6 +2134,16 @@ func AuditCampaignWithOptions(dir string, opts ReconcileOptions) (*AuditVerdict,
 		av.Dimensions["backup_and_restore"] = "NOT_VERIFIED"
 	}
 
+	if fp := rec.FormalProfile; fp != nil {
+		switch {
+		case fp.Tampered:
+			av.Dimensions["qualification_profile"] = "FAILED"
+		case fp.Bound && len(fp.Evaluated) == len(fp.Required):
+			av.Dimensions["qualification_profile"] = "VERIFIED"
+		default:
+			av.Dimensions["qualification_profile"] = "NOT_VERIFIED"
+		}
+	}
 	if rec.SSERecoveryEvidenceRole == SSERecoveryEvidenceRoleMandatory {
 		switch r := rec.SSERecoveryEvidence; {
 		case r != nil && r.EvidenceValid && r.Finalized && len(r.FailureReasons) == 0 && len(r.UnresolvedGenerations) == 0:

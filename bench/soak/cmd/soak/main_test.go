@@ -127,7 +127,7 @@ func TestSSERecoveryIdentityRequiresFrozenCandidateAndCleanMatchingTool(t *testi
 		t.Fatal(err)
 	}
 	const campaignID = "W11-05-SSE-TOOL-IDENTITY"
-	if _, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, revision, "false", privateKey); err == nil {
+	if _, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, revision, "false", privateKey, false); err == nil {
 		t.Fatal("missing candidate manifest was accepted")
 	}
 	appBinaryHash, err := state.FileSHA256(binaryPath)
@@ -141,20 +141,50 @@ func TestSSERecoveryIdentityRequiresFrozenCandidateAndCleanMatchingTool(t *testi
 	}); err != nil {
 		t.Fatal(err)
 	}
-	identity, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, revision, "false", privateKey)
+	identity, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, revision, "false", privateKey, false)
 	if err != nil {
 		t.Fatalf("clean matching tooling identity rejected: %v", err)
 	}
 	if identity.CampaignID != campaignID || identity.ToolRevision != revision || identity.AppBinarySHA256 != appBinaryHash {
 		t.Fatalf("unexpected provenance identity: %+v", identity)
 	}
-	if _, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, strings.Repeat("0", 40), "false", privateKey); err == nil {
+	if _, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, strings.Repeat("0", 40), "false", privateKey, false); err == nil {
 		t.Fatal("tool binary revision mismatch was accepted")
+	}
+	// Formal campaigns: the frozen candidate must carry the tool's compiled-in qualification profile.
+	if _, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, revision, "false", privateKey, true); err == nil {
+		t.Fatal("a candidate frozen without the qualification profile was accepted for a formal campaign")
+	}
+	bound := state.CurrentProfileBinding()
+	for name, m := range map[string]state.CandidateManifest{
+		"wrong profile id":   {QualificationProfileID: "OTHER", QualificationProfileSHA256: bound.SHA256},
+		"wrong profile hash": {QualificationProfileID: bound.ID, QualificationProfileSHA256: strings.Repeat("0", 64)},
+	} {
+		m.CampaignID, m.GitCommitSHA, m.LinuxBinarySHA256 = campaignID, strings.Repeat("a", 40), appBinaryHash
+		if err := state.WriteJSON(filepath.Join(campaignDir, "candidate-manifest.json"), m); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, revision, "false", privateKey, true); err == nil {
+			t.Fatalf("%s was accepted for a formal campaign", name)
+		}
+	}
+	if err := state.WriteJSON(filepath.Join(campaignDir, "candidate-manifest.json"), state.CandidateManifest{
+		CampaignID: campaignID, GitCommitSHA: strings.Repeat("a", 40), LinuxBinarySHA256: appBinaryHash,
+		QualificationProfileID: bound.ID, QualificationProfileSHA256: bound.SHA256,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	formalIdentity, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, revision, "false", privateKey, true)
+	if err != nil || formalIdentity.SchemaVersion != state.SSERecoveryEvidenceSchemaV2 {
+		t.Fatalf("a profile-bound candidate must yield a V2 evidence identity: %v %+v", err, formalIdentity)
+	}
+	if identity.SchemaVersion != 0 {
+		t.Fatal("diagnostic identity must stay schema V1")
 	}
 	if err := os.WriteFile(filepath.Join(repoDir, "untracked"), []byte("dirty"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, revision, "false", privateKey); err == nil {
+	if _, err := buildSSERecoveryEvidenceIdentity(campaignID, campaignDir, repoDir, binaryPath, revision, "false", privateKey, false); err == nil {
 		t.Fatal("dirty tooling checkout was accepted")
 	}
 }

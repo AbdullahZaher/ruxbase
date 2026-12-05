@@ -64,6 +64,9 @@ type CandidateManifest struct {
 	TrafficScheduleCapacity float64           `json:"trafficScheduleCapacityRps"`
 	IsolationPassed         bool              `json:"isolationPassed"`
 	IsolationNote           string            `json:"isolationNote,omitempty"`
+	// Qualification profile bound at freeze (must equal the tool's compiled-in profile).
+	QualificationProfileID     string `json:"qualificationProfileId,omitempty"`
+	QualificationProfileSHA256 string `json:"qualificationProfileSha256,omitempty"`
 }
 
 // Checkpoint persists durable campaign clock and cumulative operation counters.
@@ -82,6 +85,8 @@ type Checkpoint struct {
 	LastHeartbeatUTC            time.Time        `json:"lastHeartbeatUtc"`
 	LastBootID                  string           `json:"lastBootId,omitempty"`
 	ProcessStarts               int              `json:"processStarts"`
+	QualificationProfileID      string           `json:"qualificationProfileId,omitempty"`
+	QualificationProfileSHA256  string           `json:"qualificationProfileSha256,omitempty"`
 	AttemptedOps                int64            `json:"attemptedOps"`
 	SuccessfulOps               int64            `json:"successfulOps"`
 	HTTPRequestsAttempted       int64            `json:"httpRequestsAttempted"`

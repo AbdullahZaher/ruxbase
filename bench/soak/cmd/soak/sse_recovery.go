@@ -1,6 +1,9 @@
 package main
 
 import (
+	"log"
+	"time"
+
 	"bytes"
 	"crypto/ed25519"
 	cryptorand "crypto/rand"
@@ -9,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/journeys"
 	"io"
 	"os"
 	"os/exec"
@@ -65,6 +69,7 @@ func buildSSERecoveryEvidenceIdentity(
 	buildRevision string,
 	buildModified string,
 	privateKey ed25519.PrivateKey,
+	formal bool,
 ) (state.SSERecoveryEvidenceIdentity, error) {
 	if len(privateKey) != ed25519.PrivateKeySize {
 		return state.SSERecoveryEvidenceIdentity{}, errors.New("invalid SSE recovery signing key")
@@ -79,6 +84,16 @@ func buildSSERecoveryEvidenceIdentity(
 	}
 	if candidate.CampaignID != campaignID {
 		return state.SSERecoveryEvidenceIdentity{}, errors.New("frozen candidate campaign does not match requested campaign")
+	}
+	schema := 0
+	if formal {
+		// The frozen candidate must carry the profile compiled into THIS tool; otherwise the campaign
+		// was frozen under a different or absent profile and must not run as a qualifying campaign.
+		want := state.CurrentProfileBinding()
+		if candidate.QualificationProfileID != want.ID || candidate.QualificationProfileSHA256 != want.SHA256 {
+			return state.SSERecoveryEvidenceIdentity{}, fmt.Errorf("frozen candidate is not bound to qualification profile %s (%s)", want.ID, want.SHA256)
+		}
+		schema = state.SSERecoveryEvidenceSchemaV2
 	}
 	if !validSSEGitRevision(candidate.GitCommitSHA) || !validSSESHA256(candidate.LinuxBinarySHA256) {
 		return state.SSERecoveryEvidenceIdentity{}, errors.New("frozen candidate lacks a valid revision or binary SHA-256")
@@ -112,6 +127,7 @@ func buildSSERecoveryEvidenceIdentity(
 		ToolRevision:     revision,
 		ToolBinarySHA256: toolBinarySHA256,
 		SignerKeySHA256:  state.SSERecoveryEvidencePublicKeyHash(privateKey.Public().(ed25519.PublicKey)),
+		SchemaVersion:    schema,
 	}, nil
 }
 
@@ -330,4 +346,52 @@ func loadSSERecoveryVerificationInputs(trustFile string, require bool, evidenceD
 		return nil, nil, err
 	}
 	return &identity, publicKey, nil
+}
+
+// startSSERecoveryContinuity records this process's continuity with the existing signed ledger and
+// restores verified replay cursors. An unverifiable restart is never repaired: the evidence fails
+// closed at reconciliation. It then keeps the durable state current.
+func startSSERecoveryContinuity(store *state.Store, campDir string, identity state.SSERecoveryEvidenceIdentity, process string, key ed25519.PrivateKey, pool *journeys.SSEPool) error {
+	restored, outcome, err := store.StartSSERecoveryProcess(identity, process, key)
+	if err != nil {
+		return fmt.Errorf("record SSE recovery process continuity: %w", err)
+	}
+	switch outcome {
+	case "first_process":
+	case "continuity_verified":
+		cursors := make(map[int]journeys.RestoredCursor, len(restored.Subscribers))
+		for _, sub := range restored.Subscribers {
+			var idx int
+			if _, err := fmt.Sscanf(sub.SubscriberID, "subscriber-%d", &idx); err == nil && sub.LastEventID != "" {
+				cursors[idx] = journeys.RestoredCursor{PrincipalID: sub.PrincipalID, TenantID: sub.TenantID, LastEventID: sub.LastEventID}
+			}
+		}
+		pool.RestoreCursors(cursors)
+		log.Printf("[soak] SSE recovery continuity verified; restored %d replay cursor(s)", len(cursors))
+	default:
+		log.Printf("[soak] ERROR: SSE recovery continuity could not be verified (%s); this campaign's recovery evidence will not qualify", outcome)
+	}
+	go func() {
+		for range time.Tick(10 * time.Second) {
+			persistSSERecoveryState(store, campDir, identity.CampaignID, process, pool)
+		}
+	}()
+	return nil
+}
+
+// persistSSERecoveryState writes the durable recovery state anchored to the current ledger tail.
+func persistSSERecoveryState(store *state.Store, campDir, campaignID, process string, pool *journeys.SSEPool) {
+	cp := store.Snapshot()
+	if cp.SSERecoveryEvidenceSeq == 0 {
+		return
+	}
+	st := state.SSERecoveryState{CampaignID: campaignID, ProcessInstance: process, LedgerSeq: cp.SSERecoveryEvidenceSeq, LedgerHash: cp.SSERecoveryEvidenceHash}
+	for idx, c := range pool.CursorSnapshot() {
+		st.Subscribers = append(st.Subscribers, state.SSERecoverySubscriberState{
+			SubscriberID: fmt.Sprintf("subscriber-%d", idx), PrincipalID: c.PrincipalID, TenantID: c.TenantID, LastEventID: c.LastEventID,
+		})
+	}
+	if err := state.WriteSSERecoveryState(campDir, st); err != nil {
+		log.Printf("[soak] could not persist SSE recovery state: %v", err)
+	}
 }

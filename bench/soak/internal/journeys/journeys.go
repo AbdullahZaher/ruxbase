@@ -1312,6 +1312,9 @@ type SSEPool struct {
 	evidenceFailureClass         string
 	evidenceFinalized            bool
 	evidenceFinalizedSubscribers map[int]bool
+	cursorMu                     sync.Mutex
+	cursors                      map[int]RestoredCursor
+	restoredCursors              map[int]RestoredCursor
 }
 
 // SSERecoveryOracleProvider returns an independently planned oracle only for a
@@ -1642,8 +1645,54 @@ func (p *SSEPool) nextBackoff(failures int) time.Duration {
 	return d
 }
 
+// RestoredCursor is a replay cursor restored from verified durable state. It is used only while the
+// subscriber's principal and tenant are unchanged.
+type RestoredCursor struct {
+	PrincipalID string
+	TenantID    string
+	LastEventID string
+}
+
+// RestoreCursors installs verified restored cursors; it must be called before Run.
+func (p *SSEPool) RestoreCursors(restored map[int]RestoredCursor) {
+	p.cursorMu.Lock()
+	defer p.cursorMu.Unlock()
+	p.restoredCursors = restored
+}
+
+// CursorSnapshot returns the last client-confirmed replay cursor and scope of each subscriber.
+func (p *SSEPool) CursorSnapshot() map[int]RestoredCursor {
+	p.cursorMu.Lock()
+	defer p.cursorMu.Unlock()
+	out := make(map[int]RestoredCursor, len(p.cursors))
+	for k, v := range p.cursors {
+		out[k] = v
+	}
+	return out
+}
+
+func (p *SSEPool) setCursor(idx int, id string, user SyntheticUser) {
+	p.cursorMu.Lock()
+	defer p.cursorMu.Unlock()
+	if p.cursors == nil {
+		p.cursors = make(map[int]RestoredCursor)
+	}
+	p.cursors[idx] = RestoredCursor{PrincipalID: user.UserID, TenantID: user.TenantID, LastEventID: id}
+}
+
+func (p *SSEPool) restoredCursor(idx int, user SyntheticUser) string {
+	p.cursorMu.Lock()
+	defer p.cursorMu.Unlock()
+	if r, ok := p.restoredCursors[idx]; ok && r.PrincipalID == user.UserID && r.TenantID == user.TenantID {
+		delete(p.restoredCursors, idx) // consumed once; a later reset must not reuse it
+		return r.LastEventID
+	}
+	return ""
+}
+
 func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 	lastEventID := ""
+	restoreOnce := true
 	consecFailures := 0
 	// Ordinary soak uses the generation fence without invoking diagnostic Verify.
 	// Formal recovery remains outstanding until a continuous boundary is proven.
@@ -1688,6 +1737,13 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		}
 		user := p.fixtures.Users[userIdx]
 		p.fixtures.mu.RUnlock()
+		if restoreOnce {
+			restoreOnce = false
+			if cursor := p.restoredCursor(idx, user); cursor != "" {
+				lastEventID = cursor // verified durable state: resume replay from the confirmed cursor
+				p.setCursor(idx, cursor, user)
+			}
+		}
 
 		baseTTL := p.PlannedReconnectBaseTTL
 		if baseTTL <= 0 {
@@ -1717,6 +1773,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		}
 		if scopeChanged {
 			lastEventID = ""
+			p.setCursor(idx, "", user)
 			clear(seenEventIDs)
 		}
 		req, err := http.NewRequestWithContext(connCtx, http.MethodGet, p.baseURL+"/api/realtime", nil)
@@ -1944,6 +2001,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 					tryVerify()
 				}
 				lastEventID = ""
+				p.setCursor(idx, "", user)
 				continue
 			}
 			if curEvent == "PB_CONNECT" || strings.HasPrefix(curEvent, "PB_") {
@@ -1983,6 +2041,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			// Never establish a new replay cursor from an unverified recovery generation.
 			if !duringRecovery && curID != "" {
 				lastEventID = curID
+				p.setCursor(idx, curID, user)
 			}
 			if evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
 				p.recordLeak(state.LeakEvidence{

@@ -594,7 +594,7 @@ func TestM07A02_SSECoverageGatesFailClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, _ = state.WriteSHA256Manifest(dirFailSSE)
-	av, err := AuditCampaignWithOptions(dirFailSSE, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+	av, err := auditOptsT(dirFailSSE, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,6 +3,7 @@ package verifier
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -211,6 +212,9 @@ func seedCampaignDirWithOpts(t *testing.T, o campaignSeedOpts) string {
 			t.Fatal(err)
 		}
 	}
+	if !o.NonQualifyingDevMode && target >= time.Hour {
+		formalizeSeedDir(t, dir)
+	}
 	return dir
 }
 
@@ -290,7 +294,7 @@ func TestReconstructExpectedLedgerLifecycle(t *testing.T) {
 func TestReconcileAndA11AuditVerdictsAndCompletenessGates(t *testing.T) {
 	// 1. Complete 168h clean campaign (even with 30% GC HeapAlloc sawtooth, steady LiveHeapBytes passes 5% gate!)
 	dirOK := seedCampaignDir(t, 168.05, 1.5, 0, true)
-	rep, err := Reconcile(dirOK, 168.0)
+	rep, err := reconcileT(dirOK, 168.0)
 	if err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}
@@ -300,7 +304,7 @@ func TestReconcileAndA11AuditVerdictsAndCompletenessGates(t *testing.T) {
 	if _, _, err := state.WriteSHA256Manifest(dirOK); err != nil {
 		t.Fatalf("WriteSHA256Manifest: %v", err)
 	}
-	av, err := AuditCampaign(dirOK, 168.0)
+	av, err := auditT(dirOK, 168.0)
 	if err != nil {
 		t.Fatalf("AuditCampaign: %v", err)
 	}
@@ -310,11 +314,11 @@ func TestReconcileAndA11AuditVerdictsAndCompletenessGates(t *testing.T) {
 
 	// 2. Shortened run (12h < 168h) -> INCOMPLETE / W11-05_INCOMPLETE_EVIDENCE
 	dirShort := seedCampaignDir(t, 12.0, 0.5, 0, false)
-	repShort, _ := Reconcile(dirShort, 168.0)
+	repShort, _ := reconcileT(dirShort, 168.0)
 	if repShort.Verdict != "INCOMPLETE" {
 		t.Fatalf("shortened 12h campaign must be INCOMPLETE, got %s", repShort.Verdict)
 	}
-	avShort, _ := AuditCampaign(dirShort, 168.0)
+	avShort, _ := auditT(dirShort, 168.0)
 	if avShort.Verdict != "W11-05_INCOMPLETE_EVIDENCE" {
 		t.Fatalf("expected W11-05_INCOMPLETE_EVIDENCE, got %s", avShort.Verdict)
 	}
@@ -322,14 +326,14 @@ func TestReconcileAndA11AuditVerdictsAndCompletenessGates(t *testing.T) {
 	// 3. Cross-tenant leak -> FAIL / W11-05_FAILED
 	dirLeak := seedCampaignDir(t, 168.05, 0.5, 1, true)
 	_, _, _ = state.WriteSHA256Manifest(dirLeak)
-	avLeak, _ := AuditCampaign(dirLeak, 168.0)
+	avLeak, _ := auditT(dirLeak, 168.0)
 	if avLeak.Verdict != "W11-05_FAILED" {
 		t.Fatalf("cross-tenant leak must produce W11-05_FAILED, got %s", avLeak.Verdict)
 	}
 
 	// 4. Live-heap drift > 5% -> FAIL
 	dirDrift := seedCampaignDir(t, 168.05, 12.0, 0, true)
-	repDrift, _ := Reconcile(dirDrift, 168.0)
+	repDrift, _ := reconcileT(dirDrift, 168.0)
 	if repDrift.Verdict != "FAIL" {
 		t.Fatalf("expected FAIL for >5%% heap drift (%.2f%%), got %s", repDrift.Trends.HeapDriftPct, repDrift.Verdict)
 	}
@@ -337,7 +341,7 @@ func TestReconcileAndA11AuditVerdictsAndCompletenessGates(t *testing.T) {
 	// 5. Idle worker (zero active HTTP workload windows) -> FAIL
 	dirIdle := seedCampaignDir(t, 168.05, 0.5, 0, true)
 	_ = writeTestLineFile(filepath.Join(dirIdle, "workload.jsonl"), map[string]any{"timestampUtc": "2026-11-16T00:00:00Z", "success": 0})
-	repIdle, _ := Reconcile(dirIdle, 168.0)
+	repIdle, _ := reconcileT(dirIdle, 168.0)
 	if repIdle.Verdict != "FAIL" || !strings.Contains(strings.Join(repIdle.FailureReasons, ";"), "idle worker cannot satisfy load continuity") {
 		t.Fatalf("expected idle workload failure, got %+v", repIdle)
 	}
@@ -345,7 +349,7 @@ func TestReconcileAndA11AuditVerdictsAndCompletenessGates(t *testing.T) {
 	// 6. Missing backup evidence -> INCOMPLETE
 	dirNoBackup := seedCampaignDir(t, 168.05, 0.5, 0, true)
 	_ = os.Remove(filepath.Join(dirNoBackup, "backups.jsonl"))
-	repNoBkp, _ := Reconcile(dirNoBackup, 168.0)
+	repNoBkp, _ := reconcileT(dirNoBackup, 168.0)
 	if repNoBkp.Verdict != "INCOMPLETE" {
 		t.Fatalf("expected INCOMPLETE when backups.jsonl is missing, got %s", repNoBkp.Verdict)
 	}
@@ -360,7 +364,7 @@ func TestReconcileAndA11AuditVerdictsAndCompletenessGates(t *testing.T) {
 		VerificationIncomplete: true,
 		Failures:               []string{"HIDDEN_BY_RLS"},
 	})
-	repBadInt, _ := Reconcile(dirBadInt, 168.0)
+	repBadInt, _ := reconcileT(dirBadInt, 168.0)
 	if repBadInt.Verdict != "FAIL" {
 		t.Fatalf("expected FAIL when integrity check is incomplete/failed, got %s", repBadInt.Verdict)
 	}
@@ -369,7 +373,7 @@ func TestReconcileAndA11AuditVerdictsAndCompletenessGates(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dirOK, "backups.jsonl"), []byte(`{"campaignId":"W11-05-168H-UNIT","passed":true,"tampered":true}`+"\n"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	avTamper, _ := AuditCampaign(dirOK, 168.0)
+	avTamper, _ := auditT(dirOK, 168.0)
 	if avTamper.Verdict != "W11-05_FAILED" || avTamper.ManifestVerified {
 		t.Fatalf("tampered artifact must fail A11 audit, got %+v", avTamper)
 	}
@@ -377,7 +381,7 @@ func TestReconcileAndA11AuditVerdictsAndCompletenessGates(t *testing.T) {
 	// 9. Corrupt metrics.jsonl -> FAIL (never silently skip malformed telemetry)
 	dirCorruptMet := seedCampaignDir(t, 168.05, 0.5, 0, true)
 	_ = os.WriteFile(filepath.Join(dirCorruptMet, "metrics.jsonl"), []byte("{not-json\n"), 0o640)
-	repCorruptMet, _ := Reconcile(dirCorruptMet, 168.0)
+	repCorruptMet, _ := reconcileT(dirCorruptMet, 168.0)
 	if repCorruptMet.Verdict != "FAIL" {
 		t.Fatalf("expected FAIL for corrupt metrics.jsonl, got %s", repCorruptMet.Verdict)
 	}
@@ -390,7 +394,7 @@ func TestReconcileAndA11AuditVerdictsAndCompletenessGates(t *testing.T) {
 		HealthReadyOK: true,
 		Host:          telemetry.HostMetrics{DiskFreePct: 50.0},
 	})
-	repNoOps, _ := Reconcile(dirNoOps, 168.0)
+	repNoOps, _ := reconcileT(dirNoOps, 168.0)
 	if repNoOps.Verdict != "FAIL" {
 		t.Fatalf("expected FAIL when runtime heap telemetry is missing, got %s (%v)", repNoOps.Verdict, repNoOps.FailureReasons)
 	}
@@ -464,7 +468,7 @@ func TestReconcileDurationAndClockBoundaries(t *testing.T) {
 				IncludeFaults: tc.mode == "soak",
 			})
 			opts := ReconcileOptions{RequiredSeconds: tc.reqSec, ExpectedMode: tc.mode}
-			rep, err := ReconcileWithOptions(dir, opts)
+			rep, err := reconcileOptsT(dir, opts)
 			if err != nil {
 				t.Fatalf("ReconcileWithOptions: %v", err)
 			}
@@ -475,7 +479,7 @@ func TestReconcileDurationAndClockBoundaries(t *testing.T) {
 			if _, _, err := state.WriteSHA256Manifest(dir); err != nil {
 				t.Fatal(err)
 			}
-			av, err := AuditCampaignWithOptions(dir, opts)
+			av, err := auditOptsT(dir, opts)
 			if err != nil {
 				t.Fatalf("AuditCampaignWithOptions: %v", err)
 			}
@@ -495,7 +499,7 @@ func TestReconcileDurationAndClockBoundaries(t *testing.T) {
 		Elapsed:         3610 * time.Second,
 		WorkloadElapsed: &sub7a,
 	})
-	rep7a, _ := ReconcileWithOptions(dirDrainShort, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+	rep7a, _ := reconcileOptsT(dirDrainShort, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 	if rep7a.Verdict != "INCOMPLETE" {
 		t.Fatalf("draining time must not satisfy active workload duration; got %s", rep7a.Verdict)
 	}
@@ -506,7 +510,7 @@ func TestReconcileDurationAndClockBoundaries(t *testing.T) {
 		Elapsed:             3600 * time.Second,
 		OmitFinalWorkloadHB: true,
 	})
-	rep7b, _ := ReconcileWithOptions(dirNoWHB, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+	rep7b, _ := reconcileOptsT(dirNoWHB, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 	if rep7b.Verdict != "INCOMPLETE" {
 		t.Fatalf("missing finalWorkloadHeartbeatUtc must yield INCOMPLETE, got %s", rep7b.Verdict)
 	}
@@ -518,7 +522,7 @@ func TestReconcileDurationAndClockBoundaries(t *testing.T) {
 		Elapsed: 3600 * time.Second,
 	})
 	_, _, _ = state.WriteSHA256Manifest(dirTermFail)
-	avTermFail, _ := AuditCampaignWithOptions(dirTermFail, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+	avTermFail, _ := auditOptsT(dirTermFail, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 	if avTermFail.Verdict != "PILOT_FAILED" {
 		t.Fatalf("expected PILOT_FAILED on terminal StatusPilotFailed, got %s", avTermFail.Verdict)
 	}
@@ -530,7 +534,7 @@ func TestReconcileDurationAndClockBoundaries(t *testing.T) {
 		Elapsed:       604800 * time.Second,
 		IncludeFaults: true,
 	})
-	repRun, _ := ReconcileWithOptions(dirRunning, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
+	repRun, _ := reconcileOptsT(dirRunning, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
 	if repRun.Verdict != "INCOMPLETE" {
 		t.Fatalf("non-terminal status must be INCOMPLETE, got %s", repRun.Verdict)
 	}
@@ -541,7 +545,7 @@ func TestReconcileDurationAndClockBoundaries(t *testing.T) {
 		Elapsed:            3600 * time.Second,
 		ClockShiftWorkload: -4000 * time.Second,
 	})
-	repClockBack, _ := ReconcileWithOptions(dirClockBack, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+	repClockBack, _ := reconcileOptsT(dirClockBack, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 	if repClockBack.Verdict != "FAIL" || !strings.Contains(strings.Join(repClockBack.FailureReasons, ";"), "clock regression") {
 		t.Fatalf("expected FAIL on clock regression, got %+v", repClockBack)
 	}
@@ -550,7 +554,7 @@ func TestReconcileDurationAndClockBoundaries(t *testing.T) {
 		Elapsed:         3600 * time.Second,
 		ClockShiftStart: -10 * time.Minute,
 	})
-	repInitOrder, _ := ReconcileWithOptions(dirInitOrder, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+	repInitOrder, _ := reconcileOptsT(dirInitOrder, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 	if repInitOrder.Verdict != "FAIL" {
 		t.Fatalf("expected FAIL when OfficialStartUTC precedes InitializedAtUTC, got %+v", repInitOrder)
 	}
@@ -561,7 +565,7 @@ func TestReconcileDurationAndClockBoundaries(t *testing.T) {
 		Elapsed:          3600 * time.Second,
 		DisqualifyingInt: true,
 	})
-	repDisq, _ := ReconcileWithOptions(dirDisq, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+	repDisq, _ := reconcileOptsT(dirDisq, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 	if repDisq.Verdict != "FAIL" || repDisq.DisqualifyingInterrupts != 1 {
 		t.Fatalf("expected FAIL on disqualifying interruption, got %+v", repDisq)
 	}
@@ -575,11 +579,11 @@ func TestReconcileDurationAndClockBoundaries(t *testing.T) {
 		NonQualifyingDevMode: true,
 	})
 	_, _, _ = state.WriteSHA256Manifest(dirDev)
-	repDev, _ := ReconcileWithOptions(dirDev, ReconcileOptions{RequiredSeconds: state.PilotRequiredSeconds})
+	repDev, _ := reconcileOptsT(dirDev, ReconcileOptions{RequiredSeconds: state.PilotRequiredSeconds})
 	if repDev.Verdict != "FAIL" {
 		t.Fatalf("dev-non-qualifying run must FAIL Reconcile, got %s", repDev.Verdict)
 	}
-	avDev, _ := AuditCampaignWithOptions(dirDev, ReconcileOptions{})
+	avDev, _ := auditOptsT(dirDev, ReconcileOptions{})
 	if avDev.Verdict != "DEV_NON_QUALIFYING" {
 		t.Fatalf("expected DEV_NON_QUALIFYING audit verdict, got %s", avDev.Verdict)
 	}
@@ -633,7 +637,7 @@ func TestManifestAndReadOnlyAuditIntegrity(t *testing.T) {
 		Mode:    "pilot",
 		Elapsed: 3600 * time.Second,
 	})
-	repHist, err := ReconcileWithOptions(dirHist, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+	repHist, err := reconcileOptsT(dirHist, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 	if err != nil || repHist.Verdict != "PASS" {
 		t.Fatalf("expected clean reconcile before manifest freeze, got err=%v rep=%+v", err, repHist)
 	}
@@ -652,7 +656,7 @@ func TestManifestAndReadOnlyAuditIntegrity(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	avHist, err := AuditCampaignWithOptions(dirHist, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+	avHist, err := auditOptsT(dirHist, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 	if err != nil {
 		t.Fatalf("AuditCampaignWithOptions: %v", err)
 	}
@@ -666,7 +670,7 @@ func TestManifestAndReadOnlyAuditIntegrity(t *testing.T) {
 		Elapsed:       604800 * time.Second,
 		IncludeFaults: true,
 	})
-	repValid, err := ReconcileWithOptions(dirValid, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
+	repValid, err := reconcileOptsT(dirValid, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
 	if err != nil || repValid.Verdict != "PASS" {
 		t.Fatalf("expected valid soak reconcile PASS, got err=%v rep=%+v", err, repValid)
 	}
@@ -680,7 +684,7 @@ func TestManifestAndReadOnlyAuditIntegrity(t *testing.T) {
 
 	// 8. Read-only guarantee proof: record mtimes + SHA-256 of EVERY file before AuditCampaignWithOptions
 	snapBefore := snapshotDirState(t, dirValid)
-	avValid, err := AuditCampaignWithOptions(dirValid, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
+	avValid, err := auditOptsT(dirValid, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
 	if err != nil {
 		t.Fatalf("AuditCampaignWithOptions: %v", err)
 	}
@@ -692,7 +696,7 @@ func TestManifestAndReadOnlyAuditIntegrity(t *testing.T) {
 
 	// 3. Missing SHA256SUMS.txt -> NOT_VERIFIED / W11-05_INCOMPLETE_EVIDENCE
 	dirNoSum := seedCampaignDirWithOpts(t, campaignSeedOpts{Mode: "soak", Elapsed: 604800 * time.Second, IncludeFaults: true})
-	avNoSum, err := AuditCampaignWithOptions(dirNoSum, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
+	avNoSum, err := auditOptsT(dirNoSum, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
 	if err != nil || avNoSum.ManifestVerified || avNoSum.Verdict != "W11-05_INCOMPLETE_EVIDENCE" || avNoSum.Dimensions["sha256_manifest"] != "NOT_VERIFIED" {
 		t.Fatalf("missing SHA256SUMS.txt must fail audit with W11-05_INCOMPLETE_EVIDENCE, got %+v err=%v", avNoSum, err)
 	}
@@ -701,7 +705,7 @@ func TestManifestAndReadOnlyAuditIntegrity(t *testing.T) {
 	dirTamper := seedCampaignDirWithOpts(t, campaignSeedOpts{Mode: "soak", Elapsed: 604800 * time.Second, IncludeFaults: true})
 	_, _, _ = state.WriteSHA256Manifest(dirTamper)
 	_ = writeTestLineFile(filepath.Join(dirTamper, "workload.jsonl"), map[string]any{"timestampUtc": "2026-11-16T00:00:00Z", "success": 99999})
-	avTamper, _ := AuditCampaignWithOptions(dirTamper, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
+	avTamper, _ := auditOptsT(dirTamper, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
 	if avTamper.ManifestVerified || avTamper.Verdict != "W11-05_FAILED" {
 		t.Fatalf("tampered workload.jsonl must fail manifest audit, got %+v", avTamper)
 	}
@@ -709,7 +713,7 @@ func TestManifestAndReadOnlyAuditIntegrity(t *testing.T) {
 	// 5. Corrupt SHA256SUMS.txt format -> FAILED
 	dirBadFmt := seedCampaignDirWithOpts(t, campaignSeedOpts{Mode: "soak", Elapsed: 604800 * time.Second, IncludeFaults: true})
 	_ = os.WriteFile(filepath.Join(dirBadFmt, "SHA256SUMS.txt"), []byte("corrupt-single-token-line\n"), 0o640)
-	avBadFmt, _ := AuditCampaignWithOptions(dirBadFmt, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
+	avBadFmt, _ := auditOptsT(dirBadFmt, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
 	if avBadFmt.ManifestVerified || avBadFmt.Verdict != "W11-05_FAILED" {
 		t.Fatalf("malformed SHA256SUMS.txt must fail audit, got %+v", avBadFmt)
 	}
@@ -720,7 +724,7 @@ func TestManifestAndReadOnlyAuditIntegrity(t *testing.T) {
 	sumBytes, _ := os.ReadFile(filepath.Join(dirDup, "SHA256SUMS.txt"))
 	firstLine := strings.Split(strings.TrimSpace(string(sumBytes)), "\n")[0]
 	_ = os.WriteFile(filepath.Join(dirDup, "SHA256SUMS.txt"), append(sumBytes, []byte(firstLine+"\n")...), 0o640)
-	avDup, _ := AuditCampaignWithOptions(dirDup, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
+	avDup, _ := auditOptsT(dirDup, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
 	if avDup.ManifestVerified || avDup.Verdict != "W11-05_FAILED" || !strings.Contains(strings.Join(avDup.ManifestMismatches, ";"), "duplicate manifest entry") {
 		t.Fatalf("duplicate manifest entry must fail audit, got %+v", avDup)
 	}
@@ -732,7 +736,7 @@ func TestManifestAndReadOnlyAuditIntegrity(t *testing.T) {
 		t.Fatal(err)
 	}
 	beforeFail := snapshotDirState(t, dirExtra)
-	avExtra, _ := AuditCampaignWithOptions(dirExtra, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
+	avExtra, _ := auditOptsT(dirExtra, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
 	if avExtra.ManifestVerified || avExtra.Verdict != "W11-05_FAILED" || !strings.Contains(strings.Join(avExtra.ManifestMismatches, ";"), "unmanifested post-finalization artifact") {
 		t.Fatalf("extra unmanifested artifact must fail audit, got %+v", avExtra)
 	}
@@ -774,7 +778,7 @@ func TestVerdictConsistencyPreventsErasedFailures(t *testing.T) {
 	})
 	_ = fInt.Close()
 
-	repErased, err := ReconcileWithOptions(dirErased, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
+	repErased, err := reconcileOptsT(dirErased, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -782,7 +786,7 @@ func TestVerdictConsistencyPreventsErasedFailures(t *testing.T) {
 		t.Fatalf("historical integrity failure must NOT be erased by later pass: %+v", repErased)
 	}
 	_, _, _ = state.WriteSHA256Manifest(dirErased)
-	avErased, _ := AuditCampaignWithOptions(dirErased, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
+	avErased, _ := auditOptsT(dirErased, ReconcileOptions{ExpectedMode: "soak", RequiredSeconds: state.SoakRequiredSeconds})
 	if avErased.Verdict != "W11-05_FAILED" || avErased.Dimensions["security_and_integrity"] != "FAILED" {
 		t.Fatalf("expected W11-05_FAILED on historical integrity failure, got %+v", avErased)
 	}
@@ -812,7 +816,7 @@ func TestVerdictConsistencyPreventsErasedFailures(t *testing.T) {
 		StatusLabel:   "PASSED",
 	})
 	_ = fInt2.Close()
-	repInc, _ := ReconcileWithOptions(dirIncompHist, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+	repInc, _ := reconcileOptsT(dirIncompHist, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 	if repInc.Verdict != "FAIL" {
 		t.Fatalf("historical incomplete integrity check must FAIL reconciliation, got %+v", repInc)
 	}
@@ -829,7 +833,7 @@ func TestVerdictConsistencyPreventsErasedFailures(t *testing.T) {
 		Passed:        true,
 		StatusLabel:   "PASSED",
 	})
-	repStale, _ := ReconcileWithOptions(dirStale, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+	repStale, _ := reconcileOptsT(dirStale, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 	if repStale.Verdict != "FAIL" {
 		t.Fatalf("stale/mismatched integrity check must FAIL, got %+v", repStale)
 	}
@@ -846,7 +850,7 @@ func TestVerdictConsistencyPreventsErasedFailures(t *testing.T) {
 		Passed:        true,
 		StatusLabel:   "PASSED",
 	})
-	repPartial, _ := ReconcileWithOptions(dirPartial, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+	repPartial, _ := reconcileOptsT(dirPartial, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 	if repPartial.Verdict != "INCOMPLETE" {
 		t.Fatalf("missing FullReconcile on final integrity check must return INCOMPLETE, got %+v", repPartial)
 	}
@@ -917,12 +921,12 @@ func TestFailedBackupsMissingMetricsAndIncompleteRestoreCannotPass(t *testing.T)
 		bad.Error = "pg_restore exited with code 1"
 		_ = writeTestLineFile(filepath.Join(dir, "backups.jsonl"), bad)
 
-		rep, _ := ReconcileWithOptions(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+		rep, _ := reconcileOptsT(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 		if rep.Verdict != "FAIL" || rep.BackupVerificationsFail != 1 {
 			t.Fatalf("failed backup must FAIL reconcile, got %+v", rep)
 		}
 		_, _, _ = state.WriteSHA256Manifest(dir)
-		av, _ := AuditCampaignWithOptions(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+		av, _ := auditOptsT(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 		if av.Verdict != "PILOT_FAILED" || av.Dimensions["backup_and_restore"] != "FAILED" {
 			t.Fatalf("expected PILOT_FAILED + backup_and_restore=FAILED, got %+v", av)
 		}
@@ -957,7 +961,7 @@ func TestFailedBackupsMissingMetricsAndIncompleteRestoreCannotPass(t *testing.T)
 				mc.mutate(&rec)
 				_ = writeTestLineFile(filepath.Join(dir, "backups.jsonl"), rec)
 
-				rep, err := ReconcileWithOptions(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+				rep, err := reconcileOptsT(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -990,7 +994,7 @@ func TestFailedBackupsMissingMetricsAndIncompleteRestoreCannotPass(t *testing.T)
 		}
 		_ = fMet.Close()
 
-		rep, _ := ReconcileWithOptions(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+		rep, _ := reconcileOptsT(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 		if rep.Verdict != "FAIL" || !strings.Contains(strings.Join(rep.FailureReasons, ";"), "missing PostgreSQL metrics") {
 			t.Fatalf("expected FAIL when PostgreSQL metrics missing, got %+v", rep)
 		}
@@ -998,7 +1002,7 @@ func TestFailedBackupsMissingMetricsAndIncompleteRestoreCannotPass(t *testing.T)
 
 	t.Run("database_vs_storage_payload_scope_preserved", func(t *testing.T) {
 		dir := seedCampaignDirWithOpts(t, campaignSeedOpts{Mode: "pilot", Elapsed: 3600 * time.Second})
-		rep, err := ReconcileWithOptions(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+		rep, err := reconcileOptsT(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 		if err != nil || rep.Verdict != "PASS" {
 			t.Fatalf("expected clean PASS with explicit DB-only scope, got err=%v rep=%+v", err, rep)
 		}
@@ -1013,11 +1017,20 @@ func TestRequiredSSECoverageRejectsEmptyEvidence(t *testing.T) {
 		t.Fatal("empty SSE coverage accepted")
 	}
 	dir := seedCampaignDirWithOpts(t, campaignSeedOpts{Mode: "pilot", Elapsed: time.Hour})
+	// Make the coverage genuinely empty: no clients expected, nothing delivered (the formal seed fills it).
+	var cp state.Checkpoint
+	raw, _ := os.ReadFile(filepath.Join(dir, "state.json"))
+	_ = json.Unmarshal(raw, &cp)
+	cp.ExpectedSSEClients, cp.ExpectedTenants, cp.SSESubSuccess, cp.SSEDistinctSubscribersBound = 0, 0, 0, 0
+	cp.SSEDistinctSubscribersDeliv, cp.SSEDistinctTenantsDeliv, cp.SSEPlannedReconnects, cp.SSEEventsRecv, cp.SSEUnknownOriginEvents = 0, 0, 0, 0, 0
+	if err := state.WriteJSON(filepath.Join(dir, "state.json"), cp); err != nil {
+		t.Fatal(err)
+	}
 	for _, opts := range []ReconcileOptions{
 		{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds, RequireSSECoverage: true},
 		{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds, SSECoverage: &SSECoverageThresholds{}},
 	} {
-		rep, err := ReconcileWithOptions(dir, opts)
+		rep, err := reconcileOptsT(dir, opts)
 		if err != nil || rep.Verdict != "FAIL" || !rep.SSECoverageChecked || rep.SSECoveragePassed {
 			t.Fatalf("required empty coverage must fail: err=%v report=%+v", err, rep)
 		}

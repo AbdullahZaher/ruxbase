@@ -1,69 +1,58 @@
 package verifier
 
 import (
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/state"
 )
 
 func TestMandatorySSERecoveryEvidenceNeverYieldsFormalSuccessWhenAbsentOrInvalid(t *testing.T) {
-	publicKey, _, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	cases := []struct {
-		name   string
-		setup  func(t *testing.T, dir string)
-		inputs bool
+		name  string
+		setup func(t *testing.T, dir string)
+		trust bool
 	}{
 		{name: "no external trust inputs", setup: func(*testing.T, string) {}},
-		{name: "trust inputs but no ledger", setup: func(*testing.T, string) {}, inputs: true},
-		{
-			name:   "ledger that does not validate against the checkpoint anchor",
-			inputs: true,
-			setup: func(t *testing.T, dir string) {
-				if err := os.WriteFile(filepath.Join(dir, "sse-recovery.jsonl"), []byte("{\"not\":\"signed\"}\n"), 0o640); err != nil {
-					t.Fatal(err)
-				}
-			},
-		},
+		{name: "trust inputs but the ledger is gone", trust: true, setup: func(t *testing.T, dir string) {
+			if err := os.Remove(filepath.Join(dir, "sse-recovery.jsonl")); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{name: "ledger that does not validate against the checkpoint anchor", trust: true, setup: func(t *testing.T, dir string) {
+			if err := os.WriteFile(filepath.Join(dir, "sse-recovery.jsonl"), []byte("{\"not\":\"signed\"}\n"), 0o640); err != nil {
+				t.Fatal(err)
+			}
+		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			// Control: the same formal campaign with its genuine signed V2 evidence passes, so any
+			// failure below is caused by the evidence and by nothing else.
+			control := seedCampaignDir(t, 168.05, 1.5, 0, true)
+			if rep, err := reconcileT(control, 168); err != nil || rep.Verdict != "PASS" || rep.FormalProfile == nil || len(rep.FormalProfile.Evaluated) != len(rep.FormalProfile.Required) {
+				t.Fatalf("control formal campaign must pass with every profile dimension evaluated: %v %+v", err, rep)
+			}
+
 			dir := seedCampaignDir(t, 168.05, 1.5, 0, true)
 			tc.setup(t, dir)
-			opts := ReconcileOptions{RequiredHours: 168, RequireSSERecoveryEvidence: true}
-			if tc.inputs {
-				identity := verifierTestIdentity(t, "W11-05-168H-UNIT", publicKey)
-				opts.SSERecoveryEvidenceIdentity = &identity
-				opts.SSERecoveryEvidencePublicKey = publicKey
+			opts := ReconcileOptions{RequiredHours: 168} // the mandatory flag is NOT set: the profile must force it
+			if tc.trust {
+				opts = withSeedTrust(dir, opts)
 			}
-
-			// Control: the same campaign passes when the evidence is diagnostic only.
-			diagnostic := opts
-			diagnostic.RequireSSERecoveryEvidence = false
-			rep, err := ReconcileWithOptions(dir, diagnostic)
-			if err != nil || rep.Verdict != "PASS" || rep.SSERecoveryEvidenceRole != SSERecoveryEvidenceRoleDiagnostic {
-				t.Fatalf("diagnostic control must stay verdict-neutral: %v %+v", err, rep)
-			}
-
-			rep, err = ReconcileWithOptions(dir, opts)
+			rep, err := ReconcileWithOptions(dir, opts)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if rep.Verdict == "PASS" || rep.SSERecoveryEvidenceRole != SSERecoveryEvidenceRoleMandatory {
-				t.Fatalf("mandatory evidence was not enforced: verdict=%s role=%s", rep.Verdict, rep.SSERecoveryEvidenceRole)
+				t.Fatalf("a formal campaign passed without valid mandatory evidence (flag omitted): verdict=%s role=%s", rep.Verdict, rep.SSERecoveryEvidenceRole)
 			}
 			if len(rep.MissingEvidence) == 0 {
 				t.Fatalf("missing mandatory evidence was not reported: %+v", rep)
 			}
-
 			if _, _, err := state.WriteSHA256Manifest(dir); err != nil {
 				t.Fatal(err)
 			}
@@ -71,7 +60,7 @@ func TestMandatorySSERecoveryEvidenceNeverYieldsFormalSuccessWhenAbsentOrInvalid
 			if err != nil {
 				t.Fatal(err)
 			}
-			if av.Verdict != "W11-05_INCOMPLETE_EVIDENCE" || av.Dimensions["sse_recovery_evidence"] != "NOT_VERIFIED" {
+			if av.Verdict == "W11-05_VERIFIED" || av.Dimensions["sse_recovery_evidence"] == "VERIFIED" {
 				t.Fatalf("audit certified without mandatory evidence: verdict=%s dims=%v", av.Verdict, av.Dimensions)
 			}
 		})
@@ -110,13 +99,19 @@ func TestMandatorySSERecoveryEvidenceGate(t *testing.T) {
 
 func TestReconciliationReportMarksEvidenceRole(t *testing.T) {
 	dir := seedCampaignDir(t, 168.05, 1.5, 0, true)
-	rep, err := Reconcile(dir, 168)
+	rep, err := reconcileT(dir, 168)
 	if err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(rep)
-	if rep.SSERecoveryEvidenceRole != SSERecoveryEvidenceRoleDiagnostic || !json.Valid(raw) {
-		t.Fatalf("default role must be diagnostic: %q", rep.SSERecoveryEvidenceRole)
+	if rep.SSERecoveryEvidenceRole != SSERecoveryEvidenceRoleMandatory || !json.Valid(raw) {
+		t.Fatalf("a formal campaign must run the mandatory path without any flag: %q", rep.SSERecoveryEvidenceRole)
+	}
+	// Genuinely non-qualifying execution keeps the verdict-neutral diagnostic default.
+	dev := seedCampaignDirWithOpts(t, campaignSeedOpts{Mode: "soak", Elapsed: 5 * time.Minute, TargetDuration: 5 * time.Minute, NonQualifyingDevMode: true})
+	devRep, err := Reconcile(dev, 168)
+	if err != nil || devRep.SSERecoveryEvidenceRole != SSERecoveryEvidenceRoleDiagnostic || devRep.FormalProfile != nil {
+		t.Fatalf("non-qualifying campaigns must keep diagnostic defaults and no formal profile: %v role=%q", err, devRep.SSERecoveryEvidenceRole)
 	}
 }
 

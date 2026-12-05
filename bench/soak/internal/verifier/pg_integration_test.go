@@ -1005,7 +1005,7 @@ func TestPostgreSQL_ConcurrentLedgerConsistencyAndDrainMatrix(t *testing.T) {
 		if err := st.FinalizeTerminal(state.StatusPilotFailed); err != nil {
 			t.Fatal(err)
 		}
-		recRep, err := ReconcileWithOptions(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
+		recRep, err := reconcileOptsT(dir, ReconcileOptions{ExpectedMode: "pilot", RequiredSeconds: state.PilotRequiredSeconds})
 		if err != nil || recRep.Verdict != "FAIL" {
 			t.Fatalf("expected Reconcile FAIL on failed terminal + failed integrity check, got err=%v rep=%+v", err, recRep)
 		}

@@ -258,17 +258,20 @@ func cmdFreeze(args []string) error {
 		return strings.TrimSpace(string(out))
 	}
 
+	profile := state.CurrentProfileBinding()
 	manifest := state.CandidateManifest{
-		CampaignID:              cid,
-		CreatedAtUTC:            time.Now().UTC().Format(time.RFC3339),
-		GitCommitSHA:            gitOut("rev-parse", "HEAD"),
-		GitTreeSHA:              gitOut("rev-parse", "HEAD^{tree}"),
-		GoVersion:               runtime.Version(),
-		ContainerImageDigests:   map[string]string{},
-		ExtensionVersions:       map[string]string{},
-		ConfigHashes:            map[string]string{},
-		IntegrityVerifierVer:    verifier.VerifierVersion,
-		TrafficScheduleCapacity: *capacityRPS,
+		QualificationProfileID:     profile.ID,
+		QualificationProfileSHA256: profile.SHA256,
+		CampaignID:                 cid,
+		CreatedAtUTC:               time.Now().UTC().Format(time.RFC3339),
+		GitCommitSHA:               gitOut("rev-parse", "HEAD"),
+		GitTreeSHA:                 gitOut("rev-parse", "HEAD^{tree}"),
+		GoVersion:                  runtime.Version(),
+		ContainerImageDigests:      map[string]string{},
+		ExtensionVersions:          map[string]string{},
+		ConfigHashes:               map[string]string{},
+		IntegrityVerifierVer:       verifier.VerifierVersion,
+		TrafficScheduleCapacity:    *capacityRPS,
 	}
 
 	if *binaryPath != "" {
@@ -425,6 +428,12 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			return fmt.Errorf("official W11-05 soak minimum duration is %ds (168h) per Phase 7 requirements (got %s)", state.SoakRequiredSeconds, *duration)
 		}
 	}
+	formal := !*devNonQualifying
+	if formal && (!*sseRecoveryEvidence || *sseRecoveryTrustFile == "") {
+		// The formal qualification profile cannot be satisfied (or silently downgraded) by omitting flags.
+		return errors.New("the formal qualification profile " + state.FormalRealtimeProfileID +
+			" requires --sse-recovery-evidence and --sse-recovery-trust-file (signed V2 evidence); use --dev-non-qualifying for diagnostics")
+	}
 	if *superEmail == "" || *superPass == "" {
 		return errors.New("--superuser-email and --superuser-password are required")
 	}
@@ -472,6 +481,7 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			buildRevision,
 			buildModified,
 			sseRecoveryPrivateKey,
+			formal,
 		)
 		if err != nil {
 			return err
@@ -513,6 +523,12 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	})
 	if err != nil {
 		return err
+	}
+	if formal {
+		binding := state.CurrentProfileBinding()
+		_ = store.Update(func(c *state.Checkpoint) {
+			c.QualificationProfileID, c.QualificationProfileSHA256 = binding.ID, binding.SHA256
+		})
 	}
 	if *sseRecoveryEvidence {
 		if err := writeSSERecoveryTrustFile(
@@ -620,6 +636,11 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 		c.ExpectedSSEClients = *sseClients
 		c.ExpectedTenants = *tenants
 	})
+	if *sseRecoveryEvidence && formal {
+		if err := startSSERecoveryContinuity(store, campDir, sseRecoveryIdentity, sseRecoveryProcess, sseRecoveryPrivateKey, ssePool); err != nil {
+			return err
+		}
+	}
 
 	var sseWG sync.WaitGroup
 	sseWG.Add(1)
@@ -1090,6 +1111,9 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	sseCancel()
 	sseWG.Wait()
 	finalSSESnap := ssePool.Snapshot()
+	if *sseRecoveryEvidence && formal {
+		persistSSERecoveryState(store, campDir, cid, sseRecoveryProcess, ssePool) // final durable state after finalization
+	}
 	if *sseRecoveryEvidence {
 		checkpoint := store.Snapshot()
 		if err := state.WriteJSON(filepath.Join(campDir, "sse-recovery-diagnostic-status.json"), map[string]any{

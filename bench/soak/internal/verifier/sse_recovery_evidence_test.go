@@ -126,11 +126,11 @@ func TestCampaignReportIncludesOptInEvidenceWithoutChangingFormalVerdict(t *test
 	events := verifierTestRecoveryEvents("process-1", "connection-1", false)
 	identity, publicKey, _ := writeVerifierEvidence(t, dir, "VERIFY-SSE-REPORT", events)
 
-	withoutEvidenceInputs, err := ReconcileWithOptions(dir, ReconcileOptions{RequiredSeconds: state.PilotRequiredSeconds})
+	withoutEvidenceInputs, err := reconcileOptsT(dir, ReconcileOptions{RequiredSeconds: state.PilotRequiredSeconds})
 	if err != nil {
 		t.Fatal(err)
 	}
-	withEvidenceInputs, err := ReconcileWithOptions(dir, ReconcileOptions{
+	withEvidenceInputs, err := reconcileOptsT(dir, ReconcileOptions{
 		RequiredSeconds:              state.PilotRequiredSeconds,
 		SSERecoveryEvidenceIdentity:  &identity,
 		SSERecoveryEvidencePublicKey: publicKey,
