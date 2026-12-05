@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/formalfixture"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -355,7 +356,7 @@ func TestCmdReconcileManifestMatchesAllWrittenFiles(t *testing.T) {
 	}
 	if err := state.WriteJSON(filepath.Join(dir, "candidate-manifest.json"), state.CandidateManifest{
 		CampaignID:             cid,
-		GitCommitSHA:           "d7b9a3dc",
+		GitCommitSHA:           "d7b9a3dcd55ea14beadeeecaec065b23eeb5f345",
 		LinuxBinarySHA256:      "deadbeef",
 		DeployedBinarySHA256:   "deadbeef",
 		DeployedBinaryVerified: true,
@@ -388,10 +389,16 @@ func TestCmdReconcileManifestMatchesAllWrittenFiles(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(dir, "backups.jsonl"), []byte(validBackupProofLine(cid)), 0o640)
 	_ = os.WriteFile(filepath.Join(dir, "faults.jsonl"), []byte("{\"drill\":\"hour24_worker_kill\",\"passed\":true}\n{\"drill\":\"hour72_pg_disconnect\",\"passed\":true}\n{\"drill\":\"hour120_backup_restore\",\"passed\":true}\n"), 0o640)
 
-	if err := cmdReconcile([]string{"--evidence-dir", dir, "--required-hours", "168"}); err != nil {
+	// the official campaign is bound to the formal profile with signed V2 evidence and an external trust file
+	trust := formalfixture.Formalize(t, dir)
+	trustPath := filepath.Join(t.TempDir(), "sse-trust.json")
+	if err := writeSSERecoveryTrustFile(trustPath, dir, trust.Identity, trust.Pub); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdReconcile([]string{"--evidence-dir", dir, "--required-hours", "168", "--sse-recovery-trust-file", trustPath}); err != nil {
 		t.Fatalf("cmdReconcile failed: %v", err)
 	}
-	if err := cmdAudit([]string{"--evidence-dir", dir, "--required-hours", "168"}); err != nil {
+	if err := cmdAudit([]string{"--evidence-dir", dir, "--required-hours", "168", "--sse-recovery-trust-file", trustPath}); err != nil {
 		t.Fatalf("cmdAudit failed after cmdReconcile: %v", err)
 	}
 
@@ -401,7 +408,9 @@ func TestCmdReconcileManifestMatchesAllWrittenFiles(t *testing.T) {
 		t.Fatalf("manifest verification failed: ok=%v mismatches=%v checked=%d err=%v", ok, mismatches, checked, err)
 	}
 	// Verify verifier.AuditCampaign independent check too
-	av, err := verifier.AuditCampaign(dir, 168.0)
+	av, err := verifier.AuditCampaignWithOptions(dir, verifier.ReconcileOptions{
+		RequiredHours: 168.0, SSERecoveryEvidenceIdentity: &trust.Identity, SSERecoveryEvidencePublicKey: trust.Pub,
+	})
 	if err != nil || av.Verdict != "W11-05_VERIFIED" {
 		t.Fatalf("expected W11-05_VERIFIED, got %+v err=%v", av, err)
 	}
@@ -480,19 +489,29 @@ func TestPilotExitGateExact3600sAndFreezeConsistency(t *testing.T) {
 	// 2. Exact 3600s pilot -> reconcile PASS, audit returns PILOT_VERIFIED (never W11-05_VERIFIED), soak audit rejects
 	dirOK := filepath.Join(t.TempDir(), "W11-05-PILOT-OK")
 	seedPilotCLIArtifacts(t, dirOK, "W11-05-PILOT-OK", start, start.Add(3600*time.Second), state.StatusPilotPassed)
-	if err := cmdReconcile([]string{"--evidence-dir", dirOK, "--mode", "pilot", "--required-seconds", "3600"}); err != nil {
+	// A qualifying pilot is bound to the formal profile and carries signed V2 evidence; its trust file is
+	// external to the evidence directory.
+	trust := formalfixture.Formalize(t, dirOK)
+	trustPath := filepath.Join(t.TempDir(), "sse-trust.json")
+	if err := writeSSERecoveryTrustFile(trustPath, dirOK, trust.Identity, trust.Pub); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdReconcile([]string{"--evidence-dir", dirOK, "--mode", "pilot", "--required-seconds", "3600"}); err == nil {
+		t.Fatal("a formal pilot passed reconciliation without its external trust file")
+	}
+	if err := cmdReconcile([]string{"--evidence-dir", dirOK, "--mode", "pilot", "--required-seconds", "3600", "--sse-recovery-trust-file", trustPath}); err != nil {
 		t.Fatalf("expected 3600s pilot reconcile to pass, got: %v", err)
 	}
-	if err := cmdAudit([]string{"--evidence-dir", dirOK, "--mode", "pilot", "--required-seconds", "3600"}); err != nil {
+	if err := cmdAudit([]string{"--evidence-dir", dirOK, "--mode", "pilot", "--required-seconds", "3600", "--sse-recovery-trust-file", trustPath}); err != nil {
 		t.Fatalf("expected 3600s pilot audit to return PILOT_VERIFIED, got: %v", err)
 	}
-	if err := cmdAudit([]string{"--evidence-dir", dirOK, "--mode", "soak", "--required-hours", "168"}); err == nil {
+	if err := cmdAudit([]string{"--evidence-dir", dirOK, "--mode", "soak", "--required-hours", "168", "--sse-recovery-trust-file", trustPath}); err == nil {
 		t.Fatal("expected formal soak cmdAudit to reject pilot evidence")
 	}
 
 	// 3. Tampering finalized pilot manifest must block cmdFreeze even if reconcile had passed earlier
 	_ = os.WriteFile(filepath.Join(dirOK, "rogue.jsonl"), []byte("tamper\n"), 0o640)
-	if err := cmdFreeze([]string{"--pilot-dir", dirOK, "--evidence-dir", t.TempDir(), "--deployed-container=", "--postgres-container=", "--allow-unisolated"}); err == nil {
+	if err := cmdFreeze([]string{"--pilot-dir", dirOK, "--evidence-dir", t.TempDir(), "--deployed-container=", "--postgres-container=", "--allow-unisolated", "--sse-recovery-trust-file", trustPath, "--require-sse-recovery-evidence"}); err == nil {
 		t.Fatal("expected cmdFreeze to refuse pilot with unmanifested post-finalization artifact")
 	}
 }
