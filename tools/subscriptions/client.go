@@ -292,18 +292,23 @@ func (c *DefaultClient) IsDiscarded() bool {
 
 // Send sends the specified message to the client's channel (if not discarded).
 func (c *DefaultClient) Send(m Message) {
-	if c.IsDiscarded() {
+	// ruxbase: hold the read lock across the non-blocking send. Discard closes the
+	// channel under the write lock, so a concurrent Send can no longer race with the close.
+	c.mu.RLock()
+	if c.isDiscarded {
+		c.mu.RUnlock()
 		return
 	}
 
-	// "gracefully" handle panics since channel close is not blocking and could cause races
-	defer func() {
-		recover()
-	}()
-
+	full := false
 	select {
 	case c.channel <- m:
 	default:
+		full = true
+	}
+	c.mu.RUnlock()
+
+	if full {
 		// slow consumer backpressure: channel buffer is full, discard client cleanly
 		c.Discard()
 	}
