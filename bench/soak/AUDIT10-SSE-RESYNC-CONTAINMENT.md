@@ -363,6 +363,21 @@ not a readiness result. A later journal position can still reach a client
 before an earlier row is visible or delivered; a scalar row ID is not a
 continuity checkpoint. No approved-rate or soak result is implied.
 
+A separate parallel attempt on `e25ba272` scheduled 80 churn runs against a
+single disposable PG18. Of 51 verdicts, 33 were complete and 18 indicated gaps;
+17 of those gap verdicts contained 25 unexplained rows. All four batches failed,
+and 29 attempts did not reach a verdict. PostgreSQL connection EOFs and some
+cleanup failures make this unsuitable for comparison with the historical rate.
+The serial 8-run result above remains independently actionable.
+
+Hosted PG17 and PG18 verifier jobs on `e25ba272` initially failed because the
+recovery-boundary fixture manufactured a new ID to duplicate a frame. The
+fixture now models two topics carrying the same journal identity, and separately
+checks that a fabricated cursor cannot earn recovery credit. A local expanded
+PG18 race run also reported a settings reload racing test-app initialization
+(`core/notify_watcher.go`, `tests/app.go`); the focused boundary rerun passed,
+but the race remains open. See PR #82 for exact-head hosted status.
+
 ### Defects found and fixed
 
 * Inherited `DefaultClient.Send` sent outside the lock under which `Discard` closes the channel (data race, caught by

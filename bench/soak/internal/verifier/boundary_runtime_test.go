@@ -257,23 +257,36 @@ func TestPostgreSQL_RecoveryBoundaryUnderChurn_PositiveAndNegative(t *testing.T)
 					t.Skip("not enough live frames of different records")
 				}
 				// swap the two frames in write order on the server side and in the parsed client stream
+				lastWriteSeq := o.Frames[order[len(order)-1]].WriteSeq
 				fp, fq := order[p], order[q]
 				o.Frames[fp].WriteSeq, o.Frames[fq].WriteSeq = o.Frames[fq].WriteSeq, o.Frames[fp].WriteSeq
 				c := in.Connection.Client
 				c[p], c[q] = c[q], c[p]
-				// duplicate one frame under a fresh id at the end of the write order on both sides
+				// One journal event can arrive under both the collection and record topics.
 				dup := o.Frames[fq]
-				dup.SSEID, dup.Seq, dup.WriteSeq = "dup-"+dup.SSEID, int64(len(o.Frames)+1), int64(len(order)+1)
+				dup.Name, dup.Seq, dup.WriteSeq = rt.col.Id+"/"+dup.RecordID, int64(len(o.Frames)+1), lastWriteSeq+1
 				o.Frames = append(o.Frames, dup)
-				dupCli := c[q]
-				dupCli.SSEID = dup.SSEID
+				dupCli := c[p]
+				dupCli.Name = dup.Name
 				in.Connection.Client = append(c, dupCli)
-				in.Chain = recovery.ReconcileChain(recovery.ChainInput{
-					Principal: rt.userA, Tenant: rt.tenantA, Connections: []recovery.ConnectionBundle{in.Connection},
-					Journal: in.Journal, Authorize: rt.authorize,
-				})
+				reconcile := func() recovery.ChainReport {
+					return recovery.ReconcileChain(recovery.ChainInput{
+						Principal: rt.userA, Tenant: rt.tenantA, Connections: []recovery.ConnectionBundle{in.Connection},
+						Journal: in.Journal, Authorize: rt.authorize,
+					})
+				}
+				in.Chain = reconcile()
 				if got := recovery.VerifyBoundary(in); got.Verdict != recovery.BoundaryVerified {
 					t.Fatalf("reordered/duplicated frames must be tolerated by last-writer-wins: %+v chain=%+v", got, in.Chain.Reasons)
+				}
+
+				// Matching observations on both sides are not enough if the cursor was fabricated.
+				forged := "dup-" + dup.SSEID
+				o.Frames[len(o.Frames)-1].SSEID = forged
+				in.Connection.Client[len(in.Connection.Client)-1].SSEID = forged
+				in.Chain = reconcile()
+				if in.Chain.Verdict != recovery.VerdictAmbiguous || recovery.VerifyBoundary(in).Verdict == recovery.BoundaryVerified {
+					t.Fatalf("a fabricated journal cursor must not earn recovery credit: %+v", in.Chain)
 				}
 			})
 		})
