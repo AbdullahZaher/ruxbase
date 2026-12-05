@@ -1,0 +1,492 @@
+package apis
+
+// ruxbase: qualification-only realtime delivery observer.
+//
+// It records, per realtime connection, the authoritative server-side facts needed to
+// reconcile replay and live delivery with an independent expected inventory and with
+// the stream a client actually parsed: the authenticated binding, the journal position
+// at subscription bind, every replay window decision and candidate disposition, and
+// every frame enqueued and then written+flushed to the SSE response.
+//
+// It does not change the SSE wire format. It is disabled unless
+// BindRealtimeQualificationObserver is called for an app, holds bounded state, and
+// exposes observations only through a superuser-only route. A flushed frame proves the
+// server wrote it, never that a client received it.
+
+import (
+	"errors"
+	"net/http"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tools/hook"
+	"github.com/AbdullahZaher/ruxbase/tools/router"
+	"github.com/AbdullahZaher/ruxbase/tools/security"
+	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
+)
+
+const (
+	RealtimeObservationVersion = 1
+
+	RealtimeOriginLive    = "live"
+	RealtimeOriginReplay  = "replay"
+	RealtimeOriginControl = "control"
+	RealtimeOriginUnknown = "untagged"
+
+	// Replay candidate dispositions.
+	RealtimeDispositionSent           = "sent"
+	RealtimeDispositionSkippedRecord  = "skipped_no_record"
+	RealtimeDispositionSkippedAuth    = "skipped_unauthorized"
+	RealtimeDispositionSkippedColl    = "skipped_collection"
+	RealtimeDispositionSkippedSelf    = "skipped_already_sent"
+	RealtimeDispositionResyncRequired = "resync_required"
+	RealtimeDispositionPending        = "pending"
+
+	defaultObserverMaxConnections = 256
+	defaultObserverMaxFrames      = 8192
+)
+
+// RealtimeObserverConfig bounds the observer. Zero values select the defaults.
+type RealtimeObserverConfig struct {
+	MaxConnections         int
+	MaxFramesPerConnection int
+}
+
+// RealtimeJournalPosition is a position in the legacy _realtime_events journal.
+type RealtimeJournalPosition struct {
+	Created string `json:"created"` // timestamptz rendered by PostgreSQL, microsecond precision
+	ID      string `json:"id"`
+	Empty   bool   `json:"empty,omitempty"`
+}
+
+// RealtimeReplayCandidate is one journal row considered by a replay window.
+type RealtimeReplayCandidate struct {
+	JournalID    string `json:"journalId"`
+	CollectionID string `json:"collectionId"`
+	RecordID     string `json:"recordId"`
+	Op           string `json:"op"`
+	Disposition  string `json:"disposition"`
+}
+
+// RealtimeReplayWindow is the server decision for one replay attempt.
+type RealtimeReplayWindow struct {
+	Window     string                    `json:"window"`
+	Cursor     string                    `json:"cursor"`
+	Decision   string                    `json:"decision"` // complete, resync:<code>, no_subscriptions, pending
+	Candidates []RealtimeReplayCandidate `json:"candidates"`
+}
+
+// RealtimeFrame is one message observed between producer and SSE writer.
+type RealtimeFrame struct {
+	Seq          int64  `json:"seq"`
+	SSEID        string `json:"sseId"`
+	Name         string `json:"name"`
+	Origin       string `json:"origin"`
+	Window       string `json:"window,omitempty"`
+	JournalID    string `json:"journalId,omitempty"`
+	CollectionID string `json:"collectionId,omitempty"`
+	RecordID     string `json:"recordId,omitempty"`
+	Op           string `json:"op,omitempty"`
+	Enqueued     bool   `json:"enqueued"`
+	Written      bool   `json:"written"` // WriteSSE and Flush both succeeded
+	WriteError   bool   `json:"writeError,omitempty"`
+}
+
+// RealtimeConnectionObservation is the exported per-connection record.
+type RealtimeConnectionObservation struct {
+	Version        int                     `json:"version"`
+	ClientID       string                  `json:"clientId"`
+	PrincipalID    string                  `json:"principalId,omitempty"`
+	PrincipalColl  string                  `json:"principalCollection,omitempty"`
+	TenantID       string                  `json:"tenantId,omitempty"`
+	Subscriptions  []string                `json:"subscriptions,omitempty"`
+	Bound          bool                    `json:"bound"`
+	BindCount      int                     `json:"bindCount"`
+	BindJournal    RealtimeJournalPosition `json:"bindJournal"`
+	Replay         []RealtimeReplayWindow  `json:"replay"`
+	Frames         []RealtimeFrame         `json:"frames"`
+	Closed         bool                    `json:"closed"`
+	Truncated      bool                    `json:"truncated"`
+	JournalAtClose RealtimeJournalPosition `json:"journalAtClose"`
+}
+
+type observedConnection struct {
+	obs      RealtimeConnectionObservation
+	nextSeq  int64
+	closedAt time.Time
+}
+
+// RealtimeObserver collects qualification observations for one app.
+type RealtimeObserver struct {
+	app   core.App
+	cfg   RealtimeObserverConfig
+	mu    sync.Mutex
+	conns map[string]*observedConnection
+	order []string
+	// Dropped counts connections evicted before being read; a nonzero value means
+	// the observer cannot support completeness for the evicted connections.
+	dropped atomic.Int64
+}
+
+var (
+	realtimeObserverCount atomic.Int32
+	// keyed by the subscriptions broker: transaction-scoped app clones share it, the app value differs
+	realtimeObservers sync.Map // *subscriptions.Broker -> *RealtimeObserver
+)
+
+func realtimeObserverFor(app core.App) *RealtimeObserver {
+	if realtimeObserverCount.Load() == 0 {
+		return nil
+	}
+	if v, ok := realtimeObservers.Load(app.SubscriptionsBroker()); ok {
+		return v.(*RealtimeObserver)
+	}
+	return nil
+}
+
+// BindRealtimeQualificationObserver enables the observer for app and, when r is not
+// nil, registers GET /api/realtime/qualification/connections/{clientId} (superuser
+// only). NewRouter and the normal server never call it.
+func BindRealtimeQualificationObserver(app core.App, r *router.Router[*core.RequestEvent], cfg RealtimeObserverConfig) (*RealtimeObserver, error) {
+	if app == nil {
+		return nil, errors.New("missing app")
+	}
+	if cfg.MaxConnections <= 0 {
+		cfg.MaxConnections = defaultObserverMaxConnections
+	}
+	if cfg.MaxFramesPerConnection <= 0 {
+		cfg.MaxFramesPerConnection = defaultObserverMaxFrames
+	}
+	o := &RealtimeObserver{app: app, cfg: cfg, conns: make(map[string]*observedConnection)}
+	if _, loaded := realtimeObservers.LoadOrStore(app.SubscriptionsBroker(), o); loaded {
+		return nil, errors.New("realtime qualification observer already bound")
+	}
+	realtimeObserverCount.Add(1)
+
+	const handlerID = "ruxbaseRealtimeQualificationObserver"
+	app.OnRealtimeMessageSend().Bind(&hook.Handler[*core.RealtimeMessageEvent]{
+		Id:       handlerID,
+		Priority: 1000, // outermost: Next() returns after WriteSSE and Flush
+		Func: func(e *core.RealtimeMessageEvent) error {
+			err := e.Next()
+			o.written(e.Client.Id(), e.Message, err)
+			return err
+		},
+	})
+	app.OnRealtimeConnectRequest().Bind(&hook.Handler[*core.RealtimeConnectRequestEvent]{
+		Id:       handlerID,
+		Priority: 1000,
+		Func: func(e *core.RealtimeConnectRequestEvent) error {
+			err := e.Next()
+			o.closed(e.Client.Id())
+			return err
+		},
+	})
+
+	if r != nil {
+		r.GET("/api/realtime/qualification/connections/{clientId}", func(e *core.RequestEvent) error {
+			e.Response.Header().Set("Cache-Control", "no-store")
+			id := e.Request.PathValue("clientId")
+			obs, ok := o.Observation(id, e.Request.URL.Query().Get("release") == "true")
+			if !ok {
+				return e.NotFoundError("Unknown or evicted connection.", nil)
+			}
+			return e.JSON(http.StatusOK, obs)
+		}).Bind(RequireSuperuserAuth())
+	}
+	return o, nil
+}
+
+// Unbind disables the observer and removes its hooks (used by tests and shutdown).
+func (o *RealtimeObserver) Unbind() {
+	if _, loaded := realtimeObservers.LoadAndDelete(o.app.SubscriptionsBroker()); loaded {
+		realtimeObserverCount.Add(-1)
+	}
+	o.app.OnRealtimeMessageSend().Unbind("ruxbaseRealtimeQualificationObserver")
+	o.app.OnRealtimeConnectRequest().Unbind("ruxbaseRealtimeQualificationObserver")
+}
+
+// Dropped returns the number of connections evicted before they were read.
+func (o *RealtimeObserver) Dropped() int64 { return o.dropped.Load() }
+
+// Observation returns a deep copy of a connection's observation, optionally releasing it.
+func (o *RealtimeObserver) Observation(clientID string, release bool) (RealtimeConnectionObservation, bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	c := o.conns[clientID]
+	if c == nil {
+		return RealtimeConnectionObservation{}, false
+	}
+	out := c.obs
+	out.Replay = make([]RealtimeReplayWindow, len(c.obs.Replay))
+	for i, w := range c.obs.Replay {
+		w.Candidates = append([]RealtimeReplayCandidate(nil), w.Candidates...)
+		out.Replay[i] = w
+	}
+	out.Frames = append([]RealtimeFrame(nil), c.obs.Frames...)
+	out.Subscriptions = append([]string(nil), c.obs.Subscriptions...)
+	if release {
+		o.removeLocked(clientID)
+	}
+	return out, true
+}
+
+func (o *RealtimeObserver) removeLocked(clientID string) {
+	delete(o.conns, clientID)
+	for i, id := range o.order {
+		if id == clientID {
+			o.order = append(o.order[:i], o.order[i+1:]...)
+			break
+		}
+	}
+}
+
+func (o *RealtimeObserver) connLocked(clientID string) *observedConnection {
+	if c := o.conns[clientID]; c != nil {
+		return c
+	}
+	if len(o.conns) >= o.cfg.MaxConnections {
+		evict := ""
+		for _, id := range o.order { // prefer the oldest closed connection
+			if o.conns[id].obs.Closed {
+				evict = id
+				break
+			}
+		}
+		if evict == "" && len(o.order) > 0 {
+			evict = o.order[0]
+		}
+		if evict != "" {
+			o.removeLocked(evict)
+			o.dropped.Add(1)
+		}
+	}
+	c := &observedConnection{obs: RealtimeConnectionObservation{
+		Version: RealtimeObservationVersion, ClientID: clientID,
+		Replay: []RealtimeReplayWindow{}, Frames: []RealtimeFrame{},
+	}}
+	o.conns[clientID] = c
+	o.order = append(o.order, clientID)
+	return c
+}
+
+func (o *RealtimeObserver) journalPosition() RealtimeJournalPosition {
+	var row struct {
+		Created string `db:"created"`
+		ID      string `db:"id"`
+	}
+	err := o.app.ConcurrentDB().NewQuery(
+		"SELECT created::text AS created, id FROM " + realtimeEventsTable + " ORDER BY created DESC, id DESC LIMIT 1").One(&row)
+	if err != nil {
+		return RealtimeJournalPosition{Empty: true}
+	}
+	return RealtimeJournalPosition{Created: row.Created, ID: row.ID}
+}
+
+// bound records the authenticated binding after subscriptions are registered. The
+// journal position is read after registration, so a baseline read that is causally
+// issued after the bind response covers every state change at or before it.
+func (o *RealtimeObserver) bound(client subscriptions.Client, auth *core.Record, tenant string, subs []string) {
+	pos := o.journalPosition()
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	c := o.connLocked(client.Id())
+	c.obs.Bound = true
+	c.obs.BindCount++
+	c.obs.BindJournal = pos
+	c.obs.TenantID = tenant
+	c.obs.Subscriptions = append([]string(nil), subs...)
+	if auth != nil {
+		c.obs.PrincipalID = auth.Id
+		if auth.Collection() != nil {
+			c.obs.PrincipalColl = auth.Collection().Name
+		}
+	}
+}
+
+// enqueue tags msg and records its queue admission. It must run before client.Send.
+func (o *RealtimeObserver) enqueue(clientID string, msg *subscriptions.Message) {
+	if msg == nil || msg.Provenance == nil {
+		return
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	c := o.connLocked(clientID)
+	if len(c.obs.Frames) >= o.cfg.MaxFramesPerConnection {
+		c.obs.Truncated = true
+		return
+	}
+	c.nextSeq++
+	msg.Provenance.Seq = c.nextSeq
+	p := msg.Provenance
+	c.obs.Frames = append(c.obs.Frames, RealtimeFrame{
+		Seq: c.nextSeq, SSEID: msg.Id, Name: msg.Name, Origin: p.Origin, Window: p.Window, JournalID: p.JournalID,
+		CollectionID: p.CollectionID, RecordID: p.RecordID, Op: p.Op, Enqueued: true,
+	})
+}
+
+// written runs after the SSE writer attempted a message.
+func (o *RealtimeObserver) written(clientID string, msg *subscriptions.Message, err error) {
+	if msg == nil {
+		return
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	c := o.connLocked(clientID)
+	if p := msg.Provenance; p != nil && p.Seq > 0 {
+		if i := int(p.Seq) - 1; i < len(c.obs.Frames) && c.obs.Frames[i].Seq == p.Seq {
+			c.obs.Frames[i].Written, c.obs.Frames[i].WriteError = err == nil, err != nil
+			return
+		}
+	}
+	// Untagged frames (PB_CONNECT, resync controls, anything unexpected) are recorded at
+	// the writer so the written sequence is complete; the reconciler classifies them.
+	if len(c.obs.Frames) >= o.cfg.MaxFramesPerConnection {
+		c.obs.Truncated = true
+		return
+	}
+	origin := RealtimeOriginUnknown
+	if msg.Name == "PB_CONNECT" || msg.Name == "PB_RESYNC_REQUIRED" {
+		origin = RealtimeOriginControl
+	}
+	sseID := msg.Id
+	if sseID == "" {
+		sseID = clientID // mirrors Message.WriteSSE, which falls back to the client id
+	}
+	c.nextSeq++
+	c.obs.Frames = append(c.obs.Frames, RealtimeFrame{
+		Seq: c.nextSeq, SSEID: sseID, Name: msg.Name, Origin: origin, Written: err == nil, WriteError: err != nil,
+	})
+}
+
+func (o *RealtimeObserver) closed(clientID string) {
+	pos := o.journalPosition()
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if c := o.conns[clientID]; c != nil {
+		c.obs.Closed = true
+		c.obs.JournalAtClose = pos
+		c.closedAt = time.Now()
+	}
+}
+
+// replayWindowObserver is the nil-safe handle used by realtimeReplayCursorForClient.
+type replayWindowObserver struct {
+	o        *RealtimeObserver
+	clientID string
+	window   string
+	index    int
+}
+
+func (o *RealtimeObserver) replayStart(clientID, cursor string) *replayWindowObserver {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	c := o.connLocked(clientID)
+	w := RealtimeReplayWindow{
+		Window: security.RandomString(16), Cursor: cursor, Decision: "pending", Candidates: []RealtimeReplayCandidate{},
+	}
+	c.obs.Replay = append(c.obs.Replay, w)
+	return &replayWindowObserver{o: o, clientID: clientID, window: w.Window, index: len(c.obs.Replay) - 1}
+}
+
+func (w *replayWindowObserver) update(fn func(*RealtimeReplayWindow)) {
+	if w == nil {
+		return
+	}
+	w.o.mu.Lock()
+	defer w.o.mu.Unlock()
+	if c := w.o.conns[w.clientID]; c != nil && w.index < len(c.obs.Replay) && c.obs.Replay[w.index].Window == w.window {
+		fn(&c.obs.Replay[w.index])
+	}
+}
+
+// decide records the terminal decision of the window (first decision wins).
+func (w *replayWindowObserver) decide(decision string) {
+	w.update(func(r *RealtimeReplayWindow) {
+		if r.Decision == "pending" {
+			r.Decision = decision
+		}
+	})
+}
+
+func (w *replayWindowObserver) candidates(events []realtimeReplayStoredEvent) {
+	w.update(func(r *RealtimeReplayWindow) {
+		for _, ev := range events {
+			r.Candidates = append(r.Candidates, RealtimeReplayCandidate{
+				JournalID: ev.Id, CollectionID: ev.CollectionId, RecordID: ev.RecordId, Op: ev.Op,
+				Disposition: RealtimeDispositionPending,
+			})
+		}
+	})
+}
+
+// disposition sets the disposition of the first still-pending candidate for ev.
+func (w *replayWindowObserver) disposition(journalID, disposition string) {
+	w.update(func(r *RealtimeReplayWindow) {
+		for i := range r.Candidates {
+			if r.Candidates[i].JournalID == journalID && r.Candidates[i].Disposition == RealtimeDispositionPending {
+				r.Candidates[i].Disposition = disposition
+				return
+			}
+		}
+	})
+}
+
+// sent records a sent frame for ev (a candidate stays "sent" once any subscription matched).
+func (w *replayWindowObserver) sent(journalID string) {
+	w.update(func(r *RealtimeReplayWindow) {
+		for i := range r.Candidates {
+			if r.Candidates[i].JournalID == journalID && (r.Candidates[i].Disposition == RealtimeDispositionPending) {
+				r.Candidates[i].Disposition = RealtimeDispositionSent
+				return
+			}
+		}
+	})
+}
+
+// finish converts still-pending candidates into an explicit unauthorized/unsent disposition
+// and marks the window complete only if every candidate was processed.
+func (w *replayWindowObserver) finish() {
+	w.update(func(r *RealtimeReplayWindow) {
+		if r.Decision != "pending" {
+			return
+		}
+		for i := range r.Candidates {
+			if r.Candidates[i].Disposition == RealtimeDispositionPending {
+				r.Candidates[i].Disposition = RealtimeDispositionSkippedAuth
+			}
+		}
+		r.Decision = "complete"
+	})
+}
+
+// realtimeTagLive tags a live record message with its provenance (no-op unless bound).
+func realtimeTagLive(app core.App, msg *subscriptions.Message, collectionID, recordID, op string) {
+	if realtimeObserverFor(app) != nil {
+		msg.Provenance = &subscriptions.Provenance{Origin: RealtimeOriginLive, CollectionID: collectionID, RecordID: recordID, Op: op}
+	}
+}
+
+// realtimeObserveEnqueue records queue admission of a tagged message before client.Send.
+// A dry-cached message is tagged at creation but enqueued only when finally sent.
+func realtimeObserveEnqueue(app core.App, client subscriptions.Client, msg *subscriptions.Message) {
+	if o := realtimeObserverFor(app); o != nil && msg.Provenance != nil {
+		// copy: the same pending message must not share a sequence across clients
+		p := *msg.Provenance
+		msg.Provenance = &p
+		o.enqueue(client.Id(), msg)
+	}
+}
+
+func realtimeObserveReplay(app core.App, client subscriptions.Client, w *replayWindowObserver, msg *subscriptions.Message, ev realtimeReplayStoredEvent) {
+	if w == nil {
+		return
+	}
+	msg.Provenance = &subscriptions.Provenance{
+		Origin: RealtimeOriginReplay, Window: w.window, JournalID: ev.Id,
+		CollectionID: ev.CollectionId, RecordID: ev.RecordId, Op: ev.Op,
+	}
+	w.o.enqueue(client.Id(), msg)
+}

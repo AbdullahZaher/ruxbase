@@ -347,6 +347,10 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 		}
 
 		return execAfterSuccessTx(true, e.App, func() error {
+			// ruxbase: qualification-only observation of the authenticated binding
+			if o := realtimeObserverFor(e.App); o != nil {
+				o.bound(e.Client, e.Auth, activeTenant, e.Subscriptions)
+			}
 			if pendingCursor != "" && len(e.Subscriptions) > 0 {
 				realtimeReplayCursorForClient(e.App, e.Client, pendingCursor)
 			}
@@ -853,11 +857,14 @@ func realtimeBroadcastRecordWithAccessCheck(
 							continue
 						}
 
+						// ruxbase: qualification-only provenance (no-op unless the observer is bound)
+						realtimeTagLive(app, &msg, collection.Id, record.Id, action)
 						if dryCache {
 							messages, _ := client.Get(dryCacheKey).([]realtimePendingDelivery)
 							messages = append(messages, realtimePendingDelivery{message: msg, auth: auth, tenant: recordTenant})
 							client.Set(dryCacheKey, messages)
 						} else if realtimeDeliveryAuthorized(app, client, auth, recordTenant, sub) {
+							realtimeObserveEnqueue(app, client, &msg)
 							client.Send(msg)
 						}
 					}
@@ -1092,6 +1099,7 @@ func realtimeBroadcastDryCacheKey(app core.App, key string) error {
 
 				for _, pending := range messages {
 					if realtimeDeliveryAuthorized(app, client, pending.auth, pending.tenant, pending.message.Name) {
+						realtimeObserveEnqueue(app, client, &pending.message) // ruxbase: qualification-only
 						client.Send(pending.message)
 					}
 				}
@@ -1360,8 +1368,16 @@ func realtimeBatchLoadRecords(
 
 // realtimeReplayCursorForClient replays missed events for an authenticated and subscribed client.
 func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, lastEventId string) {
+	// ruxbase: qualification-only replay window observation (nil unless the observer is bound)
+	var win *replayWindowObserver
+	if o := realtimeObserverFor(app); o != nil {
+		win = o.replayStart(client.Id(), lastEventId)
+		defer win.finish()
+	}
+
 	parsed := parseRealtimeCursor(lastEventId)
 	if !parsed.valid {
+		win.decide("resync:invalid_cursor")
 		client.Send(realtimeResyncRequiredMessage(
 			"invalid_cursor",
 			"The event cursor is invalid; full collection resync required.",
@@ -1369,6 +1385,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		return
 	}
 	if parsed.expired {
+		win.decide("resync:cursor_expired")
 		client.Send(realtimeResyncRequiredMessage(
 			"cursor_expired",
 			"The event cursor is older than the 5-minute replay retention window; full collection resync required.",
@@ -1378,6 +1395,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 
 	subscribedCols := realtimeSubscribedCollections(app, client)
 	if len(subscribedCols) == 0 {
+		win.decide("no_subscriptions")
 		return
 	}
 
@@ -1389,6 +1407,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 	historyOK := func() bool {
 		ok, err := realtimeHistoryAvailable(app, parsed.cursorTime, colIds)
 		if err != nil || !ok {
+			win.decide("resync:replay_unavailable")
 			client.Send(realtimeResyncRequiredMessage("replay_unavailable", "Unable to verify missed events; full collection resync required."))
 			return false
 		}
@@ -1413,6 +1432,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		All(&events)
 	if err != nil {
 		app.Logger().Warn("Failed to query replay events", slog.String("error", err.Error()))
+		win.decide("resync:replay_unavailable")
 		client.Send(realtimeResyncRequiredMessage(
 			"replay_unavailable",
 			"Unable to verify missed events; full collection resync required.",
@@ -1424,6 +1444,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		return
 	}
 	if len(events) > realtimeMaxReplayEvents {
+		win.decide("resync:replay_window_exceeded")
 		client.Send(realtimeResyncRequiredMessage(
 			"replay_window_exceeded",
 			"Missed events exceed the bounded replay window; full collection resync required.",
@@ -1434,19 +1455,23 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 	if len(events) == 0 {
 		return
 	}
+	win.candidates(events)
 
 	loadedRecords := realtimeBatchLoadRecords(app, subscribedCols, events)
 
 	for _, ev := range events {
 		if client.IsDiscarded() {
+			win.decide("aborted")
 			return
 		}
 		if ev.Id == lastEventId {
+			win.disposition(ev.Id, RealtimeDispositionSkippedSelf)
 			continue
 		}
 
 		col, ok := subscribedCols[ev.CollectionId]
 		if !ok || col == nil {
+			win.disposition(ev.Id, RealtimeDispositionSkippedColl)
 			continue
 		}
 
@@ -1456,6 +1481,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		if ev.Op == "delete" {
 			// Fail closed: never replay a delete event without a verifiable snapshot.
 			if ev.Snapshot == "" {
+				win.decide("resync:replay_unverifiable")
 				client.Send(realtimeResyncRequiredMessage(
 					"replay_unverifiable",
 					"Unable to verify authorization for a deleted event; full collection resync required.",
@@ -1465,6 +1491,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 			withFrom, params := realtimeSnapshotCTE(col.Name, col.Name, ev.Snapshot)
 			rec = core.NewRecord(col)
 			if err := app.RecordQuery(col).PreFragment(withFrom).Bind(params).Limit(1).One(rec); err != nil {
+				win.decide("resync:replay_unverifiable")
 				client.Send(realtimeResyncRequiredMessage(
 					"replay_unverifiable",
 					"Unable to reconstruct deleted event for authorization; full collection resync required.",
@@ -1472,6 +1499,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 				return
 			}
 			if rec.Id == "" || rec.Id != ev.RecordId || (col.Fields.GetByName(core.TenantIdField) != nil && rec.GetString(core.TenantIdField) == "") {
+				win.decide("resync:replay_unverifiable")
 				client.Send(realtimeResyncRequiredMessage(
 					"replay_unverifiable",
 					"Deleted event snapshot is insufficient for authorization; full collection resync required.",
@@ -1487,6 +1515,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 				rec = byId[ev.RecordId]
 			}
 			if rec == nil {
+				win.disposition(ev.Id, RealtimeDispositionSkippedRecord)
 				continue
 			}
 			canAccess = func(r *core.Record, requestInfo *core.RequestInfo, rule *string) bool {
@@ -1523,7 +1552,9 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 				if !ok || !realtimeDeliveryAuthorized(app, client, auth, recordTenant, sub) {
 					continue
 				}
+				realtimeObserveReplay(app, client, win, &msg, ev)
 				client.Send(msg)
+				win.sent(ev.Id)
 			}
 		}
 	}

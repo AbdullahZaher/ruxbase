@@ -10,6 +10,22 @@ type Message struct {
 	Id   string `json:"id,omitempty"`
 	Name string `json:"name"`
 	Data []byte `json:"data"`
+
+	// ruxbase: qualification-only delivery provenance. It is never serialized by
+	// WriteSSE, so the SSE wire format and the SDK-visible stream are unchanged.
+	Provenance *Provenance `json:"-"`
+}
+
+// Provenance identifies where a message was produced. It is carried in memory
+// from the replay/live producer to the SSE writer for the qualification observer.
+type Provenance struct {
+	Origin       string // "live" or "replay"
+	Window       string // replay window id (replay only)
+	JournalID    string // _realtime_events id (replay only)
+	CollectionID string
+	RecordID     string
+	Op           string
+	Seq          int64 // per-connection enqueue sequence, set by the observer
 }
 
 // WriteSSE writes the current message in a SSE format into the provided writer.
