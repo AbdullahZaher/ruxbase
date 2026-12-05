@@ -44,8 +44,8 @@ const (
 	RealtimeDispositionResyncRequired = "resync_required"
 	RealtimeDispositionPending        = "pending"
 
-	defaultObserverMaxConnections = 256
-	defaultObserverMaxFrames      = 8192
+	defaultObserverMaxConnections = 64
+	defaultObserverMaxFrames      = 4096
 )
 
 // RealtimeObserverConfig bounds the observer. Zero values select the defaults.

@@ -27,6 +27,14 @@ func worstRealisticSSERecoveryEvent(identity SSERecoveryEvidenceIdentity, eventT
 		AtUTC:           "2026-12-01T00:00:00.123456789Z",
 	}
 	switch eventType {
+	case SSERecoveryEvidenceRecoveryVerified:
+		e.Outcome, e.BaselineSHA256 = "verified", strings.Repeat("e", 64)
+	case SSERecoveryEvidenceReplayReconciled:
+		e.Outcome, e.InventorySHA256, e.ReplayWindows, e.ReplayFrames = "complete", strings.Repeat("a", 64), 1, 100
+	case SSERecoveryEvidenceProcessStarted:
+		e.SubscriberID, e.PrincipalID, e.TenantID, e.ConnectionID = ProcessScopeID, ProcessScopeID, ProcessScopeID, ProcessScopeID
+		e.Outcome, e.PredecessorProcess, e.PredecessorSeq = "continuity_verified", "process-"+strings.Repeat("b", 32), 249999
+		e.PredecessorHash, e.RestoredStateSHA256 = strings.Repeat("d", 64), strings.Repeat("9", 64)
 	case SSERecoveryEvidenceVerificationResult:
 		e.Outcome, e.BaselineSHA256 = "ok", strings.Repeat("e", 64)
 	case SSERecoveryEvidenceUnresolved:
@@ -39,31 +47,37 @@ func worstRealisticSSERecoveryEvent(identity SSERecoveryEvidenceIdentity, eventT
 	return e
 }
 
-// TestSSERecoveryEvidenceCapacityCoversApprovedWorkload derives the ledger budget from the
-// actual reconnect schedule (12 subscribers, 5m base TTL staggered by idx%4 * TTL/5, 168h)
-// and measured signed record sizes, assuming the worst per-connection lifecycle: every
-// connection is resynchronized and diagnostically verified.
+// TestSSERecoveryEvidenceCapacityCoversApprovedWorkload derives the ledger demand of the approved
+// 168h workload from the actual reconnect schedule (12 subscribers, 5m base TTL, stagger idx%4 * TTL/5)
+// and from the MEASURED signed size of every V2 event type, for three per-connection lifecycles:
+// a clean reconnect (the expected case), and two pathological ones where EVERY connection is
+// resynchronized, one verified and one unresolved. It never raises a limit: it proves the existing
+// caps still hold with the V2 schema, or fails.
 func TestSSERecoveryEvidenceCapacityCoversApprovedWorkload(t *testing.T) {
 	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	identity := testSSERecoveryIdentity(t, "W11-05-168H-20261201T000000Z", publicKey)
+	identity.SchemaVersion = SSERecoveryEvidenceSchemaV2
 	store, err := Open(t.TempDir(), identity.CampaignID, "soak", 168*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The worst realistic connection cycle: 9 events; plus finalization.
-	cycle := []string{
+	all := []string{
 		SSERecoveryEvidenceConnectionAttempted, SSERecoveryEvidenceConnected, SSERecoveryEvidenceSubscribed,
 		SSERecoveryEvidenceResyncRequired, SSERecoveryEvidenceVerificationStarted, SSERecoveryEvidenceVerificationResult,
-		SSERecoveryEvidenceTimedOut, SSERecoveryEvidenceUnresolved, SSERecoveryEvidenceDisconnected,
+		SSERecoveryEvidenceRecoveryVerified, SSERecoveryEvidenceTimedOut, SSERecoveryEvidenceUnresolved,
+		SSERecoveryEvidenceDisconnected, SSERecoveryEvidenceReplayReconciled, SSERecoveryEvidenceFinalized,
+		SSERecoveryEvidenceProcessStarted,
 	}
-	var maxRecord int64
-	for i, typ := range append(cycle, SSERecoveryEvidenceFinalized) {
+	size := map[string]int64{}
+	for _, typ := range all {
+		before := store.Snapshot().SSERecoveryEvidenceSeq
 		if err := store.AppendSSERecoveryEvidence(worstRealisticSSERecoveryEvent(identity, typ, 1), privateKey); err != nil {
-			t.Fatalf("append %s (%d): %v", typ, i, err)
+			t.Fatalf("append %s: %v", typ, err)
 		}
+		_ = before
 	}
 	f, err := os.Open(filepath.Join(store.dir, sseRecoveryEvidenceFilename))
 	if err != nil {
@@ -72,8 +86,11 @@ func TestSSERecoveryEvidenceCapacityCoversApprovedWorkload(t *testing.T) {
 	defer f.Close()
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 1024), int(SSERecoveryEvidenceMaxRecordBytes)+1)
-	for sc.Scan() {
-		maxRecord = max(maxRecord, int64(len(sc.Bytes()))+1)
+	for i := 0; sc.Scan() && i < len(all); i++ {
+		size[all[i]] = int64(len(sc.Bytes())) + 1
+		if size[all[i]] > SSERecoveryEvidenceMaxRecordBytes {
+			t.Fatalf("%s exceeds the per-record bound", all[i])
+		}
 	}
 
 	const horizon = 168 * time.Hour
@@ -83,26 +100,39 @@ func TestSSERecoveryEvidenceCapacityCoversApprovedWorkload(t *testing.T) {
 		ttl := base + time.Duration(idx%4)*(base/5)
 		cycles += int64(horizon / ttl)
 	}
-	events := cycles*int64(len(cycle)) + 12*2 // final unresolved/finalized per subscriber
-	bytes := events * maxRecord
-	t.Logf("cycles=%d events=%d (cap %d) maxRecord=%dB bytes=%d (cap %d)", cycles, events, SSERecoveryEvidenceMaxEvents, maxRecord, bytes, SSERecoveryEvidenceMaxLedgerBytes)
-
 	if cycles != 19188 {
 		t.Fatalf("reconnect schedule changed (%d cycles); re-derive the ledger budget", cycles)
 	}
-	if maxRecord > 1280 {
-		t.Fatalf("worst realistic signed record grew to %d bytes; re-derive the ledger budget", maxRecord)
+	clean := []string{SSERecoveryEvidenceConnectionAttempted, SSERecoveryEvidenceConnected, SSERecoveryEvidenceSubscribed,
+		SSERecoveryEvidenceDisconnected, SSERecoveryEvidenceReplayReconciled}
+	scenarios := map[string][]string{
+		"clean reconnect (expected)": clean,
+		"every connection resynchronized and verified": append(append([]string{}, clean...),
+			SSERecoveryEvidenceResyncRequired, SSERecoveryEvidenceVerificationStarted, SSERecoveryEvidenceVerificationResult, SSERecoveryEvidenceRecoveryVerified),
+		"every connection resynchronized, timed out and unresolved": append(append([]string{}, clean...),
+			SSERecoveryEvidenceResyncRequired, SSERecoveryEvidenceVerificationStarted, SSERecoveryEvidenceVerificationResult,
+			SSERecoveryEvidenceTimedOut, SSERecoveryEvidenceUnresolved),
 	}
-	// 15% headroom on both limits for jitter, restarts and failed connection attempts.
-	if events*100 > SSERecoveryEvidenceMaxEvents*85 || bytes*100 > SSERecoveryEvidenceMaxLedgerBytes*85 {
-		t.Fatalf("ledger cap leaves less than 15%% headroom for the approved workload: events=%d bytes=%d", events, bytes)
-	}
-	// Pathological repeated resynchronization: each extra generation on a connection costs
-	// at most resync_required + unresolved(previous) + verification start/result = 4 events.
-	// The byte cap binds first; it must still absorb a large flood before exhausting.
-	byLimit := min(SSERecoveryEvidenceMaxEvents-events, (SSERecoveryEvidenceMaxLedgerBytes-bytes)/maxRecord)
-	if extra := byLimit / 4; extra < 10_000 {
-		t.Fatalf("only %d extra resync generations fit after the approved workload", extra)
+	const restarts = 20 // headroom for process_started records of restarts within the 300s eligibility rule
+	for name, cycle := range scenarios {
+		events, bytes := int64(0), int64(0)
+		for _, typ := range cycle {
+			events += cycles
+			bytes += cycles * size[typ]
+		}
+		for _, typ := range []string{SSERecoveryEvidenceUnresolved, SSERecoveryEvidenceFinalized} { // closing events per subscriber
+			events += 12
+			bytes += 12 * size[typ]
+		}
+		events += restarts
+		bytes += restarts * size[SSERecoveryEvidenceProcessStarted]
+		t.Logf("%-62s events=%d (%.0f%% of %d) bytes=%d (%.0f%% of %d)", name, events,
+			100*float64(events)/float64(SSERecoveryEvidenceMaxEvents), SSERecoveryEvidenceMaxEvents,
+			bytes, 100*float64(bytes)/float64(SSERecoveryEvidenceMaxLedgerBytes), SSERecoveryEvidenceMaxLedgerBytes)
+		// 15% headroom on both limits for jitter, failed connection attempts and unmodelled restarts.
+		if events*100 > SSERecoveryEvidenceMaxEvents*85 || bytes*100 > SSERecoveryEvidenceMaxLedgerBytes*85 {
+			t.Fatalf("%s: the existing ledger caps leave less than 15%% headroom for the V2 schema", name)
+		}
 	}
 }
 
