@@ -466,3 +466,18 @@ func TestPilotExitGateExact3600sAndFreezeConsistency(t *testing.T) {
 		t.Fatal("expected cmdFreeze to refuse pilot with unmanifested post-finalization artifact")
 	}
 }
+
+func TestMandatorySSERecoveryEvidenceRequiresExternalTrustInputs(t *testing.T) {
+	if _, _, err := loadSSERecoveryVerificationInputs("", true, t.TempDir()); err == nil {
+		t.Fatal("mandatory evidence without a trust file was accepted")
+	}
+	identity, key, err := loadSSERecoveryVerificationInputs("", false, t.TempDir())
+	if err != nil || identity != nil || key != nil {
+		t.Fatalf("diagnostic mode must not require trust inputs: %v", err)
+	}
+	for _, run := range []func([]string) error{cmdReconcile, cmdAudit} {
+		if err := run([]string{"--evidence-dir", t.TempDir(), "--require-sse-recovery-evidence"}); err == nil {
+			t.Fatal("reconcile/audit accepted mandatory evidence without a trust file")
+		}
+	}
+}

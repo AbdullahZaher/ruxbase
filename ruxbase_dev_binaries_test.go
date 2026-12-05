@@ -141,3 +141,47 @@ func TestDevPostgresJarFallback(t *testing.T) {
 		}
 	}
 }
+
+func TestDevPostgresJarRetriesWhileEveryEndpointIsRateLimited(t *testing.T) {
+	t.Parallel()
+
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// the first two rounds (two endpoints each) are rate limited
+		if calls.Add(1) <= 4 {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_, _ = w.Write([]byte("archive"))
+	}))
+	defer server.Close()
+
+	resp, err := fetchDevPostgresJarWithRetry(server.Client(), []string{server.URL, server.URL}, 3, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if calls.Load() != 5 {
+		t.Fatalf("Expected 5 requests, got %d", calls.Load())
+	}
+}
+
+func TestDevPostgresJarRetryIsBoundedAndSkipsPermanentErrors(t *testing.T) {
+	t.Parallel()
+
+	for status, wantCalls := range map[int]int32{http.StatusTooManyRequests: 6, http.StatusNotFound: 1} {
+		var calls atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			w.WriteHeader(status)
+		}))
+		resp, err := fetchDevPostgresJarWithRetry(server.Client(), []string{server.URL, server.URL}, 3, 0)
+		server.Close()
+		if err == nil || resp != nil {
+			t.Fatalf("status %d: expected an error", status)
+		}
+		if calls.Load() != wantCalls {
+			t.Fatalf("status %d: expected %d requests, got %d", status, wantCalls, calls.Load())
+		}
+	}
+}

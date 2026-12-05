@@ -1459,6 +1459,31 @@ type ReconcileOptions struct {
 	SSECoverage                  *SSECoverageThresholds
 	SSERecoveryEvidenceIdentity  *state.SSERecoveryEvidenceIdentity
 	SSERecoveryEvidencePublicKey ed25519.PublicKey
+	// RequireSSERecoveryEvidence makes signed SSE recovery evidence a mandatory
+	// formal-acceptance input. It needs the external identity and public key.
+	RequireSSERecoveryEvidence bool
+}
+
+const (
+	SSERecoveryEvidenceRoleDiagnostic = "DIAGNOSTIC_VERDICT_NEUTRAL"
+	SSERecoveryEvidenceRoleMandatory  = "MANDATORY_FORMAL_ACCEPTANCE"
+)
+
+// mandatorySSERecoveryEvidenceReasons returns why a missing, invalid, incomplete
+// or unresolved subreport must not support formal acceptance. It never invents
+// recovery: diagnostic baselines and unresolved generations are not completion.
+func mandatorySSERecoveryEvidenceReasons(r *SSERecoveryEvidenceReport) (missing, failures []string) {
+	switch {
+	case r == nil:
+		missing = append(missing, "mandatory SSE recovery evidence is absent")
+	case !r.EvidenceValid || !r.Finalized || len(r.FailureReasons) > 0:
+		missing = append(missing, fmt.Sprintf("mandatory SSE recovery evidence is invalid or incomplete: %s", strings.Join(r.FailureReasons, "; ")))
+	case len(r.UnresolvedGenerations) > 0 || r.FormalRecoveryCompleted || r.ReplayCoverageEstablished:
+		// Formal completion/replay can only come from a future verified protocol; the
+		// diagnostic report must never carry it, and unresolved generations are pending.
+		failures = append(failures, fmt.Sprintf("mandatory SSE recovery evidence leaves %d unresolved generation(s); formal recovery is not established", len(r.UnresolvedGenerations)))
+	}
+	return missing, failures
 }
 
 // ReconciliationReport is the Phase 11 formal qualification evaluation.
@@ -1499,6 +1524,7 @@ type ReconciliationReport struct {
 	SSEResyncCompleted      int64                      `json:"sseResyncCompleted,omitempty"`
 	SSERecoveryEvidenceMode string                     `json:"sseRecoveryEvidenceMode,omitempty"`
 	SSERecoveryEvidence     *SSERecoveryEvidenceReport `json:"sseRecoveryEvidence,omitempty"`
+	SSERecoveryEvidenceRole string                     `json:"sseRecoveryEvidenceRole,omitempty"`
 	SSEPlannedReconnects    int64                      `json:"ssePlannedReconnects,omitempty"`
 	SSEUnexpectedReconnects int64                      `json:"sseUnexpectedReconnects,omitempty"`
 	IntegrityViolations     int64                      `json:"integrityViolations"`
@@ -1869,15 +1895,6 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 		}
 	}
 
-	switch {
-	case len(rep.FailureReasons) > 0:
-		rep.Verdict = "FAIL"
-	case len(rep.MissingEvidence) > 0:
-		rep.Verdict = "INCOMPLETE"
-	default:
-		rep.Verdict = "PASS"
-	}
-
 	_, ledgerStatErr := os.Stat(filepath.Join(dir, "sse-recovery.jsonl"))
 	ledgerEnabled := cp.SSERecoveryEvidenceSeq > 0 || cp.SSERecoveryEvidenceHash != "" ||
 		ledgerStatErr == nil || !os.IsNotExist(ledgerStatErr)
@@ -1906,6 +1923,25 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 			})
 		}
 	}
+	// Diagnostic evidence is verdict-neutral. Only an explicit mandatory request
+	// lets absent, invalid, incomplete or unresolved evidence withhold PASS.
+	rep.SSERecoveryEvidenceRole = SSERecoveryEvidenceRoleDiagnostic
+	if opts.RequireSSERecoveryEvidence {
+		rep.SSERecoveryEvidenceRole = SSERecoveryEvidenceRoleMandatory
+		missing, failures := mandatorySSERecoveryEvidenceReasons(rep.SSERecoveryEvidence)
+		rep.MissingEvidence = append(rep.MissingEvidence, missing...)
+		rep.FailureReasons = append(rep.FailureReasons, failures...)
+	}
+
+	switch {
+	case len(rep.FailureReasons) > 0:
+		rep.Verdict = "FAIL"
+	case len(rep.MissingEvidence) > 0:
+		rep.Verdict = "INCOMPLETE"
+	default:
+		rep.Verdict = "PASS"
+	}
+
 	return rep, nil
 }
 
@@ -1987,6 +2023,17 @@ func AuditCampaignWithOptions(dir string, opts ReconcileOptions) (*AuditVerdict,
 		av.Dimensions["backup_and_restore"] = "FAILED"
 	} else {
 		av.Dimensions["backup_and_restore"] = "NOT_VERIFIED"
+	}
+
+	if rec.SSERecoveryEvidenceRole == SSERecoveryEvidenceRoleMandatory {
+		switch r := rec.SSERecoveryEvidence; {
+		case r != nil && r.EvidenceValid && r.Finalized && len(r.FailureReasons) == 0 && len(r.UnresolvedGenerations) == 0:
+			av.Dimensions["sse_recovery_evidence"] = "VERIFIED"
+		case r == nil || !r.EvidenceValid || !r.Finalized:
+			av.Dimensions["sse_recovery_evidence"] = "NOT_VERIFIED"
+		default:
+			av.Dimensions["sse_recovery_evidence"] = "FAILED"
+		}
 	}
 
 	switch {

@@ -114,8 +114,8 @@ func (s *Store) AppendSSERecoveryEvidence(event SSERecoveryEvidenceEvent, privat
 		if err != nil {
 			return fmt.Errorf("validate existing SSE recovery evidence: %w", err)
 		}
-		if int64(len(previous)) >= SSERecoveryEvidenceMaxEvents {
-			return fmt.Errorf("SSE recovery evidence exceeds %d events", SSERecoveryEvidenceMaxEvents)
+		if int64(len(previous)) >= s.maxSSEEvidenceEvents() {
+			return fmt.Errorf("SSE recovery evidence exceeds %d events", s.maxSSEEvidenceEvents())
 		}
 		if info, err := os.Stat(path); err == nil {
 			s.sseEvidenceSize = info.Size()
@@ -141,12 +141,12 @@ func (s *Store) AppendSSERecoveryEvidence(event SSERecoveryEvidenceEvent, privat
 		} else if !os.IsNotExist(err) || s.sseEvidenceSize != 0 {
 			return fmt.Errorf("stat existing SSE recovery evidence: %w", err)
 		}
-		if s.checkpoint.SSERecoveryEvidenceSeq >= SSERecoveryEvidenceMaxEvents {
-			return fmt.Errorf("SSE recovery evidence exceeds %d events", SSERecoveryEvidenceMaxEvents)
+		if s.checkpoint.SSERecoveryEvidenceSeq >= s.maxSSEEvidenceEvents() {
+			return fmt.Errorf("SSE recovery evidence exceeds %d events", s.maxSSEEvidenceEvents())
 		}
 	}
-	if s.checkpoint.SSERecoveryEvidenceSeq >= SSERecoveryEvidenceMaxEvents {
-		return fmt.Errorf("SSE recovery evidence exceeds %d events", SSERecoveryEvidenceMaxEvents)
+	if s.checkpoint.SSERecoveryEvidenceSeq >= s.maxSSEEvidenceEvents() {
+		return fmt.Errorf("SSE recovery evidence exceeds %d events", s.maxSSEEvidenceEvents())
 	}
 
 	event.Sequence = s.checkpoint.SSERecoveryEvidenceSeq + 1
@@ -179,8 +179,8 @@ func (s *Store) AppendSSERecoveryEvidence(event SSERecoveryEvidenceEvent, privat
 	if info != nil {
 		size = info.Size()
 	}
-	if size+int64(len(raw))+1 > SSERecoveryEvidenceMaxLedgerBytes {
-		return fmt.Errorf("SSE recovery evidence exceeds %d bytes", SSERecoveryEvidenceMaxLedgerBytes)
+	if size+int64(len(raw))+1 > s.maxSSEEvidenceBytes() {
+		return fmt.Errorf("SSE recovery evidence exceeds %d bytes", s.maxSSEEvidenceBytes())
 	}
 
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o640)
@@ -213,6 +213,20 @@ func (s *Store) AppendSSERecoveryEvidence(event SSERecoveryEvidenceEvent, privat
 	s.sseEvidenceSequence = event.Sequence
 	s.sseEvidenceHash = event.Hash
 	return nil
+}
+
+func (s *Store) maxSSEEvidenceEvents() int64 {
+	if s.sseEvidenceMaxEvents > 0 {
+		return s.sseEvidenceMaxEvents
+	}
+	return SSERecoveryEvidenceMaxEvents
+}
+
+func (s *Store) maxSSEEvidenceBytes() int64 {
+	if s.sseEvidenceMaxBytes > 0 {
+		return s.sseEvidenceMaxBytes
+	}
+	return SSERecoveryEvidenceMaxLedgerBytes
 }
 
 // ReadSSERecoveryEvidence validates the complete signed event chain against the expected identity,

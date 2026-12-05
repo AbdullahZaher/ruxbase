@@ -25,7 +25,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           git rev-parse HEAD 'HEAD^{tree}' > containment-identity.txt
-          gofmt -l bench/soak/internal/recovery/machine.go bench/soak/internal/recovery/machine_test.go bench/soak/internal/recovery/fixture.go bench/soak/internal/recovery/fixture_test.go bench/soak/internal/journeys/journeys.go bench/soak/internal/journeys/sse_m07a_test.go bench/soak/internal/journeys/sse_resync_containment_test.go bench/soak/internal/state/state.go bench/soak/internal/verifier/verifier.go bench/soak/internal/verifier/m07a_verifier_test.go bench/soak/cmd/soak/main.go | tee containment-gofmt.txt
+          gofmt -l bench/soak/internal/recovery/machine.go bench/soak/internal/recovery/machine_test.go bench/soak/internal/recovery/fixture.go bench/soak/internal/recovery/fixture_test.go bench/soak/internal/journeys/journeys.go bench/soak/internal/journeys/sse_m07a_test.go bench/soak/internal/journeys/sse_resync_containment_test.go bench/soak/internal/state/state.go bench/soak/internal/state/sse_recovery.go bench/soak/internal/state/sse_recovery_capacity_test.go bench/soak/internal/verifier/verifier.go bench/soak/internal/verifier/sse_recovery_mandatory_test.go bench/soak/cmd/soak/sse_recovery.go bench/soak/cmd/soak/main_test.go bench/soak/internal/verifier/m07a_verifier_test.go bench/soak/cmd/soak/main.go | tee containment-gofmt.txt
           test ! -s containment-gofmt.txt
       - name: Targeted race regression tests (diagnostic only)
         run: |
@@ -38,6 +38,15 @@ jobs:
             and ([.[] | select(.Action == "pass" and .Test == "TestM07A02_SSECoverageGatesFailClosed")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 2
           ' containment-tests.jsonl
+      - name: Mandatory recovery evidence and ledger capacity race tests
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -timeout 5m -json -run '^(TestMandatorySSERecoveryEvidenceNeverYieldsFormalSuccessWhenAbsentOrInvalid|TestMandatorySSERecoveryEvidenceGate|TestReconciliationReportMarksEvidenceRole|TestReconcileSSERecoveryEvidenceExhaustedPrefixIsIncompleteAndNotAcceptable|TestSSEPoolRepeatedResyncFloodExhaustsOnlyTheDiagnostic|TestMandatorySSERecoveryEvidenceRequiresExternalTrustInputs)$' ./bench/soak/internal/verifier ./bench/soak/internal/journeys ./bench/soak/cmd/soak > containment-mandatory.jsonl
+          jq -es '
+            ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Action == "pass" and .Test != null and (.Test | contains("/") | not))] | length) == 6
+            and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 3
+          ' containment-mandatory.jsonl
       - name: Independent fixture baseline component race tests
         run: |
           set -euo pipefail

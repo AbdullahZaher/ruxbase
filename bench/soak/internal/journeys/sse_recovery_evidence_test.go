@@ -386,3 +386,60 @@ func TestSSEPoolEvidenceWriteFailureDoesNotStopOrdinaryTraffic(t *testing.T) {
 		t.Fatalf("evidence write failure was not surfaced as an incomplete diagnostic: %+v", snapshot)
 	}
 }
+
+// TestSSEPoolRepeatedResyncFloodExhaustsOnlyTheDiagnostic floods one connection with
+// resync controls while the recorder's capacity runs out. Recording must stop at the
+// bound, finalization must not be claimed, and ordinary SSE counters must be unaffected.
+func TestSSEPoolRepeatedResyncFloodExhaustsOnlyTheDiagnostic(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	const floods, capacity = 200, 25
+	var mu sync.Mutex
+	recorded := 0
+	pool := NewSSEPool("http://synthetic.invalid", &Fixtures{Users: []SyntheticUser{
+		{TenantID: "tenant-000000000001", UserID: "user-000000000001", Token: "secret"},
+	}}, 1)
+	stream := "event:PB_CONNECT\ndata:{\"clientId\":\"client-1\"}\n\n" +
+		strings.Repeat("event:PB_RESYNC_REQUIRED\ndata:{}\n\n", floods)
+	pool.client = &http.Client{Transport: sseRecoveryRoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if req.Method != http.MethodGet {
+			return &http.Response{StatusCode: http.StatusNoContent, Header: make(http.Header), Body: http.NoBody}, nil
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+			Body:       io.NopCloser(strings.NewReader(stream)),
+		}, nil
+	})}
+	if err := pool.ConfigureSSERecoveryEvidence(
+		testJourneyEvidenceIdentity(t, "SSE-POOL-FLOOD"),
+		"process-1",
+		func(state.SSERecoveryEvidenceEvent) error {
+			mu.Lock()
+			defer mu.Unlock()
+			if recorded >= capacity {
+				return errors.New("SSE recovery evidence exceeds the ledger bound")
+			}
+			recorded++
+			return nil
+		},
+		nil,
+	); err != nil {
+		t.Fatal(err)
+	}
+	pool.Run(ctx)
+
+	snapshot := pool.Snapshot()
+	mu.Lock()
+	defer mu.Unlock()
+	if recorded != capacity {
+		t.Fatalf("recorder kept being called past its bound: recorded=%d", recorded)
+	}
+	if snapshot.ResyncRequests < floods || snapshot.ResyncCompleted != 0 {
+		t.Fatalf("ordinary resync counters were altered by diagnostic exhaustion: %+v", snapshot)
+	}
+	if !snapshot.RecoveryEvidenceFailed || snapshot.RecoveryEvidenceFinalized || snapshot.RecoveryEvidenceFailureClass != "persistence" {
+		t.Fatalf("exhaustion must make only the diagnostic failed and unfinalized: %+v", snapshot)
+	}
+}

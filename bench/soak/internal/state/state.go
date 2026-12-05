@@ -225,13 +225,16 @@ type AlertEvent struct {
 
 // Store provides thread-safe durable persistence for a single campaign directory.
 type Store struct {
-	mu                     sync.Mutex
-	dir                    string
-	checkpoint             Checkpoint
-	bootTimeMono           time.Time
-	ledgerSeq              int64
-	nowFn                  func() time.Time
-	sseEvidencePoisoned    bool
+	mu                  sync.Mutex
+	dir                 string
+	checkpoint          Checkpoint
+	bootTimeMono        time.Time
+	ledgerSeq           int64
+	nowFn               func() time.Time
+	sseEvidencePoisoned bool
+	// Test-only write limits; zero selects SSERecoveryEvidenceMax*.
+	sseEvidenceMaxEvents   int64
+	sseEvidenceMaxBytes    int64
 	sseEvidenceInitialized bool
 	sseEvidenceIdentity    SSERecoveryEvidenceIdentity
 	sseEvidenceSize        int64

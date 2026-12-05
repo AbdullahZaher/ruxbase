@@ -17,6 +17,19 @@ assert "go build -o ruxbase ./examples/base\n./ruxbase serve --dev" in doc
 env = {k: v for k, v in os.environ.items() if not k.startswith(("RUXBASE_", "PB_", "PG")) and k != "DATABASE_URL"}
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 base = "http://127.0.0.1:8090"
+SENSITIVE = re.compile(r"(?i)(insert|update\s|secret|token|password|ruxbasecluster|dsn|postgres://)")
+SIGNAL = re.compile(r"(?i)(error|fail|panic|fatal|download|status\s\d{3}|embedded postgres|exit)")
+def diagnostics(log_path):
+    """Print only non-secret startup error lines; the full log never leaves the temp dir."""
+    try:
+        lines = pathlib.Path(log_path).read_text(errors="replace").splitlines()
+    except OSError as exc:
+        print(f"startup log unavailable: {exc}")
+        return
+    kept = [line[:300] for line in lines if line[:1] not in ("", " ", "\t", "[", "-", '"') and SIGNAL.search(line) and not SENSITIVE.search(line)]
+    print(f"startup log: {len(lines)} line(s); filtered signal lines follow", flush=True)
+    for line in kept[-15:]:
+        print("  | " + line, flush=True)
 def get(path):
     with opener.open(base + path, timeout=3) as response:
         return response.status, response.read()
@@ -42,11 +55,13 @@ with tempfile.TemporaryDirectory(prefix="ruxbase-docs-quickstart-") as work:
     source = (root / "examples/docs-hooks/hello.pb.js").read_text()
     assert source.strip() in (root / "docs/public/extend-js/overview.md").read_text()
     (hooks / "hello.pb.js").write_text(source)
-    process = subprocess.Popen([str(binary), "serve", "--dev", "--hooksDir", str(hooks), "--hooksWatch=false", "--publicDir", str(root / "examples/docs-posts")], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    serve_log = work / "serve.log"
+    process = subprocess.Popen([str(binary), "serve", "--dev", "--hooksDir", str(hooks), "--hooksWatch=false", "--publicDir", str(root / "examples/docs-posts")], cwd=work, env=env, stdout=open(serve_log, "wb"), stderr=subprocess.STDOUT)
     try:
         deadline = time.monotonic() + 150
         while time.monotonic() < deadline:
             if process.poll() is not None:
+                diagnostics(serve_log)
                 raise RuntimeError(f"Development binary exited: {process.returncode}")
             try:
                 status, data = get("/api/health")
@@ -101,11 +116,13 @@ with tempfile.TemporaryDirectory(prefix="ruxbase-docs-go-") as work:
         pass
     else:
         raise RuntimeError("Go extension port already in use")
-    process = subprocess.Popen([str(binary), "serve", "--dev", "--http=127.0.0.1:8091"], cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    serve_log = work / "serve.log"
+    process = subprocess.Popen([str(binary), "serve", "--dev", "--http=127.0.0.1:8091"], cwd=work, env=env, stdout=open(serve_log, "wb"), stderr=subprocess.STDOUT)
     try:
         deadline = time.monotonic() + 150
         while time.monotonic() < deadline:
             if process.poll() is not None:
+                diagnostics(serve_log)
                 raise RuntimeError(f"Go extension binary exited: {process.returncode}")
             try:
                 status, data = get("/docs-example/hello")

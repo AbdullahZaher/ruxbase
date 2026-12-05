@@ -315,3 +315,19 @@ func isPathWithin(path, dir string) bool {
 	}
 	return relative == "." || (relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)))
 }
+
+// loadSSERecoveryVerificationInputs reads the external trust inputs for evidence
+// reconciliation. A mandatory request without them fails before any verdict is formed.
+func loadSSERecoveryVerificationInputs(trustFile string, require bool, evidenceDir string) (*state.SSERecoveryEvidenceIdentity, ed25519.PublicKey, error) {
+	if trustFile == "" {
+		if require {
+			return nil, nil, errors.New("--require-sse-recovery-evidence requires --sse-recovery-trust-file")
+		}
+		return nil, nil, nil
+	}
+	identity, publicKey, err := readSSERecoveryTrustFile(trustFile, evidenceDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &identity, publicKey, nil
+}
