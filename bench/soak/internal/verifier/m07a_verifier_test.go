@@ -524,7 +524,7 @@ func TestM07A02_SSECoverageGatesFailClosed(t *testing.T) {
 	}
 	// An otherwise healthy short diagnostic must reject unsupported recovery claims.
 	for _, tc := range []struct {
-		name                                    string
+		name                                     string
 		requests, completed, outstanding, replay int64
 	}{
 		{"outstanding", 1, 0, 1, 0},

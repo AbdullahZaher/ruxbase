@@ -44,3 +44,37 @@ AUDIT10-SCOPE-A-BUDGET-V1 and AUDIT10-SCOPE-A-LIFECYCLE-V1 remain unchanged.
 Production NO-GO; Stage E HOLD; W11-05 BLOCKED; M07-A retry, dedicated VPS
 preflight and extended qualification NOT AUTHORIZED. No merge or independent
 approval is requested for this incomplete delta.
+
+## Stage 18 continuation — bounded fixture baseline component
+
+Previous candidate e71bd817 had 16/19 checks pass. Lint and the dedicated
+containment check failed on the same gofmt defect in m07a_verifier_test.go;
+the latter did not execute the targeted tests. PostgreSQL 18 failed at
+core/settings_query_test.go:206 (TestReloadSettingsWithEncryption); PG17
+and frozen parent PG18 passed. Cause of the PG18 failure is not established;
+do not suppress it or edit frozen application code.
+
+New internal/recovery.FixtureOracle implements an isolated, independently
+planned fixture inventory, exact principal/tenant/credential binding,
+authenticated unfiltered ID-ordered HTTP pagination, bounded response size,
+record count and state reconciliation, and a cancellable fixture mutation
+boundary. Ambiguous mutations invalidate the oracle; changed credentials
+are rejected. All controlled mutable soak_items fields are compared;
+server-generated timestamps/metadata and attachment payload bytes are
+outside the projection. A gate is valid ONLY when all fixture mutations
+and authorization changes are controlled; it is not a database snapshot
+or evidence that external writers are excluded. It does not prove a
+continuous event boundary.
+
+The component is intentionally not yet wired into SSEPool or the campaign
+verifier: it cannot increment ResyncCompleted or formal replay coverage.
+The next increment must bind the component to an explicit recovery
+generation and actual two-tenant disposable runtime with real auth and
+independently known fixture mutations, including revocation and delayed
+frames. This component uses mocked HTTP records; not actual Ruxbase auth.
+A local isolated Go 1.23.2 standard-library test run using
+GO111MODULE=off go test -race -count=1 -v passed both test functions and
+all 13 pagination subtests. The exact local source blob hashes are
+0b35966e99993ef60a1a86537f1981373b2f3aa1 and
+e68525a4719af4d80dba4f40c3b7f6c16ca5f06b. Hosted Go 1.27 CI remains
+required. No release or qualification gate is opened.
