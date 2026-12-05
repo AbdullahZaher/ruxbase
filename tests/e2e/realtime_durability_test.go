@@ -96,6 +96,80 @@ func TestRealtime_ObservedReplayGapAcrossNodes(t *testing.T) {
 	}
 }
 
+func TestRealtime_ExactCursorRecoveryAfterHTTPNodeInterruption(t *testing.T) {
+	nodes, muxes := ephemeralNodes(t)
+	a, b := nodes[0], nodes[1]
+	alpha, err := a.CreateTenant("Recovery Alpha", "recovery-alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	beta, err := a.CreateTenant("Recovery Beta", "recovery-beta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := ephemeralUser(t, a, "recovery-alpha@example.test", alpha.Id)
+	token, err := a.GenerateTenantAuthToken(user, alpha.Id, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := "@request.auth.id != ''"
+	col := core.NewBaseCollection("exact_recovery_items")
+	col.ListRule, col.ViewRule = &rule, &rule
+	col.Fields.Add(&core.TextField{Name: core.TenantIdField}, &core.TextField{Name: "title"})
+	if err := a.Save(col); err != nil {
+		t.Fatal(err)
+	}
+	before := time.Now().Add(-time.Second)
+	seed := core.NewRecord(col)
+	seed.Set(core.TenantIdField, alpha.Id)
+	seed.Set("title", "before interruption")
+	if err := a.Save(seed); err != nil {
+		t.Fatal(err)
+	}
+	aHTTP := httptest.NewServer(muxes[0])
+	t.Cleanup(aHTTP.Close)
+	topics := []string{col.Id + "/*"}
+	frames := readSSEReplayAfterSubscribe(t, aHTTP.URL, fmt.Sprintf("%d_legacyanchor", before.UnixMilli()), token, alpha.Id, topics)
+	var cursor string
+	for i, line := range frames {
+		if strings.Contains(line, `"id":"`+seed.Id+`"`) && i >= 2 {
+			cursor = strings.TrimPrefix(frames[i-2], "id:")
+		}
+	}
+	if !strings.Contains(cursor, "_j.") {
+		t.Fatalf("the first node did not deliver an exact journal cursor: %v", frames)
+	}
+	aHTTP.Close()
+
+	bCol, err := b.FindCollectionByNameOrId(col.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.ReloadCachedCollections(); err != nil {
+		t.Fatal(err)
+	}
+	newItem := func(tenant, title string) *core.Record {
+		t.Helper()
+		rec := core.NewRecord(bCol)
+		rec.Set(core.TenantIdField, tenant)
+		rec.Set("title", title)
+		if err := b.Save(rec); err != nil {
+			t.Fatal(err)
+		}
+		return rec
+	}
+	visible := newItem(alpha.Id, "during interruption")
+	foreign := newItem(beta.Id, "not visible to alpha")
+	bHTTP := httptest.NewServer(muxes[1])
+	t.Cleanup(bHTTP.Close)
+	frames = readSSEReplayAfterSubscribe(t, bHTTP.URL, cursor, token, alpha.Id, topics)
+	stream := strings.Join(frames, "\n")
+	if strings.Count(stream, `"id":"`+visible.Id+`"`) != 1 || !strings.Contains(stream, `"title":"during interruption"`) ||
+		strings.Contains(stream, seed.Id) || strings.Contains(stream, foreign.Id) || strings.Contains(stream, "PB_RESYNC_REQUIRED") {
+		t.Fatalf("cross-node replay must return the authorized offline record exactly once: %s", stream)
+	}
+}
+
 func TestRealtime_ScopedDeleteReceiptAcrossNodes(t *testing.T) {
 	nodes, muxes := ephemeralNodes(t)
 	a, b := nodes[0], nodes[1]

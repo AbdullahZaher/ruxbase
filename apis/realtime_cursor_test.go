@@ -31,16 +31,26 @@ func TestRealtimeQueueDoesNotCreditRejectedReservation(t *testing.T) {
 	client := subscriptions.NewDefaultClient()
 	recent := cluster.NewEventsDeduplicator(2)
 	client.Set(realtimeClientRecentJournalKey, recent)
+	observer, err := BindRealtimeQualificationObserver(app, nil, RealtimeObserverConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(observer.Unbind)
 	ch := client.Channel()
 	for range cap(ch) {
 		client.Send(subscriptions.Message{Name: "already queued"})
 	}
 	msg := subscriptions.Message{Id: "123_j.not_admitted", Name: "items/*"}
+	realtimeTagLive(app, &msg, "items", "record", "create")
 	if realtimeQueueRecord(app, client, &msg) {
 		t.Fatal("queue exhaustion was reported as admission")
 	}
 	if !client.IsDiscarded() {
 		t.Fatal("overflow did not close the client")
+	}
+	obs, ok := observer.Observation(client.Id(), false)
+	if !ok || len(obs.Frames) != 1 || obs.Frames[0].Enqueued || obs.Frames[0].Written {
+		t.Fatalf("the observer must record only the rejected attempt: %+v", obs.Frames)
 	}
 	key := sha256.Sum256([]byte(msg.Id + "\x00" + msg.Name))
 	if len(recent.Filter([]string{string(key[:])})) != 1 {

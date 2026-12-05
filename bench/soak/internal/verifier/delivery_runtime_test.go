@@ -367,6 +367,12 @@ func TestPostgreSQL_DeliveryReconciliationCompleteChain_PositiveAndNegative(t *t
 				want   string
 			}{
 				{"client lost a replay frame", dropReplayFrame, recovery.VerdictAmbiguous},
+				{"cursor and topic match but client parsed another record", func(in *recovery.ChainInput) {
+					in.Connections[1].Client[1].RecordID = "differentrecord"
+				}, recovery.VerdictAmbiguous},
+				{"cursor and topic match but client parsed another action", func(in *recovery.ChainInput) {
+					in.Connections[1].Client[1].Action += "-different"
+				}, recovery.VerdictAmbiguous},
 				{"origin stripped from a frame", func(in *recovery.ChainInput) { in.Connections[1].Observation.Frames[1].Origin = "untagged" }, recovery.VerdictAmbiguous},
 				{"replay frame relabelled live", func(in *recovery.ChainInput) { in.Connections[1].Observation.Frames[1].Origin = "live" }, recovery.VerdictAmbiguous},
 				{"live frame relabelled replay", func(in *recovery.ChainInput) {

@@ -5,9 +5,9 @@
 | Required engineering package | Disposition |
 | --- | --- |
 | Delivery integrity | Journal-before-fan-out and exact journal cursor regressions pass. Concurrent delivery still has unexplained gaps; cursor identity is not a proof of prior receipt or visibility. |
-| Live formal evidence | Independent reconciliation understands exact journal identities. Actual SSEPool V2 production and restart verification remain open. |
-| Deployment | The stock server and staging Compose support explicit observer activation, off by default. Disposable application-container smoke verified route activation and anonymous denial, not end-to-end campaign deployment, trust or key custody. |
-| Multi-node recovery | Real nodes agree on canonical create/update/delete cursors. The complete multi-node recovery and interruption matrix is not closed. |
+| Live formal evidence | Independent reconciliation checks exact journal identities against both observations and complete data frames. Actual SSEPool V2 production and restart verification remain open. |
+| Deployment | A disposable application container and a native runner exercised reduced-duration signed V1 lifecycle evidence against PG17, with external public trust and an owner-only key file. This is not an end-to-end V2 deployment or a test of the formal staging Compose runner. |
+| Multi-node recovery | Real nodes agree on canonical create/update/delete cursors. A quiescent authenticated HTTP handoff replayed an authorized record exactly once on another node and excluded another tenant's record. The complete interruption matrix is not closed. |
 | Full-record recovery | Existing independent fixture boundary checks do not qualify production campaign recovery. |
 
 Independent A11 acceptance is not requested until an exact candidate meets the engineering gates.
@@ -36,6 +36,25 @@ The reported settings stack included a direct test-app assignment to
 retention override through the same mutex as reload, with a concurrent reload
 regression. This addresses the confirmed test initialization race, not every
 possible unsynchronized settings field access by application extensions.
+
+The serial PG18 race workload at `78519c1cf8c50fc1a27e8379171abb906d2404b4`
+completed all 80 runs: 63 complete and 17 gap verdicts, including 16 runs with
+18 unexplained missing rows. Queue and parser fixes do not close continuity.
+Hosted PG17 and PG18 checks initially failed on this revision because the queue
+fast path called `TrySend` on wrappers that inherited it but overrode `Send`.
+The follow-up confines the fast path to the concrete default client. It also
+rejects evidence where the client's parsed record ID or operation disagrees with
+the observed write, even if the cursor and topic match.
+
+The same `78519c1c` app and runner binaries were built from a clean checkout and
+exercised with disposable PostgreSQL 17. The non-root application container's
+binary hash matched the frozen app hash. At a configured capacity of 40 requests/s,
+two real SSEPool subscribers parsed 270 frames in a 20-second non-qualifying run.
+The independent verifier accepted and finalized 12 signed V1 lifecycle events
+using only the external public trust file. Replay coverage and formal recovery
+were both false. An earlier run stopped at the disk safety floor; the completed
+run used a dedicated disposable filesystem without changing that floor. No
+performance threshold or V2 qualification result is implied.
 
 Historical records follow.
 

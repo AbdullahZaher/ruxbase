@@ -312,11 +312,18 @@ func ReconcileChain(in ChainInput) ChainReport {
 		if len(c.Client) > len(written) {
 			ambiguous("%s: client parsed %d frames but the server wrote %d", tag, len(c.Client), len(written))
 		}
+		confirmedPrefix := 0
 		for i := 0; i < len(c.Client) && i < len(written); i++ {
-			if c.Client[i].SSEID != written[i].SSEID || c.Client[i].Name != written[i].Name {
-				ambiguous("%s: client frame %d (%s/%s) differs from server frame (%s/%s)", tag, i, c.Client[i].SSEID, c.Client[i].Name, written[i].SSEID, written[i].Name)
+			got, sent := c.Client[i], written[i]
+			if got.SSEID != sent.SSEID || got.Name != sent.Name {
+				ambiguous("%s: client frame %d (%s/%s) differs from server frame (%s/%s)", tag, i, got.SSEID, got.Name, sent.SSEID, sent.Name)
 				break
 			}
+			if (sent.Origin == originLive || sent.Origin == originReplay) && (got.RecordID != sent.RecordID || got.Action != sent.Op) {
+				ambiguous("%s: client frame %d (%s/%s) differs from observed record or operation", tag, i, got.SSEID, got.Name)
+				break
+			}
+			confirmedPrefix++
 		}
 		if len(c.Client) < len(written) {
 			r.UnconfirmedTail += len(written) - len(c.Client) // not delivered; coverage below decides if a row is lost
@@ -335,7 +342,7 @@ func ReconcileChain(in ChainInput) ChainReport {
 			}
 		}
 		for wi, f := range written {
-			confirmed := wi < len(c.Client) // an unparsed tail was written by the server but not received
+			confirmed := wi < confirmedPrefix // a written tail or mismatched frame is not confirmed
 			switch f.Origin {
 			case originControl:
 				if f.Name == "PB_RESYNC_REQUIRED" {

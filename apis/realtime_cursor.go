@@ -35,23 +35,21 @@ func realtimeQueueRecord(app core.App, client subscriptions.Client, msg *subscri
 		}
 	}
 	observe, seq := realtimeObserveQueueAttempt(app, client, msg)
-	if sender, ok := client.(interface {
-		TrySend(subscriptions.Message) bool
-	}); ok {
-		if !sender.TrySend(*msg) {
-			if recent != nil {
-				recent.Forget(reservation)
-			}
-			return false
-		}
-		if observe != nil {
+	var accepted bool
+	if sender, ok := client.(*subscriptions.DefaultClient); ok {
+		accepted = sender.TrySend(*msg)
+		if accepted && observe != nil {
 			observe.admitted(client.Id(), seq)
 		}
-		return true
+	} else {
+		// A wrapper can override Send while inheriting TrySend. Keep its Send contract.
+		client.Send(*msg)
+		accepted = !client.IsDiscarded()
 	}
-	// Preserve the behavior of custom clients without claiming queue admission in the observer.
-	client.Send(*msg)
-	return !client.IsDiscarded()
+	if !accepted && recent != nil {
+		recent.Forget(reservation)
+	}
+	return accepted
 }
 
 type realtimeJournalAnchor struct {
