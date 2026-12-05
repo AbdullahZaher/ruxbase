@@ -757,6 +757,9 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				"sseReplayEventsRecv":         sseSnap.ReplayEventsRecv,
 				"sseResyncRequests":           sseSnap.ResyncRequests,
 				"sseResyncCompleted":          sseSnap.ResyncCompleted,
+				"sseUnknownOriginEvents":      sseSnap.UnknownOriginEvents,
+				"sseEventsDuringRecovery":     sseSnap.EventsDuringRecovery,
+				"sseOutstandingResync":        sseSnap.OutstandingResync,
 				"sseDuplicateEvents":          sseSnap.DuplicateEvents,
 				"sseMalformedEvents":          sseSnap.MalformedEvents,
 				"sseReconnects":               sseSnap.Reconnects,
@@ -826,6 +829,9 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 				c.SSEReplayEventsRecv = sseSnap.ReplayEventsRecv
 				c.SSEResyncRequests = sseSnap.ResyncRequests
 				c.SSEResyncCompleted = sseSnap.ResyncCompleted
+				c.SSEUnknownOriginEvents = sseSnap.UnknownOriginEvents
+				c.SSEEventsDuringRecovery = sseSnap.EventsDuringRecovery
+				c.SSEOutstandingResync = sseSnap.OutstandingResync
 				c.SSEDuplicateEvents = sseSnap.DuplicateEvents
 				c.SSEMalformedEvents = sseSnap.MalformedEvents
 				if bStatus != "" {
@@ -1071,6 +1077,9 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			c.SSEReplayEventsRecv = finalSSESnap.ReplayEventsRecv
 			c.SSEResyncRequests = finalSSESnap.ResyncRequests
 			c.SSEResyncCompleted = finalSSESnap.ResyncCompleted
+			c.SSEUnknownOriginEvents = finalSSESnap.UnknownOriginEvents
+			c.SSEEventsDuringRecovery = finalSSESnap.EventsDuringRecovery
+			c.SSEOutstandingResync = finalSSESnap.OutstandingResync
 			c.SSEDuplicateEvents = finalSSESnap.DuplicateEvents
 			c.SSEMalformedEvents = finalSSESnap.MalformedEvents
 		})

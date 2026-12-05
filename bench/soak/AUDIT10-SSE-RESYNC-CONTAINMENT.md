@@ -1,0 +1,46 @@
+# AUDIT10-RSYNC-P1-01 — Stage 18 containment (incomplete)
+
+**Status:** PARTIALLY_REMEDIATED_REQUIRES_FURTHER_WORK. Not A11 certification.
+**Frozen parent:** 084458f29bbcdab9262aa6ac5c7c03d198214ca2 / 54856982e7f9194aececb66e8f510262bfdffba0.
+
+## Root cause and containment
+
+At the frozen revision, journeys.go:1616–1618 and 1665–1667 credit
+baseline recovery on subscription acknowledgment or application delivery.
+Lines 1669–1674 credit replay from timestamp/POST order; verifier.go:1409–1413
+trusts those aggregates. The server's replay path (apis/realtime.go:1361 onward)
+uses realtimeBuildRecordMessage and client.Send; the inspected record message
+does not establish origin. This is a qualification measurement defect, not
+proof of server-side loss.
+
+The containment removes all completion and replay increments. A per-subscriber
+unresolved generation survives reconnects, increments on each resync control,
+and never installs a new cursor after resync. A valid frame is unknown-origin
+delivery; it cannot complete recovery. Aggregate requests remain outstanding.
+No baseline or replay evidence is synthesized; any recovery request, positive
+legacy completion/replay count, or required replay fails closed. Ordinary short
+delivery diagnostics without recovery are still evaluated by existing thresholds.
+Checkpoint, workload samples, metrics and reconciliation report expose the new
+unknown/during-recovery/outstanding counters. These are diagnostic observations,
+not a proof of consistency or generation identity. No protocol change.
+
+## Remaining work (not accepted)
+
+Fixture SeedIDsByTen and mutation intent/ack ledger with CanonicalRecordChecksum
+are useful inputs, not a synchronized full authorized baseline oracle. A complete
+authenticated paginated fetch must be reconciled against independent expected
+state and a proven consistency boundary; sustained concurrent churn, token
+rotation, membership changes, outstanding recovery across process restarts,
+stale attempt fencing, failure durations and persisted generation identities
+remain unimplemented. No completion transition exists in containment. The
+bounded HTTP tests use httptest, not an authenticated two-tenant Ruxbase runtime.
+Actual PG17/18, race, full CI, raw artifact reconciliation and real recovery
+diagnostics must be verified before any re-review. Historical positive counters
+cannot establish replay/recovery; no old counters are reinterpreted.
+
+All formal B01–B13 criteria remain outside this containment; refer to the frozen
+Stage 15 register for criterion-specific limitations. Restricted Scope A,
+AUDIT10-SCOPE-A-BUDGET-V1 and AUDIT10-SCOPE-A-LIFECYCLE-V1 remain unchanged.
+Production NO-GO; Stage E HOLD; W11-05 BLOCKED; M07-A retry, dedicated VPS
+preflight and extended qualification NOT AUTHORIZED. No merge or independent
+approval is requested for this incomplete delta.

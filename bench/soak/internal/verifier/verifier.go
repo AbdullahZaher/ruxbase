@@ -1398,19 +1398,38 @@ func EvaluateSSECoverage(cp state.Checkpoint, elapsed time.Duration, th SSECover
 		reasons = append(reasons, fmt.Sprintf("SSE valid application event coverage insufficient: %d < minimum %d", cp.SSEEventsRecv, th.MinValidEventsReceived))
 	}
 	if th.MinDistinctSubscribersDeliv > 0 && cp.SSEDistinctSubscribersDeliv < th.MinDistinctSubscribersDeliv {
-		reasons = append(reasons, fmt.Sprintf("SSE distinct subscribers receiving live events insufficient: %d < minimum %d", cp.SSEDistinctSubscribersDeliv, th.MinDistinctSubscribersDeliv))
+		reasons = append(reasons, fmt.Sprintf("SSE distinct subscribers receiving application events insufficient: %d < minimum %d", cp.SSEDistinctSubscribersDeliv, th.MinDistinctSubscribersDeliv))
 	}
 	if th.MinDistinctTenantsDelivered > 0 && cp.SSEDistinctTenantsDeliv < th.MinDistinctTenantsDelivered {
-		reasons = append(reasons, fmt.Sprintf("SSE distinct tenants receiving live events insufficient: %d < minimum %d", cp.SSEDistinctTenantsDeliv, th.MinDistinctTenantsDelivered))
+		reasons = append(reasons, fmt.Sprintf("SSE distinct tenants receiving application events insufficient: %d < minimum %d", cp.SSEDistinctTenantsDeliv, th.MinDistinctTenantsDelivered))
 	}
 	if th.MinPlannedReconnects > 0 && cp.SSEPlannedReconnects < th.MinPlannedReconnects {
 		reasons = append(reasons, fmt.Sprintf("SSE planned reconnect coverage insufficient: %d < minimum %d", cp.SSEPlannedReconnects, th.MinPlannedReconnects))
 	}
-	if th.RequireReplay && cp.SSEReplayEventsRecv == 0 {
-		reasons = append(reasons, "SSE reconnect replay coverage missing: 0 authorized replay events received after planned reconnects")
+	// Containment: legacy aggregate counters cannot prove either replay origin or
+	// full baseline reconciliation. No formal recovery evidence is available yet.
+	if cp.SSEReplayEventsRecv != 0 {
+		reasons = append(reasons, "SSE replay counter lacks independently verified origin evidence")
 	}
-	if cp.SSEResyncRequests > 0 && cp.SSEResyncCompleted < cp.SSEResyncRequests {
-		reasons = append(reasons, fmt.Sprintf("SSE resynchronization incomplete: %d resync request(s) but only %d completed recovery", cp.SSEResyncRequests, cp.SSEResyncCompleted))
+	if th.RequireReplay {
+		reasons = append(reasons, "SSE reconnect replay coverage missing: independently verified replay unavailable")
+	}
+	if cp.SSEResyncRequests < 0 || cp.SSEResyncCompleted < 0 || cp.SSEOutstandingResync < 0 ||
+		cp.SSEUnknownOriginEvents < 0 || cp.SSEEventsDuringRecovery < 0 || cp.SSEEventsRecv < 0 {
+		reasons = append(reasons, "SSE recovery evidence contains negative counters")
+	}
+	if cp.SSEResyncCompleted != 0 {
+		reasons = append(reasons, "SSE recovery completion lacks independently verified baseline evidence")
+	}
+	if cp.SSEResyncCompleted > cp.SSEResyncRequests {
+		reasons = append(reasons, "SSE recovery completions exceed requests")
+	}
+	if cp.SSEResyncRequests > 0 || cp.SSEOutstandingResync > 0 {
+		reasons = append(reasons, fmt.Sprintf("SSE resynchronization incomplete: %d request(s), %d outstanding; independently verified baseline unavailable", cp.SSEResyncRequests, cp.SSEOutstandingResync))
+	}
+	if cp.SSEOutstandingResync != cp.SSEResyncRequests || cp.SSEUnknownOriginEvents > cp.SSEEventsRecv ||
+		cp.SSEEventsDuringRecovery > cp.SSEUnknownOriginEvents {
+		reasons = append(reasons, "SSE recovery or origin counters are inconsistent")
 	}
 	if cp.SSEMalformedEvents > th.MaxMalformedEvents {
 		reasons = append(reasons, fmt.Sprintf("SSE malformed event payload count %d > allowed %d", cp.SSEMalformedEvents, th.MaxMalformedEvents))
@@ -1461,6 +1480,11 @@ type ReconciliationReport struct {
 	SSESubFailures          int64        `json:"sseSubFailures,omitempty"`
 	SSEEventsRecv           int64        `json:"sseEventsRecv,omitempty"`
 	SSEReplayEventsRecv     int64        `json:"sseReplayEventsRecv,omitempty"`
+	SSEUnknownOriginEvents  int64        `json:"sseUnknownOriginEvents,omitempty"`
+	SSEEventsDuringRecovery int64        `json:"sseEventsDuringRecovery,omitempty"`
+	SSEOutstandingResync    int64        `json:"sseOutstandingResync,omitempty"`
+	SSEResyncRequests       int64        `json:"sseResyncRequests,omitempty"`
+	SSEResyncCompleted      int64        `json:"sseResyncCompleted,omitempty"`
 	SSEPlannedReconnects    int64        `json:"ssePlannedReconnects,omitempty"`
 	SSEUnexpectedReconnects int64        `json:"sseUnexpectedReconnects,omitempty"`
 	IntegrityViolations     int64        `json:"integrityViolations"`
@@ -1774,6 +1798,11 @@ func ReconcileWithOptions(dir string, opts ReconcileOptions) (*ReconciliationRep
 		rep.SSESubFailures = cp.SSESubFailures
 		rep.SSEEventsRecv = cp.SSEEventsRecv
 		rep.SSEReplayEventsRecv = cp.SSEReplayEventsRecv
+		rep.SSEUnknownOriginEvents = cp.SSEUnknownOriginEvents
+		rep.SSEEventsDuringRecovery = cp.SSEEventsDuringRecovery
+		rep.SSEOutstandingResync = cp.SSEOutstandingResync
+		rep.SSEResyncRequests = cp.SSEResyncRequests
+		rep.SSEResyncCompleted = cp.SSEResyncCompleted
 		rep.SSEPlannedReconnects = cp.SSEPlannedReconnects
 		rep.SSEUnexpectedReconnects = cp.SSEUnexpectedReconnects
 		var sseElapsed time.Duration
