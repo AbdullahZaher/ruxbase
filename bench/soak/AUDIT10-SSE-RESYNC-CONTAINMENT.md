@@ -300,6 +300,9 @@ behalf; eligibility of the interruption remains governed by the existing 300 s r
 
 ### Demonstrated application finding (mandatory blocker for formal replay qualification)
 
+(`docs/REALTIME.md` is hash-pinned reference evidence and is intentionally unchanged: the realtime contract did not
+change. It already states that "a durable gap fence is still required for a formal replay guarantee".)
+
 `bindRealtimeEvents` (live fan-out) is registered before `bindRealtimeClusterEvents` (journal insert), both at hook
 priority -99, so a record is broadcast before its journal row exists. A client that subscribes in that window receives
 neither the live frame (it was not subscribed) nor the row in its replay query. Runtime evidence (temporary tracing,
