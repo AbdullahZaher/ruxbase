@@ -172,13 +172,50 @@ func newPoolRuntime(t *testing.T) *poolRuntime {
 					Verdict string
 					Reasons []string
 				}
-			}
-			if json.Unmarshal(raw, &d) == nil {
-				reasons := d.Report.Reasons
-				if len(reasons) > 4 {
-					reasons = reasons[:4]
+				Connections []struct {
+					Observation struct {
+						Closed, Truncated bool
+						BindJournal       struct{ ID string }
+						JournalAtClose    struct{ ID string }
+						Replay            []struct {
+							Decision   string
+							Candidates []struct{ Disposition string }
+						}
+						Frames []struct {
+							Origin            string
+							Enqueued, Written bool
+						}
+					}
+					Client []json.RawMessage
 				}
-				t.Logf("non-complete chain %s: %s %v", filepath.Base(f), d.Report.Verdict, reasons)
+			}
+			if json.Unmarshal(raw, &d) != nil {
+				continue
+			}
+			reasons := d.Report.Reasons
+			if len(reasons) > 12 {
+				reasons = reasons[:12]
+			}
+			t.Logf("non-complete chain %s: %s %v", filepath.Base(f), d.Report.Verdict, reasons)
+			for i, c := range d.Connections {
+				origins := map[string]int{}
+				unwritten := 0
+				for _, fr := range c.Observation.Frames {
+					origins[fr.Origin]++
+					if fr.Enqueued && !fr.Written {
+						unwritten++
+					}
+				}
+				dispositions := map[string]int{}
+				decisions := []string{}
+				for _, w := range c.Observation.Replay {
+					decisions = append(decisions, w.Decision)
+					for _, cd := range w.Candidates {
+						dispositions[cd.Disposition]++
+					}
+				}
+				t.Logf("  connection %d: closed=%v truncated=%v bind=%s close=%s frames=%v unwritten=%d clientFrames=%d replayDecisions=%v candidates=%v",
+					i, c.Observation.Closed, c.Observation.Truncated, c.Observation.BindJournal.ID, c.Observation.JournalAtClose.ID, origins, unwritten, len(c.Client), decisions, dispositions)
 			}
 		}
 	})
