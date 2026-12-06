@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -180,19 +181,20 @@ func (rt *deliveryRuntime) remove(id string) {
 func (rt *deliveryRuntime) journal() []recovery.JournalRow {
 	var rows []struct {
 		Created      string `db:"created"`
+		Xid          string `db:"xid"`
 		ID           string `db:"id"`
 		CollectionID string `db:"collection_id"`
 		RecordID     string `db:"record_id"`
 		Op           string `db:"op"`
 	}
-	err := rt.app.DB().NewQuery("SELECT created::text AS created, id, collection_id, record_id, op FROM _realtime_events WHERE collection_id = {:c} ORDER BY created, id").
+	err := rt.app.DB().NewQuery(`SELECT created::text AS created, commit_xid::text AS xid, id, collection_id, record_id, op FROM _realtime_events WHERE collection_id = {:c} ORDER BY commit_xid, created, id COLLATE "C"`).
 		Bind(map[string]any{"c": rt.col.Id}).All(&rows)
 	if err != nil {
 		rt.t.Fatal(err)
 	}
 	out := make([]recovery.JournalRow, len(rows))
 	for i, r := range rows {
-		out[i] = recovery.JournalRow{Created: r.Created, ID: r.ID, CollectionID: r.CollectionID, RecordID: r.RecordID, Op: r.Op}
+		out[i] = recovery.JournalRow{Created: r.Created, Xid: r.Xid, ID: r.ID, CollectionID: r.CollectionID, RecordID: r.RecordID, Op: r.Op}
 	}
 	return out
 }
@@ -574,8 +576,8 @@ func TestPostgreSQL_DeliveryReconciliationUnderConcurrentChurn_VerdictMatchesGro
 	trulyMissing := 0
 	need := map[string]int{}
 	for _, row := range in.Journal {
-		if (row.Created > first.Created || (row.Created == first.Created && row.ID > first.ID)) &&
-			(row.Created < last.Created || (row.Created == last.Created && row.ID <= last.ID)) {
+		if journalKeyAfter(row.Xid, row.Created, row.ID, first.Xid, first.Created, first.ID) &&
+			!journalKeyAfter(row.Xid, row.Created, row.ID, last.Xid, last.Created, last.ID) {
 			if a := rt.authorize(row); a.Known && a.Allowed {
 				need[row.CollectionID+"|"+row.RecordID+"|"+row.Op]++
 			}
@@ -605,4 +607,17 @@ func TestPostgreSQL_DeliveryReconciliationUnderConcurrentChurn_VerdictMatchesGro
 	if trulyMissing > 0 && rep.Verdict == recovery.VerdictComplete {
 		t.Fatal("unknown gap was credited")
 	}
+}
+
+// journalKeyAfter orders by commit fence, then statement time, then id, like the server journal.
+func journalKeyAfter(ax, ac, ai, bx, bc, bi string) bool {
+	x, _ := strconv.ParseUint(ax, 10, 64)
+	y, _ := strconv.ParseUint(bx, 10, 64)
+	if x != y {
+		return x > y
+	}
+	if ac != bc {
+		return ac > bc
+	}
+	return ai > bi
 }

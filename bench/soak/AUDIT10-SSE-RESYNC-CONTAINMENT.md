@@ -4,11 +4,11 @@
 
 | Required engineering package | Disposition |
 | --- | --- |
-| Delivery integrity | Journal-before-fan-out and exact journal cursor regressions pass. Concurrent delivery still has unexplained gaps; cursor identity is not a proof of prior receipt or visibility. |
-| Live formal evidence | Independent reconciliation checks exact journal identities against both observations and complete data frames. Actual SSEPool V2 production and restart verification remain open. |
-| Deployment | A disposable application container and a native runner exercised reduced-duration signed V1 lifecycle evidence against PG17, with external public trust and an owner-only key file. This is not an end-to-end V2 deployment or a test of the formal staging Compose runner. |
-| Multi-node recovery | Real nodes agree on canonical create/update/delete cursors. A quiescent authenticated HTTP handoff replayed an authorized record exactly once on another node and excluded another tenant's record. The complete interruption matrix is not closed. |
-| Full-record recovery | Existing independent fixture boundary checks do not qualify production campaign recovery. |
+| Delivery integrity / durable resume frontier | **Implemented, not yet independently accepted.** Journal rows have a commit-safe total order, one ordered release loop per node delivers them, and a reconnect is fenced so a cursor cannot advance past an unresolved applicable row (section "Resume frontier"). Both deterministic regressions, a commit-inversion regression, a two-node interrupted-recovery regression and serial PG18 churn are recorded below. |
+| Live formal evidence | Independent reconciliation checks exact journal identities and complete data frames in the new journal order. The actual SSEPool still does **not** call the observer or the independent inventory and does not emit `replay_reconciled`/`recovery_verified`; V2 production and restart verification remain open. |
+| Deployment | A disposable application container and a native runner exercised reduced-duration signed V1 lifecycle evidence against PG17 at the previous head, with external public trust and an owner-only key file. It is not an end-to-end V2 deployment, not a run of the formal staging Compose runner, and has not been repeated on the frontier candidate. |
+| Multi-node recovery | Real nodes agree on journal cursors. New regressions: authenticated tenant-scoped HTTP handoff to another node, and concurrent writers on two cluster nodes with journal inserts that finish out of order while one client is interrupted twice and moves between the nodes, each row delivered exactly once in journal order. Crash/partition, restart and campaign-scale interruption are not covered. |
+| Full-record recovery | Existing independent fixture boundary checks pass in the new journal order (PG17/18). Production campaign baseline/window/final-state recovery is not integrated. |
 
 Independent A11 acceptance is not requested until an exact candidate meets the engineering gates.
 
@@ -55,6 +55,103 @@ using only the external public trust file. Replay coverage and formal recovery
 were both false. An earlier run stopped at the disk safety floor; the completed
 run used a dedicated disposable filesystem without changing that floor. No
 performance threshold or V2 qualification result is implied.
+
+## Resume frontier — durable continuity (engineering increment on `b6b8bc9e`)
+
+**What was demonstrated.** On `b6b8bc9e` both deterministic regressions failed on
+PostgreSQL 17 and 18, ordinary and strict RLS: a later frame reached the client
+while an earlier applicable journal row was (A) committed but its live delivery
+was stalled, or (B) not yet visible because its journal transaction was stalled
+before commit, and a reconnect from the later frame's exact cursor never
+delivered the earlier row. Source reading shows why neither identity nor a
+scalar position can be a safe resume point: journal visibility follows commit
+order, fan-out ran in the writers' threads, so neither is ordered by `created`
+or by the identifier.
+
+**Design (no public protocol change; cursors keep the `<ms>_j.<id>` format).**
+
+1. *Commit-safe order.* `_realtime_events.commit_xid` (`xid8`, default
+   `pg_current_xact_id()`, migration `1762500000`, catalog-only for existing
+   rows which keep `0`) gives the total order `(commit_xid, created, id)` with
+   byte-order ids. Release is allowed only below the journal horizon: the lowest
+   transaction id of an in-flight backend holding a `RowExclusiveLock` on the
+   journal (journal inserts are single-statement autocommit transactions, so the
+   lock precedes the id), bounded by the next unassigned id, read in its own
+   statement before the rows. The first version used the global snapshot
+   `xmin`; under a shared busy cluster that held delivery behind unrelated
+   transactions and made four existing 250 ms realtime tests fail only under
+   load, so it is only the fallback now.
+2. *One ordered release path per node.* A loop reads the journal past its
+   released position, fans each batch out (clients in parallel, each client in
+   journal order) and advances. NOTIFY and local writes only wake it; a lost
+   notification delays but cannot skip a row. Local writers wait up to two
+   seconds for their own row (not while the loop is held), which keeps the
+   event queued before the API call returns. Without a cluster a node delivers
+   only its own rows.
+3. *Fenced replay-to-live transition.* A reconnecting client gets a gate before
+   its subscription; after the subscription is visible the fence (greatest
+   resolved row) is read; replay covers `(cursor, fence]` from the journal;
+   live frames are held (bounded, ten seconds) and flushed in order with
+   authorization rechecked; live frames at or before the fence are dropped for
+   the rest of the connection. The observer boundary for such a connection is
+   the fence, otherwise the released position.
+
+Failure to read the fence, an expired or missing anchor, retention and
+recorded gaps, replay overflow, an overflowing gate and an unloadable record
+each end in an explicit `PB_RESYNC_REQUIRED` or a client reconnect from its last
+parsed cursor; none is converted to a blanket resync.
+
+**Defects found while building it (all fixed, all with regressions).** The
+fence was first read before the subscription (a row released in between was in
+neither the replay nor the gate; two 80-run attempts each lost rows in 3 runs, 3 and 4 rows); the global horizon above; a node that lagged behind another delivered
+rows the client already had, out of order; a data race between fence write and
+reader; a data race between loop shutdown and database clear; the replay
+query merged two parameter sets; and a cluster-disabled node delivering other
+processes' rows.
+
+**Evidence (PostgreSQL 17.12 / 18.7; raw logs and SHA-256 manifests under
+`~/.local/state/ruxbase/pr82-frontier`).**
+
+| Check | Result |
+| --- | --- |
+| Deterministic A and B (`TestRealtimeResumeDoesNotSkipEarlierLiveDelivery`) | fail on `b6b8bc9e` (4/4 environments), pass on the candidate (race, PG17/18 × ordinary/strict) |
+| Commit inversion (`...FromAnyFrameLosesNothing...`): 6 writers, random journal commit delays, resume from every fifth frame | passes (race); every row exactly once |
+| Two nodes, 6 writers, inverted journal commits, client interrupted twice and moved between nodes (`...ConcurrentWritersAndNodeInterruptions...`) | 40/40 with `-race`; per-connection journal order and exactly-once asserted. Before the persistent fence 4 of 40 runs failed (out-of-order repeat of rows the client already had), and the next build failed 2 of 40 on a data race in the fence write; both logs are retained |
+| Gate unit tests (hold/order, authorization recheck at release, bound + close, abandoned replay, fence filter) | pass |
+| Serial PG18 `-race` churn, 80 runs, 3 writers ≈ 1000 ev/s attempted, 4 connections/run | `1cd024fc` 61/80 complete, 15 runs with 16 unexplained rows; `78519c1c` 63/80, 16 runs with 18 rows; first frontier build 76/80 with 3 unexplained rows (3 runs); build with the subscription-then-fence order **77 complete + 3 gap, 0 unexplained rows, 0 undelivered rows**; all 3 gaps are the verifier's "frame enqueued but never written" at a client-initiated close |
+| Matrix: `./apis` (`TestRealtime*`, race), `./tests/e2e` (Realtime, race), verifier subset (race) | 12/12 pass: PG17/18 × ordinary/strict |
+| `go vet -structtag=false`, `make lint`, SQL check, SDK 28/28 | see PR for the exact head |
+
+The 80-run churn is a bounded diagnostic of one workload shape on one host. It
+is not B07 evidence, not seven-day reliability and not a formal qualification.
+"Enqueued but never written" is a teardown artifact of how the verifier treats
+a frame the server queued when the client left; it was already present at
+`78519c1c` (3/80). Whether such a frame at a *planned* reconnect should be
+covered by the next connection's replay instead of being a gap is a verifier
+acceptance question that is not changed here.
+
+**Cost and limits, stated plainly.**
+
+* Saturated write throughput on the local host with 8 unthrottled writers and 4
+  subscribers fell from about 614 to about 278 writes/s (mean save
+  13 ms to 29 ms) because the writer now waits for its row to be
+  released and fan-out is a batch per loop turn; every written row was
+  delivered to every subscriber in both builds. No approved B01–B13 threshold
+  was measured against it.
+* A stalled journal insert holds live delivery for every client until it ends
+  (logged after 5 s). Bypassing it would reintroduce the loss window.
+* `pg_locks` is scanned twice per loop turn per node; the loop turn rate is
+  bounded by the write rate and a 20 ms blocked / 500 ms idle poll.
+* Exactly-once is not promised; the replay/live fence and duplicate
+  suppression are bounded. The replication source is unchanged.
+
+**Still open (not claimed).** Actual SSEPool signed V2 production
+(`replay_reconciled`, `recovery_verified`) and its restart verification; an
+end-to-end disposable V2 deployment on this candidate with external trust and
+protected key custody; campaign-scale multi-node interruption and restart;
+production full-record recovery; approved-rate resource measurements;
+independent A11 review and Gate 01/02 dispositions. No VPS preflight package is
+issued.
 
 Historical records follow.
 

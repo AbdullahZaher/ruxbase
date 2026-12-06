@@ -429,11 +429,14 @@ func TestRealtimeCursorUsesJournalPositionAfterDelayedPublication(t *testing.T) 
 	if err := <-committed; err != nil {
 		t.Fatal(err)
 	}
+	// Without a cluster this node serves only its own writes, so the other
+	// writer's row can reach the client only through replay.
 	frames := first.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 2 })
 	if len(frames) != 2 || !strings.Contains(frames[1].data, pausedID) {
 		t.Fatal("expected exactly one live record on the first node")
 	}
 	first.close()
+	// Resuming from the delayed row's own cursor must replay the other writer's row.
 	second := openObserverSSE(t, f.server.URL, frames[1].id, f.tokenA, f.tenantA, topics)
 	defer second.close()
 	sentinel := f.create(t, f.tenantA, "after replay")
@@ -446,6 +449,181 @@ func TestRealtimeCursorUsesJournalPositionAfterDelayedPublication(t *testing.T) 
 		}
 	}
 	t.Fatal("replay silently skipped a committed journal row before the live frame's send time")
+}
+
+func TestRealtimeResumeDoesNotSkipEarlierLiveDelivery(t *testing.T) {
+	t.Run("committed before delayed live delivery", func(t *testing.T) { testRealtimeResumeEarlierRow(t, false) })
+	t.Run("earlier tuple committed after later live delivery", func(t *testing.T) { testRealtimeResumeEarlierRow(t, true) })
+}
+
+func testRealtimeResumeEarlierRow(t *testing.T, delayVisibility bool) {
+	f, _ := newObserverFixture(t, false)
+	topics := []string{f.collection.Name + "/*"}
+	first := openObserverSSE(t, f.server.URL, "", f.tokenA, f.tenantA, topics)
+	defer first.close()
+	seed := f.create(t, f.tenantA, "seed")
+	seedCursor := first.waitFor(func(fr []observerSSEFrame) bool { return len(fr) == 2 })[1].id
+
+	const earlierID = "orderedearlier0"
+	earlier := core.NewRecord(f.collection)
+	earlier.Id = earlierID
+	earlier.Set(core.TenantIdField, f.tenantA)
+	entered, release := make(chan struct{}), make(chan struct{})
+	var releaseOnce sync.Once
+	unblock := func() { releaseOnce.Do(func() { close(release) }) }
+	defer unblock()
+	if delayVisibility {
+		if _, err := f.app.DB().NewQuery(`
+			CREATE FUNCTION hold_earlier_journal_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+			BEGIN
+				IF NEW.record_id = 'orderedearlier0' THEN PERFORM pg_advisory_xact_lock(825235); END IF;
+				RETURN NEW;
+			END $$;
+			CREATE TRIGGER hold_earlier_journal_commit AFTER INSERT ON public._realtime_events
+			FOR EACH ROW EXECUTE FUNCTION hold_earlier_journal_commit();
+		`).Execute(); err != nil {
+			t.Fatal(err)
+		}
+		holderDone := make(chan error, 1)
+		go func() {
+			holderDone <- f.app.RunInTransaction(func(tx core.App) error {
+				if _, err := tx.DB().NewQuery("SELECT pg_advisory_xact_lock(825235)").Execute(); err != nil {
+					return err
+				}
+				close(entered)
+				<-release
+				return nil
+			})
+		}()
+		select {
+		case <-entered:
+		case err := <-holderDone:
+			t.Fatalf("journal hold failed: %v", err)
+		case <-time.After(5 * time.Second):
+			t.Fatal("missing journal hold")
+		}
+		defer func() {
+			unblock()
+			if err := <-holderDone; err != nil {
+				t.Error(err)
+			}
+		}()
+	} else {
+		id := f.app.OnRecordEnrich(f.collection.Name).BindFunc(func(e *core.RecordEnrichEvent) error {
+			if e.Record.Id == earlierID {
+				select {
+				case <-entered:
+				default:
+					close(entered)
+					<-release
+				}
+			}
+			return e.Next()
+		})
+		defer f.app.OnRecordEnrich(f.collection.Name).Unbind(id)
+	}
+	earlyDone := make(chan error, 1)
+	go func() { earlyDone <- f.app.Save(earlier) }()
+	if delayVisibility {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		for {
+			var waiting bool
+			err := f.app.ConcurrentDB().NewQuery(`SELECT EXISTS (
+				SELECT FROM pg_locks WHERE locktype = 'advisory' AND objid = 825235 AND NOT granted
+				AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+			)`).WithContext(ctx).Row(&waiting)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if waiting {
+				break
+			}
+			time.Sleep(time.Millisecond)
+		}
+	} else {
+		select {
+		case <-entered:
+		case err := <-earlyDone:
+			t.Fatalf("earlier write did not enter its delivery barrier: %v", err)
+		case <-time.After(5 * time.Second):
+			t.Fatal("earlier live delivery did not reach its barrier")
+		}
+	}
+	const laterID = "orderedlater000"
+	later := core.NewRecord(f.collection)
+	later.Id = laterID
+	later.Set(core.TenantIdField, f.tenantA)
+	lateDone := make(chan error, 1)
+	go func() { lateDone <- f.app.Save(later) }()
+
+	// When delivery is ordered, the later event cannot cross this barrier.
+	// In that case reconnect from the last observed prefix (the seed).
+	cursor := seedCursor
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		frames := first.snapshot()
+		if len(frames) > 2 {
+			if !strings.Contains(frames[2].data, laterID) {
+				t.Fatalf("unexpected frame at the barrier: %+v", frames[2])
+			}
+			cursor = frames[2].id
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if cursor != seedCursor {
+		var visible bool
+		if err := f.app.ConcurrentDB().NewQuery(`SELECT EXISTS (
+			SELECT 1 FROM public._realtime_events WHERE record_id = {:id}
+		)`).Bind(map[string]any{"id": earlierID}).Row(&visible); err != nil {
+			t.Fatal(err)
+		}
+		if visible == delayVisibility {
+			t.Fatalf("journal barrier did not establish the expected visibility, visible=%v", visible)
+		}
+		t.Logf("later frame observed while earlier journal row visible=%v", visible)
+	}
+	first.close()
+	unblock()
+	for _, done := range []chan error{earlyDone, lateDone} {
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if cursor != seedCursor {
+		var earlierTuple bool
+		if err := f.app.ConcurrentDB().NewQuery(`SELECT (a.created, a.id) < (b.created, b.id)
+			FROM public._realtime_events a, public._realtime_events b
+			WHERE a.record_id = {:a} AND b.record_id = {:b}
+		`).Bind(map[string]any{"a": earlierID, "b": laterID}).Row(&earlierTuple); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("first mutation persisted at earlier (created, id) tuple=%v", earlierTuple)
+	}
+	second := openObserverSSE(t, f.server.URL, cursor, f.tokenA, f.tenantA, topics)
+	defer second.close()
+	sentinel := f.create(t, f.tenantA, "after reconnect")
+	frames := second.waitFor(func(fr []observerSSEFrame) bool {
+		return strings.Contains(fr[len(fr)-1].data, sentinel)
+	})
+	settled := map[string]int{}
+	if cursor != seedCursor {
+		settled[laterID]++
+	}
+	for _, frame := range frames {
+		if frame.event == "PB_RESYNC_REQUIRED" {
+			t.Fatal("replay must recover the bounded, verified journal window rather than requiring resync")
+		}
+		for _, id := range []string{earlierID, laterID} {
+			if strings.Contains(frame.data, id) {
+				settled[id]++
+			}
+		}
+	}
+	if settled[earlierID] != 1 || settled[laterID] != 1 {
+		t.Fatalf("reconnect from %q did not recover both authorized journal rows exactly once: %v (seed %s)", cursor, settled, seed)
+	}
 }
 
 func TestRealtimeCursorMissingAnchorRequiresResync(t *testing.T) {
@@ -679,5 +857,89 @@ func TestRealtimeObserver_BoundedConnectionsAndFrames(t *testing.T) {
 	obsn, _ := o.Observation(c.clientID, false)
 	if !obsn.Truncated || len(obsn.Frames) > 3 {
 		t.Fatalf("frame bound not enforced / not flagged: truncated=%v frames=%d", obsn.Truncated, len(obsn.Frames))
+	}
+}
+
+// Writers whose journal inserts finish in a different order than they started
+// must not let a client resume past a row it has not received: reconnecting
+// from the cursor of ANY delivered frame must recover every later row.
+func TestRealtimeResumeFromAnyFrameLosesNothingUnderCommitInversion(t *testing.T) {
+	f, _ := newObserverFixture(t, false)
+	if _, err := f.app.DB().NewQuery(`
+		CREATE FUNCTION jitter_journal_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN PERFORM pg_sleep(random() * 0.04); RETURN NEW; END $$;
+		CREATE TRIGGER jitter_journal_commit BEFORE INSERT ON public._realtime_events
+		FOR EACH ROW EXECUTE FUNCTION jitter_journal_commit();
+	`).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	topics := []string{f.collection.Name + "/*"}
+	first := openObserverSSE(t, f.server.URL, "", f.tokenA, f.tenantA, topics)
+	defer first.close()
+
+	const writers, each = 6, 8
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	written := map[string]bool{}
+	errs := make(chan error, writers*each)
+	for w := 0; w < writers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < each; i++ {
+				r := core.NewRecord(f.collection)
+				r.Set(core.TenantIdField, f.tenantA)
+				r.Set("label", "inversion")
+				if err := f.app.Save(r); err != nil {
+					errs <- err
+					return
+				}
+				mu.Lock()
+				written[r.Id] = true
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatal(err)
+	}
+	total := len(written)
+	frames := first.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 1+total })
+	if len(frames) != 1+total {
+		t.Fatalf("the first connection received %d frames for %d writes", len(frames)-1, total)
+	}
+	seen := func(fr []observerSSEFrame) map[string]int {
+		out := map[string]int{}
+		for _, frame := range fr {
+			for id := range written {
+				if strings.Contains(frame.data, `"id":"`+id+`"`) {
+					out[id]++
+				}
+			}
+		}
+		return out
+	}
+	for id, n := range seen(frames) {
+		if n != 1 {
+			t.Fatalf("record %s was delivered %d times on one connection", id, n)
+		}
+	}
+	for i := 1; i < len(frames); i += 5 { // resume from every fifth frame, including the first
+		prefix := seen(frames[1 : i+1])
+		second := openObserverSSE(t, f.server.URL, frames[i].id, f.tokenA, f.tenantA, topics)
+		want := total - i
+		replayed := second.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 1+want })
+		second.close()
+		got := seen(replayed)
+		for id := range written {
+			if prefix[id]+got[id] == 0 {
+				t.Fatalf("resuming from frame %d lost record %s (replayed %d of %d expected)", i, id, len(replayed)-1, want)
+			}
+			if got[id] > 1 {
+				t.Fatalf("resuming from frame %d delivered record %s %d times", i, id, got[id])
+			}
+		}
 	}
 }

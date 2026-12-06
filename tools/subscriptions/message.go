@@ -14,6 +14,10 @@ type Message struct {
 	// ruxbase: qualification-only delivery provenance. It is never serialized by
 	// WriteSSE, so the SSE wire format and the SDK-visible stream are unchanged.
 	Provenance *Provenance `json:"-"`
+
+	// ruxbase: opaque in-memory ordering key of the journal row of a live frame,
+	// used by the reconnect gate. It is never serialized by WriteSSE.
+	Order any `json:"-"`
 }
 
 // Provenance identifies where a message was produced. It is carried in memory

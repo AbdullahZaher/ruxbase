@@ -3,6 +3,7 @@ package apis
 import (
 	"crypto/sha256"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -55,7 +56,12 @@ func realtimeQueueRecord(app core.App, client subscriptions.Client, msg *subscri
 type realtimeJournalAnchor struct {
 	Id      string    `db:"id"`
 	Created time.Time `db:"created"`
+	// Xid is the decimal PostgreSQL xid8 of the inserting transaction ("" when unknown).
+	Xid string `db:"commit_xid"`
 }
+
+// realtimeJournalColumns selects the ordering key of a journal row.
+var realtimeJournalColumns = []string{"id", "created", "commit_xid::text AS [[commit_xid]]"}
 
 // Keep the SSE timestamp_suffix format, but let replay resolve the full
 // position from PostgreSQL rather than interpreting the prefix as a cutoff.
@@ -81,6 +87,48 @@ func realtimeCursorJournalID(cursor string) (string, bool) {
 	return strings.CutPrefix(suffix, realtimeJournalCursorMarker)
 }
 
-func (a realtimeJournalAnchor) after() dbx.Expression {
-	return dbx.NewExp("([[created]], [[id]]) > ({:created}, {:journalID})", dbx.Params{"created": a.Created, "journalID": a.Id})
+// realtimeJournalKey is the total order of the journal: commit visibility
+// (xid8), then statement time, then id in byte order. The id collation is
+// pinned to "C" so SQL and Go agree on the order.
+type realtimeJournalKey struct {
+	Xid     uint64
+	Created time.Time
+	Id      string
 }
+
+func (a realtimeJournalAnchor) key() realtimeJournalKey {
+	xid, _ := strconv.ParseUint(a.Xid, 10, 64)
+	return realtimeJournalKey{Xid: xid, Created: a.Created, Id: a.Id}
+}
+
+// after reports whether k sorts strictly after o.
+func (k realtimeJournalKey) after(o realtimeJournalKey) bool {
+	if k.Xid != o.Xid {
+		return k.Xid > o.Xid
+	}
+	if !k.Created.Equal(o.Created) {
+		return k.Created.After(o.Created)
+	}
+	return k.Id > o.Id
+}
+
+const realtimeJournalKeySQL = `([[commit_xid]], [[created]], [[id]] COLLATE "C")`
+
+var realtimeJournalOrder = []string{"commit_xid ASC", "created ASC", `id COLLATE "C" ASC`}
+
+func (k realtimeJournalKey) params() dbx.Params {
+	return dbx.Params{"kx": strconv.FormatUint(k.Xid, 10), "kc": k.Created.UTC(), "ki": k.Id}
+}
+
+// gt and lte compare a row with the key in SQL.
+func (k realtimeJournalKey) gt() dbx.Expression {
+	return dbx.NewExp(realtimeJournalKeySQL+" > ({:kx}::text::xid8, {:kc}, {:ki})", k.params())
+}
+
+// lte uses its own parameter names so it can be combined with gt in one query.
+func (k realtimeJournalKey) lte() dbx.Expression {
+	return dbx.NewExp(realtimeJournalKeySQL+" <= ({:ux}::text::xid8, {:uc}, {:ui})",
+		dbx.Params{"ux": strconv.FormatUint(k.Xid, 10), "uc": k.Created.UTC(), "ui": k.Id})
+}
+
+func (a realtimeJournalAnchor) after() dbx.Expression { return a.key().gt() }

@@ -60,6 +60,7 @@ type RealtimeObserverConfig struct {
 type RealtimeJournalPosition struct {
 	Created string `json:"created"` // timestamptz rendered by PostgreSQL, microsecond precision
 	ID      string `json:"id"`
+	Xid     string `json:"xid,omitempty"` // commit fence of the inserting transaction (decimal xid8)
 	Empty   bool   `json:"empty,omitempty"`
 }
 
@@ -278,17 +279,31 @@ func (o *RealtimeObserver) connLocked(clientID string) *observedConnection {
 	return c
 }
 
+// journalPosition is the position the node has released live (hooks source), so
+// rows after it are still owed to a connection and rows before it are not. It
+// falls back to the greatest resolved row in commit-safe order.
 func (o *RealtimeObserver) journalPosition() RealtimeJournalPosition {
+	if f := realtimeFrontierFor(o.app); f != nil && !realtimeFromReplication(o.app) {
+		if pos := f.releasedPosition(); !pos.Empty {
+			return pos
+		}
+	}
 	var row struct {
 		Created string `db:"created"`
 		ID      string `db:"id"`
+		Xid     string `db:"xid"`
 	}
-	err := o.app.ConcurrentDB().NewQuery(
-		"SELECT created::text AS created, id FROM " + realtimeEventsTable + " ORDER BY created DESC, id DESC LIMIT 1").One(&row)
+	horizon, err := realtimeJournalHorizon(o.app.ConcurrentDB())
+	if err == nil {
+		err = o.app.ConcurrentDB().NewQuery(
+			"SELECT created::text AS created, id, commit_xid::text AS xid FROM " + realtimeEventsTable +
+				" WHERE commit_xid < {:horizon}::text::xid8" +
+				` ORDER BY commit_xid DESC, created DESC, id COLLATE "C" DESC LIMIT 1`).Bind(map[string]any{"horizon": horizon}).One(&row)
+	}
 	if err != nil {
 		return RealtimeJournalPosition{Empty: true}
 	}
-	return RealtimeJournalPosition{Created: row.Created, ID: row.ID}
+	return RealtimeJournalPosition{Created: row.Created, ID: row.ID, Xid: row.Xid}
 }
 
 // bound records the authenticated binding after subscriptions are registered. The
@@ -296,6 +311,11 @@ func (o *RealtimeObserver) journalPosition() RealtimeJournalPosition {
 // issued after the bind response covers every state change at or before it.
 func (o *RealtimeObserver) bound(client subscriptions.Client, auth *core.Record, tenant string, subs []string) {
 	pos := o.journalPosition()
+	if g, _ := client.Get(realtimeClientGateKey).(*realtimeGate); g != nil && g.fenceReady {
+		// A replaying connection is bound at the replay fence: it covers every row
+		// up to it and the gate delivers every later row live after the replay.
+		pos = g.fencePos
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	c := o.connLocked(client.Id())

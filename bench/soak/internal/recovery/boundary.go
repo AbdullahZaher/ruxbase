@@ -132,14 +132,14 @@ func VerifyBoundary(in BoundaryInput) BoundaryReport {
 		}
 	}
 
-	closePos, err := parsePosition(o.JournalAtClose.Created, o.JournalAtClose.ID)
+	closePos, err := parsePosition(o.JournalAtClose.Created, o.JournalAtClose.ID, o.JournalAtClose.Xid)
 	if err != nil {
 		amb("unparseable closing journal position")
 		return finish()
 	}
 	later := map[string]bool{}
 	for _, row := range in.Journal {
-		if p, err := parsePosition(row.Created, row.ID); err == nil && p.after(closePos) {
+		if p, err := parsePosition(row.Created, row.ID, row.Xid); err == nil && p.after(closePos) {
 			later[row.RecordID] = true
 		}
 	}

@@ -33,6 +33,7 @@ const (
 type ObsJournalPosition struct {
 	Created string `json:"created"`
 	ID      string `json:"id"`
+	Xid     string `json:"xid,omitempty"`
 	Empty   bool   `json:"empty,omitempty"`
 }
 
@@ -111,6 +112,7 @@ type ClientFrame struct {
 // JournalRow is one row of the legacy _realtime_events journal read independently of the server.
 type JournalRow struct {
 	Created      string // PostgreSQL timestamptz text, e.g. "2026-12-05 16:30:18.393537+00"
+	Xid          string // commit fence (decimal xid8); empty/0 for rows written before the fence existed
 	ID           string
 	CollectionID string
 	RecordID     string
@@ -161,20 +163,32 @@ type ChainReport struct {
 	securityViolated   bool
 }
 
+// position is the journal's total order: commit fence, statement time, id (byte order).
 type position struct {
+	x  uint64
 	t  time.Time
 	id string
 }
 
-func parsePosition(created, id string) (position, error) {
+func parsePosition(created, id, xid string) (position, error) {
+	var x uint64
+	if xid != "" {
+		var perr error
+		if x, perr = strconv.ParseUint(xid, 10, 64); perr != nil {
+			return position{}, perr
+		}
+	}
 	t, err := time.Parse("2006-01-02 15:04:05.999999999Z07", created)
 	if err != nil {
 		t, err = time.Parse("2006-01-02 15:04:05.999999999Z07:00", created)
 	}
-	return position{t: t, id: id}, err
+	return position{x: x, t: t, id: id}, err
 }
 
 func (p position) after(o position) bool {
+	if p.x != o.x {
+		return p.x > o.x
+	}
 	if !p.t.Equal(o.t) {
 		return p.t.After(o.t)
 	}
@@ -240,7 +254,7 @@ func ReconcileChain(in ChainInput) ChainReport {
 	pos := make(map[string]position, len(rows))
 	byID := make(map[string]JournalRow, len(rows))
 	for _, row := range rows {
-		p, err := parsePosition(row.Created, row.ID)
+		p, err := parsePosition(row.Created, row.ID, row.Xid)
 		if err != nil {
 			ambiguous("unparseable independent journal position %q", row.Created)
 			return finish()
@@ -283,8 +297,8 @@ func ReconcileChain(in ChainInput) ChainReport {
 			ambiguous("%s: journal positions unavailable", tag)
 			continue
 		}
-		bind, err1 := parsePosition(o.BindJournal.Created, o.BindJournal.ID)
-		closeAt, err2 := parsePosition(o.JournalAtClose.Created, o.JournalAtClose.ID)
+		bind, err1 := parsePosition(o.BindJournal.Created, o.BindJournal.ID, o.BindJournal.Xid)
+		closeAt, err2 := parsePosition(o.JournalAtClose.Created, o.JournalAtClose.ID, o.JournalAtClose.Xid)
 		if err1 != nil || err2 != nil {
 			ambiguous("%s: unparseable observed journal position", tag)
 			continue
