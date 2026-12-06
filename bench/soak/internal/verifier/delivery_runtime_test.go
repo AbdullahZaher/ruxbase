@@ -547,7 +547,9 @@ func TestPostgreSQL_DeliveryReconciliationUnderConcurrentChurn_VerdictMatchesGro
 		time.Sleep(250 * time.Millisecond)
 		cursor = c.last() // closed while writers are still active: events may be in flight
 		c.close()
-		bundles = append(bundles, rt.bundle(c))
+		bundle := rt.bundle(c)
+		bundle.PlannedClose = true // this close is deliberately followed by a reconnect
+		bundles = append(bundles, bundle)
 		time.Sleep(60 * time.Millisecond)
 	}
 	c := rt.open(cursor)
@@ -563,29 +565,23 @@ func TestPostgreSQL_DeliveryReconciliationUnderConcurrentChurn_VerdictMatchesGro
 
 	// Ground truth: authorized rows after the first bind (and up to the last close) versus frames
 	// the clients actually parsed, computed without the reconciler.
-	delivered := map[string]int{}
+	delivered := map[[3]string]bool{}
 	for _, b := range bundles {
 		for _, f := range b.Client {
-			if f.RecordID != "" {
-				delivered[rt.col.Id+"|"+f.RecordID+"|"+f.Action]++
+			if _, id, ok := strings.Cut(f.SSEID, "_j."); ok && f.RecordID != "" {
+				delivered[[3]string{id, f.RecordID, f.Action}] = true
 			}
 		}
 	}
 	first := bundles[0].Observation.BindJournal
 	last := bundles[len(bundles)-1].Observation.JournalAtClose
 	trulyMissing := 0
-	need := map[string]int{}
 	for _, row := range in.Journal {
 		if journalKeyAfter(row.Xid, row.Created, row.ID, first.Xid, first.Created, first.ID) &&
 			!journalKeyAfter(row.Xid, row.Created, row.ID, last.Xid, last.Created, last.ID) {
-			if a := rt.authorize(row); a.Known && a.Allowed {
-				need[row.CollectionID+"|"+row.RecordID+"|"+row.Op]++
+			if a := rt.authorize(row); a.Known && a.Allowed && !delivered[[3]string{row.ID, row.RecordID, row.Op}] {
+				trulyMissing++
 			}
-		}
-	}
-	for k, n := range need {
-		if delivered[k] < n {
-			trulyMissing += n - delivered[k]
 		}
 	}
 	t.Logf("verdict=%s reasons=%d trulyMissing=%d explained=%d unexplained=%d replayWindows=%d replayFrames=%d liveFrames=%d", rep.Verdict, len(rep.Reasons), trulyMissing, rep.ExplainedMissing, rep.UnexplainedMissing, rep.ReplayWindows, rep.ReplayFrames, rep.LiveFrames)
