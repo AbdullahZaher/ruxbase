@@ -72,6 +72,15 @@ func newPoolRuntime(t *testing.T) *poolRuntime {
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 
+	// A cursor carries the database clock and is checked against the application clock, so a skewed
+	// test host would turn every reconnect into a cursor_expired resynchronization.
+	var dbNow float64
+	if err := app.DB().NewQuery("SELECT extract(epoch FROM clock_timestamp())::float8").Row(&dbNow); err != nil {
+		t.Fatal(err)
+	}
+	if skew := float64(time.Now().UnixNano())/1e9 - dbNow; skew > 20 || skew < -20 {
+		t.Skipf("the database clock differs from the host clock by %.0f s; replay cursors would expire", skew)
+	}
 	rt := &poolRuntime{t: t, app: app, server: server, userRec: map[string]*core.Record{}, ids: map[string][]string{}}
 	rule := "tenant_id = @request.auth.tenant_id"
 	col := core.NewBaseCollection(journeys.SoakItemsCollection)
@@ -327,7 +336,14 @@ func (s *tamperingSource) Journal(ctx context.Context, tenantID string, from, to
 	return rows, func(r recovery.JournalRow) recovery.Authz { return s.authz(r, authz(r)) }, nil
 }
 
+// runCampaign runs the pool with churn for the whole duration.
 func (rt *poolRuntime) runCampaign(source journeys.SSEEvidenceSource, seconds time.Duration) {
+	rt.runCampaignQuiet(source, seconds, seconds)
+}
+
+// runCampaignQuiet stops the churn after churnFor and lets the pool run on until total has passed,
+// so the connections that end late close with nothing in flight.
+func (rt *poolRuntime) runCampaignQuiet(source journeys.SSEEvidenceSource, total, churnFor time.Duration) {
 	rt.t.Helper()
 	if err := rt.pool.ConfigureSSERecoveryEvidence(rt.ledger.identity, "process-1", func(e state.SSERecoveryEvidenceEvent) error {
 		return rt.ledger.store.AppendSSERecoveryEvidence(e, rt.ledger.priv)
@@ -345,10 +361,10 @@ func (rt *poolRuntime) runCampaign(source journeys.SSEEvidenceSource, seconds ti
 	rt.waitBound(2)
 	quit := make(chan struct{})
 	wg := rt.churn(quit, 80*time.Millisecond)
-	time.Sleep(seconds)
+	time.Sleep(churnFor)
 	close(quit)
 	wg.Wait()
-	time.Sleep(1500 * time.Millisecond)
+	time.Sleep(total - churnFor + 1500*time.Millisecond)
 	cancel()
 	<-done
 }
@@ -527,7 +543,8 @@ func TestPostgreSQL_SSEPoolFormalRecoveryAfterResyncThroughTheCampaignRuntime(t 
 				}
 			}
 			cancelDrop := rt.resyncAfterFirstPlannedReconnect()
-			rt.runCampaign(rt.source, 9*time.Second)
+			// churn (including during the baseline) until the recovery connection is about to end
+			rt.runCampaignQuiet(rt.source, 15*time.Second, 3800*time.Millisecond)
 			cancelDrop()
 			resyncs := rt.pool.ResyncRequests.Load()
 			if resyncs == 0 {
@@ -577,7 +594,7 @@ func recoveryWithAuthorizationChange(t *testing.T, mode string) {
 			_ = rt.app.Save(rec)
 		}
 	}()
-	rt.runCampaign(rt.source, 9*time.Second)
+	rt.runCampaign(rt.source, 12*time.Second)
 	cancelDrop()
 	report, err := rt.reconcile(rt.pool.ResyncRequests.Load())
 	if err != nil {

@@ -2021,7 +2021,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 				continue
 			}
 			if curEvent == "PB_RESYNC_REQUIRED" {
-				log.Printf("[soak] SSE subscriber-%d: the server required a resynchronization: %s", idx, strings.TrimSpace(payload))
+				log.Printf("[soak] SSE subscriber-%d: the server required a resynchronization (cursor sent %q): %s", idx, req.Header.Get("Last-Event-ID"), strings.TrimSpace(payload))
 				if recoveryMachine.Require(session) {
 					p.ResyncRequests.Add(1)
 					generation := recoveryMachine.Snapshot().Generation

@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -42,6 +43,7 @@ const (
 	formalBaselineTimeout = 60 * time.Second
 	formalEvidenceTimeout = 60 * time.Second
 	baselinePerPage       = 100
+	baselineAttempts      = 5
 	maxBaselineRecords    = 100000
 	maxBaselineBytes      = 4 << 20
 )
@@ -147,7 +149,20 @@ func (c *formalCapture) startBaseline(ctx context.Context, client *http.Client, 
 		defer close(c.baselineDone)
 		ctx, cancel := context.WithTimeout(ctx, formalBaselineTimeout)
 		defer cancel()
-		c.baseline, c.baselineErr = fetchBaseline(ctx, client, baseURL, token)
+		// A list is not an atomic snapshot: a record created or deleted while it is read makes the page
+		// and its reported total disagree. Each attempt is a complete read after the bind, so a clean
+		// repeat is as valid as the first; if none is consistent the recovery stays unresolved.
+		for attempt := 0; attempt < baselineAttempts; attempt++ {
+			c.baseline, c.baselineErr = fetchBaseline(ctx, client, baseURL, token)
+			if c.baselineErr == nil || ctx.Err() != nil {
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
 	}()
 }
 
@@ -361,10 +376,12 @@ func (p *SSEPool) formalRecover(ctx context.Context, src SSEEvidenceSource, idx 
 		return report.RecoveryEvent(p.formalBaseEvent(idx, user, connectionID, generation), generation, in)
 	}
 	unresolved := func(reason string) {
+		logFormalOutcome(idx, connectionID, "recovery", recovery.BoundaryUnresolved, []string{reason})
 		p.recordFormal(event(recovery.BoundaryReport{Verdict: recovery.BoundaryUnresolved, Reasons: []string{"unresolved: " + reason}}, recovery.BoundaryInput{}))
 	}
 	if obsErr != nil || fc.baselineErr != nil || fc.baseline == nil || fc.usedCursor {
-		unresolved("the baseline, the observation or the connection preconditions are unavailable")
+		unresolved(fmt.Sprintf("the baseline, the observation or the connection preconditions are unavailable (observation error: %v; baseline error: %v; baseline read: %v; used cursor: %v)",
+			obsErr, fc.baselineErr, fc.baseline != nil, fc.usedCursor))
 		return
 	}
 	final, err := src.AuthorizedState(ctx, user.TenantID)
@@ -382,20 +399,47 @@ func (p *SSEPool) formalRecover(ctx context.Context, src SSEEvidenceSource, idx 
 		unresolved("the journal head is unavailable")
 		return
 	}
-	rows, authorize, err := src.Journal(ctx, user.TenantID, bundle.Observation.BindJournal, head)
+	// The independent head is a conservative bound (it can lag behind rows the stream already
+	// delivered while unrelated transactions are open); the inventory must reach at least the
+	// connection's own close position.
+	to := head
+	if head.Empty || journalPositionBefore(head, bundle.Observation.JournalAtClose) {
+		to = bundle.Observation.JournalAtClose
+	}
+	rows, authorize, err := src.Journal(ctx, user.TenantID, bundle.Observation.BindJournal, to)
 	if err != nil {
 		unresolved("the journal inventory is unavailable")
 		return
 	}
-	chain := recovery.ReconcileChain(recovery.ChainInput{
+	chainIn := recovery.ChainInput{
 		Principal: user.UserID, Tenant: user.TenantID, Connections: []recovery.ConnectionBundle{bundle},
 		Journal: rows, Authorize: authorize,
-	})
+	}
+	chain := recovery.ReconcileChain(chainIn)
+	dumpFormalChain(idx, connectionID+"-recovery", chain.Verdict, chainIn, chain)
+	logFormalOutcome(idx, connectionID, "recovery stream", chain.Verdict, chain.Reasons)
 	in := recovery.BoundaryInput{
 		Connection: bundle, Chain: chain, Journal: rows, BaselineAfterBind: true,
 		Baseline: fc.baseline, Final: final, AuthorizedAtEnd: atEnd,
 	}
 	boundary := recovery.VerifyBoundary(in)
-	logFormalOutcome(idx, connectionID, "recovery", boundary.Verdict, boundary.Reasons)
+	details := append([]string(nil), boundary.Reasons...)
+	for _, d := range boundary.Diffs {
+		details = append(details, "diff: "+d)
+	}
+	logFormalOutcome(idx, connectionID, "recovery", boundary.Verdict, details)
 	p.recordFormal(event(boundary, in))
+}
+
+// journalPositionBefore orders two positions like the journal: commit fence, statement time, id.
+func journalPositionBefore(a, b recovery.ObsJournalPosition) bool {
+	x, _ := strconv.ParseUint(a.Xid, 10, 64)
+	y, _ := strconv.ParseUint(b.Xid, 10, 64)
+	if x != y {
+		return x < y
+	}
+	if a.Created != b.Created {
+		return a.Created < b.Created
+	}
+	return a.ID < b.ID
 }

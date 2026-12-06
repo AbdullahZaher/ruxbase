@@ -4,11 +4,11 @@
 
 | Required engineering package | Disposition |
 | --- | --- |
-| Delivery integrity / durable resume frontier | **Implemented, not yet independently accepted.** Journal rows have a commit-safe total order, one ordered release loop per node delivers them, and a reconnect is fenced so a cursor cannot advance past an unresolved applicable row (section "Resume frontier"). Both deterministic regressions, a commit-inversion regression, a two-node interrupted-recovery regression and serial PG18 churn are recorded below. |
-| Live formal evidence | Independent reconciliation checks exact journal identities and complete data frames in the new journal order. The actual SSEPool still does **not** call the observer or the independent inventory and does not emit `replay_reconciled`/`recovery_verified`; V2 production and restart verification remain open. |
-| Deployment | A disposable application container and a native runner exercised reduced-duration signed V1 lifecycle evidence against PG17 at the previous head, with external public trust and an owner-only key file. It is not an end-to-end V2 deployment, not a run of the formal staging Compose runner, and has not been repeated on the frontier candidate. |
-| Multi-node recovery | Real nodes agree on journal cursors. New regressions: authenticated tenant-scoped HTTP handoff to another node, and concurrent writers on two cluster nodes with journal inserts that finish out of order while one client is interrupted twice and moves between the nodes, each row delivered exactly once in journal order. Crash/partition, restart and campaign-scale interruption are not covered. |
-| Full-record recovery | Existing independent fixture boundary checks pass in the new journal order (PG17/18). Production campaign baseline/window/final-state recovery is not integrated. |
+| Delivery integrity / durable resume frontier | **Implemented, not yet independently accepted.** Commit-safe journal order, one ordered release loop per node, fenced reconnect (section "Resume frontier"); serial PG18 `-race` churn 80/80 complete on the final candidate. |
+| Package 01 — actual SSEPool signed V2 evidence | **Implemented and exercised on a real disposable deployment.** The SSEPool reconciles every subscribed connection from the server's qualification observation and an independently read journal, authorization facts and end state, records signed `replay_reconciled` / `recovery_verified`, preserves and resolves connection-close gaps, and fails closed on every uncertain input (section "Closure of Packages 01 and 02"). |
+| Package 02 — full-record campaign recovery | **Implemented through the campaign runtime for the single-process, single-database case.** Baseline after bind, pagination checks, concurrent mutation ordering, retained-window loss, token rotation, membership revocation and final-state reconciliation; DB interruption and node-failure multi-node scenarios. A network partition, host crash and a mixed-version cluster were not exercised. |
+| Performance protection | **Investigated; not a formal B02/B03 measurement.** The reported 613 to 278 writes/s was mostly a four-connection test pool; matched A/B at a production-sized pool is within budget, a four-connection pool sits on the B02 floor (details below). |
+| Deployment | Disposable container + real runner on the exact candidate produced independently reconcilable **V2** evidence with replay coverage established, and a second run with a forced retained-window loss that produced a verified generation and honest ambiguous outcomes. Not the formal staging Compose runner and not a VPS. |
 
 Independent A11 acceptance is not requested until an exact candidate meets the engineering gates.
 
@@ -152,6 +152,138 @@ protected key custody; campaign-scale multi-node interruption and restart;
 production full-record recovery; approved-rate resource measurements;
 independent A11 review and Gate 01/02 dispositions. No VPS preflight package is
 issued.
+
+## Closure of Packages 01 and 02, and performance protection (owner decisions applied)
+
+**Owner decisions.** (1) A frame queued but never written at a planned reconnect may be resolved by the next
+connection's replay, only with independently verified client receipt of the exact authorized journal event
+(identity, record, action, subscriber scope, recovery generation); the original gap is preserved with its disposition
+and is never converted retrospectively; missing, ambiguous, unauthorized or unresolved delivery cannot pass.
+(2) AUDIT10-SCOPE-A-BUDGET-V1 is unchanged: no threshold, durability, resource or correctness limit was touched.
+
+**Connection-close gaps.** `ReconcileChain` keeps the gap as a `ConnectionCloseGap` and resolves it only when a *later*
+connection of the chain, of the same or a later recovery generation, has a client-confirmed frame for that exact journal
+row that matches the independent row (collection, record, operation) and is authorized for the subscriber. A trailing
+gap of a chain that is expected to continue is left `pending_successor` (not credited, not failed) for the next chain; at
+the end of a subscriber it is recorded as unresolved. The signed event carries `connectionCloseGaps` and
+`connectionCloseGapsResolved`; the verifier withholds replay credit unless they are equal and rejects an event that
+resolves more than it records. The historical close gaps (3/80 at `78519c1c`, 3/80 on the first frontier build) are not
+re-credited: they are evidence of the verifier's behaviour at that time. The unit tests cover resolution, a last
+connection, a next connection that never delivers or whose client never parsed it, an unauthorized or unknown row, an
+identity mismatch, an older generation and a frame without an exact journal identity.
+
+**Package 01 — the SSEPool produces the evidence.** `SSEPool.ConfigureSSEFormalEvidence` (always on for a formal
+campaign; `--sse-formal-evidence` selects the V2 schema for a disposable diagnostic) captures every frame the client
+parses and, after each subscribed connection, obtains: the server's observation (`/api/realtime/qualification/connections`,
+superuser, observer enabled only on isolated qualification servers); the journal rows and the authorization facts of
+each row read directly from PostgreSQL (`--db`); and, for a recovery, the paginated baseline, the independent authorized
+end state and whether the membership is active and the credential unrotated. It records `replay_reconciled` for the chain
+of the previous and the current connection (or the connection alone after a restart) and `recovery_verified` for a
+resync generation on a fresh connection. The baseline read is retried up to five times because a list page and its reported total are separate queries:
+a record created or deleted while it is read makes them disagree ("baseline record count differs from the reported
+total", about one in five runs of the single-page runtime test before the retry), and a clean repeat after the bind is as
+valid as the first; if none is consistent the generation stays unresolved. A resync abandons the connection; the subscriber then stays on fresh connections
+for the rest of the process (no replay cursor), which is conservative and reduces replay coverage after a resync.
+Non-complete chains are dumped credential-free to `<campaign>/sse-nonconforming-chains` (or
+`RUXBASE_SOAK_FORMAL_DUMP_DIR`).
+
+Runtime tests drive the real pool against a real application: signed V2 replay evidence is credited by the production
+verifier; evidence omission, unauthorized and unknown authorization facts, a queued frame that the next connection never
+delivers and a truncated observation all produce a recorded non-complete outcome and no credit; a forged revision
+identity and an edited ledger are rejected; a resync after journal removal produces a verified generation for a
+single-page baseline with creates, updates and deletes and for a three-page baseline with concurrent updates; a rotated
+credential or a revoked membership leaves the generation unresolved; a process restart is recorded as verified
+continuity and the successor's replay stands on its own outcomes.
+
+**Package 02 — multi-node and recovery scenarios added.** Stalled journal insert ended by backend termination and by
+rollback (later rows are held, then released; the failed writer records a gap and its unbacked cursor requires a resync);
+database interruption (every idle backend of both nodes terminated while writers on both nodes run: no committed row
+lost); node failure (the writer node stops right after its last commit: the surviving node delivers every row exactly
+once); restored-backup foreign transaction ids; and a client that subscribes while a delete is between its commit and its
+release.
+
+**Defects found by the real-traffic evidence and fixed (each has a regression or a retained failing log).**
+1. A delete was lost to a client that connected or subscribed after the delete was authorized and before its journal row
+   was released (reproduced on `22366b55`; it follows from the point-in-time pre-authorization of deletes, so it also applies to the earlier inline release): such clients are now served from the delete
+   snapshot, while clients that existed at authorization keep only their pre-authorized messages.
+2. The qualification observer read a connection's close boundary after it had been unregistered, so rows the node released
+   after the client left were counted as owed (it surfaced as a missing last row of a connection in several of 40 real pool runs); the boundary is now read
+   before the client stops receiving (`Broker.SetUnregisterHook`).
+3. A database failure while authorizing a delivery was a silent denial the cursor advanced past: the connection is now
+   closed so the client replays from its last parsed cursor; a failed access check withholds the event and records a gap.
+4. A failed prepare in the batched fan-out was swallowed; it is now counted, logged and recorded as a gap.
+Also: foreign-cluster transaction ids ignored, the journal insert bounded (15 s), migration `1762500000` made reversible
+(rollback drops only the ordering column and index and preserves every row), an independent-oracle read that retries
+briefly for a just-deleted record, and the pool's resync reason logged.
+
+**Environmental confound found and measured.** Several pool runtime runs recorded unexpected server-required resyncs
+(`cursor_expired` for both subscribers at the same instant with cursors that were seconds old; the test's own accounting
+`events=2 checkpoint=0`). A cursor's timestamp prefix is the database clock and is compared with the application clock,
+so this follows from a database VM clock that disagrees with the host clock by more than the five-minute retention
+window. A monitor that compared the database container's clock with the host's every five seconds recorded exactly such
+episodes on the development host (the container lagged by 5,289 s from 12:46 UTC and by 654 s at 14:10 UTC; 14 of 550
+samples exceeded 20 s, otherwise 0-1 s) and one pool test skipped itself on its new clock guard (5,288 s). The clock was
+reset (`date -s` inside the Docker VM) and runs affected by an episode are not counted as passes or failures of the
+product; `docs/REALTIME.md` states the requirement that the two clocks agree. This is an environmental, not a protocol,
+finding; hosted CI is the arbiter for it.
+
+**Hosted failure of the first Package 01 head and its disposition.** Hosted CI on `602e57c4` failed `test (17)` and
+`test (18)` (and the two reference-pin jobs, fixed by re-pinning) in the new pool runtime tests only; the logs of those
+jobs list failing tests but not the pool's reasons. The failure reproduced locally under the same parallel load
+(`go test -p 4` over all packages, or the pool tests next to a second test binary). Causes found with chain dumps:
+the independent journal head (global `xmin`) lagged behind rows the stream had already delivered while unrelated
+transactions were open, so the recovery inventory missed a delivered row and the chain was ambiguous (the inventory now
+reaches at least the connection's own close position); the recovery connection of a slowed run had not finished before
+the test ended (the tests now run longer and quiet the churn before the recovery connection ends); and the retries of the
+baseline read described above. Preserved failures: `~/.local/state/ruxbase/pr82-closure/m-*.log`, `m2-*.log`, `m3-*.log`,
+`full2-*.log`, `hosted-test-*.log`.
+
+**Known limitation: connection close with frames in flight.** When a connection ends while a frame is in flight the
+server's write accounting and the client's parse can disagree for that last frame ("client parsed N frames but the server
+wrote N-1", observed in several of the matrix runs under `-race`). The chain is then recorded as ambiguous or gap, never
+credited, and the frame is not re-delivered (the client's cursor already names it). A recovery whose connection closes
+under steady traffic is therefore likely to stay unresolved; the runtime recovery tests stop the churn shortly before the
+recovery connection ends so they judge the verification and not this race, and the real campaign diagnostic verified its
+generation only because its stream was quiet at that moment. A graceful close handshake or a verifier rule that accepts a
+client-confirmed frame whose server bookkeeping lost the race would be needed to remove this; neither is implemented
+(the second would change acceptance semantics and needs owner approval).
+
+**Migration 1762500000 review.** The column is added with a constant default (catalog-only, no rewrite); the index build
+briefly blocks journal writes (rows are retained five minutes). Rows from before the migration keep `0` and are ordered by
+`(created, id)`; their cursors still resolve. `pg_locks` and the database catalogs are readable by an ordinary role (the
+CI suites run as the non-superuser application role, ordinary and strict RLS). Rolling back the binary leaves the column
+harmless; rolling back the migration is covered by a test that applies it, rolls back, re-applies and checks every row.
+Nodes must still be stopped together for an upgrade (`docs/CLUSTER.md`); mixed-version delivery was not exercised.
+A backup restored into another cluster brings rows with foreign transaction ids, which are now ignored (test).
+
+**Performance (local diagnostic, not B02/B03).** `apis/realtime_perf_diag_test.go` (`RUXBASE_PERF_DIAG=1`) measures
+writes/s, save latency and write-to-frame latency at matched workloads. The earlier saturated figure (613 to 278
+writes/s, 13 to 29 ms) was taken with the test harness default of **four** database connections; both builds execute
+about 16 statements per write and a four-connection pool serializes them, and the ordered release added parallel prepares
+that starved it. Changes: no empty re-poll after a release, prepares share half of the pool (at least two), and the
+prepares of one client's rows run concurrently while the authorization recheck and queueing stay sequential and in
+order (no weakening of the per-delivery check). Medians of three alternating runs, PG17 local, baseline `b6b8bc9e`:
+
+| Pool | Workload | writes/s base → cand | save p99 ms base → cand |
+| --- | --- | --- | --- |
+| 20 (default) | 1 writer saturated | 175 → 331 | 7.4 → 4.5 |
+| 20 | 8 writers saturated | 795 → 687 (0.86) | 13.0 → 14.9 (1.15x) |
+| 20 | 8 writers paced 200/s | 200 → 200 | 8.1 → 5.3 |
+| 4 (test default) | 1 writer saturated | 174 → 248 | 7.8 → 6.1 |
+| 4 | 8 writers saturated | 339 → 254 (0.75) | 64.7 → 77.1 (1.19x) |
+| 4 | 8 writers paced 200/s | 198 → 196 | 47.7 → 27.4 |
+
+Against the budget limits (B02 ratio at least 0.75, B03 p99 ratio at most 2) these local figures pass, with the four-
+connection saturated case on the B02 floor; the formal measurement on the VPS-class host remains a separately authorized
+activity. A stalled journal insert still holds delivery for every client until it ends; it is never bypassed.
+
+**Evidence (raw logs and SHA-256 manifests in `~/.local/state/ruxbase/pr82-perf`, `pr82-closure`, `pr82-cc6916e9`).**
+Serial PG18 `-race` churn, 80 runs on the final candidate: 80 complete, 0 gaps, 0 unexplained rows. Real disposable
+campaign (deployed non-root read-only container, restricted role, external trust, owner-only key file, `soak` built from
+the exact commit, four subscribers, ten-second planned reconnects, 60 s): schema V2, 98 signed events, 26 replay windows,
+87 replayed frames, replay coverage established, formal recovery complete, 0 integrity violations. The same campaign with
+the journal deleted at 40 s: one resync generation verified through the runtime, six chains recorded as ambiguous (the
+independent inventory lost the rows) so replay coverage correctly was not established.
 
 Historical records follow.
 

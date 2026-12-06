@@ -1035,6 +1035,12 @@ func realtimeRefreshClientAuthForTenant(app core.App, client subscriptions.Clien
 		})
 	}
 	current, err := app.FindRecordById(expected.collection, expected.id, filters...)
+	// A transient database error (pool pressure, a dropped connection) is retried briefly before
+	// the connection is closed, so a short blip does not turn into a reconnect storm.
+	for attempt := 1; attempt <= 3 && err != nil && !errors.Is(err, sql.ErrNoRows) && !realtimeMissingRelation(err); attempt++ {
+		time.Sleep(time.Duration(attempt) * 25 * time.Millisecond)
+		current, err = app.FindRecordById(expected.collection, expected.id, filters...)
+	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) && !realtimeMissingRelation(err) {
 		// ruxbase: a database failure is not a denial. The delivery cannot be judged, and skipping it
 		// silently would let the client's cursor advance past it; close the connection so the client
