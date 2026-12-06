@@ -18,18 +18,15 @@ import (
 // It does not turn the post-commit hook pipeline into atomic capture.
 func realtimeRecordReplayGap(app core.App, collection string) {
 	at := time.Now().UTC()
-	var err error
-	for attempt := 0; attempt < 3; attempt++ {
-		if err = realtimeInsertReplayGap(app, collection, at); err == nil {
-			return
-		}
-		time.Sleep(time.Duration(attempt+1) * 30 * time.Millisecond)
+	err := realtimeInsertReplayGap(app, collection, at)
+	if err == nil {
+		return
 	}
 	app.Cluster().AddRealtimeFailure()
 	app.Logger().Error("Failed to persist realtime replay gap; it is kept and retried", "error", err)
 	// The failure that caused this gap (for example a database interruption) usually also breaks this
-	// write. Keep it in memory with its original time and retry it from the release loop; until it is
-	// persisted this node already treats the collection as having a gap.
+	// write. Keep it in memory with its original time and retry it from the release loop (never block
+	// the delivery path here); until it is persisted this node already treats the collection as having a gap.
 	if f := realtimeFrontierFor(app); f != nil {
 		f.pendGap(collection, at)
 	}
