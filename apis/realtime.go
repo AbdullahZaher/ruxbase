@@ -1584,7 +1584,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		upper = gate.fence.lte()
 	}
 
-	// Exact cursors resume in commit-safe order; a legacy timestamp cursor keeps its (created, id) order.
+	// ruxbase: exact cursors sort the native xid8 column; legacy cursors retain (created, id) order.
 	replayOrder := []string{"created ASC", "id ASC"}
 	if exact {
 		replayOrder = realtimeJournalOrder
@@ -1592,7 +1592,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 
 	var events []realtimeReplayStoredEvent
 	err := app.ConcurrentDB().
-		Select("id", "created", "commit_xid::text AS [[commit_xid]]", "op", "collection_id", "record_id", "coalesce([[snapshot]]::text, '') AS [[snapshot]]").
+		Select("id", "created", "commit_xid::text AS [[xid_text]]", "op", "collection_id", "record_id", "coalesce([[snapshot]]::text, '') AS [[snapshot]]").
 		From(realtimeEventsTable).
 		Where(dbx.And(replayLower, upper, dbx.In("collection_id", colIds...))).
 		OrderBy(replayOrder...).

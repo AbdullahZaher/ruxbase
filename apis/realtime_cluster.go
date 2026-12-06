@@ -423,7 +423,7 @@ func realtimeInsertHookEventWithID(db dbx.Builder, id, op, collectionId, recordI
 	err := db.NewQuery(`
 		INSERT INTO {{_realtime_events}} ([[id]], [[source]], [[op]], [[collection_id]], [[record_id]], [[snapshot]])
 		VALUES ({:id}, {:source}, {:op}, {:collectionId}, {:recordId}, {:snapshot}::jsonb)
-		RETURNING [[id]], [[created]], [[commit_xid]]::text AS [[commit_xid]]
+		RETURNING [[id]], [[created]], [[commit_xid]]::text AS [[xid_text]]
 	`).Bind(dbx.Params{
 		"id":           id,
 		"source":       realtimeSourceHooks,

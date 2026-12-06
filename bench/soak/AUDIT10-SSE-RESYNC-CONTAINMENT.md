@@ -286,17 +286,16 @@ connection saturated case on the B02 floor; the formal measurement on the VPS-cl
 activity. A stalled journal insert still holds delivery for every client until it ends; it is never bypassed.
 
 **Evidence (raw logs and SHA-256 manifests in `~/.local/state/ruxbase/pr82-perf`, `pr82-closure`, `pr82-cc6916e9`).**
-Serial PG18 `-race` churn, 80 runs on the final candidate: 80 complete, 0 gaps, 0 unexplained rows. Real disposable
+Historical serial PG18 `-race` churn, 80 runs: 80 complete, 0 gaps, 0 unexplained rows. Real disposable
 campaign (deployed non-root read-only container, restricted role, external trust, owner-only key file, `soak` built from
 the exact commit, four subscribers, ten-second planned reconnects, 60 s): schema V2, 98 signed events, 26 replay windows,
 87 replayed frames, replay coverage established, formal recovery complete, 0 integrity violations. The same campaign with
 the journal deleted at 40 s: one resync generation verified through the runtime, six chains recorded as ambiguous (the
 independent inventory lost the rows) so replay coverage correctly was not established.
 
-## Verification summary at the final candidate head and the OPEN hosted flake
+## Historical verification and resolution of the hosted XID-order failure
 
-Head `6364b700609703c59b2484f5638a6d7e7cff6a3f` (tree `908c17ff12c353acbad8146365e91105ee41e6c5`) plus the documentation
-commit that carries this section.
+The table records earlier engineering runs, not certification of the current PR head.
 
 | Check | Result |
 | --- | --- |
@@ -311,15 +310,16 @@ commit that carries this section.
 | Static | `make lint`, `go vet -structtag=false`, `go build ./...`, SQL pattern check, gofmt, sealed website checks |
 | Real disposable campaign on the exact commit `39c4c22b` | schema V2, 98 signed events, 26 replay windows, 57 replayed frames, replay coverage established, formal recovery complete, 0 integrity violations; two forced journal-removal runs recorded 8 ambiguous chains (no coverage) and, on `cc6916e9`, one verified resync generation |
 
-**The open hosted failures.** The PG18 job on `25cf0b91` failed twice, including a failed-job rerun. Both
-runs recorded zero horizon fallbacks, blocked polls or release-loop errors. A Linux container against disposable
-PG18 reproduced gaps on that head; its raw chains include a reconnect cursor ahead of the previous acknowledged
-connection's last parsed frame. A deterministic regression also proved that an SSE frame from a binding whose POST
-never succeeded could advance the checkpoint and be sent on reconnect. The pool now waits for the subscription
-acknowledgment before adopting such a frame as a cursor. This explains the reproduced cursor jump, not every
-historical failure; the latest code still requires exact-head hosted and disposable verification.
+**Hosted root cause.** The PG18 job on `25cf0b91` failed twice, including a failed-job rerun, without any reported
+frontier stalls. `b5f6540c` exposed the boundary precisely: PG17 chose XID `9999` as the replay fence after releasing
+rows with XIDs above `10000`. PostgreSQL resolved an unqualified `ORDER BY commit_xid` to the text output alias
+rather than the `xid8` column. The deterministic regression reproduced fence `99` instead of `101`. The frontier,
+replay, and independent inventory head now order the native `xid8` value, not the displayed text. This is a correctness
+fix; it does not relax any evidence threshold. Separately, the pool now waits for the subscribe POST acknowledgment
+before adopting a parsed frame as its checkpoint cursor. Both regressions have preserved red evidence. Exact-head
+results cannot be inferred from the table above.
 
-Open and not claimed: the hosted flake above; formal B01-B13 measurement and the formal staging Compose runner on the
+Open and not claimed: exact-head hosted and disposable verification; formal B01-B13 measurement and the formal staging Compose runner on the
 VPS-class host; a network partition, host crash and mixed-version cluster; the rare unexplained restart-test gap; the
 closing race described above; independent A11 review and Gate 01 / Gate 02 dispositions (not requested: the candidate is
 not stable); the VPS preflight package (not prepared).

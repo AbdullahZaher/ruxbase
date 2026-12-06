@@ -263,9 +263,9 @@ func (s *Source) Head(ctx context.Context) (recovery.ObsJournalPosition, error) 
 	var pos recovery.ObsJournalPosition
 	err := s.db.QueryRow(ctx, `
 		WITH snap AS (SELECT pg_snapshot_xmin(pg_current_snapshot()) AS horizon)
-		SELECT created::text, id, commit_xid::text FROM public._realtime_events, snap
-		WHERE source = 'hooks' AND commit_xid < snap.horizon
-		ORDER BY commit_xid DESC, created DESC, id COLLATE "C" DESC LIMIT 1`).Scan(&pos.Created, &pos.ID, &pos.Xid)
+		SELECT e.created::text, e.id, e.commit_xid::text FROM public._realtime_events e, snap
+		WHERE e.source = 'hooks' AND e.commit_xid < snap.horizon
+		ORDER BY e.commit_xid DESC, e.created DESC, e.id COLLATE "C" DESC LIMIT 1`).Scan(&pos.Created, &pos.ID, &pos.Xid)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return recovery.ObsJournalPosition{Empty: true}, nil
 	}

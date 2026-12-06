@@ -57,11 +57,11 @@ type realtimeJournalAnchor struct {
 	Id      string    `db:"id"`
 	Created time.Time `db:"created"`
 	// Xid is the decimal PostgreSQL xid8 of the inserting transaction ("" when unknown).
-	Xid string `db:"commit_xid"`
+	Xid string `db:"xid_text"`
 }
 
-// realtimeJournalColumns selects the ordering key of a journal row.
-var realtimeJournalColumns = []string{"id", "created", "commit_xid::text AS [[commit_xid]]"}
+// Use a distinct alias for the projection so ORDER BY commit_xid sorts xid8, not text.
+var realtimeJournalColumns = []string{"id", "created", "commit_xid::text AS [[xid_text]]"}
 
 // Keep the SSE timestamp_suffix format, but let replay resolve the full
 // position from PostgreSQL rather than interpreting the prefix as a cutoff.

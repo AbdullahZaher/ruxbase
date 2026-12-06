@@ -46,6 +46,46 @@ func TestRealtimeForeignClusterJournalRowsDoNotStallOrReorder(t *testing.T) {
 	}
 }
 
+func TestRealtimeExactReplayOrdersXIDsAcrossDecimalWidth(t *testing.T) {
+	f, observer := newObserverFixture(t, true)
+	var ids [4]string
+	for i := range ids {
+		ids[i] = f.create(t, f.tenantA, fmt.Sprintf("record-%d", i))
+	}
+	// Isolate the recorded mutation history from the fixture's own journal rows.
+	if _, err := f.app.DB().NewQuery(`DELETE FROM public._realtime_events`).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	var cursor string
+	for i, id := range ids {
+		var ms int64
+		journalID := fmt.Sprintf("rt.xid-width-%d", i)
+		err := f.app.DB().NewQuery(`
+			INSERT INTO public._realtime_events (id, source, op, collection_id, record_id, commit_xid)
+			VALUES ({:id}, 'hooks', 'create', {:collection}, {:record}, {:xid}::text::xid8)
+			RETURNING floor(extract(epoch FROM created) * 1000)::bigint
+		`).Bind(map[string]any{"id": journalID, "collection": f.collection.Id, "record": id, "xid": fmt.Sprint(98 + i)}).Row(&ms)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			cursor = fmt.Sprintf("%d_j.%s", ms, journalID)
+		}
+	}
+	stream := openObserverSSE(t, f.server.URL, cursor, f.tokenA, f.tenantA, []string{f.collection.Name + "/*"})
+	defer stream.close()
+	obs, found := observer.Observation(stream.clientID, false)
+	if !found || obs.BindJournal.Xid != "101" {
+		t.Fatalf("replay fence = %+v; xid8 101 must sort after 99", obs.BindJournal)
+	}
+	frames := stream.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= len(ids) })
+	for i := 1; i < len(ids); i++ {
+		if !strings.Contains(frames[i].data, ids[i]) {
+			t.Fatalf("replay frame %d is out of journal order: %+v", i, frames[i])
+		}
+	}
+}
+
 // A journal insert that never finishes holds later rows back (they are not
 // delivered out of order), and its end by rollback or by the loss of its backend
 // releases them. The writer whose insert failed records a gap and still delivers
