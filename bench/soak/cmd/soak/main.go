@@ -420,8 +420,12 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	sseRecoveryKeyFile := fs.String("sse-recovery-key-file", "", "Owner-only file containing the base64 Ed25519 private key, instead of the environment variable")
 	sseRecoveryTrustFile := fs.String("sse-recovery-trust-file", "", "New external trust file to create for later diagnostic reconciliation")
 	sseFormalEvidence := fs.Bool("sse-formal-evidence", false, "Produce signed schema-V2 replay_reconciled/recovery_verified outcomes from independent inputs (observer, journal, authorization, end state); implied by the formal profile; with --dev-non-qualifying it selects the V2 schema for a disposable diagnostic")
+	ssePlannedReconnectTTL := fs.Duration("sse-planned-reconnect-ttl", 0, "Diagnostic only (--dev-non-qualifying): planned SSE reconnect interval; the default (5m + stagger) applies to qualifying campaigns")
 	toolRepoDir := fs.String("tool-repo-dir", ".", "Tooling repository checkout path used for opt-in provenance")
 	_ = fs.Parse(args)
+	if *ssePlannedReconnectTTL != 0 && !*devNonQualifying {
+		return errors.New("--sse-planned-reconnect-ttl is available only with --dev-non-qualifying")
+	}
 
 	if !*devNonQualifying {
 		if isPilot && *duration < time.Duration(state.PilotRequiredSeconds)*time.Second {
@@ -637,6 +641,9 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 
 	runner := journeys.NewRunner(client, *baseURL, fixtures, store)
 	ssePool := journeys.NewSSEPool(*baseURL, fixtures, *sseClients)
+	if *ssePlannedReconnectTTL > 0 {
+		ssePool.PlannedReconnectBaseTTL = *ssePlannedReconnectTTL
+	}
 	if *sseRecoveryEvidence {
 		if err := ssePool.ConfigureSSERecoveryEvidence(
 			sseRecoveryIdentity,
