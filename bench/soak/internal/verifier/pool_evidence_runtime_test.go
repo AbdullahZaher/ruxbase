@@ -2,6 +2,7 @@ package verifier
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -150,9 +151,37 @@ func newPoolRuntime(t *testing.T) *poolRuntime {
 	}
 	rt.ledger = newV2Ledger(t, "POOL-RUNTIME")
 	fixtures := &journeys.Fixtures{Users: rt.users, SuperuserToken: rt.super}
-	if dir := os.Getenv("RUXBASE_SOAK_FORMAL_DUMP_DIR"); dir != "" {
-		journeys.FormalDumpDir = dir // keep non-complete chains for analysis
+	dumpDir := os.Getenv("RUXBASE_SOAK_FORMAL_DUMP_DIR")
+	if dumpDir == "" {
+		dumpDir = t.TempDir()
 	}
+	journeys.FormalDumpDir = dumpDir // keep non-complete chains; a failing test prints their reasons
+	t.Cleanup(func() {
+		defer func() { journeys.FormalDumpDir = "" }()
+		if !t.Failed() {
+			return
+		}
+		files, _ := filepath.Glob(filepath.Join(dumpDir, "chain-*.json"))
+		for _, f := range files {
+			raw, err := os.ReadFile(f)
+			if err != nil {
+				continue
+			}
+			var d struct {
+				Report struct {
+					Verdict string
+					Reasons []string
+				}
+			}
+			if json.Unmarshal(raw, &d) == nil {
+				reasons := d.Report.Reasons
+				if len(reasons) > 4 {
+					reasons = reasons[:4]
+				}
+				t.Logf("non-complete chain %s: %s %v", filepath.Base(f), d.Report.Verdict, reasons)
+			}
+		}
+	})
 	rt.pool = journeys.NewSSEPool(server.URL, fixtures, 2)
 	rt.pool.BackoffBase = 10 * time.Millisecond
 	rt.pool.PlannedReconnectBaseTTL = 1800 * time.Millisecond
