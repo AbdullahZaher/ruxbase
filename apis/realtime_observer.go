@@ -123,6 +123,8 @@ type observedConnection struct {
 	nextSeq   int64
 	nextWrite int64
 	closedAt  time.Time
+	leftSet   bool
+	leftPos   RealtimeJournalPosition
 }
 
 // RealtimeObserver collects qualification observations for one app.
@@ -192,6 +194,8 @@ func BindRealtimeQualificationObserver(app core.App, r *router.Router[*core.Requ
 		},
 	})
 
+	app.SubscriptionsBroker().SetUnregisterHook(o.leaving)
+
 	if r != nil {
 		r.GET("/api/realtime/qualification/connections/{clientId}", func(e *core.RequestEvent) error {
 			e.Response.Header().Set("Cache-Control", "no-store")
@@ -211,6 +215,7 @@ func (o *RealtimeObserver) Unbind() {
 	if _, loaded := realtimeObservers.LoadAndDelete(o.app.SubscriptionsBroker()); loaded {
 		realtimeObserverCount.Add(-1)
 	}
+	o.app.SubscriptionsBroker().SetUnregisterHook(nil)
 	o.app.OnRealtimeMessageSend().Unbind("ruxbaseRealtimeQualificationObserver")
 	o.app.OnRealtimeConnectRequest().Unbind("ruxbaseRealtimeQualificationObserver")
 }
@@ -412,11 +417,25 @@ func (o *RealtimeObserver) written(clientID string, msg *subscriptions.Message, 
 	c.obs.Frames = append(c.obs.Frames, fr)
 }
 
+// leaving records the delivery boundary of a connection right before it stops receiving: rows the
+// node released after this point were not owed to it.
+func (o *RealtimeObserver) leaving(clientID string) {
+	pos := o.journalPosition()
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if c := o.conns[clientID]; c != nil && !c.leftSet {
+		c.leftPos, c.leftSet = pos, true
+	}
+}
+
 func (o *RealtimeObserver) closed(clientID string) {
 	pos := o.journalPosition()
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if c := o.conns[clientID]; c != nil {
+		if c.leftSet {
+			pos = c.leftPos
+		}
 		c.obs.Closed = true
 		c.obs.JournalAtClose = pos
 		c.closedAt = time.Now()

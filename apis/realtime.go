@@ -2,12 +2,14 @@ package apis
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +24,7 @@ import (
 	"github.com/AbdullahZaher/ruxbase/tools/routine"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
 	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/spf13/cast"
 	"golang.org/x/sync/errgroup"
 )
@@ -738,22 +741,63 @@ func realtimeBroadcastRecordWithAccessCheck(
 	cursor string,
 ) error {
 	deliver, err := realtimeRecordDeliverer(app, action, record, dryCache, canAccess, cursor, nil)
-	if err != nil || deliver == nil {
+	if err != nil || deliver.commit == nil {
 		return err
 	}
 	return realtimeFanOut(app, []realtimeClientDelivery{deliver}, false)
 }
 
-// realtimeClientDelivery performs one prepared broadcast for one client.
-type realtimeClientDelivery func(client subscriptions.Client)
+// realtimeClientDelivery performs one prepared broadcast for one client in two
+// phases. prepare does the client-specific reads (authorization, rule checks,
+// message building) and has no ordering requirement, so the rows of a batch are
+// prepared concurrently; commit rechecks the delivery authorization immediately
+// before queueing and runs strictly in journal order. prepare may be nil.
+type realtimeClientDelivery struct {
+	prepare func(client subscriptions.Client) []realtimeFrame
+	commit  func(client subscriptions.Client, frames []realtimeFrame)
+	// collectionID is the collection a failed delivery is recorded against.
+	collectionID string
+}
+
+// realtimeFrame is a message prepared for one client and one subscription.
+type realtimeFrame struct {
+	msg    subscriptions.Message
+	auth   realtimeAuthStamp
+	tenant string
+	sub    string
+}
+
+// run performs both phases back to back for one client.
+func (d realtimeClientDelivery) run(client subscriptions.Client) {
+	var frames []realtimeFrame
+	if d.prepare != nil {
+		frames = d.prepare(client)
+	}
+	d.commit(client, frames)
+}
+
+// realtimePrepareBudget is half the database pool (at least 2).
+func realtimePrepareBudget(app core.App) int {
+	if db, ok := app.ConcurrentDB().(*dbx.DB); ok && db.DB() != nil {
+		if n := db.DB().Stats().MaxOpenConnections; n > 0 {
+			return max(n/2, 2)
+		}
+	}
+	return 4
+}
+
+// realtimeFanOutPrepareConcurrency bounds the concurrent prepares of one client.
+const realtimeFanOutPrepareConcurrency = 8
 
 // realtimeFanOut runs the prepared deliveries for every connected client. The
-// clients are processed in parallel; each client sees the deliveries in the
-// given order, which is what keeps its stream in journal order.
+// clients are processed in parallel; each client sees the commits in the given
+// order, which is what keeps its stream in journal order.
 //
 // With fine set, the clients are spread over all CPUs instead of being grouped
-// in chunks of clientsChunkSize: the ordered release of the journal delivers one
-// row at a time per client, so this is where its throughput comes from.
+// in chunks of clientsChunkSize, and the prepare phases of one client's rows run
+// concurrently: the ordered release of the journal delivers one batch at a time,
+// so this is where its throughput comes from. The commit phase (the final
+// authorization recheck and the queueing) stays sequential and in order.
 func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool) error {
 	if len(deliveries) == 0 {
 		return nil
@@ -767,12 +811,50 @@ func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool
 	if per := (total + runtime.GOMAXPROCS(0) - 1) / runtime.GOMAXPROCS(0); fine && per < size {
 		size = max(per, 1)
 	}
+	// The prepare phases share a budget of half the database pool so that a
+	// burst of concurrent prepares cannot starve the writers and the commits.
+	budget := make(chan struct{}, realtimePrepareBudget(app))
 	group := new(errgroup.Group)
 	for _, chunk := range broker.ChunkedClients(size) {
 		group.Go(routine.SafeWrap(func() error {
-			for _, deliver := range deliveries {
-				for _, client := range chunk {
-					deliver(client)
+			for _, client := range chunk {
+				if !fine || len(deliveries) == 1 {
+					for _, d := range deliveries {
+						d.run(client)
+					}
+					continue
+				}
+				frames := make([][]realtimeFrame, len(deliveries))
+				var wg sync.WaitGroup
+				sem := make(chan struct{}, realtimeFanOutPrepareConcurrency)
+				for i, d := range deliveries {
+					if d.prepare == nil {
+						continue
+					}
+					wg.Add(1)
+					sem <- struct{}{}
+					go func() {
+						defer wg.Done()
+						defer func() { <-sem }()
+						defer func() {
+							if r := recover(); r != nil {
+								// A failed prepare must never look like "nothing to deliver": count it and
+								// record a gap for the collection so a reconnect from an older cursor resyncs.
+								app.Cluster().AddRealtimeFailure()
+								if d.collectionID != "" {
+									realtimeRecordReplayGap(app, d.collectionID)
+								}
+								app.Logger().Warn("Realtime delivery preparation failed", slog.Any("panic", r), slog.String("stack", string(debug.Stack())))
+							}
+						}()
+						budget <- struct{}{}
+						defer func() { <-budget }()
+						frames[i] = d.prepare(client)
+					}()
+				}
+				wg.Wait()
+				for i, d := range deliveries {
+					d.commit(client, frames[i])
 				}
 			}
 			return nil
@@ -794,7 +876,7 @@ func realtimeRecordDeliverer(
 ) (realtimeClientDelivery, error) {
 	collection := record.Collection()
 	if collection == nil {
-		return nil, errors.New("[broadcastRecord] Record collection not set")
+		return realtimeClientDelivery{}, errors.New("[broadcastRecord] Record collection not set")
 	}
 
 	subscriptionRuleMap := realtimeSubscriptionRuleMap(collection, record.Id)
@@ -807,7 +889,7 @@ func realtimeRecordDeliverer(
 	// ruxbase: the guests with the same subscription options share the access check
 	canAccess = memoizeRealtimeGuestAccessCheck(canAccess)
 
-	return func(client subscriptions.Client) {
+	prepare := func(client subscriptions.Client) []realtimeFrame {
 		// ruxbase: filter by in-memory subscriptions FIRST to avoid O(total_clients) DB queries
 		var matchedPrefix bool
 		for prefix := range subscriptionRuleMap {
@@ -817,7 +899,12 @@ func realtimeRecordDeliverer(
 			}
 		}
 		if !matchedPrefix {
-			return
+			return nil
+		}
+		if dryCache && client.Get(dryCacheKey) == nil {
+			// ruxbase: this client was eligible when the delete was authorized (nothing to release if it
+			// was denied). A client that subscribes only later has no mark and is served from the snapshot.
+			client.Set(dryCacheKey, []realtimePendingDelivery{})
 		}
 
 		// ruxbase: for tenant-scoped records, reject unauthenticated guests and sessions
@@ -825,16 +912,17 @@ func realtimeRecordDeliverer(
 		storedAuth, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
 		if recordTenant != "" {
 			if storedAuth == nil {
-				return
+				return nil
 			}
 			if !storedAuth.IsSuperuser() {
 				clientTenant, _ := client.Get(RealtimeClientTenantKey).(string)
 				if clientTenant != "" && clientTenant != recordTenant {
-					return
+					return nil
 				}
 			}
 		}
 
+		var frames []realtimeFrame
 		for prefix, rule := range subscriptionRuleMap {
 			subs := client.Subscriptions(prefix)
 			if len(subs) == 0 {
@@ -872,16 +960,24 @@ func realtimeRecordDeliverer(
 				if order != nil {
 					msg.Order = order
 				}
-				if dryCache {
-					messages, _ := client.Get(dryCacheKey).([]realtimePendingDelivery)
-					messages = append(messages, realtimePendingDelivery{message: msg, auth: auth, tenant: recordTenant})
-					client.Set(dryCacheKey, messages)
-				} else if realtimeDeliveryAuthorized(app, client, auth, recordTenant, sub) {
-					realtimeQueueLive(app, client, &msg, auth, recordTenant)
-				}
+				frames = append(frames, realtimeFrame{msg: msg, auth: auth, tenant: recordTenant, sub: sub})
 			}
 		}
-	}, nil
+		return frames
+	}
+	commit := func(client subscriptions.Client, frames []realtimeFrame) {
+		for i := range frames {
+			fr := &frames[i]
+			if dryCache {
+				messages, _ := client.Get(dryCacheKey).([]realtimePendingDelivery)
+				messages = append(messages, realtimePendingDelivery{message: fr.msg, auth: fr.auth, tenant: fr.tenant})
+				client.Set(dryCacheKey, messages)
+			} else if realtimeDeliveryAuthorized(app, client, fr.auth, fr.tenant, fr.sub) {
+				realtimeQueueLive(app, client, &fr.msg, fr.auth, fr.tenant)
+			}
+		}
+	}
+	return realtimeClientDelivery{prepare: prepare, commit: commit, collectionID: collection.Id}, nil
 }
 
 func realtimeSubscriptionRuleMap(collection *core.Collection, recordId string) map[string]*string {
@@ -939,6 +1035,13 @@ func realtimeRefreshClientAuthForTenant(app core.App, client subscriptions.Clien
 		})
 	}
 	current, err := app.FindRecordById(expected.collection, expected.id, filters...)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) && !realtimeMissingRelation(err) {
+		// ruxbase: a database failure is not a denial. The delivery cannot be judged, and skipping it
+		// silently would let the client's cursor advance past it; close the connection so the client
+		// reconnects from its last parsed cursor and the event is replayed.
+		client.Discard()
+		return nil, false
+	}
 	if err != nil || current == nil || realtimeSessionStamp(current) != expected {
 		return nil, false
 	}
@@ -1092,7 +1195,7 @@ func realtimeBroadcastDryCacheKey(app core.App, key, cursor string) error {
 
 // realtimeDryCacheDelivery releases the pre-authorized messages of a delete.
 func realtimeDryCacheDelivery(app core.App, key, cursor string, order *realtimeJournalKey) realtimeClientDelivery {
-	return func(client subscriptions.Client) {
+	return realtimeClientDelivery{commit: func(client subscriptions.Client, _ []realtimeFrame) {
 		messages, ok := client.Get(key).([]realtimePendingDelivery)
 		if !ok {
 			return
@@ -1112,7 +1215,7 @@ func realtimeDryCacheDelivery(app core.App, key, cursor string, order *realtimeJ
 				realtimeQueueLive(app, client, &pending.message, pending.auth, pending.tenant) // ruxbase: share the replay overlap fence
 			}
 		}
-	}
+	}}
 }
 
 // realtimeUnsetDryCacheKey removes the dry cached key related messages.
@@ -1169,7 +1272,11 @@ func realtimeCanAccessRecord(
 ) bool {
 	// check the access rule
 	// ---
-	if ok, _ := app.CanAccessRecord(record, requestInfo, accessRule); !ok {
+	ok, accessErr := app.CanAccessRecord(record, requestInfo, accessRule)
+	if accessErr != nil && !errors.Is(accessErr, sql.ErrNoRows) {
+		realtimeAccessFailure(app, record, accessErr)
+	}
+	if !ok {
 		return false
 	}
 
@@ -1205,8 +1312,23 @@ func realtimeCanAccessRecord(
 	}
 
 	err = q.Limit(1).Row(&exists)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		realtimeAccessFailure(app, record, err)
+	}
 
 	return err == nil && exists > 0
+}
+
+// realtimeAccessFailure keeps a database failure during an access check from looking like a plain
+// denial: the event is withheld (fail closed), but the failure is counted and a replay gap is
+// recorded for the collection, so a client that later resumes from an older cursor is told to
+// resynchronize instead of silently missing the event.
+func realtimeAccessFailure(app core.App, record *core.Record, err error) {
+	app.Cluster().AddRealtimeFailure()
+	if col := record.Collection(); col != nil {
+		realtimeRecordReplayGap(app, col.Id)
+	}
+	app.Logger().Warn("Realtime access check failed; the event was withheld", slog.String("error", err.Error()))
 }
 
 type parsedRealtimeCursor struct {
@@ -1424,7 +1546,9 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		var anchor realtimeJournalAnchor
 		err := app.ConcurrentDB().Select(realtimeJournalColumns...).From(realtimeEventsTable).
 			Where(dbx.And(dbx.HashExp{"id": id}, dbx.In("collection_id", colIds...))).One(&anchor)
-		if err != nil || anchor.cursor() != lastEventId || time.Since(anchor.Created) > realtimeReplayRetention {
+		// ruxbase: an anchor written by another cluster (restored backup) cannot order against live rows.
+		_, xmax, horizonErr := realtimeJournalHorizons(app.ConcurrentDB())
+		if err != nil || horizonErr != nil || anchor.cursor() != lastEventId || time.Since(anchor.Created) > realtimeReplayRetention || anchor.key().Xid >= realtimeParseXid(xmax) {
 			unavailable()
 			return
 		}
@@ -1603,4 +1727,11 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 			}
 		}
 	}
+}
+
+// realtimeMissingRelation reports PostgreSQL "undefined_table": the IAM tables are not
+// provisioned, which denies access (the documented fail-closed behavior), not a transient failure.
+func realtimeMissingRelation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "42P01"
 }

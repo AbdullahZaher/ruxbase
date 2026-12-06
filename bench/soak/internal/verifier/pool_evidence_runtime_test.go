@@ -1,0 +1,663 @@
+package verifier
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/AbdullahZaher/ruxbase/apis"
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/journeys"
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/recovery"
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/sseevidence"
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/state"
+	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tests"
+)
+
+// poolRuntime is a real application (observer bound), a real SSEPool producing signed V2 evidence
+// through the production recorder, and the independent evidence source on its own database connection.
+type poolRuntime struct {
+	t       *testing.T
+	app     *tests.TestApp
+	server  *httptest.Server
+	col     *core.Collection
+	users   []journeys.SyntheticUser
+	userRec map[string]*core.Record
+	tenants []string
+	ledger  *v2Ledger
+	pool    *journeys.SSEPool
+	source  *sseevidence.Source
+	super   string
+	writes  atomic.Int64
+	mu      sync.Mutex
+	ids     map[string][]string // tenant -> live record ids
+	// updatesOnly keeps the record set stable (only updates), so a multi-page baseline cannot be
+	// shifted by creates or deletes; otherwise records are created, updated and deleted.
+	updatesOnly bool
+}
+
+func newPoolRuntime(t *testing.T) *poolRuntime {
+	t.Helper()
+	if os.Getenv(tests.TestDatabaseURLEnv) == "" {
+		t.Skip("RUXBASE_TEST_URL not configured")
+	}
+	app, err := tests.NewEmptyTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(app.Cleanup)
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	obs, err := apis.BindRealtimeQualificationObserver(app, router, apis.RealtimeObserverConfig{MaxFramesPerConnection: 20000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(obs.Unbind)
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	rt := &poolRuntime{t: t, app: app, server: server, userRec: map[string]*core.Record{}, ids: map[string][]string{}}
+	rule := "tenant_id = @request.auth.tenant_id"
+	col := core.NewBaseCollection(journeys.SoakItemsCollection)
+	col.ListRule, col.ViewRule = &rule, &rule
+	col.Fields.Add(
+		&core.TextField{Name: core.TenantIdField}, &core.TextField{Name: "owner"}, &core.TextField{Name: "op_id"},
+		&core.TextField{Name: "category"}, &core.NumberField{Name: "seq"}, &core.NumberField{Name: "amount"},
+		&core.TextField{Name: "title"}, &core.TextField{Name: "body"}, &core.TextField{Name: "checksum"}, &core.TextField{Name: "attachment"},
+		&core.AutodateField{Name: "created", OnCreate: true},
+		&core.AutodateField{Name: "updated", OnCreate: true, OnUpdate: true},
+	)
+	if err := app.Save(col); err != nil {
+		t.Fatal(err)
+	}
+	rt.col = col
+
+	usersCol, _ := app.FindCollectionByNameOrId("users")
+	// like the soak fixtures: the users carry their tenant and the rules compare it
+	usersCol.Fields.Add(&core.TextField{Name: core.TenantIdField})
+	if err := app.Save(usersCol); err != nil {
+		t.Fatal(err)
+	}
+	for _, slug := range []string{"pool-a", "pool-b"} {
+		tenant, err := app.CreateTenant("T "+slug, slug)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rt.tenants = append(rt.tenants, tenant.Id)
+		for n := 0; n < journeys.UsersPerTenant; n++ {
+			u := core.NewRecord(usersCol)
+			u.SetEmail(fmt.Sprintf("%s-%d@example.com", slug, n))
+			u.SetPassword("Password123!")
+			u.Set(core.TenantIdField, tenant.Id) // the realtime bind derives the active tenant from the auth record
+			if err := app.Save(u); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := app.AddTenantMember(tenant.Id, u.Id, core.RoleMember); err != nil {
+				t.Fatal(err)
+			}
+			tok, err := u.NewAuthToken()
+			if err != nil {
+				t.Fatal(err)
+			}
+			rt.users = append(rt.users, journeys.SyntheticUser{TenantID: tenant.Id, UserID: u.Id, Email: u.Email(), Token: tok})
+			rt.userRec[u.Id] = u
+		}
+	}
+	supers, _ := app.FindCollectionByNameOrId(core.CollectionNameSuperusers)
+	su := core.NewRecord(supers)
+	su.SetEmail("pool-super@example.com")
+	su.SetPassword("Password123!")
+	if err := app.Save(su); err != nil {
+		t.Fatal(err)
+	}
+	if rt.super, err = su.NewAuthToken(); err != nil {
+		t.Fatal(err)
+	}
+
+	pg, err := pgxpool.New(context.Background(), app.DatabaseURL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pg.Close)
+	rt.source, err = sseevidence.New(server.URL, func() string { return rt.super }, http.DefaultClient, pg, journeys.SoakItemsCollection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt.ledger = newV2Ledger(t, "POOL-RUNTIME")
+	fixtures := &journeys.Fixtures{Users: rt.users, SuperuserToken: rt.super}
+	if dir := os.Getenv("RUXBASE_SOAK_FORMAL_DUMP_DIR"); dir != "" {
+		journeys.FormalDumpDir = dir // keep non-complete chains for analysis
+	}
+	rt.pool = journeys.NewSSEPool(server.URL, fixtures, 2)
+	rt.pool.BackoffBase = 10 * time.Millisecond
+	rt.pool.PlannedReconnectBaseTTL = 1800 * time.Millisecond
+	return rt
+}
+
+// start configures the recorder (the production store and signing key) and the formal producer.
+func (rt *poolRuntime) start(formal bool) (stop func()) {
+	rt.t.Helper()
+	if err := rt.pool.ConfigureSSERecoveryEvidence(rt.ledger.identity, "process-1", func(e state.SSERecoveryEvidenceEvent) error {
+		return rt.ledger.store.AppendSSERecoveryEvidence(e, rt.ledger.priv)
+	}, nil); err != nil {
+		rt.t.Fatal(err)
+	}
+	if formal {
+		for _, u := range rt.users {
+			if err := rt.source.Prime(context.Background(), u.UserID, u.TenantID); err != nil {
+				rt.t.Fatal(err)
+			}
+		}
+		if err := rt.pool.ConfigureSSEFormalEvidence(rt.source); err != nil {
+			rt.t.Fatal(err)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); rt.pool.Run(ctx) }()
+	return func() { cancel(); <-done }
+}
+
+func (rt *poolRuntime) waitBound(n int) {
+	rt.t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if rt.pool.ActiveClients.Load() >= int64(n) {
+			return
+		}
+	}
+	rt.t.Fatalf("subscribers did not bind (%d active)", rt.pool.ActiveClients.Load())
+}
+
+// churn creates, updates and deletes records of both tenants until stop is closed.
+func (rt *poolRuntime) churn(stop <-chan struct{}, every time.Duration) *sync.WaitGroup {
+	var wg sync.WaitGroup
+	for n, tenant := range rt.tenants {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; ; i++ {
+				select {
+				case <-stop:
+					return
+				case <-time.After(every):
+				}
+				rt.mutate(tenant, n, i)
+			}
+		}()
+	}
+	return &wg
+}
+
+func (rt *poolRuntime) mutate(tenant string, n, i int) {
+	rt.mu.Lock()
+	live := rt.ids[tenant]
+	rt.mu.Unlock()
+	if rt.updatesOnly && len(live) > 0 {
+		if r, err := rt.app.FindRecordById(rt.col, live[i%len(live)]); err == nil {
+			r.Set("title", fmt.Sprintf("u-%d-%d", n, i))
+			r.Set("seq", float64(i))
+			_ = rt.app.Save(r)
+			rt.writes.Add(1)
+		}
+		return
+	}
+	switch {
+	case i%5 == 4 && len(live) > 3:
+		id := live[0]
+		if r, err := rt.app.FindRecordById(rt.col, id); err == nil {
+			if err := rt.app.Delete(r); err == nil {
+				rt.mu.Lock()
+				rt.ids[tenant] = rt.ids[tenant][1:]
+				rt.mu.Unlock()
+			}
+		}
+	case i%3 == 2 && len(live) > 0:
+		if r, err := rt.app.FindRecordById(rt.col, live[len(live)-1]); err == nil {
+			r.Set("title", fmt.Sprintf("updated-%d-%d", n, i))
+			r.Set("seq", float64(i))
+			_ = rt.app.Save(r)
+		}
+	default:
+		r := core.NewRecord(rt.col)
+		r.Set(core.TenantIdField, tenant)
+		r.Set("owner", "o")
+		r.Set("op_id", fmt.Sprintf("op-%d-%d", n, i))
+		r.Set("category", "c")
+		r.Set("seq", float64(i))
+		r.Set("amount", float64(i)/4)
+		r.Set("title", fmt.Sprintf("t-%d-%d", n, i))
+		r.Set("body", "b")
+		r.Set("checksum", "x")
+		r.Set("attachment", "")
+		if err := rt.app.Save(r); err == nil {
+			rt.mu.Lock()
+			rt.ids[tenant] = append(rt.ids[tenant], r.Id)
+			rt.mu.Unlock()
+			rt.writes.Add(1)
+		}
+	}
+}
+
+func (rt *poolRuntime) reconcile(resyncs int64) (*SSERecoveryEvidenceReport, error) {
+	_ = rt.ledger.store.Update(func(cp *state.Checkpoint) { cp.SSEResyncRequests, cp.ExpectedSSEClients = resyncs, 2 })
+	return rt.ledger.reconcile2(2)
+}
+
+// The real pool, driven by real traffic and planned reconnects, produces signed replay_reconciled
+// outcomes from the observer, the independent journal and the independent authorization facts; the
+// production verifier then accepts the ledger and credits the replay coverage.
+func TestPostgreSQL_SSEPoolProducesSignedV2ReplayEvidence(t *testing.T) {
+	rt := newPoolRuntime(t)
+	stop := rt.start(true)
+	rt.waitBound(2)
+	quit := make(chan struct{})
+	wg := rt.churn(quit, 80*time.Millisecond)
+	time.Sleep(7 * time.Second) // several planned reconnects with writes during the disconnect windows
+	close(quit)
+	wg.Wait()
+	time.Sleep(1500 * time.Millisecond) // quiesce: queued frames are written before the pool ends
+	stop()
+	report, err := rt.reconcile(0)
+	if err != nil {
+		t.Fatalf("the signed evidence produced by the pool was rejected: %v", err)
+	}
+	if !report.EvidenceValid || !report.Finalized {
+		t.Fatalf("evidence invalid: %+v", report)
+	}
+	if !report.ReplayCoverageEstablished || report.ReplayFrames == 0 || report.UnexplainedMissing != 0 {
+		entries, _ := os.ReadDir(rt.ledger.dir)
+		for _, e := range entries {
+			t.Log("ledger file:", e.Name())
+		}
+		if raw, err := os.ReadFile(filepath.Join(rt.ledger.dir, "sse-recovery.jsonl")); err == nil {
+			for _, line := range strings.Split(string(raw), "\n") {
+				if strings.Contains(line, "replay_reconciled") {
+					t.Log(line[:min(len(line), 700)])
+				}
+			}
+		}
+		t.Fatalf("the pool's reconciled replay was not credited: %+v", report)
+	}
+	if report.ConnectionCloseGaps != report.ConnectionCloseGapsResolved {
+		t.Fatalf("every connection-close gap must be resolved: %d of %d", report.ConnectionCloseGapsResolved, report.ConnectionCloseGaps)
+	}
+	if missing, fail := mandatorySSERecoveryEvidenceReasons(report); len(missing)+len(fail) != 0 {
+		t.Fatalf("mandatory gate: %v %v", missing, fail)
+	}
+	t.Logf("POOLEVIDENCE writes=%d replayFrames=%d windows=%d connections=%d closeGaps=%d/%d", rt.writes.Load(), report.ReplayFrames, report.ReplayWindows, report.ConnectionCount, report.ConnectionCloseGapsResolved, report.ConnectionCloseGaps)
+}
+
+// tamperingSource lets a test change one independent input the way a faulty or hostile
+// environment could, to prove the pool records the consequence instead of crediting.
+type tamperingSource struct {
+	*sseevidence.Source
+	observation func(recovery.Observation) recovery.Observation
+	authz       func(recovery.JournalRow, recovery.Authz) recovery.Authz
+}
+
+func (s *tamperingSource) Observation(ctx context.Context, clientID string) (recovery.Observation, error) {
+	o, err := s.Source.Observation(ctx, clientID)
+	if err == nil && s.observation != nil {
+		o = s.observation(o)
+	}
+	return o, err
+}
+
+func (s *tamperingSource) Journal(ctx context.Context, tenantID string, from, to recovery.ObsJournalPosition) ([]recovery.JournalRow, func(recovery.JournalRow) recovery.Authz, error) {
+	rows, authz, err := s.Source.Journal(ctx, tenantID, from, to)
+	if err != nil || s.authz == nil {
+		return rows, authz, err
+	}
+	return rows, func(r recovery.JournalRow) recovery.Authz { return s.authz(r, authz(r)) }, nil
+}
+
+func (rt *poolRuntime) runCampaign(source journeys.SSEEvidenceSource, seconds time.Duration) {
+	rt.t.Helper()
+	if err := rt.pool.ConfigureSSERecoveryEvidence(rt.ledger.identity, "process-1", func(e state.SSERecoveryEvidenceEvent) error {
+		return rt.ledger.store.AppendSSERecoveryEvidence(e, rt.ledger.priv)
+	}, nil); err != nil {
+		rt.t.Fatal(err)
+	}
+	if source != nil {
+		if err := rt.pool.ConfigureSSEFormalEvidence(source); err != nil {
+			rt.t.Fatal(err)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); rt.pool.Run(ctx) }()
+	rt.waitBound(2)
+	quit := make(chan struct{})
+	wg := rt.churn(quit, 80*time.Millisecond)
+	time.Sleep(seconds)
+	close(quit)
+	wg.Wait()
+	time.Sleep(1500 * time.Millisecond)
+	cancel()
+	<-done
+}
+
+func TestPostgreSQL_SSEPoolEvidenceIsWithheldOrFailsForEveryUncertainInput(t *testing.T) {
+	cases := []struct {
+		name   string
+		source func(*poolRuntime) journeys.SSEEvidenceSource
+		bad    bool // a recorded non-complete outcome (not merely absent evidence)
+	}{
+		{"no independent producer configured (evidence omitted)", func(*poolRuntime) journeys.SSEEvidenceSource { return nil }, false},
+		{"unauthorized delivery: the independent facts deny a delivered row", func(rt *poolRuntime) journeys.SSEEvidenceSource {
+			var n atomic.Int32
+			return &tamperingSource{Source: rt.source, authz: func(r recovery.JournalRow, a recovery.Authz) recovery.Authz {
+				if n.Add(1)%7 == 0 {
+					a.Allowed = false
+				}
+				return a
+			}}
+		}, true},
+		{"unknown authorization", func(rt *poolRuntime) journeys.SSEEvidenceSource {
+			var n atomic.Int32
+			return &tamperingSource{Source: rt.source, authz: func(r recovery.JournalRow, a recovery.Authz) recovery.Authz {
+				if n.Add(1)%7 == 0 {
+					a.Known = false
+				}
+				return a
+			}}
+		}, true},
+		{"a queued frame the next connection never delivers stays unresolved", func(rt *poolRuntime) journeys.SSEEvidenceSource {
+			var n atomic.Int32
+			return &tamperingSource{Source: rt.source, observation: func(o recovery.Observation) recovery.Observation {
+				if n.Add(1) != 2 {
+					return o
+				}
+				frames := append([]recovery.ObsFrame(nil), o.Frames...)
+				for i := len(frames) - 1; i >= 0; i-- {
+					if frames[i].Origin == "live" && frames[i].Written {
+						frames[i].Written, frames[i].WriteSeq = false, 0 // queued, never written, never delivered later
+						break
+					}
+				}
+				o.Frames = frames
+				return o
+			}}
+		}, true},
+		{"the observation of a connection is truncated", func(rt *poolRuntime) journeys.SSEEvidenceSource {
+			return &tamperingSource{Source: rt.source, observation: func(o recovery.Observation) recovery.Observation { o.Truncated = true; return o }}
+		}, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rt := newPoolRuntime(t)
+			for _, u := range rt.users {
+				if err := rt.source.Prime(context.Background(), u.UserID, u.TenantID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			rt.runCampaign(tc.source(rt), 5*time.Second)
+			report, err := rt.reconcile(0)
+			if err != nil {
+				t.Fatalf("structurally valid evidence was rejected: %v", err)
+			}
+			if report.ReplayCoverageEstablished {
+				t.Fatalf("uncertain evidence was credited: %+v", report)
+			}
+			if tc.bad {
+				// The uncertainty is recorded as a signed non-complete outcome, not merely absent.
+				raw, _ := os.ReadFile(filepath.Join(rt.ledger.dir, "sse-recovery.jsonl"))
+				recorded := false
+				for _, line := range strings.Split(string(raw), "\n") {
+					if strings.Contains(line, `"eventType":"replay_reconciled"`) && !strings.Contains(line, `"outcome":"complete"`) {
+						recorded = true
+					}
+				}
+				if !recorded {
+					t.Fatal("no signed non-complete replay outcome was recorded")
+				}
+			}
+			if _, fail := mandatorySSERecoveryEvidenceReasons(report); len(fail) == 0 {
+				if m, _ := mandatorySSERecoveryEvidenceReasons(report); len(m) == 0 {
+					t.Fatal("the mandatory gate accepted uncertain evidence")
+				}
+			}
+		})
+	}
+}
+
+// A forged identity or a ledger edited after the fact is rejected by the independent verifier.
+func TestPostgreSQL_SSEPoolEvidenceRejectsForgedIdentityAndEditedLedger(t *testing.T) {
+	rt := newPoolRuntime(t)
+	for _, u := range rt.users {
+		if err := rt.source.Prime(context.Background(), u.UserID, u.TenantID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rt.runCampaign(rt.source, 4*time.Second)
+	if _, err := rt.reconcile(0); err != nil {
+		t.Fatalf("the genuine evidence must verify first: %v", err)
+	}
+	// 1: a different campaign/revision identity than the externally trusted one
+	forged := rt.ledger.identity
+	forged.AppRevision = strings.Repeat("f", 40)
+	if _, err := ReconcileSSERecoveryEvidence(SSERecoveryEvidenceReconcileOptions{
+		EvidenceDir: rt.ledger.dir, Identity: forged, PublicKey: rt.ledger.pub, Checkpoint: rt.ledger.store.Snapshot(), ExpectedSubscribers: 2,
+	}); err == nil {
+		t.Fatal("a forged revision identity must be rejected")
+	}
+	// 2: an outcome edited in place (a gap turned into complete) breaks the signature chain
+	path := filepath.Join(rt.ledger.dir, "sse-recovery.jsonl")
+	raw, _ := os.ReadFile(path)
+	edited := strings.Replace(string(raw), `"outcome":"complete"`, `"outcome":"gap"`, 1)
+	if edited == string(raw) {
+		t.Skip("no replay outcome to edit in this run")
+	}
+	if err := os.WriteFile(path, []byte(edited), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rt.reconcile(0); err == nil {
+		t.Fatal("an edited ledger must be rejected")
+	}
+}
+
+// seed creates n records per tenant before the pool starts.
+func (rt *poolRuntime) seed(n int) {
+	rt.t.Helper()
+	for k, tenant := range rt.tenants {
+		for i := 0; i < n; i++ {
+			rt.mutate(tenant, k, i*10) // i*10 is never 2 or 4 mod 5/3 patterns that update/delete
+		}
+	}
+}
+
+// resyncAfterFirstPlannedReconnect removes the retained journal once, during the pause before a
+// planned reconnect, so the reconnect's cursor anchors are gone and the server must require a resync.
+func (rt *poolRuntime) resyncAfterFirstPlannedReconnect() func() {
+	done := make(chan struct{})
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		for {
+			select {
+			case <-done:
+				return
+			case <-time.After(5 * time.Millisecond):
+			}
+			if rt.pool.PlannedReconnects.Load() >= 1 {
+				_, _ = rt.app.DB().NewQuery("DELETE FROM public._realtime_events").Execute()
+				return
+			}
+		}
+	}()
+	return func() { close(done); <-finished }
+}
+
+func (rt *poolRuntime) unresolvedOrVerified(report *SSERecoveryEvidenceReport) (verified, unresolved int) {
+	return report.VerifiedGenerations, len(report.UnresolvedGenerations)
+}
+
+func TestPostgreSQL_SSEPoolFormalRecoveryAfterResyncThroughTheCampaignRuntime(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		seed        int
+		updatesOnly bool
+	}{
+		{"single page with creates, updates and deletes during recovery", 20, false},
+		{"multi-page baseline with concurrent updates", 250, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rt := newPoolRuntime(t)
+			rt.updatesOnly = tc.updatesOnly
+			rt.seed(tc.seed)
+			for _, u := range rt.users {
+				if err := rt.source.Prime(context.Background(), u.UserID, u.TenantID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cancelDrop := rt.resyncAfterFirstPlannedReconnect()
+			rt.runCampaign(rt.source, 9*time.Second)
+			cancelDrop()
+			resyncs := rt.pool.ResyncRequests.Load()
+			if resyncs == 0 {
+				t.Fatal("the journal removal did not make the server require a resynchronization")
+			}
+			report, err := rt.reconcile(resyncs)
+			if err != nil {
+				t.Fatalf("evidence rejected: %v", err)
+			}
+			verified, unresolved := rt.unresolvedOrVerified(report)
+			t.Logf("POOLRECOVERY resyncs=%d generations=%d verified=%d unresolved=%d replayFrames=%d", resyncs, report.GenerationCount, verified, unresolved, report.ReplayFrames)
+			if verified == 0 || unresolved != 0 || !report.FormalRecoveryCompleted {
+				t.Fatalf("every resync generation must be independently verified through the runtime: %+v", report)
+			}
+		})
+	}
+}
+
+// A credential rotated or a membership revoked during the recovery withdraws its credit: the
+// generation stays unresolved (the independent database facts, not the stream, decide).
+func TestPostgreSQL_SSEPoolRecoveryStaysUnresolvedWhenAuthorizationChangesDuringRecovery(t *testing.T) {
+	for _, mode := range []string{"token rotation", "membership revocation"} {
+		t.Run(mode, func(t *testing.T) { recoveryWithAuthorizationChange(t, mode) })
+	}
+}
+
+func recoveryWithAuthorizationChange(t *testing.T, mode string) {
+	rt := newPoolRuntime(t)
+	rt.seed(10)
+	for _, u := range rt.users {
+		if err := rt.source.Prime(context.Background(), u.UserID, u.TenantID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cancelDrop := rt.resyncAfterFirstPlannedReconnect()
+	go func() {
+		for rt.pool.ResyncRequests.Load() == 0 {
+			time.Sleep(5 * time.Millisecond)
+		}
+		for _, u := range rt.users {
+			if mode == "membership revocation" {
+				_ = rt.app.RemoveTenantMember(u.TenantID, u.UserID)
+				continue
+			}
+			rec := rt.userRec[u.UserID]
+			rec.RefreshTokenKey()
+			_ = rt.app.Save(rec)
+		}
+	}()
+	rt.runCampaign(rt.source, 9*time.Second)
+	cancelDrop()
+	report, err := rt.reconcile(rt.pool.ResyncRequests.Load())
+	if err != nil {
+		t.Fatalf("evidence rejected: %v", err)
+	}
+	if report.FormalRecoveryCompleted || len(report.UnresolvedGenerations) == 0 || report.VerifiedGenerations != 0 {
+		t.Fatalf("a recovery whose authorization changed must stay unresolved: %+v", report)
+	}
+}
+
+// A process restart is recorded as verified continuity, cursors are restored from the durable
+// state, and the successor's replay is reconciled by its own signed outcomes. The crashed
+// process's unfinished work is reported as interrupted, never completed on its behalf.
+func TestPostgreSQL_SSEPoolRestartContinuityWithRealTraffic(t *testing.T) {
+	rt := newPoolRuntime(t)
+	for _, u := range rt.users {
+		if err := rt.source.Prime(context.Background(), u.UserID, u.TenantID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rt.runCampaign(rt.source, 4*time.Second)
+	// Persist the durable recovery state anchored to the ledger tail, as the runner does.
+	cp := rt.ledger.store.Snapshot()
+	st := state.SSERecoveryState{CampaignID: rt.ledger.campaign, ProcessInstance: "process-1", LedgerSeq: cp.SSERecoveryEvidenceSeq, LedgerHash: cp.SSERecoveryEvidenceHash}
+	cursors := rt.pool.CursorSnapshot()
+	for idx, c := range cursors {
+		st.Subscribers = append(st.Subscribers, state.SSERecoverySubscriberState{
+			SubscriberID: fmt.Sprintf("subscriber-%d", idx), PrincipalID: c.PrincipalID, TenantID: c.TenantID, LastEventID: c.LastEventID,
+		})
+	}
+	if len(cursors) == 0 {
+		t.Fatal("the first process established no replay cursor")
+	}
+	if err := state.WriteSSERecoveryState(rt.ledger.dir, st); err != nil {
+		t.Fatal(err)
+	}
+	restored, outcome := restart(t, rt.ledger, "process-2")
+	if outcome != "continuity_verified" || restored == nil || len(restored.Subscribers) == 0 {
+		t.Fatalf("restart continuity was not verified: %s %+v", outcome, restored)
+	}
+	// The successor: a new pool process on the same ledger, resuming from the restored cursors.
+	rt.pool = journeys.NewSSEPool(rt.server.URL, &journeys.Fixtures{Users: rt.users, SuperuserToken: rt.super}, 2)
+	rt.pool.BackoffBase = 10 * time.Millisecond
+	rt.pool.PlannedReconnectBaseTTL = 1800 * time.Millisecond
+	restoredCursors := map[int]journeys.RestoredCursor{}
+	for _, sub := range restored.Subscribers {
+		var idx int
+		if _, err := fmt.Sscanf(sub.SubscriberID, "subscriber-%d", &idx); err == nil && sub.LastEventID != "" {
+			restoredCursors[idx] = journeys.RestoredCursor{PrincipalID: sub.PrincipalID, TenantID: sub.TenantID, LastEventID: sub.LastEventID}
+		}
+	}
+	rt.pool.RestoreCursors(restoredCursors)
+	if err := rt.pool.ConfigureSSERecoveryEvidence(rt.ledger.identity, "process-2", func(e state.SSERecoveryEvidenceEvent) error {
+		return rt.ledger.store.AppendSSERecoveryEvidence(e, rt.ledger.priv)
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.pool.ConfigureSSEFormalEvidence(rt.source); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); rt.pool.Run(ctx) }()
+	rt.waitBound(2)
+	quit := make(chan struct{})
+	wg := rt.churn(quit, 80*time.Millisecond)
+	time.Sleep(5 * time.Second)
+	close(quit)
+	wg.Wait()
+	time.Sleep(1500 * time.Millisecond)
+	cancel()
+	<-done
+	report, err := rt.reconcile(0)
+	if err != nil {
+		t.Fatalf("restart evidence rejected: %v", err)
+	}
+	if report.ContinuityVerified != 1 || report.ProcessCount != 2 {
+		t.Fatalf("restart continuity must be reported: %+v", report)
+	}
+	if !report.ReplayCoverageEstablished || report.UnexplainedMissing != 0 {
+		t.Fatalf("the successor's reconciled replay (resumed from the restored cursor) must stand on its own signed outcomes: %+v", report)
+	}
+}

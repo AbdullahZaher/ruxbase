@@ -4,6 +4,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/AbdullahZaher/ruxbase/core"
 )
 
 // FindOrCreateInstallerSuperuser exports findOrCreateInstallerSuperuser for the tests.
@@ -27,4 +29,12 @@ func RegisterOAuth2AvatarFixtureForTest(rawURL string, contentType string, body 
 		delete(oauth2AvatarFixtures, rawURL)
 		oauth2AvatarFixturesMu.Unlock()
 	}
+}
+
+// FrontierStats exposes the release loop counters to the local performance diagnostic.
+func FrontierStats(app core.App) map[string]int64 {
+	if f := realtimeFrontierFor(app); f != nil {
+		return f.stats.snapshot()
+	}
+	return nil
 }

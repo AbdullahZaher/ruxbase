@@ -1,0 +1,401 @@
+package journeys
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/recovery"
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/state"
+)
+
+// SSEEvidenceSource supplies the independent inputs of formal (schema V2) SSE evidence. None of
+// them may be derived from the stream or the REST listing being verified.
+type SSEEvidenceSource interface {
+	// Observation returns the server's observation of a connection once it is closed.
+	Observation(ctx context.Context, clientID string) (recovery.Observation, error)
+	// Journal returns the independently read journal rows from shortly before from to to
+	// (inclusive) with the authorization facts of each row for the tenant.
+	Journal(ctx context.Context, tenantID string, from, to recovery.ObsJournalPosition) ([]recovery.JournalRow, func(recovery.JournalRow) recovery.Authz, error)
+	// Head returns the greatest resolved journal position.
+	Head(ctx context.Context) (recovery.ObsJournalPosition, error)
+	// AuthorizedState reads the tenant's authorized records directly from the database.
+	AuthorizedState(ctx context.Context, tenantID string) (map[string]recovery.RecordVersion, error)
+	// AuthorizedAtEnd reports whether the principal is still active in the tenant and its
+	// credential was not rotated.
+	AuthorizedAtEnd(ctx context.Context, principalID, tenantID string) (bool, error)
+}
+
+const (
+	maxFormalClientFrames = 20000
+	formalBaselineTimeout = 60 * time.Second
+	formalEvidenceTimeout = 60 * time.Second
+	baselinePerPage       = 100
+	maxBaselineRecords    = 100000
+	maxBaselineBytes      = 4 << 20
+)
+
+// ConfigureSSEFormalEvidence connects the pool to the independent evidence inputs. The pool then
+// produces signed replay_reconciled and recovery_verified outcomes itself. It requires the V2
+// evidence recorder (ConfigureSSERecoveryEvidence) and must be called before the pool starts.
+func (p *SSEPool) ConfigureSSEFormalEvidence(source SSEEvidenceSource) error {
+	p.evidenceMu.Lock()
+	defer p.evidenceMu.Unlock()
+	if p.evidenceRunStarted {
+		return errors.New("cannot configure formal SSE evidence after pool start")
+	}
+	if source == nil || !p.evidenceEnabled.Load() || p.evidenceIdentity.SchemaVersion != state.SSERecoveryEvidenceSchemaV2 {
+		return errors.New("formal SSE evidence requires the schema V2 evidence recorder and an evidence source")
+	}
+	p.formalSource = source
+	return nil
+}
+
+func (p *SSEPool) formalEnabled() bool {
+	p.evidenceMu.Lock()
+	defer p.evidenceMu.Unlock()
+	return p.formalSource != nil
+}
+
+// FormalDumpDir, when set, receives a JSON record (no credentials) of every chain whose independent
+// reconciliation was not complete, so a failed or confounded run can be examined afterwards.
+var FormalDumpDir string
+
+func dumpFormalChain(idx int, connectionID, verdict string, in recovery.ChainInput, report recovery.ChainReport) {
+	if FormalDumpDir == "" || verdict == recovery.VerdictComplete {
+		return
+	}
+	type authz struct {
+		Row   recovery.JournalRow
+		Authz recovery.Authz
+	}
+	facts := make([]authz, 0, len(in.Journal))
+	for _, r := range in.Journal {
+		facts = append(facts, authz{Row: r, Authz: in.Authorize(r)})
+	}
+	raw, err := json.MarshalIndent(map[string]any{
+		"subscriber": idx, "connection": connectionID, "principal": in.Principal, "tenant": in.Tenant,
+		"connections": in.Connections, "journal": facts, "report": report,
+	}, "", " ")
+	if err != nil || os.MkdirAll(FormalDumpDir, 0o700) != nil {
+		return
+	}
+	_ = os.WriteFile(filepath.Join(FormalDumpDir, fmt.Sprintf("chain-subscriber-%d-%s.json", idx, connectionID)), raw, 0o600)
+}
+
+// formalCapture is what the client of one connection actually parsed and fetched.
+type formalCapture struct {
+	clientID   string
+	usedCursor bool
+	subscribed bool
+	resync     bool
+	frames     []recovery.ClientFrame
+	truncated  bool
+
+	baseline     map[string]recovery.RecordVersion
+	baselineErr  error
+	baselineDone chan struct{}
+}
+
+// add records one complete frame exactly as parsed (control frames included).
+func (c *formalCapture) add(id, name, payload string) {
+	if len(c.frames) >= maxFormalClientFrames {
+		c.truncated = true
+		return
+	}
+	f := recovery.ClientFrame{SSEID: id, Name: name}
+	if name == "PB_CONNECT" {
+		var d struct {
+			ClientID string `json:"clientId"`
+		}
+		if json.Unmarshal([]byte(payload), &d) == nil {
+			c.clientID = d.ClientID
+		}
+	} else if !strings.HasPrefix(name, "PB_") {
+		var d struct {
+			Action string          `json:"action"`
+			Record json.RawMessage `json:"record"`
+		}
+		if json.Unmarshal([]byte(payload), &d) == nil {
+			if recordID, version, err := recovery.ProjectRecord(d.Record); err == nil {
+				f.RecordID, f.Action = recordID, d.Action
+				if d.Action != "delete" {
+					f.Version, f.Digest = version.Version, version.Digest
+				}
+			}
+		}
+	}
+	c.frames = append(c.frames, f)
+}
+
+// startBaseline reads the authorized baseline AFTER the bind response (the caller starts it only
+// once the subscription was acknowledged), page by page, and checks the pagination is consistent.
+func (c *formalCapture) startBaseline(ctx context.Context, client *http.Client, baseURL, token string) {
+	c.baselineDone = make(chan struct{})
+	go func() {
+		defer close(c.baselineDone)
+		ctx, cancel := context.WithTimeout(ctx, formalBaselineTimeout)
+		defer cancel()
+		c.baseline, c.baselineErr = fetchBaseline(ctx, client, baseURL, token)
+	}()
+}
+
+func fetchBaseline(ctx context.Context, client *http.Client, baseURL, token string) (map[string]recovery.RecordVersion, error) {
+	hc := &http.Client{Transport: client.Transport, Timeout: client.Timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	out := map[string]recovery.RecordVersion{}
+	previous, totalPages, totalItems := "", -1, -1
+	for page := 1; ; page++ {
+		q := url.Values{"page": {fmt.Sprint(page)}, "perPage": {fmt.Sprint(baselinePerPage)}, "sort": {"id"}}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/api/collections/"+SoakItemsCollection+"/records?"+q.Encode(), nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Authorization", token)
+		resp, err := hc.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("baseline page %d transport failure: %w", page, err)
+		}
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBaselineBytes+1))
+		_ = resp.Body.Close()
+		if err != nil || len(raw) > maxBaselineBytes || resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("baseline page %d unreadable or status %d", page, resp.StatusCode)
+		}
+		var listing struct {
+			Page       *int              `json:"page"`
+			PerPage    *int              `json:"perPage"`
+			TotalItems *int              `json:"totalItems"`
+			TotalPages *int              `json:"totalPages"`
+			Items      []json.RawMessage `json:"items"`
+		}
+		if json.Unmarshal(raw, &listing) != nil || listing.Page == nil || listing.PerPage == nil || listing.TotalItems == nil || listing.TotalPages == nil || listing.Items == nil {
+			return nil, errors.New("malformed baseline page")
+		}
+		if *listing.Page != page || *listing.PerPage != baselinePerPage {
+			return nil, errors.New("inconsistent baseline pagination")
+		}
+		if totalPages < 0 {
+			totalPages, totalItems = *listing.TotalPages, *listing.TotalItems
+		}
+		// A change of the totals between pages means a record was added or removed mid-read,
+		// so the pages may have skipped or repeated a record: the baseline is not trustworthy.
+		if *listing.TotalPages != totalPages || *listing.TotalItems != totalItems {
+			return nil, errors.New("the collection changed during the paginated baseline read")
+		}
+		for _, item := range listing.Items {
+			id, version, err := recovery.ProjectRecord(item)
+			if err != nil || id <= previous {
+				return nil, errors.New("duplicate, out-of-order or malformed baseline record")
+			}
+			previous = id
+			out[id] = version
+			if len(out) > maxBaselineRecords {
+				return nil, errors.New("baseline exceeds the bound")
+			}
+		}
+		if page >= totalPages {
+			break
+		}
+	}
+	if len(out) != totalItems {
+		return nil, errors.New("baseline record count differs from the reported total")
+	}
+	return out, nil
+}
+
+// formalSubscriberState is the per-subscriber continuity of the evidence producer.
+type formalSubscriberState struct {
+	prev        *recovery.ConnectionBundle
+	recoveryGen uint64 // a resync generation whose recovery connection has not ended yet
+}
+
+func (p *SSEPool) formalBaseEvent(idx int, user SyntheticUser, connectionID string, generation uint64) state.SSERecoveryEvidenceEvent {
+	return state.SSERecoveryEvidenceEvent{
+		Identity: p.evidenceIdentity, SubscriberID: fmt.Sprintf("subscriber-%d", idx), PrincipalID: user.UserID, TenantID: user.TenantID,
+		ProcessInstance: p.evidenceProcess, ConnectionID: connectionID, Generation: generation,
+	}
+}
+
+// recordFormal persists a prepared V2 event through the same recorder as every other event.
+func (p *SSEPool) recordFormal(event state.SSERecoveryEvidenceEvent) {
+	p.evidenceMu.Lock()
+	defer p.evidenceMu.Unlock()
+	if p.evidenceFailed {
+		return
+	}
+	if err := p.evidenceRecorder(event); err != nil {
+		p.evidenceFailed, p.evidenceErr, p.evidenceFailureClass = true, err, "persistence"
+	}
+}
+
+func unavailableReport(reason string) recovery.ChainReport {
+	sum := sha256.Sum256([]byte("unavailable|" + reason))
+	return recovery.ChainReport{Verdict: recovery.VerdictAmbiguous, Reasons: []string{"ambiguous: independent inputs unavailable: " + reason}, InventorySHA256: hex.EncodeToString(sum[:])}
+}
+
+// formalConnectionEnded is called after a subscribed connection's disconnect was recorded. It
+// reconciles the replay chain, or runs the baseline-to-stream recovery verification, and records
+// the signed outcome. Anything that cannot be established is recorded as such, never omitted.
+func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionID string, generation uint64, fc *formalCapture, st *formalSubscriberState) {
+	p.evidenceMu.Lock()
+	src := p.formalSource
+	p.evidenceMu.Unlock()
+	if src == nil || fc == nil || !fc.subscribed || fc.clientID == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), formalEvidenceTimeout)
+	defer cancel()
+	if fc.baselineDone != nil {
+		<-fc.baselineDone
+	}
+	obs, obsErr := src.Observation(ctx, fc.clientID)
+	bundle := recovery.ConnectionBundle{Observation: obs, Client: fc.frames, Generation: generation}
+	if fc.truncated {
+		bundle.Observation.Truncated = true
+	}
+
+	switch {
+	case fc.resync:
+		// The server asked for a resynchronization on this connection: no replay completion is
+		// claimed; the recovery runs on the fresh connection that follows.
+		st.prev, st.recoveryGen = nil, generation
+		return
+	case st.recoveryGen != 0:
+		recGen := st.recoveryGen
+		st.recoveryGen, st.prev = 0, nil
+		p.formalRecover(ctx, src, idx, user, connectionID, recGen, fc, bundle, obsErr)
+		return
+	case !fc.usedCursor:
+		st.prev = &bundle // a fresh connection starts a new chain; nothing was owed across the gap
+		if obsErr != nil {
+			st.prev = nil
+		}
+		return
+	}
+	prev := st.prev
+	st.prev = &bundle
+	if obsErr != nil {
+		st.prev = nil
+	}
+	// A connection that resumed from a cursor owes a replay of everything after it. The chain is
+	// the previous connection (whose queued-but-unwritten frames this one may resolve) and this one;
+	// after a process restart there is no previous connection and the connection stands alone.
+	connections := []recovery.ConnectionBundle{bundle}
+	from := bundle.Observation.BindJournal
+	if prev != nil {
+		connections, from = []recovery.ConnectionBundle{*prev, bundle}, prev.Observation.BindJournal
+	}
+	report := unavailableReport("observation")
+	if obsErr == nil {
+		rows, authorize, err := src.Journal(ctx, user.TenantID, from, bundle.Observation.JournalAtClose)
+		if err != nil {
+			report = unavailableReport("journal")
+		} else {
+			chainIn := recovery.ChainInput{
+				Principal: user.UserID, Tenant: user.TenantID, Connections: connections,
+				Journal: rows, Authorize: authorize, DeferTrailingGaps: true,
+			}
+			report = recovery.ReconcileChain(chainIn)
+			dumpFormalChain(idx, connectionID, report.Verdict, chainIn, report)
+		}
+	}
+	logFormalOutcome(idx, connectionID, "replay", report.Verdict, report.Reasons)
+	p.recordFormal(report.ReplayEvent(p.formalBaseEvent(idx, user, connectionID, generation)))
+}
+
+// logFormalOutcome keeps a non-credited outcome visible to the operator (the signed event only
+// carries the verdict); the reasons name journal and frame identifiers, never secrets.
+func logFormalOutcome(idx int, connectionID, kind, verdict string, reasons []string) {
+	if verdict == recovery.VerdictComplete || verdict == recovery.BoundaryVerified || len(reasons) == 0 {
+		return
+	}
+	if len(reasons) > 5 {
+		reasons = append(reasons[:5:5], fmt.Sprintf("... and %d more", len(reasons)-5))
+	}
+	log.Printf("[soak] SSE evidence subscriber-%d connection %s: %s outcome %s: %s", idx, connectionID, kind, verdict, strings.Join(reasons, "; "))
+}
+
+// formalFinalize runs once when a subscriber ends: a last connection that queued a frame it never
+// wrote has no successor, so that gap is recorded as unresolved rather than silently dropped.
+func (p *SSEPool) formalFinalize(idx int, user SyntheticUser, connectionID string, generation uint64, st *formalSubscriberState) {
+	p.evidenceMu.Lock()
+	src := p.formalSource
+	p.evidenceMu.Unlock()
+	if src == nil || st == nil || st.prev == nil {
+		return
+	}
+	pending := false
+	for _, f := range st.prev.Observation.Frames {
+		pending = pending || (f.Enqueued && !f.Written && f.Origin != "control")
+	}
+	if !pending {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), formalEvidenceTimeout)
+	defer cancel()
+	report := unavailableReport("journal")
+	if rows, authorize, err := src.Journal(ctx, user.TenantID, st.prev.Observation.BindJournal, st.prev.Observation.JournalAtClose); err == nil {
+		report = recovery.ReconcileChain(recovery.ChainInput{
+			Principal: user.UserID, Tenant: user.TenantID, Connections: []recovery.ConnectionBundle{*st.prev},
+			Journal: rows, Authorize: authorize,
+		})
+	}
+	logFormalOutcome(idx, connectionID, "final replay", report.Verdict, report.Reasons)
+	p.recordFormal(report.ReplayEvent(p.formalBaseEvent(idx, user, connectionID, generation)))
+}
+
+// formalRecover verifies one baseline-to-stream recovery on the fresh connection that followed a
+// resynchronization request, against an independently read end state.
+func (p *SSEPool) formalRecover(ctx context.Context, src SSEEvidenceSource, idx int, user SyntheticUser, connectionID string, generation uint64, fc *formalCapture, bundle recovery.ConnectionBundle, obsErr error) {
+	event := func(report recovery.BoundaryReport, in recovery.BoundaryInput) state.SSERecoveryEvidenceEvent {
+		return report.RecoveryEvent(p.formalBaseEvent(idx, user, connectionID, generation), generation, in)
+	}
+	unresolved := func(reason string) {
+		p.recordFormal(event(recovery.BoundaryReport{Verdict: recovery.BoundaryUnresolved, Reasons: []string{"unresolved: " + reason}}, recovery.BoundaryInput{}))
+	}
+	if obsErr != nil || fc.baselineErr != nil || fc.baseline == nil || fc.usedCursor {
+		unresolved("the baseline, the observation or the connection preconditions are unavailable")
+		return
+	}
+	final, err := src.AuthorizedState(ctx, user.TenantID)
+	if err != nil {
+		unresolved("the independent final state is unavailable")
+		return
+	}
+	atEnd, err := src.AuthorizedAtEnd(ctx, user.UserID, user.TenantID)
+	if err != nil {
+		unresolved("the independent authorization state is unavailable")
+		return
+	}
+	head, err := src.Head(ctx)
+	if err != nil {
+		unresolved("the journal head is unavailable")
+		return
+	}
+	rows, authorize, err := src.Journal(ctx, user.TenantID, bundle.Observation.BindJournal, head)
+	if err != nil {
+		unresolved("the journal inventory is unavailable")
+		return
+	}
+	chain := recovery.ReconcileChain(recovery.ChainInput{
+		Principal: user.UserID, Tenant: user.TenantID, Connections: []recovery.ConnectionBundle{bundle},
+		Journal: rows, Authorize: authorize,
+	})
+	in := recovery.BoundaryInput{
+		Connection: bundle, Chain: chain, Journal: rows, BaselineAfterBind: true,
+		Baseline: fc.baseline, Final: final, AuthorizedAtEnd: atEnd,
+	}
+	boundary := recovery.VerifyBoundary(in)
+	logFormalOutcome(idx, connectionID, "recovery", boundary.Verdict, boundary.Reasons)
+	p.recordFormal(event(boundary, in))
+}

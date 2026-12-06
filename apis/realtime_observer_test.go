@@ -131,7 +131,7 @@ func newObserverFixture(t *testing.T, bind bool) (*observerFixture, *apis.Realti
 	if os.Getenv(tests.TestDatabaseURLEnv) == "" {
 		t.Skip("RUXBASE_TEST_URL not configured")
 	}
-	app, err := tests.NewEmptyTestApp()
+	app, err := newObserverTestApp(t)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -942,4 +942,23 @@ func TestRealtimeResumeFromAnyFrameLosesNothingUnderCommitInversion(t *testing.T
 			}
 		}
 	}
+}
+
+// observerFixtureDataConns overrides the test default of 4 database connections
+// (the local performance diagnostic needs a production-like pool).
+var observerFixtureDataConns int
+
+func newObserverTestApp(t *testing.T) (*tests.TestApp, error) {
+	if observerFixtureDataConns <= 0 {
+		return tests.NewEmptyTestApp()
+	}
+	db, err := tests.NewTestDatabase()
+	if err != nil {
+		return nil, err
+	}
+	t.Cleanup(func() { _ = tests.DropTestDatabase(db.Name) })
+	return tests.NewTestAppWithConfig(core.BaseAppConfig{
+		DatabaseURL: db.URL, EncryptionEnv: "pb_test_env",
+		DataMaxOpenConns: observerFixtureDataConns, DataMaxIdleConns: observerFixtureDataConns,
+	})
 }

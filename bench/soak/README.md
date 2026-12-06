@@ -111,4 +111,26 @@ regular file containing the base64 Ed25519 private key, read-only for the runner
 Do not also set the signing-key environment variable. Keep the public `--sse-recovery-trust-file` in a separate external
 location writable by the producer for its first publication; the verifier needs only this public trust file, not the key.
 
+### Independent evidence producer (`--sse-formal-evidence`)
+
+The SSEPool itself produces the signed schema-V2 outcomes; a formal campaign always enables it (it cannot be omitted), and
+a disposable `--dev-non-qualifying` diagnostic can enable it with `--sse-recovery-evidence --sse-formal-evidence` to obtain
+a V2 ledger. After every subscribed connection the pool reconciles, from inputs that are not the stream being verified:
+
+* the server's qualification observation of the connection (`RUXBASE_REALTIME_QUALIFICATION_OBSERVER=true` on the app,
+  read with the superuser token; keep it off outside qualification);
+* the journal inventory and the authorization facts of each journal row, read directly from PostgreSQL with `--db`
+  (a row is allowed when its record, or the snapshot of its delete row, belongs to the subscriber's tenant);
+* for a recovery after `PB_RESYNC_REQUIRED`, the paginated REST baseline (read only after the bind response), the
+  independently read authorized end state, and whether the principal's membership is active and its credential unrotated.
+
+It records `replay_reconciled` (a chain of the previous and the current connection) and `recovery_verified` (a fresh
+connection without a cursor) with the verdict of the reconciliation, never a verdict the reconciler could not establish.
+A frame the server queued but never wrote at a planned reconnect is preserved as a connection-close gap and is credited
+only when the next connection delivers that exact authorized journal event and the client confirms it; anything else, and
+a last connection with such a gap, is recorded as a gap. A subscriber that resynchronized stays on fresh connections
+(no replay cursor) for the rest of the process. Set `RUXBASE_SOAK_FORMAL_DUMP_DIR` (or `journeys.FormalDumpDir`) to keep a
+credential-free JSON record of every non-complete chain. The observer bounds frames per connection
+(`RealtimeObserverConfig.MaxFramesPerConnection`); a truncated observation makes the outcome ambiguous.
+
 See `AUDIT10-SSE-RESYNC-CONTAINMENT.md` for the evidence contract, measured limits and the remaining blockers.

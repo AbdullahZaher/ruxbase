@@ -93,6 +93,13 @@ func (l *v2Ledger) reconcile() (*SSERecoveryEvidenceReport, error) {
 	})
 }
 
+// reconcile2 reconciles with a chosen expected subscriber count.
+func (l *v2Ledger) reconcile2(subscribers int) (*SSERecoveryEvidenceReport, error) {
+	return ReconcileSSERecoveryEvidence(SSERecoveryEvidenceReconcileOptions{
+		EvidenceDir: l.dir, Identity: l.identity, PublicKey: l.pub, Checkpoint: l.store.Snapshot(), ExpectedSubscribers: subscribers,
+	})
+}
+
 func strp(s string) *string { return &s }
 
 func TestV2PositiveCreditComesOnlyFromSignedReconciledOutcomes(t *testing.T) {
@@ -382,5 +389,42 @@ func TestInterruptedLedgerWriteAndStaleCheckpointAreRejected(t *testing.T) {
 	st2, _ := state.Open(l2.dir, l2.campaign, "pilot", time.Hour)
 	if _, _, err := st2.StartSSERecoveryProcess(l2.identity, "process-2", l2.priv); err == nil {
 		t.Fatal("a stale checkpoint anchor was accepted")
+	}
+}
+
+func TestV2ConnectionCloseGapsNeedAResolvingReplayAndCannotBeForged(t *testing.T) {
+	build := func(gaps, resolved int) (*SSERecoveryEvidenceReport, error) {
+		l := newV2Ledger(t, "V2-CCGAP")
+		l.add("process-1", "c1", state.SSERecoveryEvidenceConnectionAttempted, 0, nil)
+		l.add("process-1", "c1", state.SSERecoveryEvidenceConnected, 0, nil)
+		l.add("process-1", "c1", state.SSERecoveryEvidenceSubscribed, 0, nil)
+		l.add("process-1", "c1", state.SSERecoveryEvidenceDisconnected, 0, nil)
+		var appendErr error
+		func() {
+			defer func() { _ = recover() }()
+			e := state.SSERecoveryEvidenceEvent{
+				EventType: state.SSERecoveryEvidenceReplayReconciled, Identity: l.identity, SubscriberID: "subscriber-0", PrincipalID: "user-000000000001",
+				TenantID: "tenant-000000000001", ProcessInstance: "process-1", ConnectionID: "c1", Outcome: "complete", InventorySHA256: strings.Repeat("a", 64),
+				ReplayWindows: 1, ReplayFrames: 4, ConnectionCloseGaps: gaps, ConnectionCloseGapsResolved: resolved,
+			}
+			appendErr = l.store.AppendSSERecoveryEvidence(e, l.priv)
+		}()
+		if appendErr != nil {
+			return nil, appendErr
+		}
+		l.add("process-1", "c1", state.SSERecoveryEvidenceFinalized, 0, func(e *state.SSERecoveryEvidenceEvent) { e.Outcome = "ok" })
+		_ = l.store.Update(func(cp *state.Checkpoint) { cp.SSEResyncRequests, cp.ExpectedSSEClients = 0, 1 })
+		return l.reconcile()
+	}
+	if r, err := build(2, 2); err != nil || !r.ReplayCoverageEstablished || r.ConnectionCloseGaps != 2 || r.ConnectionCloseGapsResolved != 2 {
+		t.Fatalf("resolved connection-close gaps must keep replay credit and stay recorded: %v %+v", err, r)
+	}
+	// A signed "complete" event that admits an unresolved gap never earns credit.
+	if r, err := build(2, 1); err != nil || r.ReplayCoverageEstablished {
+		t.Fatalf("an unresolved connection-close gap must withhold credit: %v %+v", err, r)
+	}
+	// More resolutions than gaps is not a valid event.
+	if _, err := build(1, 2); err == nil {
+		t.Fatal("resolved > gaps must be rejected")
 	}
 }

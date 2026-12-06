@@ -98,6 +98,7 @@ func buildSSERecoveryEvidenceIdentity(
 	buildModified string,
 	privateKey ed25519.PrivateKey,
 	formal bool,
+	v2 bool,
 ) (state.SSERecoveryEvidenceIdentity, error) {
 	if len(privateKey) != ed25519.PrivateKeySize {
 		return state.SSERecoveryEvidenceIdentity{}, errors.New("invalid SSE recovery signing key")
@@ -121,6 +122,9 @@ func buildSSERecoveryEvidenceIdentity(
 		if candidate.QualificationProfileID != want.ID || candidate.QualificationProfileSHA256 != want.SHA256 {
 			return state.SSERecoveryEvidenceIdentity{}, fmt.Errorf("frozen candidate is not bound to qualification profile %s (%s)", want.ID, want.SHA256)
 		}
+	}
+	if formal || v2 {
+		// V2 positive outcomes come only from the pool's independent evidence producer.
 		schema = state.SSERecoveryEvidenceSchemaV2
 	}
 	if !validSSEGitRevision(candidate.GitCommitSHA) || !validSSESHA256(candidate.LinuxBinarySHA256) {

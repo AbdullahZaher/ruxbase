@@ -36,6 +36,7 @@ import (
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/journeys"
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/safety"
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/schedule"
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/sseevidence"
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/state"
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/telemetry"
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/verifier"
@@ -418,6 +419,7 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 	sseRecoveryKeyEnv := fs.String("sse-recovery-key-env", "RUXBASE_SSE_RECOVERY_PRIVATE_KEY", "Environment variable containing a base64 Ed25519 private key")
 	sseRecoveryKeyFile := fs.String("sse-recovery-key-file", "", "Owner-only file containing the base64 Ed25519 private key, instead of the environment variable")
 	sseRecoveryTrustFile := fs.String("sse-recovery-trust-file", "", "New external trust file to create for later diagnostic reconciliation")
+	sseFormalEvidence := fs.Bool("sse-formal-evidence", false, "Produce signed schema-V2 replay_reconciled/recovery_verified outcomes from independent inputs (observer, journal, authorization, end state); implied by the formal profile; with --dev-non-qualifying it selects the V2 schema for a disposable diagnostic")
 	toolRepoDir := fs.String("tool-repo-dir", ".", "Tooling repository checkout path used for opt-in provenance")
 	_ = fs.Parse(args)
 
@@ -430,6 +432,12 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 		}
 	}
 	formal := !*devNonQualifying
+	if formal {
+		*sseFormalEvidence = true // the formal profile cannot run without the independent producer
+	}
+	if *sseFormalEvidence && !*sseRecoveryEvidence {
+		return errors.New("--sse-formal-evidence requires --sse-recovery-evidence")
+	}
 	if formal && (!*sseRecoveryEvidence || *sseRecoveryTrustFile == "") {
 		// The formal qualification profile cannot be satisfied (or silently downgraded) by omitting flags.
 		return errors.New("the formal qualification profile " + state.FormalRealtimeProfileID +
@@ -490,6 +498,7 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			buildModified,
 			sseRecoveryPrivateKey,
 			formal,
+			*sseFormalEvidence,
 		)
 		if err != nil {
 			return err
@@ -638,6 +647,26 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			nil,
 		); err != nil {
 			return fmt.Errorf("configure SSE recovery evidence recorder: %w", err)
+		}
+		if *sseFormalEvidence {
+			source, err := sseevidence.New(*baseURL, fixtures.SuperToken, client, verifyPool, journeys.SoakItemsCollection)
+			if err != nil {
+				return fmt.Errorf("configure the independent SSE evidence source: %w", err)
+			}
+			for _, u := range fixtures.Users {
+				if err := source.Prime(ctx, u.UserID, u.TenantID); err != nil {
+					return fmt.Errorf("prime the independent authorization state: %w", err)
+				}
+			}
+			if err := ssePool.ConfigureSSEFormalEvidence(source); err != nil {
+				return fmt.Errorf("configure formal SSE evidence: %w", err)
+			}
+			if dir := os.Getenv("RUXBASE_SOAK_FORMAL_DUMP_DIR"); dir != "" {
+				journeys.FormalDumpDir = dir
+			} else {
+				journeys.FormalDumpDir = filepath.Join(campDir, "sse-nonconforming-chains")
+			}
+			log.Printf("[soak] formal SSE evidence producer enabled (independent observer, journal, authorization and end-state inputs)")
 		}
 	}
 	_ = store.Update(func(c *state.Checkpoint) {

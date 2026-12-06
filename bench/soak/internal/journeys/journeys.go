@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"math/rand/v2"
 	"mime/multipart"
@@ -1306,6 +1307,7 @@ type SSEPool struct {
 	evidenceProcess              string
 	evidenceRecorder             func(state.SSERecoveryEvidenceEvent) error
 	evidenceOracleProvider       func(SyntheticUser) (*recovery.FixtureOracle, int, bool)
+	formalSource                 SSEEvidenceSource
 	evidenceRunStarted           bool
 	evidenceFailed               bool
 	evidenceErr                  error
@@ -1701,10 +1703,12 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 	lastEvidenceUser := SyntheticUser{}
 	lastEvidenceConnection := ""
 	hasEvidenceConnection := false
+	formalState := &formalSubscriberState{}
 	defer func() {
 		if !p.evidenceEnabled.Load() || !hasEvidenceConnection {
 			return
 		}
+		p.formalFinalize(idx, lastEvidenceUser, lastEvidenceConnection, evidenceGeneration.Load(), formalState)
 		if evidenceGeneration.Load() > 0 && recoveryMachine.Snapshot().Pending {
 			_ = p.recordRecoveryEvidence(idx, lastEvidenceUser, lastEvidenceConnection, evidenceGeneration.Load(),
 				state.SSERecoveryEvidenceUnresolved, "unresolved", "", "")
@@ -1837,6 +1841,10 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		successfulConnections++
 		_ = p.recordRecoveryEvidence(idx, user, connectionID, evidenceGeneration.Load(), connectedEvent, "ok", "", "")
 
+		var fc *formalCapture
+		if p.formalEnabled() {
+			fc = &formalCapture{usedCursor: req.Header.Get("Last-Event-ID") != ""}
+		}
 		const maxSSEFrame = 512 * 1024
 		scanner := bufio.NewScanner(resp.Body)
 		scanner.Buffer(make([]byte, 32*1024), maxSSEFrame)
@@ -1953,6 +1961,9 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			}
 			payload := pendingData.String()
 			pendingData.Reset()
+			if fc != nil {
+				fc.add(curID, curEvent, strings.TrimSuffix(payload, "\n"))
+			}
 			if curEvent == "PB_CONNECT" && !subIssued {
 				var d struct {
 					ClientId string `json:"clientId"`
@@ -1990,6 +2001,13 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 							p.SubSuccess.Add(1)
 							p.ActiveClients.Add(1)
 							p.recordSubscriberBound(idx)
+							if fc != nil {
+								fc.subscribed = true
+								if formalState.recoveryGen != 0 && !fc.usedCursor {
+									// The recovery baseline is read only after the bind response.
+									fc.startBaseline(connCtx, p.client, p.baseURL, user.Token)
+								}
+							}
 							tryVerify()
 						}
 					}()
@@ -2003,6 +2021,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 				continue
 			}
 			if curEvent == "PB_RESYNC_REQUIRED" {
+				log.Printf("[soak] SSE subscriber-%d: the server required a resynchronization: %s", idx, strings.TrimSpace(payload))
 				if recoveryMachine.Require(session) {
 					p.ResyncRequests.Add(1)
 					generation := recoveryMachine.Snapshot().Generation
@@ -2018,6 +2037,12 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 				}
 				lastEventID = ""
 				p.setCursor(idx, "", user)
+				if fc != nil {
+					// Formal recovery runs on a fresh connection without a replay cursor.
+					fc.resync = true
+					setDisconnectCause("resync_recovery")
+					connCancel()
+				}
 				continue
 			}
 			if curEvent == "PB_CONNECT" || strings.HasPrefix(curEvent, "PB_") {
@@ -2129,6 +2154,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		}
 		_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
 			state.SSERecoveryEvidenceDisconnected, disconnectOutcome, disconnectClass, "")
+		p.formalConnectionEnded(idx, user, connectionID, generation, fc, formalState)
 
 		if ctx.Err() == nil {
 			p.Reconnects.Add(1)

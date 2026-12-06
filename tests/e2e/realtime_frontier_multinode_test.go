@@ -223,3 +223,238 @@ func TestRealtime_ConcurrentWritersAndNodeInterruptionsRecoverEveryRowOnce(t *te
 		t.Fatalf("delivered %d records for %d writes", len(seen), len(written))
 	}
 }
+
+// streamCollect keeps one SSE connection open and collects its data frames until stop is called.
+func streamCollect(t *testing.T, base string, subs []string) (frames func() []streamedFrame, stop func()) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/realtime", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var got []streamedFrame
+	finished := make(chan struct{})
+	connected := make(chan struct{}, 1)
+	go func() {
+		defer close(finished)
+		defer resp.Body.Close()
+		scanner := bufio.NewScanner(resp.Body)
+		scanner.Buffer(make([]byte, 1<<20), 1<<20)
+		var cur streamedFrame
+		subscribed := false
+		for scanner.Scan() {
+			line := scanner.Text()
+			switch {
+			case strings.HasPrefix(line, "id:"):
+				cur.id = strings.TrimSpace(line[3:])
+			case strings.HasPrefix(line, "event:"):
+				cur.event = strings.TrimSpace(line[6:])
+			case strings.HasPrefix(line, "data:"):
+				cur.data = strings.TrimSpace(line[5:])
+			case line == "":
+				if cur.event == "PB_CONNECT" && !subscribed {
+					var d struct {
+						ClientId string `json:"clientId"`
+					}
+					_ = json.Unmarshal([]byte(cur.data), &d)
+					body, _ := json.Marshal(map[string]any{"clientId": d.ClientId, "subscriptions": subs})
+					sub, _ := http.NewRequest(http.MethodPost, base+"/api/realtime", bytes.NewReader(body))
+					sub.Header.Set("Content-Type", "application/json")
+					if r, err := http.DefaultClient.Do(sub); err == nil {
+						_ = r.Body.Close()
+					}
+					subscribed = true
+					connected <- struct{}{}
+				} else if cur.event != "" && !strings.HasPrefix(cur.event, "PB_") {
+					mu.Lock()
+					got = append(got, cur)
+					mu.Unlock()
+				}
+				cur = streamedFrame{}
+			}
+		}
+	}()
+	select {
+	case <-connected:
+	case <-time.After(5 * time.Second):
+		cancel()
+		t.Fatal("stream did not subscribe")
+	}
+	return func() []streamedFrame {
+			mu.Lock()
+			defer mu.Unlock()
+			return append([]streamedFrame(nil), got...)
+		}, func() {
+			cancel()
+			<-finished
+		}
+}
+
+func countDeliveries(frames []streamedFrame) map[string]int {
+	out := map[string]int{}
+	for _, f := range frames {
+		var p struct {
+			Record struct {
+				ID string `json:"id"`
+			} `json:"record"`
+		}
+		if json.Unmarshal([]byte(f.data), &p) == nil {
+			out[p.Record.ID]++
+		}
+	}
+	return out
+}
+
+func awaitDeliveries(t *testing.T, frames func() []streamedFrame, want map[string]bool, within time.Duration) map[string]int {
+	t.Helper()
+	deadline := time.Now().Add(within)
+	for {
+		got := countDeliveries(frames())
+		missing := 0
+		for id := range want {
+			if got[id] == 0 {
+				missing++
+			}
+		}
+		if missing == 0 || time.Now().After(deadline) {
+			return got
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// Every connection of the database is terminated while writers on both nodes are active. The nodes
+// reconnect on their own; every record whose write succeeded is delivered to the client that stayed
+// connected to the first node (a record may repeat if its journal write was interrupted, never vanish).
+func TestRealtime_DatabaseInterruptionLosesNoCommittedRow(t *testing.T) {
+	nodes, muxes := ephemeralNodes(t)
+	a, b := nodes[0], nodes[1]
+	open := ""
+	col := core.NewBaseCollection("frontier_blip")
+	col.ListRule, col.ViewRule = &open, &open
+	col.Fields.Add(&core.TextField{Name: "title"})
+	if err := a.Save(col); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.ReloadCachedCollections(); err != nil {
+		t.Fatal(err)
+	}
+	srvA := httptest.NewServer(muxes[0])
+	defer srvA.Close()
+	frames, stop := streamCollect(t, srvA.URL, []string{col.Id + "/*"})
+	defer stop()
+
+	var mu sync.Mutex
+	saved := map[string]bool{}
+	var wg sync.WaitGroup
+	for n, app := range []core.App{a, b} {
+		c, err := app.FindCollectionByNameOrId(col.Id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for w := 0; w < 2; w++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for i := 0; i < 40; i++ {
+					r := core.NewRecord(c)
+					r.Set("title", fmt.Sprintf("n%d-w%d-%d", n, w, i))
+					if err := app.Save(r); err == nil {
+						mu.Lock()
+						saved[r.Id] = true
+						mu.Unlock()
+					}
+					time.Sleep(25 * time.Millisecond)
+				}
+			}()
+		}
+	}
+	time.Sleep(400 * time.Millisecond)
+	var killed int
+	if err := a.DB().NewQuery(`SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND state IS DISTINCT FROM 'active'`).Row(&killed); err != nil {
+		t.Logf("terminate backends: %v", err) // the interruption itself may close this connection
+	}
+	wg.Wait()
+	if killed == 0 {
+		t.Fatal("the interruption terminated no backend")
+	}
+	mu.Lock()
+	want := map[string]bool{}
+	for id := range saved {
+		want[id] = true
+	}
+	mu.Unlock()
+	if len(want) < 20 {
+		t.Fatalf("too few successful writes (%d) to judge the interruption", len(want))
+	}
+	got := awaitDeliveries(t, frames, want, 15*time.Second)
+	for id := range want {
+		if got[id] == 0 {
+			t.Fatalf("committed record %s was never delivered after the database interruption (%d of %d delivered; %d backends terminated)", id, len(got), len(want), killed)
+		}
+	}
+}
+
+// A node that stops while its rows are still being released does not take them with it: the journal is
+// the inventory and the surviving node delivers every committed row to its connected client.
+func TestRealtime_NodeFailureLosesNoCommittedRow(t *testing.T) {
+	nodes, muxes := ephemeralNodes(t)
+	a, b := nodes[0], nodes[1]
+	open := ""
+	col := core.NewBaseCollection("frontier_nodefail")
+	col.ListRule, col.ViewRule = &open, &open
+	col.Fields.Add(&core.TextField{Name: "title"})
+	if err := a.Save(col); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.ReloadCachedCollections(); err != nil {
+		t.Fatal(err)
+	}
+	srvA := httptest.NewServer(muxes[0])
+	defer srvA.Close()
+	frames, stop := streamCollect(t, srvA.URL, []string{col.Id + "/*"})
+	defer stop()
+	c, err := b.FindCollectionByNameOrId(col.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for w := 0; w < 3; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 15; i++ {
+				r := core.NewRecord(c)
+				r.Set("title", fmt.Sprintf("w%d-%d", w, i))
+				if err := b.Save(r); err == nil {
+					mu.Lock()
+					want[r.Id] = true
+					mu.Unlock()
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+		}()
+	}
+	wg.Wait()
+	b.Cleanup() // the writer node goes away immediately after its last commit
+	mu.Lock()
+	snapshot := map[string]bool{}
+	for id := range want {
+		snapshot[id] = true
+	}
+	mu.Unlock()
+	got := awaitDeliveries(t, frames, snapshot, 15*time.Second)
+	for id := range snapshot {
+		if got[id] != 1 {
+			t.Fatalf("record %s of the failed node was delivered %d times by the surviving node", id, got[id])
+		}
+	}
+}

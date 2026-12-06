@@ -59,6 +59,10 @@ type SSERecoveryEvidenceEvent struct {
 	ReplayWindows      int    `json:"replayWindows,omitempty"`
 	ReplayFrames       int    `json:"replayFrames,omitempty"`
 	UnexplainedMissing int    `json:"unexplainedMissing,omitempty"`
+	// Connection-close gaps (frames queued but never written when a connection ended) and how
+	// many a later connection's replay resolved with a client-confirmed exact event.
+	ConnectionCloseGaps         int `json:"connectionCloseGaps,omitempty"`
+	ConnectionCloseGapsResolved int `json:"connectionCloseGapsResolved,omitempty"`
 	// process_started: binds a successor process to the exact ledger tail of its predecessor.
 	PredecessorProcess  string `json:"predecessorProcess,omitempty"`
 	PredecessorSeq      int64  `json:"predecessorSeq,omitempty"`
@@ -452,8 +456,9 @@ func validateSSERecoveryEvent(event SSERecoveryEvidenceEvent, expected SSERecove
 			return errors.New("invalid SSE recovery V2 digest")
 		}
 	}
-	if event.ReplayWindows < 0 || event.ReplayFrames < 0 || event.UnexplainedMissing < 0 || event.PredecessorSeq < 0 {
-		return errors.New("negative SSE recovery V2 counter")
+	if event.ReplayWindows < 0 || event.ReplayFrames < 0 || event.UnexplainedMissing < 0 || event.PredecessorSeq < 0 ||
+		event.ConnectionCloseGaps < 0 || event.ConnectionCloseGapsResolved < 0 || event.ConnectionCloseGapsResolved > event.ConnectionCloseGaps {
+		return errors.New("invalid SSE recovery V2 counter")
 	}
 	switch event.EventType {
 	case SSERecoveryEvidenceReplayReconciled:

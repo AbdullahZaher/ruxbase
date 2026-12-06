@@ -130,6 +130,37 @@ type Authz struct {
 type ConnectionBundle struct {
 	Observation Observation
 	Client      []ClientFrame
+	// Generation is the subscriber's recovery generation when the connection ended.
+	// A frame the server queued but never wrote can only be resolved by a later
+	// connection of the same or a later generation.
+	Generation uint64
+}
+
+// Dispositions of a connection-close gap.
+const (
+	DispositionResolvedByReplay = "resolved_by_replay"
+	DispositionUnresolved       = "unresolved"
+	// DispositionPendingSuccessor is a trailing gap of a chain that is expected to be
+	// continued: it is neither credited nor failed here, and the next chain that starts
+	// at that connection resolves it or leaves it unresolved.
+	DispositionPendingSuccessor = "pending_successor"
+)
+
+// ConnectionCloseGap records a frame the server queued for a connection that ended
+// before the frame was written. The gap is always preserved; it is only resolved
+// when a later connection of the chain delivers the exact authorized journal event
+// and the client confirms receiving it.
+type ConnectionCloseGap struct {
+	Connection   int
+	SSEID        string
+	JournalID    string
+	CollectionID string
+	RecordID     string
+	Op           string
+	Generation   uint64
+	Disposition  string
+	ResolvedBy   int    // index of the resolving connection, -1 when unresolved
+	Reason       string // why it stayed unresolved
 }
 
 // ChainInput describes one subscriber (principal+tenant) across consecutive connections.
@@ -141,6 +172,9 @@ type ChainInput struct {
 	// last connection's close position. The caller derives it with its own SQL.
 	Journal   []JournalRow
 	Authorize func(JournalRow) Authz
+	// DeferTrailingGaps leaves the connection-close gaps of the LAST connection pending for
+	// the next chain instead of failing them (the subscriber is expected to reconnect).
+	DeferTrailingGaps bool
 }
 
 // ChainReport is the reconciliation outcome.
@@ -160,7 +194,12 @@ type ChainReport struct {
 	UnexplainedMissing int
 	InventorySHA256    string
 	ReplayCredit       bool // complete chain with at least one complete window and replayed frame
-	securityViolated   bool
+	// ConnectionCloseGaps preserves every frame queued but never written at a
+	// connection close, with its subsequent disposition.
+	ConnectionCloseGaps []ConnectionCloseGap
+	// Notes are non-failing observations (for example a resolved connection-close gap).
+	Notes            []string
+	securityViolated bool
 }
 
 // position is the journal's total order: commit fence, statement time, id (byte order).
@@ -273,6 +312,9 @@ func ReconcileChain(in ChainInput) ChainReport {
 
 	covered := map[string]int{} // legacy (collection|record|op) -> client-confirmed frame count
 	exactCovered := map[string]bool{}
+	var pending []ConnectionCloseGap
+	confirmedByConn := make([]map[string]bool, len(in.Connections)) // journal id -> client-confirmed frame, per connection
+	connGeneration := make([]uint64, len(in.Connections))
 	type interval struct{ lo, hi position }
 	var declared []interval // (cursor, bind] ranges of windows the server declared unresolved
 	var inventory []string
@@ -312,7 +354,11 @@ func ReconcileChain(in ChainInput) ChainReport {
 		seen := map[string]bool{}
 		for _, f := range o.Frames {
 			if f.Enqueued && !f.Written && f.Origin != originControl {
-				gap("%s: frame %s was enqueued but never written", tag, f.SSEID)
+				// Preserved as a connection-close gap and resolved (or not) below.
+				pending = append(pending, ConnectionCloseGap{
+					Connection: ci, SSEID: f.SSEID, JournalID: frameJournalID(f), CollectionID: f.CollectionID,
+					RecordID: f.RecordID, Op: f.Op, Generation: c.Generation, ResolvedBy: -1,
+				})
 			}
 		}
 		written := writtenInOrder(o.Frames)
@@ -348,6 +394,8 @@ func ReconcileChain(in ChainInput) ChainReport {
 			windows[o.Replay[i].Window] = &o.Replay[i]
 		}
 		confirmedHere := map[string]bool{}
+		confirmedByConn[ci] = confirmedHere
+		connGeneration[ci] = c.Generation
 		replayed := map[string]bool{}  // journal id -> a replay frame was written
 		unwritten := map[string]bool{} // journal id -> a replay frame was enqueued but never written (a gap, already reported)
 		for _, f := range o.Frames {
@@ -448,6 +496,54 @@ func ReconcileChain(in ChainInput) ChainReport {
 		inventory = append(inventory, fmt.Sprintf("%s|%s|%d|%d|%d", o.ClientID, bind.id, len(written), len(c.Client), len(o.Replay)))
 	}
 
+	// Connection-close gaps: resolved only by a LATER connection of the chain, of the same or
+	// a later recovery generation, whose client confirmed the exact authorized journal event
+	// (matching identity, record and action). Everything else stays a gap.
+	for i := range pending {
+		g := &pending[i]
+		row, known := byID[g.JournalID]
+		switch {
+		case g.JournalID == "" || !known:
+			g.Disposition, g.Reason = DispositionUnresolved, "the queued frame has no exact journal identity in the independent inventory"
+		case row.CollectionID != g.CollectionID || row.RecordID != g.RecordID || row.Op != g.Op:
+			g.Disposition, g.Reason = DispositionUnresolved, "the queued frame does not match its independent journal row"
+			ambiguous("connection %d: queued frame %s does not match journal row %s", g.Connection, g.SSEID, g.JournalID)
+		case !authz[g.JournalID].Known:
+			g.Disposition, g.Reason = DispositionUnresolved, "the authorization of the journal row is unknown"
+		case !authz[g.JournalID].Allowed:
+			g.Disposition, g.Reason = DispositionUnresolved, "the journal row is not authorized for the subscriber"
+		default:
+			g.Disposition, g.Reason = DispositionUnresolved, "no later connection delivered the event"
+			for m := g.Connection + 1; m < len(in.Connections); m++ {
+				if confirmedByConn[m] != nil && confirmedByConn[m][g.JournalID] {
+					if connGeneration[m] < g.Generation {
+						g.Reason = "the delivering connection has an older recovery generation"
+						continue
+					}
+					g.Disposition, g.ResolvedBy, g.Reason = DispositionResolvedByReplay, m, ""
+					break
+				}
+			}
+		}
+		if g.Disposition != DispositionResolvedByReplay && in.DeferTrailingGaps && g.Connection == len(in.Connections)-1 && g.Reason == "no later connection delivered the event" {
+			g.Disposition = DispositionPendingSuccessor
+			r.Notes = append(r.Notes, fmt.Sprintf("connection-close gap: connection %d queued frame %s (%s %s) but never wrote it; left to the next connection", g.Connection, g.SSEID, g.Op, g.RecordID))
+			continue
+		}
+		if g.Disposition == DispositionResolvedByReplay {
+			r.Notes = append(r.Notes, fmt.Sprintf("connection-close gap: connection %d queued frame %s (%s %s) but never wrote it; resolved by connection %d", g.Connection, g.SSEID, g.Op, g.RecordID, g.ResolvedBy))
+		} else {
+			gap("connection %d: frame %s was enqueued but never written and stays unresolved: %s", g.Connection, g.SSEID, g.Reason)
+		}
+	}
+	r.ConnectionCloseGaps = pending
+	deferredRow := map[string]bool{} // rows whose delivery is left to the next chain
+	for _, g := range pending {
+		if g.Disposition == DispositionPendingSuccessor {
+			deferredRow[g.JournalID] = true
+		}
+	}
+
 	// Chain-wide coverage: every authorized journal row after the first bind and up to the last
 	// close must be matched by a written frame (live or replay) for the same collection/record/op.
 	if !firstBind.t.IsZero() && !lastClose.t.IsZero() {
@@ -462,7 +558,7 @@ func ReconcileChain(in ChainInput) ChainReport {
 				ambiguous("authorization of journal row %s is unknown", row.ID)
 				continue
 			}
-			if !a.Allowed || (a.RecordGone && row.Op != "delete") || exactCovered[row.ID] {
+			if !a.Allowed || (a.RecordGone && row.Op != "delete") || exactCovered[row.ID] || deferredRow[row.ID] {
 				continue
 			}
 			k := rowKey(row.CollectionID, row.RecordID, row.Op)
@@ -488,9 +584,16 @@ func ReconcileChain(in ChainInput) ChainReport {
 						r.UnexplainedMissing++
 					}
 				}
-				gap("%d authorized journal row(s) for %s have no delivered frame", len(missing), k)
+				ids := make([]string, 0, 3)
+				for _, m := range missing[:min(len(missing), 3)] {
+					ids = append(ids, m.ID)
+				}
+				gap("%d authorized journal row(s) for %s have no delivered frame (journal %s)", len(missing), k, strings.Join(ids, ","))
 			}
 		}
+	}
+	for _, g := range r.ConnectionCloseGaps {
+		inventory = append(inventory, fmt.Sprintf("gap|%d|%s|%s|%s|%d", g.Connection, g.SSEID, g.JournalID, g.Disposition, g.ResolvedBy))
 	}
 	h := sha256.Sum256([]byte(strings.Join(inventory, "\n") + fmt.Sprintf("\nrows=%d missing=%d", len(rows), len(r.MissingRows))))
 	r.InventorySHA256 = hex.EncodeToString(h[:])
@@ -543,4 +646,18 @@ func validateDisposition(cd ObsReplayCandidate, a Authz, sentFrame bool, cursor 
 	default:
 		gap("%s: row %s has disposition %q", tag, cd.JournalID, cd.Disposition)
 	}
+}
+
+// frameJournalID is the exact journal identity of an observed frame (replay frames carry it,
+// live frames name it in their cursor); empty when the frame has no exact identity.
+func frameJournalID(f ObsFrame) string {
+	if f.JournalID != "" {
+		return f.JournalID
+	}
+	_, suffix, _ := strings.Cut(f.SSEID, "_")
+	id, _ := strings.CutPrefix(suffix, "j.")
+	if strings.HasPrefix(suffix, "j.") && !strings.HasPrefix(id, "missing.") {
+		return id
+	}
+	return ""
 }

@@ -96,6 +96,11 @@ type realtimeJournalKey struct {
 	Id      string
 }
 
+func realtimeParseXid(v string) uint64 {
+	x, _ := strconv.ParseUint(v, 10, 64)
+	return x
+}
+
 func (a realtimeJournalAnchor) key() realtimeJournalKey {
 	xid, _ := strconv.ParseUint(a.Xid, 10, 64)
 	return realtimeJournalKey{Xid: xid, Created: a.Created, Id: a.Id}

@@ -50,6 +50,8 @@ const (
 	realtimeFrontierStallWarn = 5 * time.Second
 	realtimeFrontierMaxErrors = 20
 	realtimeGateMaxHold       = 10 * time.Second
+	// A journal insert holds the release of later rows until it ends; bound it.
+	realtimeJournalInsertTimeout = 15 * time.Second
 
 	realtimeClientGateKey = "pbRealtimeClientGate"
 )
@@ -91,6 +93,14 @@ type realtimeFrontier struct {
 	local sync.Map
 	// number of local entries that still hold a record clone
 	cloneCount atomic.Int64
+
+	stats realtimeFrontierStats
+}
+
+// realtimeFrontierStats are cheap cumulative counters for local diagnostics.
+type realtimeFrontierStats struct {
+	steps, emptySteps, rows, maxBatch              atomic.Int64
+	horizonNs, rowsNs, loadNs, prepareNs, fanoutNs atomic.Int64
 }
 
 // realtimeLocalOp is the node-local context of a journal row written here.
@@ -232,7 +242,7 @@ func (f *realtimeFrontier) currentEndPosition() (realtimeJournalKey, RealtimeJou
 	if db == nil {
 		return realtimeJournalKey{}, RealtimeJournalPosition{Empty: true}, errors.New("app database is closed")
 	}
-	horizon, err := realtimeJournalHorizon(db)
+	horizon, _, err := realtimeJournalHorizons(db)
 	if err != nil {
 		return realtimeJournalKey{}, RealtimeJournalPosition{Empty: true}, err
 	}
@@ -324,7 +334,7 @@ func (f *realtimeFrontier) run() {
 			f.sleep(wait)
 			continue
 		}
-		progressed, blocked, err := f.step()
+		released, more, blocked, err := f.step()
 		switch {
 		case err != nil:
 			errCount++
@@ -333,13 +343,17 @@ func (f *realtimeFrontier) run() {
 				return
 			}
 			wait = min(time.Duration(errCount)*50*time.Millisecond, time.Second)
-		case progressed:
+		case released && more:
 			errCount = 0
 			blockedSince = time.Time{}
 			f.stalled.Store(false)
 			continue
 		default:
 			errCount = 0
+		}
+		if released {
+			blockedSince = time.Time{}
+			f.stalled.Store(false)
 		}
 		if blocked {
 			if blockedSince.IsZero() {
@@ -371,16 +385,16 @@ func (f *realtimeFrontier) sleep(d time.Duration) {
 }
 
 // step releases the resolved prefix of the rows after the position.
-func (f *realtimeFrontier) step() (progressed, blocked bool, err error) {
+func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	db := f.app.ConcurrentDB()
 	if db == nil {
-		return false, false, errors.New("app database is closed")
+		return false, false, false, errors.New("app database is closed")
 	}
 	if f.app.SubscriptionsBroker().TotalClients() == 0 {
 		// Nobody to deliver to: rows resolved before the next client connects are history for it.
 		end, endText, endErr := f.currentEndPosition()
 		if endErr != nil {
-			return false, false, endErr
+			return false, false, false, endErr
 		}
 		if f.app.SubscriptionsBroker().TotalClients() == 0 {
 			f.mu.Lock()
@@ -390,33 +404,40 @@ func (f *realtimeFrontier) step() (progressed, blocked bool, err error) {
 				f.advanced = make(chan struct{})
 			}
 			f.mu.Unlock()
-			return false, false, nil
+			return false, false, false, nil
 		}
 	}
 	pos := f.position()
 	var rows []realtimeFrontierRow
 	// The horizon is read in its own statement, before the rows: every
 	// transaction that is not in flight at that moment is visible to the next one.
-	horizon, err := realtimeJournalHorizon(db)
+	t0 := time.Now()
+	horizon, xmax, err := realtimeJournalHorizons(db)
 	if err != nil {
-		return false, false, err
+		return false, false, false, err
 	}
+	f.stats.steps.Add(1)
+	f.stats.horizonNs.Add(int64(time.Since(t0)))
+	t1 := time.Now()
 	params := pos.params()
 	params["source"] = realtimeSourceHooks
 	params["limit"] = realtimeFrontierBatch
 	params["horizon"] = horizon
+	params["xmax"] = xmax
 	err = db.NewQuery(`
 		SELECT [[id]], [[created]], [[commit_xid]]::text AS [[commit_xid]], [[op]], [[collection_id]], [[record_id]],
 			coalesce([[snapshot]]::text, '') AS [[snapshot]],
 			([[commit_xid]] < {:horizon}::text::xid8) AS [[resolved]], [[created]]::text AS [[created_text]]
 		FROM {{_realtime_events}}
-		WHERE [[source]] = {:source} AND ` + realtimeJournalKeySQL + ` > ({:kx}::text::xid8, {:kc}, {:ki})
+		WHERE [[source]] = {:source} AND [[commit_xid]] < {:xmax}::text::xid8
+			AND ` + realtimeJournalKeySQL + ` > ({:kx}::text::xid8, {:kc}, {:ki})
 		ORDER BY [[commit_xid]], [[created]], [[id]] COLLATE "C"
 		LIMIT {:limit}
 	`).Bind(params).All(&rows)
 	if err != nil {
-		return false, false, err
+		return false, false, false, err
 	}
+	f.stats.rowsNs.Add(int64(time.Since(t1)))
 	ready := make([]realtimeReplayStoredEvent, 0, len(rows))
 	texts := make(map[string]string, len(rows))
 	for _, row := range rows {
@@ -428,8 +449,17 @@ func (f *realtimeFrontier) step() (progressed, blocked bool, err error) {
 		texts[row.Id] = row.CreatedText
 	}
 	if len(ready) == 0 {
-		return false, blocked, nil
+		f.stats.emptySteps.Add(1)
+		return false, false, blocked, nil
 	}
+	f.stats.rows.Add(int64(len(ready)))
+	for {
+		m := f.stats.maxBatch.Load()
+		if int64(len(ready)) <= m || f.stats.maxBatch.CompareAndSwap(m, int64(len(ready))) {
+			break
+		}
+	}
+	t2 := time.Now()
 
 	cols := make(map[string]*core.Collection)
 	for _, ev := range ready {
@@ -453,6 +483,8 @@ func (f *realtimeFrontier) step() (progressed, blocked bool, err error) {
 		}
 	}
 	loaded, loadErr := f.loadRecords(cols, remote)
+	f.stats.loadNs.Add(int64(time.Since(t2)))
+	t3 := time.Now()
 
 	// Prepare in journal order, then fan the whole batch out at once: clients are
 	// processed in parallel and each one sees the rows in order. The mutex is held
@@ -460,26 +492,30 @@ func (f *realtimeFrontier) step() (progressed, blocked bool, err error) {
 	// observer boundary) never lands inside a half-delivered batch.
 	deliveries := make([]realtimeClientDelivery, 0, len(ready))
 	for _, ev := range ready {
-		if d := f.prepare(ev, ops[ev.Id], cols, loaded, loadErr); d != nil {
+		if d := f.prepare(ev, ops[ev.Id], cols, loaded, loadErr); d.commit != nil {
 			deliveries = append(deliveries, d)
 		}
 	}
+	f.stats.prepareNs.Add(int64(time.Since(t3)))
 	select {
 	case <-f.done:
-		return false, blocked, nil
+		return false, false, blocked, nil
 	default:
 	}
 	last := ready[len(ready)-1]
+	t4 := time.Now()
 	f.mu.Lock()
 	if err := realtimeFanOut(f.app, deliveries, true); err != nil {
 		f.app.Logger().Debug("Realtime fan-out failed", slog.String("error", err.Error()))
 	}
+	f.stats.fanoutNs.Add(int64(time.Since(t4)))
 	f.pos = last.key()
 	f.posText = RealtimeJournalPosition{Created: texts[last.Id], ID: last.Id, Xid: last.Xid}
 	close(f.advanced)
 	f.advanced = make(chan struct{})
 	f.mu.Unlock()
-	return true, blocked, nil
+	// A full batch means there may be more rows; otherwise a write wakes the loop.
+	return true, len(ready) >= realtimeFrontierBatch, blocked, nil
 }
 
 func (f *realtimeFrontier) loadRecords(cols map[string]*core.Collection, events []realtimeReplayStoredEvent) (map[string]map[string]*core.Record, error) {
@@ -508,7 +544,7 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 	order := ev.key()
 	orderPtr := &order
 	if op == nil && !f.app.Cluster().Enabled() {
-		return nil // without a cluster only this node's own rows are delivered
+		return realtimeClientDelivery{} // without a cluster only this node's own rows are delivered
 	}
 	gap := func(reason string, err error) {
 		f.app.Cluster().AddRealtimeFailure()
@@ -523,7 +559,7 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 	switch ev.Op {
 	case "create", "update":
 		if col == nil {
-			return nil // the collection was deleted
+			return realtimeClientDelivery{} // the collection was deleted
 		}
 		var rec *core.Record
 		if op != nil {
@@ -532,12 +568,12 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 		if rec == nil {
 			if loadErr != nil {
 				gap("load", loadErr)
-				return nil
+				return realtimeClientDelivery{}
 			}
 			rec = loaded[col.Id][ev.RecordId]
 		}
 		if rec == nil {
-			return nil // already deleted; the delete row follows
+			return realtimeClientDelivery{} // already deleted; the delete row follows
 		}
 		if ev.Op == "update" && col.IsAuth() {
 			if err := realtimeUpdateClientsAuth(f.app, rec); err != nil {
@@ -552,24 +588,50 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 		}
 		return d
 	case "delete":
-		if op != nil && op.deleteKey != "" {
-			// The origin node authorized these messages before the delete.
-			return realtimeDryCacheDelivery(f.app, op.deleteKey, cursor, orderPtr)
-		}
 		if col == nil {
-			return nil
+			return realtimeClientDelivery{}
 		}
-		if ev.Snapshot == "" {
+		var snapshot realtimeClientDelivery
+		haveSnapshot := false
+		if ev.Snapshot != "" {
+			d, err := realtimeDeletedSnapshotDelivery(f.app, col, ev.Snapshot, cursor, orderPtr)
+			if err != nil {
+				f.app.Logger().Debug("Failed to prepare the deleted snapshot", slog.String("error", err.Error()))
+			} else {
+				snapshot, haveSnapshot = d, true
+			}
+		}
+		if op != nil && op.deleteKey != "" {
+			// The origin node authorized these messages before the delete for the clients it had then.
+			// A client that connected after that moment has none: it is served from the snapshot, so a
+			// delete is never lost to a client that subscribed while the row was being released.
+			dry := realtimeDryCacheDelivery(f.app, op.deleteKey, cursor, orderPtr)
+			if !haveSnapshot {
+				return dry
+			}
+			return realtimeClientDelivery{
+				prepare: func(client subscriptions.Client) []realtimeFrame {
+					if _, held := client.Get(op.deleteKey).([]realtimePendingDelivery); held {
+						return nil
+					}
+					return snapshot.prepare(client)
+				},
+				commit: func(client subscriptions.Client, frames []realtimeFrame) {
+					if _, held := client.Get(op.deleteKey).([]realtimePendingDelivery); held {
+						dry.commit(client, nil)
+						return
+					}
+					snapshot.commit(client, frames)
+				},
+			}
+		}
+		if !haveSnapshot {
 			gap("snapshot", nil)
-			return nil
+			return realtimeClientDelivery{}
 		}
-		d, err := realtimeDeletedSnapshotDelivery(f.app, col, ev.Snapshot, cursor, orderPtr)
-		if err != nil {
-			f.app.Logger().Debug("Failed to prepare the deleted snapshot", slog.String("error", err.Error()))
-		}
-		return d
+		return snapshot
 	}
-	return nil
+	return realtimeClientDelivery{}
 }
 
 // realtimeGate holds back the live frames of a reconnecting client until its
@@ -692,11 +754,15 @@ func realtimeWakeFrontier(app core.App) error {
 }
 
 // realtimeJournalHorizonSQL returns the lowest xid8 that may still be assigned
-// to a journal row: the lowest transaction id among backends that hold a
-// RowExclusiveLock on the journal, bounded by the next unassigned id of the
-// statement snapshot. A backend that holds the lock but has no id yet will
-// receive one at or above that bound. 32-bit lock xids are widened relative to
-// the bound (ids below it are always within 2^31 of it).
+// to a journal row (the horizon) and the next unassigned xid8 of the statement
+// snapshot (xmax). The horizon is the lowest transaction id among backends that
+// hold a RowExclusiveLock on the journal, bounded by xmax; a backend that holds
+// the lock but has no id yet will receive one at or above xmax. 32-bit lock xids
+// are widened relative to xmax (ids below it are always within 2^31 of it).
+//
+// A visible row with commit_xid >= xmax cannot have been written by this cluster
+// (its transaction would have an id below xmax); such a row was restored from
+// another cluster and is ignored instead of being ordered after live rows.
 const realtimeJournalHorizonSQL = `
 	WITH snap AS (SELECT pg_snapshot_xmax(pg_current_snapshot())::text::bigint AS xmax)
 	SELECT least(
@@ -712,20 +778,26 @@ const realtimeJournalHorizonSQL = `
 			) q
 			WHERE q.d < 2147483648 -- an id above the bound was assigned after the snapshot
 		), snap.xmax)
-	)::text
+	)::text AS horizon, snap.xmax::text AS xmax
 	FROM snap`
 
-// realtimeJournalHorizon falls back to the global snapshot xmin (a lower bound,
+// realtimeJournalHorizons falls back to the global snapshot xmin (a lower bound,
 // so only more conservative) when the lock table cannot be read.
+func realtimeJournalHorizons(db dbx.Builder) (horizon, xmax string, err error) {
+	var row struct {
+		Horizon string `db:"horizon"`
+		Xmax    string `db:"xmax"`
+	}
+	if err := db.NewQuery(realtimeJournalHorizonSQL).One(&row); err == nil && row.Horizon != "" && row.Xmax != "" {
+		return row.Horizon, row.Xmax, nil
+	}
+	err = db.NewQuery("SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS horizon, pg_snapshot_xmax(pg_current_snapshot())::text AS xmax").One(&row)
+	return row.Horizon, row.Xmax, err
+}
+
 func realtimeJournalHorizon(db dbx.Builder) (string, error) {
-	var horizon string
-	if err := db.NewQuery(realtimeJournalHorizonSQL).Row(&horizon); err == nil && horizon != "" {
-		return horizon, nil
-	}
-	if err := db.NewQuery("SELECT pg_snapshot_xmin(pg_current_snapshot())::text").Row(&horizon); err != nil {
-		return "", err
-	}
-	return horizon, nil
+	h, _, err := realtimeJournalHorizons(db)
+	return h, err
 }
 
 // releasedPosition is the last row the release loop fanned out, read after any
@@ -748,4 +820,13 @@ func (g *realtimeGate) coveredLocked(msg *subscriptions.Message) bool {
 	}
 	key, ok := msg.Order.(*realtimeJournalKey)
 	return ok && key != nil && !key.after(g.fence)
+}
+
+// snapshot renders the counters for local diagnostics.
+func (s *realtimeFrontierStats) snapshot() map[string]int64 {
+	return map[string]int64{
+		"steps": s.steps.Load(), "emptySteps": s.emptySteps.Load(), "rows": s.rows.Load(), "maxBatch": s.maxBatch.Load(),
+		"horizonMs": s.horizonNs.Load() / 1e6, "rowsQueryMs": s.rowsNs.Load() / 1e6, "loadMs": s.loadNs.Load() / 1e6,
+		"prepareMs": s.prepareNs.Load() / 1e6, "fanoutMs": s.fanoutNs.Load() / 1e6,
+	}
 }

@@ -30,27 +30,29 @@ type SSERecoveryUnresolvedGeneration struct {
 
 // SSERecoveryEvidenceReport is diagnostic only and cannot prove formal recovery or replay coverage.
 type SSERecoveryEvidenceReport struct {
-	CampaignID                string                            `json:"campaignId"`
-	EvidenceValid             bool                              `json:"evidenceValid"`
-	Finalized                 bool                              `json:"finalized"`
-	EventCount                int                               `json:"eventCount"`
-	ProcessCount              int                               `json:"processCount"`
-	SubscriberCount           int                               `json:"subscriberCount"`
-	ConnectionCount           int                               `json:"connectionCount"`
-	GenerationCount           int                               `json:"generationCount"`
-	VerificationAttempts      int                               `json:"verificationAttempts"`
-	DiagnosticVerifications   int                               `json:"diagnosticVerifications"`
-	UnresolvedGenerations     []SSERecoveryUnresolvedGeneration `json:"unresolvedGenerations,omitempty"`
-	SchemaVersion             int                               `json:"schemaVersion,omitempty"`
-	ReplayWindows             int                               `json:"replayWindows,omitempty"`
-	ReplayFrames              int                               `json:"replayFrames,omitempty"`
-	UnexplainedMissing        int                               `json:"unexplainedMissing,omitempty"`
-	VerifiedGenerations       int                               `json:"verifiedGenerations,omitempty"`
-	InterruptedProcesses      []string                          `json:"interruptedProcesses,omitempty"`
-	ContinuityVerified        int                               `json:"continuityVerified,omitempty"`
-	FormalRecoveryCompleted   bool                              `json:"formalRecoveryCompleted"`
-	ReplayCoverageEstablished bool                              `json:"replayCoverageEstablished"`
-	FailureReasons            []string                          `json:"failureReasons,omitempty"`
+	CampaignID                  string                            `json:"campaignId"`
+	EvidenceValid               bool                              `json:"evidenceValid"`
+	Finalized                   bool                              `json:"finalized"`
+	EventCount                  int                               `json:"eventCount"`
+	ProcessCount                int                               `json:"processCount"`
+	SubscriberCount             int                               `json:"subscriberCount"`
+	ConnectionCount             int                               `json:"connectionCount"`
+	GenerationCount             int                               `json:"generationCount"`
+	VerificationAttempts        int                               `json:"verificationAttempts"`
+	DiagnosticVerifications     int                               `json:"diagnosticVerifications"`
+	UnresolvedGenerations       []SSERecoveryUnresolvedGeneration `json:"unresolvedGenerations,omitempty"`
+	SchemaVersion               int                               `json:"schemaVersion,omitempty"`
+	ReplayWindows               int                               `json:"replayWindows,omitempty"`
+	ReplayFrames                int                               `json:"replayFrames,omitempty"`
+	UnexplainedMissing          int                               `json:"unexplainedMissing,omitempty"`
+	VerifiedGenerations         int                               `json:"verifiedGenerations,omitempty"`
+	ConnectionCloseGaps         int                               `json:"connectionCloseGaps,omitempty"`
+	ConnectionCloseGapsResolved int                               `json:"connectionCloseGapsResolved,omitempty"`
+	InterruptedProcesses        []string                          `json:"interruptedProcesses,omitempty"`
+	ContinuityVerified          int                               `json:"continuityVerified,omitempty"`
+	FormalRecoveryCompleted     bool                              `json:"formalRecoveryCompleted"`
+	ReplayCoverageEstablished   bool                              `json:"replayCoverageEstablished"`
+	FailureReasons              []string                          `json:"failureReasons,omitempty"`
 }
 
 type sseEvidenceConnection struct {
@@ -290,7 +292,10 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 			report.ReplayWindows += event.ReplayWindows
 			report.ReplayFrames += event.ReplayFrames
 			report.UnexplainedMissing += event.UnexplainedMissing
-			if event.Outcome != "complete" || event.UnexplainedMissing != 0 {
+			report.ConnectionCloseGaps += event.ConnectionCloseGaps
+			report.ConnectionCloseGapsResolved += event.ConnectionCloseGapsResolved
+			// A complete outcome with an unresolved connection-close gap is never credited.
+			if event.Outcome != "complete" || event.UnexplainedMissing != 0 || event.ConnectionCloseGapsResolved != event.ConnectionCloseGaps {
 				replayBad = true
 			}
 		case state.SSERecoveryEvidenceRecoveryVerified:

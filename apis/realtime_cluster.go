@@ -1,6 +1,7 @@
 package apis
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -415,6 +416,10 @@ func realtimeInsertHookEventWithID(db dbx.Builder, id, op, collectionId, recordI
 		return realtimeJournalAnchor{}, errors.New("app database is closed")
 	}
 	var anchor realtimeJournalAnchor
+	// A journal insert that cannot finish holds the release of every later row, so
+	// its duration is bounded: on timeout it aborts and the caller records a gap.
+	ctx, cancel := context.WithTimeout(context.Background(), realtimeJournalInsertTimeout)
+	defer cancel()
 	err := db.NewQuery(`
 		INSERT INTO {{_realtime_events}} ([[id]], [[source]], [[op]], [[collection_id]], [[record_id]], [[snapshot]])
 		VALUES ({:id}, {:source}, {:op}, {:collectionId}, {:recordId}, {:snapshot}::jsonb)
@@ -426,7 +431,7 @@ func realtimeInsertHookEventWithID(db dbx.Builder, id, op, collectionId, recordI
 		"collectionId": collectionId,
 		"recordId":     recordId,
 		"snapshot":     snapshot,
-	}).One(&anchor)
+	}).WithContext(ctx).One(&anchor)
 	if err != nil {
 		return realtimeJournalAnchor{}, err
 	}
@@ -489,12 +494,12 @@ func realtimeDeletedSnapshotDelivery(app core.App, collection *core.Collection, 
 	record := core.NewRecord(collection)
 	err := app.RecordQuery(collection).PreFragment(withFrom).Bind(params).Limit(1).One(record)
 	if err != nil {
-		return nil, err
+		return realtimeClientDelivery{}, err
 	}
 
 	if collection.IsAuth() {
 		if err := realtimeUnsetClientsAuthByRecordModelOrProxy(app, record); err != nil {
-			return nil, err
+			return realtimeClientDelivery{}, err
 		}
 	}
 
