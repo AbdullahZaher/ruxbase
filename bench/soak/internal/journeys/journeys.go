@@ -1708,7 +1708,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		if !p.evidenceEnabled.Load() || !hasEvidenceConnection {
 			return
 		}
-		p.formalFinalize(idx, lastEvidenceUser, lastEvidenceConnection, evidenceGeneration.Load(), formalState)
+		p.formalFinalize(idx, formalState)
 		if evidenceGeneration.Load() > 0 && recoveryMachine.Snapshot().Pending {
 			_ = p.recordRecoveryEvidence(idx, lastEvidenceUser, lastEvidenceConnection, evidenceGeneration.Load(),
 				state.SSERecoveryEvidenceUnresolved, "unresolved", "", "")
@@ -1824,6 +1824,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			recoveryMachine.Disconnect(session)
 			consecFailures++
 			p.recordDisconnect("connect_failed")
+			p.formalFinalize(idx, formalState)
 			p.Reconnects.Add(1)
 			p.UnexpectedReconnects.Add(1)
 			select {
@@ -1856,6 +1857,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		var verifyMu sync.Mutex
 		verifyStarted := make(map[uint64]bool)
 		var pendingEvent, pendingID string
+		var bindPendingCursor string
 		var pendingData strings.Builder
 		var frameErr error
 		var discMu sync.Mutex
@@ -2035,7 +2037,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 						state.SSERecoveryEvidenceResyncRequired, "", "", "")
 					tryVerify()
 				}
-				lastEventID = ""
+				lastEventID, bindPendingCursor = "", ""
 				p.setCursor(idx, "", user)
 				if fc != nil {
 					// Formal recovery runs on a fresh connection without a replay cursor.
@@ -2079,10 +2081,15 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			if duringRecovery {
 				p.EventsDuringRecovery.Add(1)
 			}
-			// Never establish a new replay cursor from an unverified recovery generation.
+			// The stream can deliver before the subscribe POST returns. Keep those
+			// frames, but never advance a cursor on an unacknowledged binding.
 			if !duringRecovery && curID != "" {
-				lastEventID = curID
-				p.setCursor(idx, curID, user)
+				if subscribed.Load() {
+					lastEventID, bindPendingCursor = curID, ""
+					p.setCursor(idx, curID, user)
+				} else {
+					bindPendingCursor = curID
+				}
 			}
 			if evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
 				p.recordLeak(state.LeakEvidence{
@@ -2106,6 +2113,10 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		recoveryMachine.Disconnect(session)
 		subWG.Wait()
 		verifyWG.Wait()
+		if subscribed.Load() && bindPendingCursor != "" {
+			lastEventID = bindPendingCursor
+			p.setCursor(idx, lastEventID, user)
+		}
 		generation := evidenceGeneration.Load()
 		if generation > 0 && recoveryMachine.Snapshot().Pending {
 			_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
@@ -2154,7 +2165,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		}
 		_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
 			state.SSERecoveryEvidenceDisconnected, disconnectOutcome, disconnectClass, "")
-		p.formalConnectionEnded(idx, user, connectionID, generation, fc, formalState)
+		p.formalConnectionEnded(idx, user, connectionID, generation, planned, fc, formalState)
 
 		if ctx.Err() == nil {
 			p.Reconnects.Add(1)

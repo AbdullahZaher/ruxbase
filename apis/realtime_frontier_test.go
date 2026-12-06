@@ -77,13 +77,21 @@ func TestRealtimeGateIsBoundedAndClosesTheClient(t *testing.T) {
 	}
 }
 
-func TestRealtimeGateFlushesWhenReplayNeverFinishes(t *testing.T) {
-	app, client, g := newGateFixture(t)
-	g.deadline = time.Now().Add(-time.Second)
-	g.held = append(g.held, realtimePendingDelivery{message: *liveMsg(1)})
-	realtimeQueueLive(app, client, liveMsg(2), realtimeAuthStamp{}, "")
-	if got := drain(client); fmt.Sprint(got) != "[1 2]" {
-		t.Fatalf("an abandoned gate must flush in order and stop holding, got %v", got)
+func TestRealtimeGateAbandonsExpiredReplayWithoutAdvancingCursor(t *testing.T) {
+	for _, explicitRelease := range []bool{false, true} {
+		app, client, g := newGateFixture(t)
+		if !realtimeQueueLive(app, client, liveMsg(1), realtimeAuthStamp{}, "") {
+			t.Fatal("expected live row to be held while replay is in progress")
+		}
+		g.deadline = time.Now().Add(-time.Second)
+		if explicitRelease {
+			g.release(app, client)
+		} else if realtimeQueueLive(app, client, liveMsg(2), realtimeAuthStamp{}, "") {
+			t.Fatal("expired replay accepted a newer live row")
+		}
+		if msg, ok := <-client.Channel(); ok || !client.IsDiscarded() {
+			t.Fatalf("expired replay did not close cleanly without advancing the cursor: %+v", msg)
+		}
 	}
 }
 

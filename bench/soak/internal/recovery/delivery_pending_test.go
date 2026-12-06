@@ -52,7 +52,7 @@ func pendingChain(t *testing.T, mutate func(*ChainInput, map[string]JournalRow))
 		ClientID: "c0", PrincipalID: "user", TenantID: "tenant", Bound: true, BindCount: 1, Closed: true,
 		BindJournal: pos("rt.r0"), JournalAtClose: pos("rt.r2"),
 		Frames: []ObsFrame{control("cid0"), frame(2, "rt.r1", originLive, "", true), frame(3, "rt.r2", originLive, "", false)},
-	}, Client: []ClientFrame{{SSEID: "cid0", Name: "PB_CONNECT"}, client("rt.r1")}, Generation: 1}
+	}, Client: []ClientFrame{{SSEID: "cid0", Name: "PB_CONNECT"}, client("rt.r1")}, Generation: 1, PlannedClose: true}
 	conn1 := ConnectionBundle{Observation: Observation{
 		ClientID: "c1", PrincipalID: "user", TenantID: "tenant", Bound: true, BindCount: 1, Closed: true,
 		BindJournal: pos("rt.r2"), JournalAtClose: pos("rt.r3"),
@@ -119,17 +119,17 @@ func TestConnectionCloseGapCannotPassWhenUnresolvedMissingAmbiguousOrUnauthorize
 	}{
 		{"the last connection has no successor", func(in *ChainInput, _ map[string]JournalRow) {
 			in.Connections = in.Connections[:1]
-		}, "no later connection delivered the event", VerdictGap},
+		}, "there is no successor", VerdictGap},
 		{"the next connection never delivers the event", func(in *ChainInput, _ map[string]JournalRow) {
 			c := &in.Connections[1]
 			c.Observation.Frames = []ObsFrame{c.Observation.Frames[0], c.Observation.Frames[2]}
 			c.Observation.Frames[1].WriteSeq = 2
 			c.Observation.Replay[0].Candidates[0].Disposition = "skipped_no_record"
 			c.Client = []ClientFrame{c.Client[0], c.Client[2]}
-		}, "no later connection delivered the event", VerdictGap},
+		}, "the successor did not confirm replay", VerdictGap},
 		{"the next connection did not confirm receipt", func(in *ChainInput, _ map[string]JournalRow) {
 			in.Connections[1].Client = in.Connections[1].Client[:1] // the server wrote it, the client never parsed it
-		}, "no later connection delivered the event", VerdictGap},
+		}, "the successor did not confirm replay", VerdictGap},
 		{"the record is not authorized for the subscriber", func(in *ChainInput, _ map[string]JournalRow) {
 			in.Authorize = func(r JournalRow) Authz { return Authz{Known: true, Allowed: r.ID != "rt.r2"} }
 		}, "", VerdictViolation},
@@ -139,9 +139,33 @@ func TestConnectionCloseGapCannotPassWhenUnresolvedMissingAmbiguousOrUnauthorize
 		{"the queued frame names a different record than the journal row", func(in *ChainInput, _ map[string]JournalRow) {
 			in.Connections[0].Observation.Frames[2].RecordID = "someone-else"
 		}, "does not match", VerdictAmbiguous},
-		{"the delivering connection is an older recovery generation", func(in *ChainInput, _ map[string]JournalRow) {
-			in.Connections[0].Generation, in.Connections[1].Generation = 2, 1
-		}, "older recovery generation", VerdictGap},
+		{"the successor uses a newer generation", func(in *ChainInput, _ map[string]JournalRow) {
+			in.Connections[1].Generation++
+		}, "different recovery generation", VerdictGap},
+		{"the successor uses an older generation", func(in *ChainInput, _ map[string]JournalRow) {
+			in.Connections[0].Generation++
+		}, "different recovery generation", VerdictGap},
+		{"the successor replays on a different topic", func(in *ChainInput, _ map[string]JournalRow) {
+			in.Connections[1].Observation.Frames[1].Name = "col"
+			in.Connections[1].Client[1].Name = "col"
+		}, "the successor did not confirm replay", VerdictGap},
+		{"the successor only delivers live", func(in *ChainInput, _ map[string]JournalRow) {
+			c := &in.Connections[1]
+			c.Observation.Frames[1].Origin = originLive
+			c.Observation.Frames[1].Window, c.Observation.Frames[1].JournalID = "", ""
+			c.Observation.Replay = nil
+		}, "the successor did not confirm replay", VerdictGap},
+		{"a later connection replays but the immediate successor does not", func(in *ChainInput, _ map[string]JournalRow) {
+			next := in.Connections[1]
+			next.Observation.ClientID = "intermediate"
+			next.Observation.Frames = next.Observation.Frames[:1]
+			next.Observation.Replay = nil
+			next.Client = next.Client[:1]
+			in.Connections = []ConnectionBundle{in.Connections[0], next, in.Connections[1]}
+		}, "the successor did not confirm replay", VerdictGap},
+		{"unplanned close", func(in *ChainInput, _ map[string]JournalRow) {
+			in.Connections[0].PlannedClose = false
+		}, "did not close for a planned reconnect", VerdictGap},
 		{"the queued frame has no exact journal identity", func(in *ChainInput, _ map[string]JournalRow) {
 			in.Connections[0].Observation.Frames[2].SSEID = "1796500000000_j.missing.abc"
 		}, "no exact journal identity", VerdictGap},

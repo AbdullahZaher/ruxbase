@@ -264,6 +264,52 @@ func TestSSEPoolRecordsMidStreamFailureAsFailedDisconnect(t *testing.T) {
 	t.Fatal("mid-stream failure produced no disconnected event")
 }
 
+func TestSSEPoolUnacknowledgedBindDoesNotAdvanceCursor(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	user := SyntheticUser{UserID: "user", TenantID: "tenant", Token: "synthetic"}
+	pool := NewSSEPool("http://synthetic.invalid", &Fixtures{Users: []SyntheticUser{user}}, 1)
+	pool.BackoffBase = time.Millisecond
+	pool.RestoreCursors(map[int]RestoredCursor{0: {PrincipalID: user.UserID, TenantID: user.TenantID, LastEventID: "confirmed"}})
+	cursors := make(chan string, 2)
+	pool.client = &http.Client{Transport: sseRecoveryRoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if req.Method == http.MethodPost {
+			<-req.Context().Done()
+			return nil, req.Context().Err()
+		}
+		cursors <- req.Header.Get("Last-Event-ID")
+		if pool.EventsRecv.Load() != 0 {
+			cancel()
+			return nil, context.Canceled
+		}
+		const stream = "event:PB_CONNECT\ndata:{\"clientId\":\"client-1\"}\n\n" +
+			"id:unacknowledged\nevent:soak_items\ndata:{\"action\":\"create\",\"record\":{\"id\":\"item\",\"tenant_id\":\"tenant\"}}\n\n"
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(stream))}, nil
+	})}
+	pool.Run(ctx)
+	if len(cursors) != 2 || pool.EventsRecv.Load() != 1 || pool.SubSuccess.Load() != 0 {
+		t.Fatalf("expected one parsed frame followed by a reconnect without a subscribe acknowledgment: %+v", pool.Snapshot())
+	}
+	if original, reconnect := <-cursors, <-cursors; original != "confirmed" || reconnect != original {
+		t.Fatalf("reconnect advanced an unacknowledged binding: original=%q reconnect=%q", original, reconnect)
+	}
+	if got := pool.CursorSnapshot()[0].LastEventID; got != "confirmed" {
+		t.Fatalf("durable cursor = %q, want the last acknowledged cursor", got)
+	}
+}
+
+type inactiveFormalSource struct{ SSEEvidenceSource }
+
+func TestSSEPoolPreBindResyncStartsFormalRecovery(t *testing.T) {
+	pool := &SSEPool{formalSource: inactiveFormalSource{}}
+	st := &formalSubscriberState{}
+	pool.formalConnectionEnded(0, SyntheticUser{}, "expired", 1, false,
+		&formalCapture{usedCursor: true, resync: true, clientID: "expired"}, st)
+	if st.recoveryGen != 1 {
+		t.Fatalf("pre-bind resync did not schedule recovery: generation=%d", st.recoveryGen)
+	}
+}
+
 func TestSSEPoolClosesSupersededGenerationOnRepeatedResync(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

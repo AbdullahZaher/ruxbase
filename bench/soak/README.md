@@ -126,9 +126,10 @@ a V2 ledger. After every subscribed connection the pool reconciles, from inputs 
 
 It records `replay_reconciled` (a chain of the previous and the current connection) and `recovery_verified` (a fresh
 connection without a cursor) with the verdict of the reconciliation, never a verdict the reconciler could not establish.
-A frame the server queued but never wrote at a planned reconnect is preserved as a connection-close gap and is credited
-only when the next connection delivers that exact authorized journal event and the client confirms it; anything else, and
-a last connection with such a gap, is recorded as a gap. A subscriber that resynchronized stays on fresh connections
+The pool advances its checkpoint cursor only for a complete frame on a binding the subscribe POST acknowledged.
+A queued but unwritten frame at a planned close is preserved as a gap. It earns credit only if the immediate successor
+replays the exact authorized journal event on the same topic, under the same principal, tenant and recovery generation,
+and the client confirms receipt. A missing or unverified successor leaves the gap unresolved. A subscriber that resynchronized stays on fresh connections
 (no replay cursor) for the rest of the process. Set `RUXBASE_SOAK_FORMAL_DUMP_DIR` (or `journeys.FormalDumpDir`) to keep a
 credential-free JSON record of every non-complete chain. The observer bounds frames per connection
 (`RealtimeObserverConfig.MaxFramesPerConnection`); a truncated observation makes the outcome ambiguous.

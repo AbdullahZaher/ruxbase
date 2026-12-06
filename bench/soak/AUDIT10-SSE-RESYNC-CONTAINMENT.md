@@ -161,16 +161,13 @@ connection's replay, only with independently verified client receipt of the exac
 and is never converted retrospectively; missing, ambiguous, unauthorized or unresolved delivery cannot pass.
 (2) AUDIT10-SCOPE-A-BUDGET-V1 is unchanged: no threshold, durability, resource or correctness limit was touched.
 
-**Connection-close gaps.** `ReconcileChain` keeps the gap as a `ConnectionCloseGap` and resolves it only when a *later*
-connection of the chain, of the same or a later recovery generation, has a client-confirmed frame for that exact journal
-row that matches the independent row (collection, record, operation) and is authorized for the subscriber. A trailing
-gap of a chain that is expected to continue is left `pending_successor` (not credited, not failed) for the next chain; at
-the end of a subscriber it is recorded as unresolved. The signed event carries `connectionCloseGaps` and
-`connectionCloseGapsResolved`; the verifier withholds replay credit unless they are equal and rejects an event that
-resolves more than it records. The historical close gaps (3/80 at `78519c1c`, 3/80 on the first frontier build) are not
-re-credited: they are evidence of the verifier's behaviour at that time. The unit tests cover resolution, a last
-connection, a next connection that never delivers or whose client never parsed it, an unauthorized or unknown row, an
-identity mismatch, an older generation and a frame without an exact journal identity.
+**Connection-close gaps.** `ReconcileChain` preserves the gap and credits only the immediate successor's complete
+replay of the exact independently authorized journal event (collection, record and action), confirmed by the client on
+the same topic, principal, tenant and recovery generation. A trailing gap at a planned close can remain `pending_successor`;
+a failed, fresh, resync or missing successor leaves it unresolved. Live delivery, a later connection or a different
+generation cannot settle the gap. The signed event carries `connectionCloseGaps` and `connectionCloseGapsResolved`;
+the verifier withholds replay credit unless they are equal and rejects an event that resolves more than it records.
+None of the historical gaps (3/80 at `78519c1c`, 3/80 on the first frontier build) gained credit from this change.
 
 **Package 01 — the SSEPool produces the evidence.** `SSEPool.ConfigureSSEFormalEvidence` (always on for a formal
 campaign; `--sse-formal-evidence` selects the V2 schema for a disposable diagnostic) captures every frame the client
@@ -313,16 +310,13 @@ commit that carries this section.
 | Static | `make lint`, `go vet -structtag=false`, `go build ./...`, SQL pattern check, gofmt, sealed website checks |
 | Real disposable campaign on the exact commit `39c4c22b` | schema V2, 98 signed events, 26 replay windows, 57 replayed frames, replay coverage established, formal recovery complete, 0 integrity violations; two forced journal-removal runs recorded 8 ambiguous chains (no coverage) and, on `cc6916e9`, one verified resync generation |
 
-**The open hosted flake.** The hosted failures print the non-complete chains (the tests now do so). In them the
-connections of a chain carry the *same* bind and close journal position (the node's released position did not move
-across seconds in which rows were being written) and almost no frames (`live:1`), while the independent inventory holds
-the rows: delivery on the hosted PostgreSQL service is intermittently far behind the writers, for reasons that could not
-be reproduced. Hypotheses not yet tested: the lock-based journal horizon falling back to the global `xmin` on the hosted
-server (the fallback only lowers the horizon, so delivery would lag behind any open transaction of the shared server);
-fan-out starvation with the shared prepare budget on a small pool; a hosted-only lock holder on the journal table.
-The release loop has no metric for horizon fallbacks, blocked polls or batch latency that would settle this from a
-hosted run; adding them is the first step. Until it is explained, the new pool runtime tests are an intermittent red on
-hosted CI and the frontier must not be described as proven on the hosted service.
+**The open hosted failures.** The PG18 job on `25cf0b91` failed twice, including a failed-job rerun. Both
+runs recorded zero horizon fallbacks, blocked polls or release-loop errors. A Linux container against disposable
+PG18 reproduced gaps on that head; its raw chains include a reconnect cursor ahead of the previous acknowledged
+connection's last parsed frame. A deterministic regression also proved that an SSE frame from a binding whose POST
+never succeeded could advance the checkpoint and be sent on reconnect. The pool now waits for the subscription
+acknowledgment before adopting such a frame as a cursor. This explains the reproduced cursor jump, not every
+historical failure; the latest code still requires exact-head hosted and disposable verification.
 
 Open and not claimed: the hosted flake above; formal B01-B13 measurement and the formal staging Compose runner on the
 VPS-class host; a network partition, host crash and mixed-version cluster; the rare unexplained restart-test gap; the

@@ -768,6 +768,10 @@ func (g *realtimeGate) flushLocked(app core.App, client subscriptions.Client) {
 	g.holding = false
 	held := g.held
 	g.held = nil
+	if time.Now().After(g.deadline) {
+		client.Discard()
+		return
+	}
 	for i := range held {
 		h := &held[i]
 		if g.coveredLocked(&h.message) {
@@ -787,11 +791,13 @@ func realtimeQueueLive(app core.App, client subscriptions.Client, msg *subscript
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.coveredLocked(msg) {
+	if g.holding && time.Now().After(g.deadline) {
+		// An unfinished replay cannot be bypassed by a newer live position.
+		g.flushLocked(app, client)
 		return false
 	}
-	if g.holding && time.Now().After(g.deadline) {
-		g.flushLocked(app, client) // a replay that never finished must not hold the stream forever
+	if g.coveredLocked(msg) {
+		return false
 	}
 	if !g.holding {
 		return realtimeQueueRecord(app, client, msg)

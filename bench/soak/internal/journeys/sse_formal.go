@@ -231,6 +231,8 @@ func fetchBaseline(ctx context.Context, client *http.Client, baseURL, token stri
 // formalSubscriberState is the per-subscriber continuity of the evidence producer.
 type formalSubscriberState struct {
 	prev        *recovery.ConnectionBundle
+	prevEvent   state.SSERecoveryEvidenceEvent
+	deferred    bool   // the prior close has not been settled by a replay report
 	recoveryGen uint64 // a resync generation whose recovery connection has not ended yet
 }
 
@@ -261,12 +263,25 @@ func unavailableReport(reason string) recovery.ChainReport {
 // formalConnectionEnded is called after a subscribed connection's disconnect was recorded. It
 // reconciles the replay chain, or runs the baseline-to-stream recovery verification, and records
 // the signed outcome. Anything that cannot be established is recorded as such, never omitted.
-func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionID string, generation uint64, fc *formalCapture, st *formalSubscriberState) {
+func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionID string, generation uint64, planned bool, fc *formalCapture, st *formalSubscriberState) {
 	p.evidenceMu.Lock()
 	src := p.formalSource
 	p.evidenceMu.Unlock()
-	if src == nil || fc == nil || !fc.subscribed || fc.clientID == "" {
+	if src == nil {
 		return
+	}
+	if fc != nil && fc.resync {
+		// An expired cursor can receive the resync control before the subscribe POST completes.
+		p.formalFinalize(idx, st)
+		st.recoveryGen = generation
+		return
+	}
+	if fc == nil || !fc.subscribed || fc.clientID == "" {
+		p.formalFinalize(idx, st)
+		return
+	}
+	if st.recoveryGen != 0 || !fc.usedCursor {
+		p.formalFinalize(idx, st)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), formalEvidenceTimeout)
 	defer cancel()
@@ -274,33 +289,29 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 		<-fc.baselineDone
 	}
 	obs, obsErr := src.Observation(ctx, fc.clientID)
-	bundle := recovery.ConnectionBundle{Observation: obs, Client: fc.frames, Generation: generation}
+	bundle := recovery.ConnectionBundle{Observation: obs, Client: fc.frames, Generation: generation, PlannedClose: planned}
+	baseEvent := p.formalBaseEvent(idx, user, connectionID, generation)
 	if fc.truncated {
 		bundle.Observation.Truncated = true
 	}
 
-	switch {
-	case fc.resync:
-		// The server asked for a resynchronization on this connection: no replay completion is
-		// claimed; the recovery runs on the fresh connection that follows.
-		st.prev, st.recoveryGen = nil, generation
-		return
-	case st.recoveryGen != 0:
+	if st.recoveryGen != 0 {
 		recGen := st.recoveryGen
 		st.recoveryGen, st.prev = 0, nil
 		p.formalRecover(ctx, src, idx, user, connectionID, recGen, fc, bundle, obsErr)
 		return
-	case !fc.usedCursor:
-		st.prev = &bundle // a fresh connection starts a new chain; nothing was owed across the gap
-		if obsErr != nil {
-			st.prev = nil
-		}
-		return
 	}
 	prev := st.prev
-	st.prev = &bundle
 	if obsErr != nil {
-		st.prev = nil
+		p.formalFinalize(idx, st)
+	} else {
+		st.prev, st.prevEvent, st.deferred = &bundle, baseEvent, planned || !fc.usedCursor
+	}
+	if !fc.usedCursor {
+		if obsErr != nil {
+			p.recordFormal(unavailableReport("observation").ReplayEvent(baseEvent))
+		}
+		return // a fresh connection starts a new chain
 	}
 	// A connection that resumed from a cursor owes a replay of everything after it. The chain is
 	// the previous connection (whose queued-but-unwritten frames this one may resolve) and this one;
@@ -325,7 +336,7 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 		}
 	}
 	logFormalOutcome(idx, connectionID, "replay", report.Verdict, report.Reasons)
-	p.recordFormal(report.ReplayEvent(p.formalBaseEvent(idx, user, connectionID, generation)))
+	p.recordFormal(report.ReplayEvent(baseEvent))
 }
 
 // logFormalOutcome keeps a non-credited outcome visible to the operator (the signed event only
@@ -340,17 +351,21 @@ func logFormalOutcome(idx int, connectionID, kind, verdict string, reasons []str
 	log.Printf("[soak] SSE evidence subscriber-%d connection %s: %s outcome %s: %s", idx, connectionID, kind, verdict, strings.Join(reasons, "; "))
 }
 
-// formalFinalize runs once when a subscriber ends: a last connection that queued a frame it never
-// wrote has no successor, so that gap is recorded as unresolved rather than silently dropped.
-func (p *SSEPool) formalFinalize(idx int, user SyntheticUser, connectionID string, generation uint64, st *formalSubscriberState) {
+// formalFinalize settles deferred gaps when there is no usable immediate successor.
+func (p *SSEPool) formalFinalize(idx int, st *formalSubscriberState) {
 	p.evidenceMu.Lock()
 	src := p.formalSource
 	p.evidenceMu.Unlock()
-	if src == nil || st == nil || st.prev == nil {
+	if src == nil || st.prev == nil {
+		return
+	}
+	prev, event := *st.prev, st.prevEvent
+	st.prev = nil
+	if !st.deferred {
 		return
 	}
 	pending := false
-	for _, f := range st.prev.Observation.Frames {
+	for _, f := range prev.Observation.Frames {
 		pending = pending || (f.Enqueued && !f.Written && f.Origin != "control")
 	}
 	if !pending {
@@ -359,14 +374,14 @@ func (p *SSEPool) formalFinalize(idx int, user SyntheticUser, connectionID strin
 	ctx, cancel := context.WithTimeout(context.Background(), formalEvidenceTimeout)
 	defer cancel()
 	report := unavailableReport("journal")
-	if rows, authorize, err := src.Journal(ctx, user.TenantID, st.prev.Observation.BindJournal, st.prev.Observation.JournalAtClose); err == nil {
+	if rows, authorize, err := src.Journal(ctx, event.TenantID, prev.Observation.BindJournal, prev.Observation.JournalAtClose); err == nil {
 		report = recovery.ReconcileChain(recovery.ChainInput{
-			Principal: user.UserID, Tenant: user.TenantID, Connections: []recovery.ConnectionBundle{*st.prev},
+			Principal: event.PrincipalID, Tenant: event.TenantID, Connections: []recovery.ConnectionBundle{prev},
 			Journal: rows, Authorize: authorize,
 		})
 	}
-	logFormalOutcome(idx, connectionID, "final replay", report.Verdict, report.Reasons)
-	p.recordFormal(report.ReplayEvent(p.formalBaseEvent(idx, user, connectionID, generation)))
+	logFormalOutcome(idx, event.ConnectionID, "final replay", report.Verdict, report.Reasons)
+	p.recordFormal(report.ReplayEvent(event))
 }
 
 // formalRecover verifies one baseline-to-stream recovery on the fresh connection that followed a

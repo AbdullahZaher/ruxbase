@@ -176,9 +176,10 @@ func newPoolRuntime(t *testing.T) *poolRuntime {
 				Connections []struct {
 					Observation struct {
 						Closed, Truncated bool
-						BindJournal       struct{ ID string }
-						JournalAtClose    struct{ ID string }
+						BindJournal       recovery.ObsJournalPosition
+						JournalAtClose    recovery.ObsJournalPosition
 						Replay            []struct {
+							Cursor     string
 							Decision   string
 							Candidates []struct{ Disposition string }
 						}
@@ -187,7 +188,7 @@ func newPoolRuntime(t *testing.T) *poolRuntime {
 							Enqueued, Written bool
 						}
 					}
-					Client []json.RawMessage
+					Client []recovery.ClientFrame
 				}
 			}
 			if json.Unmarshal(raw, &d) != nil {
@@ -210,13 +211,19 @@ func newPoolRuntime(t *testing.T) *poolRuntime {
 				dispositions := map[string]int{}
 				decisions := []string{}
 				for _, w := range c.Observation.Replay {
-					decisions = append(decisions, w.Decision)
+					decisions = append(decisions, w.Decision+":"+w.Cursor)
 					for _, cd := range w.Candidates {
 						dispositions[cd.Disposition]++
 					}
 				}
-				t.Logf("  connection %d: closed=%v truncated=%v bind=%s close=%s frames=%v unwritten=%d clientFrames=%d replayDecisions=%v candidates=%v",
-					i, c.Observation.Closed, c.Observation.Truncated, c.Observation.BindJournal.ID, c.Observation.JournalAtClose.ID, origins, unwritten, len(c.Client), decisions, dispositions)
+				var lastCursor string
+				for _, f := range c.Client {
+					if f.Action != "" {
+						lastCursor = f.SSEID
+					}
+				}
+				t.Logf("  connection %d: closed=%v truncated=%v bind=%+v close=%+v frames=%v unwritten=%d clientFrames=%d lastCursor=%s replayDecisions=%v candidates=%v",
+					i, c.Observation.Closed, c.Observation.Truncated, c.Observation.BindJournal, c.Observation.JournalAtClose, origins, unwritten, len(c.Client), lastCursor, decisions, dispositions)
 			}
 		}
 	})
@@ -341,13 +348,39 @@ func (rt *poolRuntime) reconcile(resyncs int64) (*SSERecoveryEvidenceReport, err
 func TestPostgreSQL_SSEPoolProducesSignedV2ReplayEvidence(t *testing.T) {
 	rt := newPoolRuntime(t)
 	stop := rt.start(true)
+	defer stop()
 	rt.waitBound(2)
 	quit := make(chan struct{})
 	wg := rt.churn(quit, 80*time.Millisecond)
 	time.Sleep(7 * time.Second) // several planned reconnects with writes during the disconnect windows
 	close(quit)
 	wg.Wait()
-	time.Sleep(1500 * time.Millisecond) // quiesce: queued frames are written before the pool ends
+
+	// End the positive scenario after actual receipt, not a sleep that can cancel
+	// the last reconnect while there are still writes to recover.
+	var terminal [2]string
+	for i, tenant := range rt.tenants {
+		marker := core.NewRecord(rt.col)
+		marker.Set(core.TenantIdField, tenant)
+		if err := rt.app.Save(marker); err != nil {
+			t.Fatal(err)
+		}
+		if err := rt.app.DB().NewQuery(`SELECT id FROM public._realtime_events WHERE record_id = {:record}`).
+			Bind(map[string]any{"record": marker.Id}).Row(&terminal[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deadline := time.Now().Add(12 * time.Second)
+	for {
+		cursors := rt.pool.CursorSnapshot()
+		if strings.HasSuffix(cursors[0].LastEventID, "_j."+terminal[0]) && strings.HasSuffix(cursors[1].LastEventID, "_j."+terminal[1]) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the pool did not confirm receipt of the terminal rows before shutdown: cursors=%v journal IDs=%v", cursors, terminal)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 	stop()
 	report, err := rt.reconcile(0)
 	if err != nil {
@@ -368,6 +401,7 @@ func TestPostgreSQL_SSEPoolProducesSignedV2ReplayEvidence(t *testing.T) {
 				}
 			}
 		}
+		t.Logf("pool lifecycle on failure: %+v", rt.pool.Snapshot())
 		t.Fatalf("the pool's reconciled replay was not credited: %+v", report)
 	}
 	if report.ConnectionCloseGaps != report.ConnectionCloseGapsResolved {
