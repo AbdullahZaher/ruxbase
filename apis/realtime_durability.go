@@ -17,20 +17,44 @@ import (
 // A durable, monotonic collection-level watermark for observed failures.
 // It does not turn the post-commit hook pipeline into atomic capture.
 func realtimeRecordReplayGap(app core.App, collection string) {
-	if _, err := app.DB().NewQuery(`
+	at := time.Now().UTC()
+	var err error
+	for attempt := 0; attempt < 3; attempt++ {
+		if err = realtimeInsertReplayGap(app, collection, at); err == nil {
+			return
+		}
+		time.Sleep(time.Duration(attempt+1) * 30 * time.Millisecond)
+	}
+	app.Cluster().AddRealtimeFailure()
+	app.Logger().Error("Failed to persist realtime replay gap; it is kept and retried", "error", err)
+	// The failure that caused this gap (for example a database interruption) usually also breaks this
+	// write. Keep it in memory with its original time and retry it from the release loop; until it is
+	// persisted this node already treats the collection as having a gap.
+	if f := realtimeFrontierFor(app); f != nil {
+		f.pendGap(collection, at)
+	}
+}
+
+func realtimeInsertReplayGap(app core.App, collection string, at time.Time) error {
+	db := app.DB()
+	if db == nil {
+		return errors.New("app database is closed")
+	}
+	_, err := db.NewQuery(`
 		INSERT INTO public._realtime_replay_gaps (collection_id, gap_at)
-		VALUES ({:collection}, clock_timestamp())
+		VALUES ({:collection}, {:at})
 		ON CONFLICT (collection_id) DO UPDATE
 		SET gap_at = greatest(_realtime_replay_gaps.gap_at, EXCLUDED.gap_at)
-	`).Bind(dbx.Params{"collection": collection}).Execute(); err != nil {
-		app.Cluster().AddRealtimeFailure()
-		app.Logger().Error("Failed to persist realtime replay gap", "error", err)
-	}
+	`).Bind(dbx.Params{"collection": collection, "at": at}).Execute()
+	return err
 }
 
 func realtimeHistoryAvailable(app core.App, cursor time.Time, collections []any) (bool, error) {
 	if len(collections) == 0 {
 		return false, errors.New("missing replay collection scope")
+	}
+	if f := realtimeFrontierFor(app); f != nil && f.hasPendingGap(collections, cursor) {
+		return false, nil // a gap this node could not persist yet
 	}
 	var affectedCollection string
 	err := app.ConcurrentDB().Select("collection_id").

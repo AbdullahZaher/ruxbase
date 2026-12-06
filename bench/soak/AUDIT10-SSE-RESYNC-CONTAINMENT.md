@@ -216,6 +216,16 @@ Also: foreign-cluster transaction ids ignored, the journal insert bounded (15 s)
 (rollback drops only the ordering column and index and preserves every row), an independent-oracle read that retries
 briefly for a just-deleted record, and the pool's resync reason logged.
 
+**Silent-loss window found by a harsher interruption test and fixed.** Terminating every other backend of the database
+repeatedly while writers on two nodes run (the `DatabaseInterruption` e2e test) lost one record in about 20% of runs
+with neither a journal row nor a recorded replay gap: the interrupted journal insert and the write of its gap record
+failed together and the gap was only logged. Gaps are now retried (three times, then kept in memory with the failure's
+time and flushed by the release loop until persisted; the node treats the collection as having a gap meanwhile). In 12
+of 12 later runs every record was either delivered or accounted for by a recorded gap (1-2 unjournaled records in
+about half of them, never an unaccounted one). The residual limitation is structural: the journal row is written after
+the record commits, so a write whose journal insert is interrupted is delivered best-effort on the writing node only and
+is a recorded replay gap for the others (transactional capture is not enabled).
+
 **Environmental confound found and measured.** Several pool runtime runs recorded unexpected server-required resyncs
 (`cursor_expired` for both subscribers at the same instant with cursors that were seconds old; the test's own accounting
 `events=2 checkpoint=0`). A cursor's timestamp prefix is the database clock and is compared with the application clock,

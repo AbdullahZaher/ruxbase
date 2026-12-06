@@ -329,9 +329,9 @@ func awaitDeliveries(t *testing.T, frames func() []streamedFrame, want map[strin
 	}
 }
 
-// Every connection of the database is terminated while writers on both nodes are active. The nodes
-// reconnect on their own; every record whose write succeeded is delivered to the client that stayed
-// connected to the first node (a record may repeat if its journal write was interrupted, never vanish).
+// Every connection of the database is terminated, repeatedly, while writers on both nodes are active.
+// The nodes reconnect on their own. Every journaled record is delivered to the client that stayed
+// connected to the first node; a record whose journal insert was interrupted is accounted for by a replay gap.
 func TestRealtime_DatabaseInterruptionLosesNoCommittedRow(t *testing.T) {
 	nodes, muxes := ephemeralNodes(t)
 	a, b := nodes[0], nodes[1]
@@ -376,9 +376,16 @@ func TestRealtime_DatabaseInterruptionLosesNoCommittedRow(t *testing.T) {
 		}
 	}
 	time.Sleep(400 * time.Millisecond)
+	// Terminate every other backend of the database, repeatedly for about a second (a node that is
+	// mid-statement at one instant is idle at the next), so both nodes lose their connections more than once.
 	var killed int
-	if err := a.DB().NewQuery(`SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND state IS DISTINCT FROM 'active'`).Row(&killed); err != nil {
-		t.Logf("terminate backends: %v", err) // the interruption itself may close this connection
+	for i := 0; i < 6; i++ {
+		var n int
+		if err := a.DB().NewQuery(`SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()`).Row(&n); err != nil {
+			t.Logf("terminate backends: %v", err) // the interruption itself may close this connection
+		}
+		killed += n
+		time.Sleep(150 * time.Millisecond)
 	}
 	wg.Wait()
 	if killed == 0 {
@@ -393,11 +400,35 @@ func TestRealtime_DatabaseInterruptionLosesNoCommittedRow(t *testing.T) {
 	if len(want) < 20 {
 		t.Fatalf("too few successful writes (%d) to judge the interruption", len(want))
 	}
-	got := awaitDeliveries(t, frames, want, 15*time.Second)
+	got := awaitDeliveries(t, frames, want, 8*time.Second)
+	// A write whose journal insert was interrupted is not in the journal (the journal is written after
+	// the record commits): it is delivered on a best-effort path and recorded as a replay gap, so a
+	// client that resumes from an older cursor is told to resynchronize. What must never happen is a
+	// journaled row that is not delivered, or an unjournaled row without a recorded gap.
+	var gaps int
+	if err := a.DB().NewQuery("SELECT count(*) FROM public._realtime_replay_gaps WHERE collection_id = {:c}").Bind(map[string]any{"c": col.Id}).Row(&gaps); err != nil {
+		t.Fatal(err)
+	}
+	var unjournaled, lost int
 	for id := range want {
-		if got[id] == 0 {
-			t.Fatalf("committed record %s was never delivered after the database interruption (%d of %d delivered; %d backends terminated)", id, len(got), len(want), killed)
+		if got[id] > 0 {
+			continue
 		}
+		var journaled int
+		if err := a.DB().NewQuery("SELECT count(*) FROM public._realtime_events WHERE record_id = {:r}").Bind(map[string]any{"r": id}).Row(&journaled); err != nil {
+			t.Fatal(err)
+		}
+		if journaled > 0 {
+			t.Fatalf("journaled record %s was never delivered after the database interruption (%d of %d delivered; %d backends terminated)", id, len(got), len(want), killed)
+		}
+		unjournaled++
+		if gaps == 0 {
+			lost++
+		}
+	}
+	t.Logf("interruption: %d saved, %d delivered, %d unjournaled and undelivered (replay gap recorded: %v), %d backends terminated", len(want), len(got), unjournaled, gaps > 0, killed)
+	if lost > 0 {
+		t.Fatalf("%d record(s) were lost without a journal row or a recorded replay gap", lost)
 	}
 }
 

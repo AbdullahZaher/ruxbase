@@ -95,6 +95,60 @@ type realtimeFrontier struct {
 	cloneCount atomic.Int64
 
 	stats realtimeFrontierStats
+
+	gapMu       sync.Mutex
+	pendingGaps map[string]time.Time // collection -> time of the failure whose gap could not be persisted
+}
+
+// pendGap remembers a replay gap that could not be written (the database was unavailable).
+func (f *realtimeFrontier) pendGap(collection string, at time.Time) {
+	f.gapMu.Lock()
+	defer f.gapMu.Unlock()
+	if f.pendingGaps == nil {
+		f.pendingGaps = map[string]time.Time{}
+	}
+	if old, ok := f.pendingGaps[collection]; !ok || at.After(old) {
+		f.pendingGaps[collection] = at
+	}
+	f.wake()
+}
+
+func (f *realtimeFrontier) hasPendingGap(collections []any, since time.Time) bool {
+	f.gapMu.Lock()
+	defer f.gapMu.Unlock()
+	for _, c := range collections {
+		if id, ok := c.(string); ok {
+			if at, found := f.pendingGaps[id]; found && !at.Before(since) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// flushGaps persists the pending gaps; the ones that still fail stay pending.
+func (f *realtimeFrontier) flushGaps() {
+	f.gapMu.Lock()
+	pending := make(map[string]time.Time, len(f.pendingGaps))
+	for k, v := range f.pendingGaps {
+		pending[k] = v
+	}
+	f.gapMu.Unlock()
+	for collection, at := range pending {
+		if realtimeInsertReplayGap(f.app, collection, at) == nil {
+			f.gapMu.Lock()
+			if f.pendingGaps[collection].Equal(at) {
+				delete(f.pendingGaps, collection)
+			}
+			f.gapMu.Unlock()
+		}
+	}
+}
+
+func (f *realtimeFrontier) hasGaps() bool {
+	f.gapMu.Lock()
+	defer f.gapMu.Unlock()
+	return len(f.pendingGaps) > 0
 }
 
 // realtimeFrontierStats are cheap cumulative counters for local diagnostics.
@@ -325,8 +379,14 @@ func (f *realtimeFrontier) run() {
 		if f.app.ConcurrentDB() == nil {
 			return
 		}
+		if f.hasGaps() {
+			f.flushGaps()
+		}
 		wait := realtimeFrontierIdlePoll
-		if f.app.SubscriptionsBroker().TotalClients() == 0 {
+		if f.hasGaps() {
+			wait = realtimeFrontierBlockedPoll * 5
+		}
+		if f.app.SubscriptionsBroker().TotalClients() == 0 && !f.hasGaps() {
 			wait = 4 * realtimeFrontierIdlePoll
 		}
 		if realtimeFromReplication(f.app) {
