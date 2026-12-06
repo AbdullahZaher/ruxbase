@@ -285,6 +285,24 @@ the exact commit, four subscribers, ten-second planned reconnects, 60 s): schema
 the journal deleted at 40 s: one resync generation verified through the runtime, six chains recorded as ambiguous (the
 independent inventory lost the rows) so replay coverage correctly was not established.
 
+## Verification summary at the final candidate (`39c4c22b`, tree `b43b4021`)
+
+| Check | Result |
+| --- | --- |
+| Hosted CI on `39c4c22b` | 21/21 success (the first Package 01 head `602e57c4` failed `test (17)`/`test (18)` and the pin jobs, preserved) |
+| Serial PG18 `-race` churn, 80 runs, on the head binary | 80 complete, 0 gap, 0 unexplained or undelivered rows (earlier builds: 61/80, 63/80, 76/80, 77/80, 79/80, 80/80 complete; the 15/80 and 16/80 failing-run counts of `1cd024fc`/`78519c1c` are preserved) |
+| Local matrix, race, PG17/18 x ordinary/strict RLS: `./apis` (`TestRealtime*`), `./tools/subscriptions`, `./tests/e2e` Realtime | 12/12 pass (first matrix on the frontier; repeated on the final code for `./apis`) |
+| Local matrix, race: verifier delivery, boundary, runtime-evidence, recovery diagnostic and the pool runtime tests | final code 3 of 4 cells pass; the fourth failed in the restart-continuity test with one create row without a delivered frame (16 consecutive reruns with chain dumps, PG18 strict, passed; root cause not determined) |
+| Full local suites, PG17 ordinary and PG18 strict (`-p 4`) | pass except the backup tests that need `pg_dump` (not installed here; they ran in hosted CI) and, before the final fixes, the new pool recovery test under load (fixed, then 23 of 23 recoveries verified under load) |
+| SDK compatibility | 28/28 |
+| Static | `make lint`, `go vet -structtag=false`, `go build ./...`, SQL pattern check, gofmt, sealed website checks |
+| Real disposable campaign on the exact commit | schema V2, 98 signed events, 26 replay windows, 57 replayed frames, replay coverage established, formal recovery complete, 0 integrity violations; two forced journal-removal runs recorded 8 ambiguous chains (no coverage) and, on `cc6916e9`, one verified resync generation |
+
+Open and not claimed: formal B01-B13 measurement and the formal staging Compose runner on the VPS-class host; a
+network partition, host crash and mixed-version cluster; the rare unexplained restart-test gap above; the closing race
+described above; independent A11 review and Gate 01 / Gate 02 dispositions; the VPS preflight package (it is prepared only
+after those dispositions).
+
 Historical records follow.
 
 **Status:** Gate 01 containment delta complete at ce4198ca. The "Formal realtime closure"
