@@ -161,6 +161,7 @@ func newPoolRuntime(t *testing.T) *poolRuntime {
 		if !t.Failed() {
 			return
 		}
+		t.Logf("release loop of the application: %v", apis.RealtimeFrontierStats(app))
 		files, _ := filepath.Glob(filepath.Join(dumpDir, "chain-*.json"))
 		for _, f := range files {
 			raw, err := os.ReadFile(f)

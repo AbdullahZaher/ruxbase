@@ -153,6 +153,9 @@ func (f *realtimeFrontier) hasGaps() bool {
 
 // realtimeFrontierStats are cheap cumulative counters for local diagnostics.
 type realtimeFrontierStats struct {
+	// blockedPolls counts loop turns that found rows beyond the horizon; errors counts loop errors.
+	blockedPolls, errors                           atomic.Int64
+	lastError                                      atomic.Value // string
 	steps, emptySteps, rows, maxBatch              atomic.Int64
 	horizonNs, rowsNs, loadNs, prepareNs, fanoutNs atomic.Int64
 }
@@ -398,6 +401,8 @@ func (f *realtimeFrontier) run() {
 		switch {
 		case err != nil:
 			errCount++
+			f.stats.errors.Add(1)
+			f.stats.lastError.Store(err.Error())
 			if errCount >= realtimeFrontierMaxErrors {
 				f.app.Logger().Warn("Realtime frontier stopped after repeated errors", slog.String("error", err.Error()))
 				return
@@ -416,6 +421,7 @@ func (f *realtimeFrontier) run() {
 			f.stalled.Store(false)
 		}
 		if blocked {
+			f.stats.blockedPolls.Add(1)
 			if blockedSince.IsZero() {
 				blockedSince = time.Now()
 			}
@@ -841,6 +847,11 @@ const realtimeJournalHorizonSQL = `
 	)::text AS horizon, snap.xmax::text AS xmax
 	FROM snap`
 
+var (
+	realtimeHorizonFallbacks atomic.Int64
+	realtimeHorizonLastError atomic.Value // string
+)
+
 // realtimeJournalHorizons falls back to the global snapshot xmin (a lower bound,
 // so only more conservative) when the lock table cannot be read.
 func realtimeJournalHorizons(db dbx.Builder) (horizon, xmax string, err error) {
@@ -850,6 +861,9 @@ func realtimeJournalHorizons(db dbx.Builder) (horizon, xmax string, err error) {
 	}
 	if err := db.NewQuery(realtimeJournalHorizonSQL).One(&row); err == nil && row.Horizon != "" && row.Xmax != "" {
 		return row.Horizon, row.Xmax, nil
+	} else if err != nil {
+		realtimeHorizonFallbacks.Add(1)
+		realtimeHorizonLastError.Store(err.Error())
 	}
 	err = db.NewQuery("SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS horizon, pg_snapshot_xmax(pg_current_snapshot())::text AS xmax").One(&row)
 	return row.Horizon, row.Xmax, err
@@ -885,8 +899,30 @@ func (g *realtimeGate) coveredLocked(msg *subscriptions.Message) bool {
 // snapshot renders the counters for local diagnostics.
 func (s *realtimeFrontierStats) snapshot() map[string]int64 {
 	return map[string]int64{
+		"horizonFallbacks": realtimeHorizonFallbacks.Load(), "blockedPolls": s.blockedPolls.Load(), "loopErrors": s.errors.Load(),
 		"steps": s.steps.Load(), "emptySteps": s.emptySteps.Load(), "rows": s.rows.Load(), "maxBatch": s.maxBatch.Load(),
 		"horizonMs": s.horizonNs.Load() / 1e6, "rowsQueryMs": s.rowsNs.Load() / 1e6, "loadMs": s.loadNs.Load() / 1e6,
 		"prepareMs": s.prepareNs.Load() / 1e6, "fanoutMs": s.fanoutNs.Load() / 1e6,
 	}
+}
+
+// RealtimeFrontierStats returns the cumulative counters of the node's ordered release loop for
+// diagnostics (loop turns, rows, batch sizes, horizon fallbacks, blocked polls, errors, time spent).
+func RealtimeFrontierStats(app core.App) map[string]any {
+	f := realtimeFrontierFor(app)
+	if f == nil {
+		return nil
+	}
+	out := map[string]any{}
+	for k, v := range f.stats.snapshot() {
+		out[k] = v
+	}
+	if v, ok := f.stats.lastError.Load().(string); ok {
+		out["lastLoopError"] = v
+	}
+	if v, ok := realtimeHorizonLastError.Load().(string); ok {
+		out["lastHorizonError"] = v
+	}
+	out["stalled"] = f.stalled.Load()
+	return out
 }
