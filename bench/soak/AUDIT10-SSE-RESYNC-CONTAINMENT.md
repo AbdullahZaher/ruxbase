@@ -295,23 +295,39 @@ the exact commit, four subscribers, ten-second planned reconnects, 60 s): schema
 the journal deleted at 40 s: one resync generation verified through the runtime, six chains recorded as ambiguous (the
 independent inventory lost the rows) so replay coverage correctly was not established.
 
-## Verification summary at the final candidate (`39c4c22b`, tree `b43b4021`)
+## Verification summary at the final candidate head and the OPEN hosted flake
+
+Head `6364b700609703c59b2484f5638a6d7e7cff6a3f` (tree `908c17ff12c353acbad8146365e91105ee41e6c5`) plus the documentation
+commit that carries this section.
 
 | Check | Result |
 | --- | --- |
-| Hosted CI on `39c4c22b` | 21/21 success (the first Package 01 head `602e57c4` failed `test (17)`/`test (18)` and the pin jobs, preserved) |
-| Serial PG18 `-race` churn, 80 runs, on the head binary | 80 complete, 0 gap, 0 unexplained or undelivered rows (earlier builds: 61/80, 63/80, 76/80, 77/80, 79/80, 80/80 complete; the 15/80 and 16/80 failing-run counts of `1cd024fc`/`78519c1c` are preserved) |
-| Local matrix, race, PG17/18 x ordinary/strict RLS: `./apis` (`TestRealtime*`), `./tools/subscriptions`, `./tests/e2e` Realtime | 12/12 pass (first matrix on the frontier; repeated on the final code for `./apis`) |
-| Local matrix, race: verifier delivery, boundary, runtime-evidence, recovery diagnostic and the pool runtime tests | final code 3 of 4 cells pass; the fourth failed in the restart-continuity test with one create row without a delivered frame (16 consecutive reruns with chain dumps, PG18 strict, passed; root cause not determined) |
-| Full local suites, PG17 ordinary and PG18 strict (`-p 4`) | pass except the backup tests that need `pg_dump` (not installed here; they ran in hosted CI) and, before the final fixes, the new pool recovery test under load (fixed, then 23 of 23 recoveries verified under load) |
+| Hosted CI, `6364b700` attempt 1 | 21/21 success |
+| Hosted CI, `6364b700` attempt 2 (same commit, re-run) | **failed** `test (17)` and `test (18)`: `TestPostgreSQL_SSEPoolProducesSignedV2ReplayEvidence` only |
+| Hosted history of that test | passed on `39c4c22b` and `6364b700`/1; failed on `602e57c4`, `efac573e`, `f6a3b53f`, `db8ce404`, `6364b700`/2 (about half of the hosted jobs); `TestRealtime_DatabaseInterruptionLosesNoCommittedRow` failed on `db8a87aa` (strict) and `db8ce404` before its accounting and the gap-write fix |
+| Local reproduction | none in about 100 runs of the same test (race, strict, `GOMAXPROCS=2`, next to a second test binary, `go test -p 4 ./...`); the full local suites pass except the `pg_dump` backup tests |
+| Serial PG18 `-race` churn, 80 runs, head binary | 80 complete, 0 gap, 0 unexplained or undelivered rows (earlier builds 61/80, 63/80, 76/80, 77/80, 79/80; the 15/80 and 16/80 failing-run counts of `1cd024fc`/`78519c1c` are preserved) |
+| Local matrix, race, PG17/18 x ordinary/strict RLS: `./apis` (`TestRealtime*`), `./tools/subscriptions`, `./tests/e2e` Realtime | pass (12/12 on the frontier build, repeated on later builds for `./apis` and e2e) |
+| Local matrix, race: verifier and pool runtime tests | final code 3 of 4 cells; the fourth failed in the restart-continuity test (one create row without a delivered frame; 16 consecutive reruns with chain dumps passed) |
 | SDK compatibility | 28/28 |
 | Static | `make lint`, `go vet -structtag=false`, `go build ./...`, SQL pattern check, gofmt, sealed website checks |
-| Real disposable campaign on the exact commit | schema V2, 98 signed events, 26 replay windows, 57 replayed frames, replay coverage established, formal recovery complete, 0 integrity violations; two forced journal-removal runs recorded 8 ambiguous chains (no coverage) and, on `cc6916e9`, one verified resync generation |
+| Real disposable campaign on the exact commit `39c4c22b` | schema V2, 98 signed events, 26 replay windows, 57 replayed frames, replay coverage established, formal recovery complete, 0 integrity violations; two forced journal-removal runs recorded 8 ambiguous chains (no coverage) and, on `cc6916e9`, one verified resync generation |
 
-Open and not claimed: formal B01-B13 measurement and the formal staging Compose runner on the VPS-class host; a
-network partition, host crash and mixed-version cluster; the rare unexplained restart-test gap above; the closing race
-described above; independent A11 review and Gate 01 / Gate 02 dispositions; the VPS preflight package (it is prepared only
-after those dispositions).
+**The open hosted flake.** The hosted failures print the non-complete chains (the tests now do so). In them the
+connections of a chain carry the *same* bind and close journal position (the node's released position did not move
+across seconds in which rows were being written) and almost no frames (`live:1`), while the independent inventory holds
+the rows: delivery on the hosted PostgreSQL service is intermittently far behind the writers, for reasons that could not
+be reproduced. Hypotheses not yet tested: the lock-based journal horizon falling back to the global `xmin` on the hosted
+server (the fallback only lowers the horizon, so delivery would lag behind any open transaction of the shared server);
+fan-out starvation with the shared prepare budget on a small pool; a hosted-only lock holder on the journal table.
+The release loop has no metric for horizon fallbacks, blocked polls or batch latency that would settle this from a
+hosted run; adding them is the first step. Until it is explained, the new pool runtime tests are an intermittent red on
+hosted CI and the frontier must not be described as proven on the hosted service.
+
+Open and not claimed: the hosted flake above; formal B01-B13 measurement and the formal staging Compose runner on the
+VPS-class host; a network partition, host crash and mixed-version cluster; the rare unexplained restart-test gap; the
+closing race described above; independent A11 review and Gate 01 / Gate 02 dispositions (not requested: the candidate is
+not stable); the VPS preflight package (not prepared).
 
 Historical records follow.
 
