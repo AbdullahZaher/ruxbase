@@ -70,12 +70,11 @@ func (p *SSEPool) formalEnabled() bool {
 	return p.formalSource != nil
 }
 
-// FormalDumpDir, when set, receives a JSON record (no credentials) of every chain whose independent
-// reconciliation was not complete, so a failed or confounded run can be examined afterwards.
+// FormalDumpDir, when set, retains raw chains for non-complete verdicts and close gaps.
 var FormalDumpDir string
 
-func dumpFormalChain(idx int, connectionID, verdict string, in recovery.ChainInput, report recovery.ChainReport) {
-	if FormalDumpDir == "" || verdict == recovery.VerdictComplete {
+func dumpFormalChain(idx int, connectionID string, in recovery.ChainInput, report recovery.ChainReport) {
+	if FormalDumpDir == "" || (report.Verdict == recovery.VerdictComplete && len(report.ConnectionCloseGaps) == 0) {
 		return
 	}
 	type authz struct {
@@ -332,7 +331,7 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 				Journal: rows, Authorize: authorize, DeferTrailingGaps: true,
 			}
 			report = recovery.ReconcileChain(chainIn)
-			dumpFormalChain(idx, connectionID, report.Verdict, chainIn, report)
+			dumpFormalChain(idx, connectionID, chainIn, report)
 		}
 	}
 	logFormalOutcome(idx, connectionID, "replay", report.Verdict, report.Reasons)
@@ -364,21 +363,26 @@ func (p *SSEPool) formalFinalize(idx int, st *formalSubscriberState) {
 	if !st.deferred {
 		return
 	}
-	pending := false
+	writes, unwritten := 0, false
 	for _, f := range prev.Observation.Frames {
-		pending = pending || (f.Enqueued && !f.Written && f.Origin != "control")
+		if f.Written {
+			writes++
+		}
+		unwritten = unwritten || (f.Enqueued && !f.Written && f.Origin != "control")
 	}
-	if !pending {
+	if !unwritten && writes <= len(prev.Client) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), formalEvidenceTimeout)
 	defer cancel()
 	report := unavailableReport("journal")
 	if rows, authorize, err := src.Journal(ctx, event.TenantID, prev.Observation.BindJournal, prev.Observation.JournalAtClose); err == nil {
-		report = recovery.ReconcileChain(recovery.ChainInput{
+		in := recovery.ChainInput{
 			Principal: event.PrincipalID, Tenant: event.TenantID, Connections: []recovery.ConnectionBundle{prev},
 			Journal: rows, Authorize: authorize,
-		})
+		}
+		report = recovery.ReconcileChain(in)
+		dumpFormalChain(idx, event.ConnectionID+"-terminal", in, report)
 	}
 	logFormalOutcome(idx, event.ConnectionID, "final replay", report.Verdict, report.Reasons)
 	p.recordFormal(report.ReplayEvent(event))
@@ -431,7 +435,7 @@ func (p *SSEPool) formalRecover(ctx context.Context, src SSEEvidenceSource, idx 
 		Journal: rows, Authorize: authorize,
 	}
 	chain := recovery.ReconcileChain(chainIn)
-	dumpFormalChain(idx, connectionID+"-recovery", chain.Verdict, chainIn, chain)
+	dumpFormalChain(idx, connectionID+"-recovery", chainIn, chain)
 	logFormalOutcome(idx, connectionID, "recovery stream", chain.Verdict, chain.Reasons)
 	in := recovery.BoundaryInput{
 		Connection: bundle, Chain: chain, Journal: rows, BaselineAfterBind: true,

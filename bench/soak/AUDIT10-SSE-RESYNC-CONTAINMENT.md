@@ -163,8 +163,9 @@ and is never converted retrospectively; missing, ambiguous, unauthorized or unre
 
 **Connection-close gaps.** `ReconcileChain` preserves the gap and credits only the immediate successor's complete
 replay of the exact independently authorized journal event (collection, record and action), confirmed by the client on
-the same topic, principal, tenant and recovery generation. A trailing gap at a planned close can remain `pending_successor`;
-a failed, fresh, resync or missing successor leaves it unresolved. Live delivery, a later connection or a different
+the same topic, principal, tenant and recovery generation. The report distinguishes an admitted but unwritten frame
+from a server-written frame the client did not parse. Both can remain `pending_successor` at a planned close; a failed,
+fresh, resync or missing successor leaves them unresolved. Live delivery, a later connection or a different
 generation cannot settle the gap. The signed event carries `connectionCloseGaps` and `connectionCloseGapsResolved`;
 the verifier withholds replay credit unless they are equal and rejects an event that resolves more than it records.
 None of the historical gaps (3/80 at `78519c1c`, 3/80 on the first frontier build) gained credit from this change.

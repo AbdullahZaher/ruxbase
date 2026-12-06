@@ -110,6 +110,23 @@ func TestConnectionCloseGapResolvedByNextConnectionReplayIsPreservedAndCredited(
 	}
 }
 
+func TestConnectionCloseGapForWrittenUnconfirmedTailRequiresReplayReceipt(t *testing.T) {
+	in := pendingChain(t, func(in *ChainInput, _ map[string]JournalRow) {
+		f := &in.Connections[0].Observation.Frames[2]
+		f.Written, f.WriteSeq = true, 3
+	})
+	r := ReconcileChain(in)
+	if !r.ReplayCredit || len(r.ConnectionCloseGaps) != 1 || !r.ConnectionCloseGaps[0].Written ||
+		r.ConnectionCloseGaps[0].Disposition != DispositionResolvedByReplay {
+		t.Fatalf("the immediate successor did not reconcile the written but unconfirmed frame: %+v", r)
+	}
+	in.Connections[1].Client = in.Connections[1].Client[:1]
+	r = ReconcileChain(in)
+	if r.ReplayCredit || r.ReplayFrames != 0 || r.ConnectionCloseGaps[0].Disposition != DispositionUnresolved {
+		t.Fatalf("a server write without client receipt must not settle or count as replay: %+v", r)
+	}
+}
+
 func TestConnectionCloseGapCannotPassWhenUnresolvedMissingAmbiguousOrUnauthorized(t *testing.T) {
 	cases := []struct {
 		name   string

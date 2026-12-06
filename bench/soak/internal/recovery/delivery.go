@@ -144,8 +144,8 @@ const (
 	DispositionPendingSuccessor = "pending_successor"
 )
 
-// ConnectionCloseGap records a frame the server queued for a connection that ended
-// before the frame was written. The gap is always preserved; it is only resolved
+// ConnectionCloseGap records an admitted frame without confirmed client receipt
+// at disconnect. The gap is always preserved; it is only resolved
 // when the immediate successor replays the exact authorized event in the same
 // generation and scope, and the client confirms receiving it.
 type ConnectionCloseGap struct {
@@ -157,6 +157,7 @@ type ConnectionCloseGap struct {
 	RecordID     string
 	Op           string
 	Generation   uint64
+	Written      bool // distinguishes an unconfirmed write from an unwritten admission
 	Disposition  string
 	ResolvedBy   int    // index of the resolving connection, -1 when unresolved
 	Reason       string // why it stayed unresolved
@@ -404,6 +405,12 @@ func ReconcileChain(in ChainInput) ChainReport {
 		}
 		for wi, f := range written {
 			confirmed := wi < confirmedPrefix // a written tail or mismatched frame is not confirmed
+			if wi >= len(c.Client) && confirmedPrefix == len(c.Client) && f.Origin != originControl {
+				pending = append(pending, ConnectionCloseGap{
+					Connection: ci, SSEID: f.SSEID, Topic: f.Name, JournalID: frameJournalID(f), CollectionID: f.CollectionID,
+					RecordID: f.RecordID, Op: f.Op, Generation: c.Generation, Written: true, ResolvedBy: -1,
+				})
+			}
 			switch f.Origin {
 			case originControl:
 				if f.Name == "PB_RESYNC_REQUIRED" {
@@ -417,7 +424,9 @@ func ReconcileChain(in ChainInput) ChainReport {
 					continue
 				}
 				replayed[f.JournalID] = true
-				r.ReplayFrames++
+				if confirmed {
+					r.ReplayFrames++
+				}
 			case originLive:
 				if f.Window != "" || f.JournalID != "" {
 					ambiguous("%s: live frame %s carries replay attribution", tag, f.SSEID)
@@ -536,15 +545,19 @@ func ReconcileChain(in ChainInput) ChainReport {
 		default:
 			g.Disposition, g.ResolvedBy = DispositionResolvedByReplay, next
 		}
+		status := "enqueued but never written"
+		if g.Written {
+			status = "written but never confirmed by the client"
+		}
 		if in.DeferTrailingGaps && next == len(in.Connections) && g.Reason == "there is no successor to replay the event" {
 			g.Disposition = DispositionPendingSuccessor
-			r.Notes = append(r.Notes, fmt.Sprintf("connection-close gap: connection %d queued frame %s (%s %s) but never wrote it; left to the next connection", g.Connection, g.SSEID, g.Op, g.RecordID))
+			r.Notes = append(r.Notes, fmt.Sprintf("connection-close gap: connection %d frame %s (%s %s) was %s; left to the next connection", g.Connection, g.SSEID, g.Op, g.RecordID, status))
 			continue
 		}
 		if g.Disposition == DispositionResolvedByReplay {
-			r.Notes = append(r.Notes, fmt.Sprintf("connection-close gap: connection %d queued frame %s (%s %s) but never wrote it; resolved by connection %d", g.Connection, g.SSEID, g.Op, g.RecordID, g.ResolvedBy))
+			r.Notes = append(r.Notes, fmt.Sprintf("connection-close gap: connection %d frame %s (%s %s) was %s; resolved by connection %d", g.Connection, g.SSEID, g.Op, g.RecordID, status, g.ResolvedBy))
 		} else {
-			gap("connection %d: frame %s was enqueued but never written and stays unresolved: %s", g.Connection, g.SSEID, g.Reason)
+			gap("connection %d: frame %s was %s and stays unresolved: %s", g.Connection, g.SSEID, status, g.Reason)
 		}
 	}
 	r.ConnectionCloseGaps = pending
@@ -604,7 +617,7 @@ func ReconcileChain(in ChainInput) ChainReport {
 		}
 	}
 	for _, g := range r.ConnectionCloseGaps {
-		inventory = append(inventory, fmt.Sprintf("gap|%d|%s|%q|%s|%d|%s|%d", g.Connection, g.SSEID, g.Topic, g.JournalID, g.Generation, g.Disposition, g.ResolvedBy))
+		inventory = append(inventory, fmt.Sprintf("gap|%d|%s|%q|%s|%d|%t|%s|%d", g.Connection, g.SSEID, g.Topic, g.JournalID, g.Generation, g.Written, g.Disposition, g.ResolvedBy))
 	}
 	h := sha256.Sum256([]byte(strings.Join(inventory, "\n") + fmt.Sprintf("\nrows=%d missing=%d", len(rows), len(r.MissingRows))))
 	r.InventorySHA256 = hex.EncodeToString(h[:])
