@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -165,6 +166,51 @@ func TestFaultlabInvalidFrameCannotAdvanceCursor(t *testing.T) {
 			d.readStream(ctx, cancel, s, strings.NewReader(stream), false)
 			if s.cursor != "prior_j.anchor" || len(s.frames) != 0 || len(s.state) != 0 || s.malformed+int(s.isolation.Load()) != 1 {
 				t.Fatal("invalid frame advanced state or escaped failure accounting")
+			}
+		})
+	}
+}
+
+func TestFaultlabBindCommitsOnlyAcknowledgedFrames(t *testing.T) {
+	for _, status := range []int{http.StatusNoContent, http.StatusBadGateway} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				w.WriteHeader(status)
+			}))
+			defer server.Close()
+			d := &drive{cfg: driveCfg{base: server.URL}, client: server.Client()}
+			s := &driveSub{user: journeys.SyntheticUser{TenantID: "t"}, cursor: "prior_j.anchor", state: map[string]float64{"deleted": 1}, tomb: map[string]bool{}, frames: map[string]int{}}
+			cs := &connState{connection: 1}
+			for _, item := range []struct{ cursor, body string }{
+				{"client_j.create", `{"action":"create","record":{"id":"new","tenant_id":"t","seq":1}}`},
+				{"client_j.update", `{"action":"update","record":{"id":"new","tenant_id":"t","seq":2}}`},
+				{"client_j.delete", `{"action":"delete","record":{"id":"deleted","tenant_id":"t"}}`},
+			} {
+				cs.mu.Lock()
+				ok := d.applyFrame(s, collection, item.cursor, item.body, cs)
+				cs.pending = item.cursor
+				cs.mu.Unlock()
+				if !ok {
+					t.Fatal("valid frame rejected")
+				}
+			}
+			if len(s.state) != 1 || s.state["deleted"] != 1 || len(s.tomb) != 0 || s.cursor != "prior_j.anchor" || s.hasAcknowledgedReceipt("create") {
+				t.Fatal("provisional frames changed confirmed state")
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			d.bind(ctx, cancel, s, cs, "client", false)
+			if requests.Load() != 1 || len(s.frames) != 3 || s.receiptCount != 3 {
+				t.Fatal("ambiguous bind was retried or raw evidence was lost")
+			}
+			if status == http.StatusNoContent {
+				if !cs.bound || s.cursor != "client_j.delete" || s.state["new"] != 2 || len(s.state) != 1 || !s.tomb["deleted"] || !s.hasAcknowledgedReceipt("create") || len(cs.staged) != 0 {
+					t.Fatal("acknowledged bind did not commit the staged mutations and cursor")
+				}
+			} else if cs.bound || s.cursor != "prior_j.anchor" || s.state["deleted"] != 1 || len(s.state) != 1 || len(s.tomb) != 0 || s.hasAcknowledgedReceipt("create") {
+				t.Fatal("failed bind earned state or delivery credit")
 			}
 		})
 	}

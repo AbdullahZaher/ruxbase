@@ -399,7 +399,14 @@ type connState struct {
 	mu         sync.Mutex
 	bound      bool
 	pending    string
+	staged     []driveMutation // parsed, not applied until this bind is acknowledged
 	connection int64
+}
+
+type driveMutation struct {
+	record string
+	action string
+	seq    float64
 }
 
 // Raw receipt metadata is diagnostic only. An unacknowledged binding does not
@@ -468,11 +475,22 @@ func (d *drive) readStream(ctx context.Context, cancel context.CancelFunc, s *dr
 				d.bind(ctx, cancel, s, cs, c.ClientID, fresh)
 			}()
 		case ev == "PB_RESYNC_REQUIRED":
+			cs.mu.Lock()
+			cancel()
+			cs.mu.Unlock()
 			return true
 		case strings.HasPrefix(ev, "PB_") || payload == "":
 		default:
 			cs.mu.Lock()
-			if !d.applyFrame(s, ev, eid, payload, cs.connection, cs.bound) {
+			if !bindStarted {
+				s.mu.Lock()
+				s.malformed++
+				s.mu.Unlock()
+				cancel()
+				cs.mu.Unlock()
+				return false
+			}
+			if !d.applyFrame(s, ev, eid, payload, cs) {
 				// Invalid frames must not become a resume position, even if
 				// the subscription POST concurrently succeeds.
 				cancel()
@@ -516,6 +534,11 @@ func (d *drive) bind(ctx context.Context, cancel context.CancelFunc, s *driveSub
 				s.bindAcks = make(map[int64]bool)
 			}
 			s.bindAcks[cs.connection] = true
+			// Commit only this connection's staged state and cursor after the 204.
+			for _, mutation := range cs.staged {
+				s.applyMutation(mutation)
+			}
+			cs.staged = nil
 			if cs.pending != "" {
 				s.cursor = cs.pending
 			}
@@ -530,6 +553,11 @@ func (d *drive) bind(ctx context.Context, cancel context.CancelFunc, s *driveSub
 			return
 		}
 		s.bindRetries.Add(1)
+		// An interrupted POST or server error leaves its effect unknown.
+		// Do not initiate a second replay window on the same connection.
+		if err != nil || st >= 500 {
+			break
+		}
 		time.Sleep(200 * time.Millisecond)
 	}
 	cancel() // the binding could not be established: reconnect
@@ -580,7 +608,9 @@ func (d *drive) baseline(ctx context.Context, s *driveSub) {
 	}
 }
 
-func (d *drive) applyFrame(s *driveSub, event, eid, payload string, connection int64, bound bool) bool {
+// applyFrame is called with cs.mu held. Raw receipts are retained regardless
+// of the eventual bind result, but unacknowledged frames are only provisional.
+func (d *drive) applyFrame(s *driveSub, event, eid, payload string, cs *connState) bool {
 	invalid := func() bool {
 		s.mu.Lock()
 		s.malformed++
@@ -619,19 +649,39 @@ func (d *drive) applyFrame(s *driveSub, event, eid, payload string, connection i
 		s.receipts = make(map[string][]frameReceipt)
 	}
 	s.receipts[jid] = append(s.receipts[jid], frameReceipt{
-		Connection: connection, BoundAtReceipt: bound,
+		Connection: cs.connection, BoundAtReceipt: cs.bound,
 		RecordID: id, Action: f.Action, Topic: event,
 	})
 	s.receiptCount++
-	if f.Action == "delete" {
-		s.tomb[id] = true
-		delete(s.state, id)
-		return true
-	}
-	if cur, ok := s.state[id]; !s.tomb[id] && (!ok || seq >= cur) {
-		s.state[id] = seq
+	mutation := driveMutation{record: id, action: f.Action, seq: seq}
+	if !cs.bound {
+		// Bounded by maxDriveReceipts; no unbounded pre-ack payload buffer.
+		cs.staged = append(cs.staged, mutation)
+	} else {
+		s.applyMutation(mutation)
 	}
 	return true
+}
+
+// applyMutation requires s.mu.
+func (s *driveSub) applyMutation(m driveMutation) {
+	if m.action == "delete" {
+		s.tomb[m.record] = true
+		delete(s.state, m.record)
+		return
+	}
+	if cur, ok := s.state[m.record]; !s.tomb[m.record] && (!ok || m.seq >= cur) {
+		s.state[m.record] = m.seq
+	}
+}
+
+func (s *driveSub) hasAcknowledgedReceipt(journalID string) bool {
+	for _, receipt := range s.receipts[journalID] {
+		if s.bindAcks[receipt.Connection] {
+			return true
+		}
+	}
+	return false
 }
 
 // ---- oracle ------------------------------------------------------------------------------
@@ -794,7 +844,7 @@ func (d *drive) evaluate(ctx context.Context) (*report, error) {
 					continue
 				}
 				sr.OwedJournalRows++
-				if s.frames[r.id] == 0 && (r.op == "delete" || !r.gone) {
+				if !s.hasAcknowledgedReceipt(r.id) && (r.op == "delete" || !r.gone) {
 					sr.MissingJournalRows = append(sr.MissingJournalRows, r.id)
 				}
 			}
