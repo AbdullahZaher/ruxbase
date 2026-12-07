@@ -837,33 +837,35 @@ func (s *driveSub) hasAcknowledgedReceipt(journalID string) bool {
 // ---- oracle ------------------------------------------------------------------------------
 
 type subReport struct {
-	Subscriber            int                       `json:"subscriber"`
-	Tenant                string                    `json:"tenant"`
-	Revoked               bool                      `json:"revoked,omitempty"`
-	Connects              int64                     `json:"connects"`
-	Reconnects            int64                     `json:"cursorReconnects"`
-	Resyncs               int64                     `json:"resyncs"`
-	Baselines             int64                     `json:"baselines"`
-	BaselineRetries       int64                     `json:"baselinePageRetries"`
-	BindRetries           int64                     `json:"bindRetries"`
-	Events                int64                     `json:"events"`
-	DuplicateDeliveries   int                       `json:"duplicateDeliveries"`
-	DuplicateReceipts     map[string][]frameReceipt `json:"duplicateJournalReceipts,omitempty"`
-	ReceiptOverflow       bool                      `json:"receiptOverflow,omitempty"`
-	AttemptOverflow       bool                      `json:"attemptOverflow,omitempty"`
-	Attempts              []driveAttempt            `json:"attempts,omitempty"`
-	MalformedFrames       int                       `json:"malformedFrames,omitempty"`
-	ReceiptMismatches     int                       `json:"receiptMismatches,omitempty"`
-	ReceiptMismatchKinds  map[string]int            `json:"receiptMismatchKinds,omitempty"`
-	ReceiptMismatchSample []string                  `json:"receiptMismatchSample,omitempty"`
-	OwedJournalRows       int                       `json:"owedJournalRows"`
-	MissingJournalRows    []string                  `json:"missingJournalRows,omitempty"`
-	StateDiffExplained    int                       `json:"stateDiffsExplainedByUnacknowledgedWrites"`
-	ExplainedNoJournal    int                       `json:"explainedDiffsWithoutAnyJournalRow"`
-	StateDiffsUnexplained []string                  `json:"stateDiffsUnexplained,omitempty"`
-	IsolationViolations   int64                     `json:"isolationViolations"`
-	StaleAfterRevoke      int                       `json:"deliveriesAfterRevocation,omitempty"`
-	Baselined             bool                      `json:"baselined"`
+	Subscriber            int                             `json:"subscriber"`
+	Tenant                string                          `json:"tenant"`
+	Principal             string                          `json:"principal"`
+	DuplicateJournalFacts map[string]duplicateJournalFact `json:"duplicateJournalFacts,omitempty"`
+	Revoked               bool                            `json:"revoked,omitempty"`
+	Connects              int64                           `json:"connects"`
+	Reconnects            int64                           `json:"cursorReconnects"`
+	Resyncs               int64                           `json:"resyncs"`
+	Baselines             int64                           `json:"baselines"`
+	BaselineRetries       int64                           `json:"baselinePageRetries"`
+	BindRetries           int64                           `json:"bindRetries"`
+	Events                int64                           `json:"events"`
+	DuplicateDeliveries   int                             `json:"duplicateDeliveries"`
+	DuplicateReceipts     map[string][]frameReceipt       `json:"duplicateJournalReceipts,omitempty"`
+	ReceiptOverflow       bool                            `json:"receiptOverflow,omitempty"`
+	AttemptOverflow       bool                            `json:"attemptOverflow,omitempty"`
+	Attempts              []driveAttempt                  `json:"attempts,omitempty"`
+	MalformedFrames       int                             `json:"malformedFrames,omitempty"`
+	ReceiptMismatches     int                             `json:"receiptMismatches,omitempty"`
+	ReceiptMismatchKinds  map[string]int                  `json:"receiptMismatchKinds,omitempty"`
+	ReceiptMismatchSample []string                        `json:"receiptMismatchSample,omitempty"`
+	OwedJournalRows       int                             `json:"owedJournalRows"`
+	MissingJournalRows    []string                        `json:"missingJournalRows,omitempty"`
+	StateDiffExplained    int                             `json:"stateDiffsExplainedByUnacknowledgedWrites"`
+	ExplainedNoJournal    int                             `json:"explainedDiffsWithoutAnyJournalRow"`
+	StateDiffsUnexplained []string                        `json:"stateDiffsUnexplained,omitempty"`
+	IsolationViolations   int64                           `json:"isolationViolations"`
+	StaleAfterRevoke      int                             `json:"deliveriesAfterRevocation,omitempty"`
+	Baselined             bool                            `json:"baselined"`
 }
 
 type report struct {
@@ -877,15 +879,25 @@ type report struct {
 	Failures       []string           `json:"failures,omitempty"`
 }
 
+type duplicateJournalFact struct {
+	ID           string `json:"id"`
+	CollectionID string `json:"collectionId"`
+	RecordID     string `json:"recordId"`
+	Op           string `json:"op"`
+	Tenant       string `json:"tenant"`
+	CreatedMS    int64  `json:"createdMs"`
+}
+
 type jrow struct {
 	id, op, record, tenant string
 	created                time.Time
 	gone                   bool
+	collectionID           string
 }
 
 func (d *drive) evaluate(ctx context.Context) (*report, error) {
 	rows, err := d.pool.Query(ctx, `
-		SELECT e.id, e.op, e.record_id, e.created, coalesce(i.tenant_id, dd.tenant, ''), (i.id IS NULL)
+		SELECT e.id, e.op, e.record_id, e.created, coalesce(i.tenant_id, dd.tenant, ''), (i.id IS NULL), e.collection_id
 		FROM public._realtime_events e
 		JOIN public._collections c ON c.id = e.collection_id AND c.name = $1
 		LEFT JOIN LATERAL (SELECT tenant_id, id FROM public.`+collection+` WHERE id = e.record_id) i ON true
@@ -898,7 +910,7 @@ func (d *drive) evaluate(ctx context.Context) (*report, error) {
 	var journal []jrow
 	for rows.Next() {
 		var r jrow
-		if err := rows.Scan(&r.id, &r.op, &r.record, &r.created, &r.tenant, &r.gone); err != nil {
+		if err := rows.Scan(&r.id, &r.op, &r.record, &r.created, &r.tenant, &r.gone, &r.collectionID); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -958,7 +970,7 @@ func (d *drive) evaluate(ctx context.Context) (*report, error) {
 
 	for _, s := range d.subs {
 		s.mu.Lock()
-		sr := subReport{Subscriber: s.idx, Tenant: s.user.TenantID, Connects: s.connects.Load(), Reconnects: s.reconnects.Load(),
+		sr := subReport{Subscriber: s.idx, Tenant: s.user.TenantID, Principal: s.user.UserID, Connects: s.connects.Load(), Reconnects: s.reconnects.Load(),
 			Resyncs: s.resyncs.Load(), Baselines: s.baselines.Load(), BaselineRetries: s.baselineRetries.Load(), BindRetries: s.bindRetries.Load(), Events: s.events.Load(), IsolationViolations: s.isolation.Load(),
 			Revoked: !s.revokedAt.IsZero(), Baselined: s.baselineDone}
 		sr.ReceiptOverflow = s.receiptOverflow
@@ -1000,6 +1012,15 @@ func (d *drive) evaluate(ctx context.Context) (*report, error) {
 					receipts[i].BindAcknowledged = s.bindAcks[receipts[i].Connection]
 				}
 				sr.DuplicateReceipts[jid] = receipts
+				if known {
+					if sr.DuplicateJournalFacts == nil {
+						sr.DuplicateJournalFacts = make(map[string]duplicateJournalFact)
+					}
+					sr.DuplicateJournalFacts[jid] = duplicateJournalFact{
+						ID: r.id, CollectionID: r.collectionID, RecordID: r.record,
+						Op: r.op, Tenant: r.tenant, CreatedMS: r.created.UnixMilli(),
+					}
+				}
 			}
 		}
 		if s.revokedAt.IsZero() {

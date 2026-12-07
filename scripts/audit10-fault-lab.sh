@@ -40,7 +40,7 @@ trap 'cleanup' EXIT
 
 node_run() { # name hostport proxyport extra...
   local name=$1 hport=$2 pport=$3; shift 3
-  # Only the hosted S7 diagnostic opts in. Keep each node's archive on a
+  # Only the hosted S2/S7 diagnostics opt in. Keep each node's archive on a
   # private host mount, separate from the stopped process and /tmp tmpfs.
   if [[ -n ${ARCHIVE_ROOT:-} && "$name" != "$NI" ]]; then
     set -- --mount "type=bind,src=$ARCHIVE_ROOT/$name,dst=/qualification-archive" \
@@ -98,12 +98,12 @@ lab_up() { # scenario dir
   LAB_REPORT=$dir
   ARCHIVE_ROOT=
   ARCHIVE_INCOMPLETE=0
-  if [[ "${AUDIT10_HOSTED_ARCHIVE_DIAGNOSTIC:-}" == YES && "$(basename "$dir")" == s7-soak-evidence ]]; then
+  if [[ "${AUDIT10_HOSTED_ARCHIVE_DIAGNOSTIC:-}" == YES && ( "$(basename "$dir")" == s7-soak-evidence || "$(basename "$dir")" == s2-kill-replay ) ]]; then
     [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || return 1
     : "${SCRATCH:?}" "${TOOLING:?}"
     ARCHIVE_ROOT=$(mktemp -d "$SCRATCH/s7-archive.XXXXXXXX") || return 1
     mkdir -m 0700 "$ARCHIVE_ROOT/retained" || return 1
-    [[ "${ARCHIVE_CAMPAIGN:-}" =~ ^DEV-ONLY-FAULTLAB-s7-soak-evidence-[0-9]+$ ]] || return 1
+    [[ "${ARCHIVE_CAMPAIGN:-}" =~ ^DEV-ONLY-FAULTLAB-(s7-soak-evidence|s2-kill-replay)-[0-9]+$ ]] || return 1
     for node in "$NA" "$NB"; do
       # Only these fresh, private directories are assigned to the container UID.
       mkdir -m 0700 "$ARCHIVE_ROOT/$node" || return 1
@@ -245,26 +245,32 @@ start_node() {
   docker start "$1" >/dev/null || return 1
   wait_ready "$2" "$1" || { say "$1 NOT READY"; return 1; }
   if [[ -n ${ARCHIVE_ROOT:-} ]]; then
-    archive_started "$1" 2 || return 1
+    archive_started "$1" "${3:-2}" || return 1
   fi
   say "$1 ready"
 }
 archive_finish_campaign() {
-  local node before after head
+  local node before after head final_generation=${1:-2}
   for node in "$NA" "$NB"; do
     before=$(archive_inspect "$node") || return 1
     # Only after the existing runner has terminated: not an extra fault
     # inside the measured campaign.
     docker stop --time 15 "$node" >/dev/null || return 1
     after=$(archive_inspect "$node") || return 1
-    archive_collect "$node" 2 POST_CAMPAIGN_STOP "$before" "$after" || return 1
+    archive_collect "$node" "$final_generation" POST_CAMPAIGN_STOP "$before" "$after" || return 1
   done
   head=$(git -C "$TOOLING" rev-parse HEAD) || return 1
   python3 "$TOOLING/scripts/verify-audit10-archive-lifecycle.py" \
     "$LAB_REPORT" "$ARCHIVE_CAMPAIGN" "$head" "$NA" "$NB" >"$LAB_REPORT/archive-lifecycle.json" || return 1
-  python3 -B "$TOOLING/scripts/compare-audit10-archive-chains.py" \
-    "$LAB_REPORT/archive-lifecycle.json" "$ARCHIVE_ROOT/retained" "$LAB_REPORT/campaign/sse-nonconforming-chains" \
-    >"$LAB_REPORT/archive-chain-comparison.json" || return 1
+  if [[ "$final_generation" == 3 ]]; then
+    python3 -B "$TOOLING/scripts/verify-audit10-s2-replay.py" \
+      "$LAB_REPORT/archive-lifecycle.json" "$ARCHIVE_ROOT/retained" "$LAB_REPORT/report.json" \
+      >"$LAB_REPORT/s2-replay-proof.json" || return 1
+  else
+    python3 -B "$TOOLING/scripts/compare-audit10-archive-chains.py" \
+      "$LAB_REPORT/archive-lifecycle.json" "$ARCHIVE_ROOT/retained" "$LAB_REPORT/campaign/sse-nonconforming-chains" \
+      >"$LAB_REPORT/archive-chain-comparison.json" || return 1
+  fi
 }
 gap_watermark() { psql_ -d "$DB" -c "INSERT INTO public._realtime_replay_gaps (collection_id, gap_at) SELECT id, clock_timestamp() + interval '2 seconds' FROM public._collections WHERE name='soak_items' ON CONFLICT (collection_id) DO UPDATE SET gap_at = greatest(_realtime_replay_gaps.gap_at, EXCLUDED.gap_at)" >/dev/null; }
 arm() { if [[ -n ${2:-} ]]; then curl -fsS -G --data-urlencode "pre=$2" "http://127.0.0.1:$LBA/arm?$1" >/dev/null; else curl -fsS "http://127.0.0.1:$LBA/arm?$1" >/dev/null; fi; }
@@ -305,16 +311,36 @@ scenario_s1() { # SIGKILL during live delivery, restart of the interrupted node
   finish "$d"
 }
 scenario_s2() { # SIGKILL during replay: a backlog builds while new streams are held, the node dies as the first bind reaches it
-  local d=$OUT/s2-kill-replay; lab_up "$d" || return 1
+  local d=$OUT/s2-kill-replay
+  ARCHIVE_CAMPAIGN="DEV-ONLY-FAULTLAB-s2-kill-replay-$(date +%s)"
+  lab_up "$d" || return 1
   run_drive "$d" -duration 100s -rate 4 || return 1
   for round in 1 2 3 4; do
     local victim=$NA idx=0 port=$PORTA t=$((12 + (round - 1) * 22))
+    local generation=$(((round + 1) / 2)) before= after=
     ((round % 2 == 0)) && victim=$NB idx=1 port=$PORTB
     at $t; lb "mode?m=hold" || return 1; lb reset || return 1; say "round $round: streams held, backlog building"
-    at $((t + 2)); arm "match=/api/realtime&method=POST&backend=$idx&after=1&delay=0s&kill=$victim" || return 1; lb "mode?m=pass" || return 1
-    at $((t + 12)); start_node $victim $port || return 1
+    at $((t + 2))
+    if [[ -n ${ARCHIVE_ROOT:-} ]]; then
+      before=$(archive_inspect "$victim") || return 1
+    fi
+    arm "match=/api/realtime&method=POST&backend=$idx&after=1&delay=0s&kill=$victim" || return 1; lb "mode?m=pass" || return 1
+    at $((t + 12))
+    if [[ -n ${ARCHIVE_ROOT:-} ]]; then
+      after=$(archive_inspect "$victim") || return 1
+      archive_collect "$victim" "$generation" SIGKILL "$before" "$after" || return 1
+    fi
+    start_node "$victim" "$port" "$((generation + 1))" || return 1
   done
-  finish "$d" || return 1
+  local drive_rc=0
+  finish "$d" || drive_rc=$?
+  if [[ -n ${ARCHIVE_ROOT:-} ]]; then
+    archive_finish_campaign 3 || ARCHIVE_INCOMPLETE=1
+    [[ "${ARCHIVE_INCOMPLETE:-0}" == 0 ]] || return 1
+  fi
+  # Keep the strict existing verdict. Independent adjudication of the
+  # candidate proof requires review, and does not rewrite the raw report.
+  [[ "$drive_rc" == 0 ]] || return "$drive_rc"
   jq -e -s '([.[] | select(.ev == "killed" and .err == "<nil>")] | length) == 4' "$d/lb.jsonl" >/dev/null
 }
 scenario_s3() { # SIGKILL while a baseline page request is in flight (the node's database link is paused so the request stalls, then the node dies)

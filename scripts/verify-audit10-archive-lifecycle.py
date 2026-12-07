@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the four S7 process summaries, not delivery or crash recovery."""
+"""Verify the exact S2 or S7 process inventory, not delivery or crash recovery."""
 import datetime
 import json
 import pathlib
@@ -42,10 +42,11 @@ def verify(root, campaign, head, nodes):
     require(len(nodes) == 2 and len(set(nodes)) == 2 and
             all(re.fullmatch(r"fl-[ab](?:-[0-9]+)?", n) for n in nodes),
             "node inventory")
-    require(re.fullmatch(r"DEV-ONLY-FAULTLAB-s7-soak-evidence-[0-9]+", campaign)
+    require(re.fullmatch(r"DEV-ONLY-FAULTLAB-(s7-soak-evidence|s2-kill-replay)-[0-9]+", campaign)
             and re.fullmatch(r"[0-9a-f]{40}", head), "campaign identity")
+    last = 3 if "-s2-kill-replay-" in campaign else 2
     expected = {f"archive-{node}-g{g}-{kind}.json"
-                for node in nodes for g in (1, 2)
+                for node in nodes for g in range(1, last + 1)
                 for kind in ("start", "witness", "prefix")}
     actual = {p.name for p in root.glob("archive-*-g*-*.json")}
     require(expected == actual, "incomplete or extra process inventory")
@@ -53,7 +54,7 @@ def verify(root, campaign, head, nodes):
     processes = []
     for node in nodes:
         old = None
-        for generation in (1, 2):
+        for generation in range(1, last + 1):
             stem = root / f"archive-{node}-g{generation}"
             start = read(pathlib.Path(str(stem) + "-start.json"))
             witness = read(pathlib.Path(str(stem) + "-witness.json"))
@@ -71,9 +72,9 @@ def verify(root, campaign, head, nodes):
                     witness.get("oomKilled") is False and
                     witness.get("recoveryCredit") is False and
                     witness.get("qualificationPass") is False and
-                    witness.get("terminationMode") == ("SIGKILL" if generation == 1 else "POST_CAMPAIGN_STOP") and
+                    witness.get("terminationMode") == ("SIGKILL" if generation < last else "POST_CAMPAIGN_STOP") and
                     type(witness.get("exitCode")) is int and
-                    witness["exitCode"] == (137 if generation == 1 else 0),
+                    witness["exitCode"] == (137 if generation < last else 0),
                     "termination classification")
             started, finished = stamp(start["startedAt"]), stamp(witness["finishedAt"])
             require(started < finished, "invalid process interval")
@@ -86,7 +87,7 @@ def verify(root, campaign, head, nodes):
             old = (start["containerId"], finished)
             require(prefix.get("classification") == "DIAGNOSTIC_ONLY" and
                     prefix.get("prefixIntegrityVerified") is True and
-                    prefix.get("archiveEndObserved") is (generation == 2) and
+                    prefix.get("archiveEndObserved") is (generation == last) and
                     prefix.get("tailCompletenessEstablished") is False and
                     prefix.get("recoveryCredit") is False and
                     prefix.get("qualificationPass") is False,
@@ -100,17 +101,17 @@ def verify(root, campaign, head, nodes):
             kinds = prefix.get("kinds")
             require(isinstance(kinds, dict) and all(type(v) is int and v > 0 for v in kinds.values()) and
                     sum(kinds.values()) == count and kinds.get("archive_start") == 1 and
-                    kinds.get("archive_end", 0) == (generation == 2) and
+                    kinds.get("archive_end", 0) == (generation == last) and
                     not kinds.get("truncated") and not kinds.get("evict"),
                     "invalid or incomplete archive inventory")
-            if generation == 1:
+            if generation < last:
                 require(all(kinds.get(k, 0) > 0 for k in ("bind", "queue_intent", "write_result")),
                         "no initial process traffic evidence")
             total += size
             digests.add(digest)
             processes.append(dict(node=node, generation=generation, sha256=digest,
                                   bytes=size, records=count))
-    require(total <= 4 * CAP, "aggregate bound exceeded")
+    require(total <= 2 * last * CAP, "aggregate bound exceeded")
     return dict(classification="DIAGNOSTIC_ONLY", campaign=campaign, head=head,
                 processInventoryVerified=True, processCount=len(processes),
                 totalBytes=total, processes=processes,

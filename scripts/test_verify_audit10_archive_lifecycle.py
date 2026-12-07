@@ -57,6 +57,34 @@ class LifecycleTest(unittest.TestCase):
         self.assertFalse(r["recoveryCredit"])
         self.assertFalse(r["successorReconciliationEstablished"])
 
+    def test_s2_requires_six_exact_generations(self):
+        self.campaign = "DEV-ONLY-FAULTLAB-s2-kill-replay-1"
+        for i, node in enumerate(self.nodes):
+            for g in (1, 2, 3):
+                start = dict(classification="DIAGNOSTIC_ONLY", campaign=self.campaign,
+                             head=self.head, node=node, generation=g, containerId=str(i+1)*64,
+                             pid=100+i*3+g, startedAt=f"2026-12-07T00:0{2*g}:00Z")
+                witness = dict(start, finishedAt=f"2026-12-07T00:0{2*g+1}:00Z",
+                               exitCode=137 if g < 3 else 0, oomKilled=False,
+                               observedTermination=True, terminationMode="SIGKILL" if g < 3 else "POST_CAMPAIGN_STOP",
+                               recoveryCredit=False, qualificationPass=False)
+                kinds = dict(archive_start=1, bind=1, queue_intent=1, write_result=1)
+                if g == 3:
+                    kinds["archive_end"] = 1
+                prefix = dict(classification="DIAGNOSTIC_ONLY", prefixIntegrityVerified=True,
+                              archiveEndObserved=g == 3, records=sum(kinds.values()), bytes=1024,
+                              sha256=str(i*3+g)*64, lastRecordSHA256="a"*64, kinds=kinds,
+                              tailCompletenessEstablished=False, recoveryCredit=False,
+                              qualificationPass=False, witness=witness)
+                for kind, data in (("start", start), ("witness", witness), ("prefix", prefix)):
+                    self.path(node, g, kind).write_text(json.dumps(data))
+        result = self.verify()
+        self.assertEqual(result["processCount"], 6)
+        self.assertFalse(result["qualificationPass"])
+        self.path("fl-b", 2, "prefix").unlink()
+        with self.assertRaises(ValueError):
+            self.verify()
+
     def test_missing_restart(self):
         self.path("fl-a", 2, "prefix").unlink()
         with self.assertRaises(ValueError):
