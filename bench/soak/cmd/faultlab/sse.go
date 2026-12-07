@@ -57,8 +57,8 @@ func runSSE(args []string) error {
 					fmt.Printf("{\"bind\":%d,\"err\":%q}\n", st, fmt.Sprint(err))
 				}()
 			}
-			if len(v) > 160 {
-				v = v[:160]
+			if len(v) > 400 {
+				v = v[:400]
 			}
 			raw, _ := json.Marshal(map[string]string{"id": id, "event": event, "data": v})
 			fmt.Println(string(raw))

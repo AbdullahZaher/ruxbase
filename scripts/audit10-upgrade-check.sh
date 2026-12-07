@@ -26,6 +26,8 @@ start() { # label binary
   say "$1 NOT READY"; docker logs fl-up 2>&1 | tail -5; return 1
 }
 api() { curl -fsS -H 'Content-Type: application/json' "$@"; }
+xid0_rows() { psql_ -d "$DB" -c "SELECT count(*) FROM public._realtime_events WHERE commit_xid = '0'::xid8"; }
+fenced_rows() { psql_ -d "$DB" -c "SELECT count(*) FROM public._realtime_events WHERE commit_xid > '0'::xid8"; }
 journal_rows() { psql_ -d "$DB" -c "SELECT count(*) FROM public._realtime_events WHERE source='hooks'"; }
 frames() { "$FAULTLAB" sse -base "http://127.0.0.1:$PORT" -collection up_items "$@"; }
 create() { api -X POST "http://127.0.0.1:$PORT/api/collections/up_items/records" -d "{\"title\":\"$1\"}" | jq -r .id; }
@@ -51,18 +53,18 @@ docker stop -t 5 fl-up >/dev/null
 say "== 2. candidate binary migrates the same database"
 start new "$NEW_BIN" || exit 1
 check "migration 1762500000 applied" '[[ $(psql_ -d "$DB" -c "SELECT count(*) FROM public._migrations WHERE file LIKE '"'"'1762500000%'"'"'") == 1 ]]'
-check "journal rows written before the migration are kept with commit_xid 0" '[[ $(psql_ -d "$DB" -c "SELECT count(*) FROM public._realtime_events WHERE commit_xid = 0") -ge $old_rows ]]'
+check "journal rows written before the migration are kept with commit_xid 0" '[[ $(xid0_rows) -ge $old_rows ]]'
 check "the older data is intact" '[[ $(psql_ -d "$DB" -c "SELECT count(*) FROM public.up_items") == 7 ]]'
 
 say "== 3. legacy cursor against the candidate (resume or explicit resynchronization, never a silent skip)"
 before=$(create after-upgrade-1)
 frames -cursor "$old_cursor" -for 5s >"$OUT/legacy-resume.jsonl"
-jq -c 'select(.event=="up_items" or .event=="PB_RESYNC_REQUIRED")|{event,id,data:.data[0:70]}' "$OUT/legacy-resume.jsonl" | tee -a "$OUT/upgrade.log"
+jq -r 'select(.event=="up_items" or .event=="PB_RESYNC_REQUIRED")|"\(.event) \(.id) \(.data)"' "$OUT/legacy-resume.jsonl" | sed -E 's/\{.*"title":"([^"]*)".*/ title=\1/' | tee -a "$OUT/upgrade.log"
 check "legacy cursor: events after it were replayed or a resynchronization was required" 'jq -e -s "[.[]|select(.event==\"up_items\" or .event==\"PB_RESYNC_REQUIRED\")]|length>0" "$OUT/legacy-resume.jsonl" >/dev/null'
 frames -for 5s >"$OUT/new-live.jsonl" & fp=$!
 sleep 2; live=$(create new-live-1); wait $fp
 check "candidate delivers a live frame carrying a journal anchor" 'jq -e -s --arg id "$live" "any(.[]; .event==\"up_items\" and (.id|test(\"_j\\\\.rt\\\\.\")) and (.data|contains(\$id)))" "$OUT/new-live.jsonl" >/dev/null'
-check "new journal rows carry a commit fence" '[[ $(psql_ -d "$DB" -c "SELECT count(*) FROM public._realtime_events WHERE commit_xid > 0") -ge 1 ]]'
+check "new journal rows carry a commit fence" '[[ $(fenced_rows) -ge 1 ]]'
 docker stop -t 5 fl-up >/dev/null
 
 say "== 4. rollback of the binary: the older binary on the migrated schema"
