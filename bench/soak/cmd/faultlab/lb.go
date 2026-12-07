@@ -42,6 +42,7 @@ type lbArm struct {
 	after     int // fire on the Nth matching request
 	delay     time.Duration
 	container string
+	pre       string // URL requested when the arm fires, before the delay (for example to pause a node's database link)
 	seen      atomic.Int32
 	fired     atomic.Bool
 }
@@ -148,7 +149,7 @@ func runLB(args []string) error {
 			return
 		}
 		s.mu.Lock()
-		s.arms = append(s.arms, &lbArm{match: q.Get("match"), method: q.Get("method"), resume: q.Get("resume") == "1", backend: i, after: after, delay: delay, container: q.Get("kill")})
+		s.arms = append(s.arms, &lbArm{match: q.Get("match"), method: q.Get("method"), resume: q.Get("resume") == "1", backend: i, after: after, delay: delay, container: q.Get("kill"), pre: q.Get("pre")})
 		s.mu.Unlock()
 		s.logf("armed", map[string]any{"match": q.Get("match"), "resume": q.Get("resume") == "1", "backend": s.backends[i].name, "after": after, "delay": delay.String(), "kill": q.Get("kill")})
 		fmt.Fprintln(w, "ok")
@@ -233,6 +234,11 @@ func (s *lbServer) armCheck(r *http.Request, backend int) {
 		}
 		if int(a.seen.Add(1)) >= a.after && a.fired.CompareAndSwap(false, true) {
 			go func() {
+				if a.pre != "" {
+					if resp, err := s.client.Get(a.pre); err == nil {
+						_ = resp.Body.Close()
+					}
+				}
 				time.Sleep(a.delay)
 				out, err := exec.Command("docker", "kill", a.container).CombinedOutput()
 				s.logf("killed", map[string]any{"container": a.container, "match": a.match, "err": fmt.Sprint(err), "out": strings.TrimSpace(string(out))})

@@ -1,6 +1,7 @@
 package apis
 
 import (
+	"database/sql"
 	"errors"
 	"log/slog"
 	"sync"
@@ -96,6 +97,9 @@ type realtimeFrontier struct {
 
 	stats realtimeFrontierStats
 
+	readFailSince time.Time // only the release loop reads or writes it
+	readFault     atomic.Pointer[func() error]
+
 	gapMu       sync.Mutex
 	pendingGaps map[string]time.Time // collection -> time of the failure whose gap could not be persisted
 }
@@ -174,6 +178,8 @@ const (
 	realtimeFrontierMaxClones = 50000
 	realtimeFrontierCloneTTL  = time.Minute
 	realtimeFrontierLocalTTL  = 10 * time.Minute
+	// realtimeFrontierReadRetry bounds how long a batch whose records cannot be read is retried.
+	realtimeFrontierReadRetry = 30 * time.Second
 )
 
 // registerLocal records a row this node is about to insert. The record clone is
@@ -197,6 +203,35 @@ func (f *realtimeFrontier) takeLocal(journalID string) *realtimeLocalOp {
 		f.cloneCount.Add(-1)
 	}
 	return op
+}
+
+// restoreLocal puts back the context of a row whose release was postponed.
+func (f *realtimeFrontier) restoreLocal(journalID string, op *realtimeLocalOp) {
+	if op.rec.Load() != nil {
+		f.cloneCount.Add(1)
+	}
+	f.local.Store(journalID, op)
+}
+
+// holdUnreadable reports whether the release must wait: the collections or the records of the batch
+// could not be read (a database interruption), which is not the same as "deleted". The position stays
+// where it is and the same rows are retried, so that no row is skipped without being delivered. The
+// wait is bounded: after realtimeFrontierReadRetry the rows are skipped with a recorded replay gap
+// (an explicit resynchronization for any client that resumes), so that a read that can never succeed
+// cannot hold the delivery of the whole node.
+func (f *realtimeFrontier) holdUnreadable(err error) bool {
+	if err == nil {
+		f.readFailSince = time.Time{}
+		return false
+	}
+	if f.readFailSince.IsZero() {
+		f.readFailSince = time.Now()
+	}
+	if time.Since(f.readFailSince) >= realtimeFrontierReadRetry {
+		return false
+	}
+	f.app.Logger().Debug("Realtime release postponed: the rows could not be read", slog.String("error", err.Error()))
+	return true
 }
 
 // sweepLocal bounds the memory of rows that were never released here.
@@ -535,13 +570,21 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	t2 := time.Now()
 
 	cols := make(map[string]*core.Collection)
+	var readErr error
 	for _, ev := range ready {
 		if _, ok := cols[ev.CollectionId]; ok {
 			continue
 		}
-		if col, cerr := f.app.FindCachedCollectionByNameOrId(ev.CollectionId); cerr == nil && col != nil {
+		col, cerr := f.app.FindCachedCollectionByNameOrId(ev.CollectionId)
+		switch {
+		case cerr == nil && col != nil:
 			cols[ev.CollectionId] = col
+		case cerr != nil && !errors.Is(cerr, sql.ErrNoRows):
+			readErr = cerr // not "the collection was deleted": the lookup itself failed
 		}
+	}
+	if f.holdUnreadable(readErr) {
+		return false, false, true, nil
 	}
 	// Rows this node wrote carry their own record; the others are read back.
 	ops := make(map[string]*realtimeLocalOp, len(ready))
@@ -556,6 +599,12 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 		}
 	}
 	loaded, loadErr := f.loadRecords(cols, remote)
+	if f.holdUnreadable(loadErr) {
+		for id, op := range ops { // the rows are retried: give their local context back
+			f.restoreLocal(id, op)
+		}
+		return false, false, true, nil
+	}
 	f.stats.loadNs.Add(int64(time.Since(t2)))
 	t3 := time.Now()
 
@@ -591,11 +640,30 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	return true, len(ready) >= realtimeFrontierBatch, blocked, nil
 }
 
+// SetRealtimeFrontierReadFault makes the record reads of the node's ordered release fail while fn
+// returns an error. It exists for the tests that interrupt the database.
+func SetRealtimeFrontierReadFault(app core.App, fn func() error) {
+	if f := realtimeFrontierFor(app); f != nil {
+		if fn == nil {
+			f.readFault.Store(nil)
+		} else {
+			f.readFault.Store(&fn)
+		}
+	}
+}
+
 func (f *realtimeFrontier) loadRecords(cols map[string]*core.Collection, events []realtimeReplayStoredEvent) (map[string]map[string]*core.Record, error) {
 	var err error
 	for attempt := 1; attempt <= 4; attempt++ {
 		var loaded map[string]map[string]*core.Record
-		if loaded, err = realtimeBatchLoadRecords(f.app, cols, events); err == nil {
+		err = nil
+		if fault := f.readFault.Load(); fault != nil && len(events) > 0 {
+			err = (*fault)()
+		}
+		if err == nil {
+			loaded, err = realtimeBatchLoadRecords(f.app, cols, events)
+		}
+		if err == nil {
 			return loaded, nil
 		}
 		select {
@@ -632,6 +700,9 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 	switch ev.Op {
 	case "create", "update":
 		if col == nil {
+			if !f.readFailSince.IsZero() {
+				gap("collection", nil) // the lookup kept failing: not known to be deleted
+			}
 			return realtimeClientDelivery{} // the collection was deleted
 		}
 		var rec *core.Record
@@ -833,11 +904,21 @@ func realtimeWakeFrontier(app core.App) error {
 }
 
 // realtimeJournalHorizonSQL returns the lowest xid8 that may still be assigned
-// to a journal row (the horizon) and the next unassigned xid8 of the statement
-// snapshot (xmax). The horizon is the lowest transaction id among backends that
-// hold a RowExclusiveLock on the journal, bounded by xmax; a backend that holds
-// the lock but has no id yet will receive one at or above xmax. 32-bit lock xids
-// are widened relative to xmax (ids below it are always within 2^31 of it).
+// to a journal row (the horizon) and the xmax of the statement snapshot. The
+// horizon is the lowest transaction id that any backend of this database (or a
+// prepared transaction) has been assigned and not yet finished, bounded by xmax:
+// a transaction that has no id yet will receive one at or above xmax. Rows with
+// an id below the horizon have all committed or aborted, so a later statement
+// sees every one of them.
+//
+// The lock table is not used for this: the journal lock of an inserting
+// transaction is not reliably reported as held while its id is already assigned
+// (a transaction that was assigned its id before it inserts takes that older id
+// as the row's commit position, and under load committed rows were skipped).
+// Only the ids of this database count, so a long write transaction of another
+// database on the same server does not hold the release back. The backend ids
+// are 32-bit and are widened relative to xmax (ids below it are always within
+// 2^31 of it).
 //
 // A visible row with commit_xid >= xmax cannot have been written by this cluster
 // (its transaction would have an id below xmax); such a row was restored from
@@ -848,12 +929,12 @@ const realtimeJournalHorizonSQL = `
 		snap.xmax,
 		coalesce((
 			SELECT min(snap.xmax - q.d) FROM (
-				SELECT (snap.xmax - x.transactionid::text::bigint) & 4294967295 AS d
-				FROM pg_locks r
-				JOIN pg_locks x ON x.pid = r.pid AND x.locktype = 'transactionid' AND x.granted
-				WHERE r.locktype = 'relation' AND r.granted AND r.mode = 'RowExclusiveLock'
-					AND r.database = (SELECT oid FROM pg_database WHERE datname = current_database())
-					AND r.relation = to_regclass('public._realtime_events')
+				SELECT (snap.xmax - t.xid32) & 4294967295 AS d FROM (
+					SELECT a.backend_xid::text::bigint AS xid32 FROM pg_stat_activity a
+					WHERE a.datname = current_database() AND a.backend_xid IS NOT NULL
+					UNION ALL
+					SELECT p.transaction::text::bigint FROM pg_prepared_xacts p WHERE p.database = current_database()
+				) t
 			) q
 			WHERE q.d < 2147483648 -- an id above the bound was assigned after the snapshot
 		), snap.xmax)
@@ -866,7 +947,7 @@ var (
 )
 
 // realtimeJournalHorizons falls back to the global snapshot xmin (a lower bound,
-// so only more conservative) when the lock table cannot be read.
+// so only more conservative) when the backend activity cannot be read.
 func realtimeJournalHorizons(db dbx.Builder) (horizon, xmax string, err error) {
 	var row struct {
 		Horizon string `db:"horizon"`

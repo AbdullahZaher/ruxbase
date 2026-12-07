@@ -79,7 +79,7 @@ pgb() { curl -fsS "http://127.0.0.1:$PXBA/mode?m=$1" >/dev/null; }
 kill_node() { say "SIGKILL $1"; docker kill "$1" >/dev/null; }
 start_node() { say "start $1"; docker start "$1" >/dev/null; wait_ready "$2" && say "$1 ready" || say "$1 NOT READY"; }
 gap_watermark() { psql_ -d "$DB" -c "INSERT INTO public._realtime_replay_gaps (collection_id, gap_at) SELECT id, clock_timestamp() + interval '2 seconds' FROM public._collections WHERE name='soak_items' ON CONFLICT (collection_id) DO UPDATE SET gap_at = greatest(_realtime_replay_gaps.gap_at, EXCLUDED.gap_at)" >/dev/null; }
-arm() { curl -fsS "http://127.0.0.1:$LBA/arm?$1" >/dev/null; }
+arm() { if [[ -n ${2:-} ]]; then curl -fsS -G --data-urlencode "pre=$2" "http://127.0.0.1:$LBA/arm?$1" >/dev/null; else curl -fsS "http://127.0.0.1:$LBA/arm?$1" >/dev/null; fi; }
 
 # run_drive <dir> <extra drive flags...>: starts the drive in the background and waits until the writers started
 run_drive() {
@@ -121,14 +121,14 @@ scenario_s2() { # SIGKILL during replay: a backlog builds while new streams are 
   done
   finish "$d"
 }
-scenario_s3() { # SIGKILL during baseline recovery after a forced resynchronization
+scenario_s3() { # SIGKILL while a baseline page request is in flight (the node's database link is paused so the request stalls, then the node dies)
   local d=$OUT/s3-kill-baseline; lab_up "$d" || return 1
   run_drive "$d" -duration 100s -seed 300 -per-page 20 -baseline-delay 120ms
   for round in 1 2; do
-    local victim=$NA idx=0 port=$PORTA t=$((15 + (round - 1) * 40))
-    ((round == 2)) && victim=$NB idx=1 port=$PORTB
-    at $t; gap_watermark; arm "match=/api/collections/soak_items/records&backend=$idx&after=2&delay=0s&kill=$victim"; lb reset; say "round $round: resynchronization forced"
-    at $((t + 20)); start_node $victim $port
+    local victim=$NA idx=0 port=$PORTA t=$((15 + (round - 1) * 40)) pause="http://127.0.0.1:$PXAA/mode?m=blackhole" heal=pga
+    ((round == 2)) && victim=$NB idx=1 port=$PORTB pause="http://127.0.0.1:$PXBA/mode?m=blackhole" heal=pgb
+    at $t; gap_watermark; arm "match=/api/collections/soak_items/records&backend=$idx&after=2&delay=300ms&kill=$victim" "$pause"; lb reset; say "round $round: resynchronization forced"
+    at $((t + 20)); $heal pass; start_node $victim $port
   done
   finish "$d"
 }
@@ -167,7 +167,7 @@ scenario_s8() { # stalled journal insert: ended by commit, by rollback and by lo
   psql_ -d "$DB" -c "BEGIN; SELECT set_config('application_name','fl_stall',false); INSERT INTO public._realtime_events (id, source, op, collection_id, record_id) VALUES ('rt.stallterminate01','hooks','create','$coll','stalledrecord00'); SELECT pg_sleep(30)" >/dev/null 2>&1 &
   sleep 6; psql_ -d "$DB" -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name='fl_stall'" >/dev/null
   finish "$d"; local rc=$?
-  say "persisted stall warnings (applications log table): $(psql_ -d "$DB" -c "SELECT count(*) FROM public._logs WHERE message LIKE 'Realtime delivery is held%'" 2>&1 | tail -1)"
+  say "persisted stall warnings (applications log table): $(psql_ -d "$DB" -c "SELECT count(*) FROM _aux._logs WHERE message LIKE 'Realtime delivery is held%'" 2>&1 | tail -1)"
   return $rc
 }
 
@@ -229,11 +229,12 @@ faults_s7() { # node kills, a database partition, a second node kill
   at 65; say "partition: node b <-> PostgreSQL paused"; pgb blackhole; at 77; pgb pass; say "healed"
   at 92; kill_node $NB; at 110; start_node $NB $PORTB
 }
-faults_s9() { # forced resynchronization with a node kill during the baseline recovery, then a healthy recovery, then a partition
+faults_s9() { # forced resynchronization with a node kill during the baseline recovery, then a healthy recovery, then a paused partition
+  # (a RESET partition makes the node answer 401 to authenticated requests; the soak verifier then stops the campaign by design, see s9a in the evidence)
   at 30; gap_watermark; arm "match=/api/collections/soak_items/records&backend=0&after=1&delay=0s&kill=$NA"; lb reset; say "forced resynchronization; node a will be killed during a baseline"
   at 50; start_node $NA $PORTA
   at 80; gap_watermark; lb reset; say "second forced resynchronization (both nodes healthy)"
-  at 110; say "partition: node a <-> PostgreSQL reset"; pga reset; at 118; pga pass; say "healed"
+  at 110; say "partition: node a <-> PostgreSQL paused"; pga blackhole; at 120; pga pass; say "healed"
 }
 faults_s11() { # the approved campaign drill (fault-inject.sh hour72_pg_disconnect): terminate the LISTEN backends, twice
   at 40; say "pg_terminate_backend: the LISTEN backends"

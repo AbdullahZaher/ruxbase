@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
 )
 
@@ -487,5 +489,63 @@ func TestRealtime_NodeFailureLosesNoCommittedRow(t *testing.T) {
 		if got[id] != 1 {
 			t.Fatalf("record %s of the failed node was delivered %d times by the surviving node", id, got[id])
 		}
+	}
+}
+
+// A batch whose records cannot be read (a database interruption) is retried, not skipped: the rows
+// another node wrote while this node could not read are delivered once the reads work again, each
+// exactly once, and nothing is recorded as a replay gap.
+func TestRealtime_RecordReadFailureHoldsTheReleaseInsteadOfSkipping(t *testing.T) {
+	nodes, muxes := ephemeralNodes(t)
+	a, b := nodes[0], nodes[1]
+	open := ""
+	col := core.NewBaseCollection("frontier_readfail")
+	col.ListRule, col.ViewRule = &open, &open
+	col.Fields.Add(&core.TextField{Name: "title"})
+	if err := a.Save(col); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.ReloadCachedCollections(); err != nil {
+		t.Fatal(err)
+	}
+	srvA := httptest.NewServer(muxes[0])
+	defer srvA.Close()
+	frames, stop := streamCollect(t, srvA.URL, []string{col.Id + "/*"})
+	defer stop()
+
+	failUntil := time.Now().Add(2 * time.Second)
+	apis.SetRealtimeFrontierReadFault(a, func() error {
+		if time.Now().Before(failUntil) {
+			return errors.New("injected: the database cannot be read")
+		}
+		return nil
+	})
+	defer apis.SetRealtimeFrontierReadFault(a, nil)
+	c, err := b.FindCollectionByNameOrId(col.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{}
+	for i := 0; i < 20; i++ {
+		r := core.NewRecord(c)
+		r.Set("title", fmt.Sprintf("held-%d", i))
+		if err := b.Save(r); err != nil {
+			t.Fatal(err)
+		}
+		want[r.Id] = true
+		time.Sleep(20 * time.Millisecond)
+	}
+	got := awaitDeliveries(t, frames, want, 15*time.Second)
+	for id := range want {
+		if got[id] != 1 {
+			t.Fatalf("record %s was delivered %d times after the reads were interrupted", id, got[id])
+		}
+	}
+	var gaps int
+	if err := a.DB().NewQuery("SELECT count(*) FROM public._realtime_replay_gaps WHERE collection_id = {:c}").Bind(map[string]any{"c": col.Id}).Row(&gaps); err != nil {
+		t.Fatal(err)
+	}
+	if gaps != 0 {
+		t.Fatalf("a postponed release recorded %d replay gap(s)", gaps)
 	}
 }

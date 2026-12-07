@@ -8,6 +8,9 @@ import (
 	"github.com/AbdullahZaher/ruxbase/core"
 )
 
+// RealtimeJournalHorizons exports realtimeJournalHorizons for the tests.
+var RealtimeJournalHorizons = realtimeJournalHorizons
+
 // RealtimeWarnStalled exports realtimeWarnStalled for the tests.
 var RealtimeWarnStalled = realtimeWarnStalled
 
