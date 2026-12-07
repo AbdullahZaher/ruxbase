@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
@@ -179,7 +180,14 @@ func TestRealtimeConcurrentTenantFanout(t *testing.T) {
 	// Capture only this candidate-only workload, including its existing drain.
 	// The historical matched serial fixture is deliberately unchanged.
 	frontierBefore := apis.RealtimeFrontierStats(app)
-	poolBefore := app.ConcurrentDB().DB().Stats()
+	// ConcurrentDB returns a dbx.Builder; only a concrete, non-transactional
+	// database exposes sql.DB pool counters. This fixture must use that pool.
+	db, ok := app.ConcurrentDB().(*dbx.DB)
+	if !ok || db.DB() == nil {
+		t.Fatal("concurrent database pool unavailable")
+	}
+	pool := db.DB()
+	poolBefore := pool.Stats()
 	start := time.Now()
 	ticker := time.NewTicker(50 * time.Millisecond)
 	for i := range events {
@@ -194,7 +202,10 @@ func TestRealtimeConcurrentTenantFanout(t *testing.T) {
 	close(done)
 	readers.Wait()
 	frontierAfter := apis.RealtimeFrontierStats(app)
-	poolAfter := app.ConcurrentDB().DB().Stats()
+	if current, ok := app.ConcurrentDB().(*dbx.DB); !ok || current.DB() != pool {
+		t.Fatal("concurrent database pool changed during profiling")
+	}
+	poolAfter := pool.Stats()
 	expected := map[string]bool{}
 	measured := make([]writeResult, 0, events)
 	for range events {
