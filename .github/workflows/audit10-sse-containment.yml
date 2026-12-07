@@ -110,6 +110,12 @@ jobs:
             and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabBindCommitsOnlyAcknowledgedFrames")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 2
           ' containment-observation-identity.jsonl
+      - name: Independent archive prefix verifier regressions
+        run: |
+          set -euo pipefail
+          python3 -B scripts/test_verify_audit10_observer_archive.py
+          bash -n scripts/audit10-fault-lab.sh
+          bash -n scripts/audit10-hosted-fault-lab.sh
       - name: Qualification archive crash and capacity regressions
         run: |
           set -euo pipefail

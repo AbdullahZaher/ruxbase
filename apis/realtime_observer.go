@@ -526,7 +526,7 @@ func (o *RealtimeObserver) replayStart(clientID, cursor string) *replayWindowObs
 		// The supplied cursor can contain arbitrary input. Persist only the
 		// expected journal/legacy token alphabet, never arbitrary text.
 		if len(cursor) > 256 || strings.IndexFunc(cursor, func(r rune) bool {
-			return !(r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r == '_' || r == '.' || r == '-')
+			return (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && r != '_' && r != '.' && r != '-'
 		}) >= 0 {
 			c.obs.Truncated = true
 			o.archiveLocked("truncated", clientID, nil)

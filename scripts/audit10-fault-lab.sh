@@ -40,6 +40,12 @@ trap 'cleanup' EXIT
 
 node_run() { # name hostport proxyport extra...
   local name=$1 hport=$2 pport=$3; shift 3
+  # Only the hosted S7 diagnostic opts in. Keep each node's archive on a
+  # private host mount, separate from the stopped process and /tmp tmpfs.
+  if [[ -n ${ARCHIVE_ROOT:-} && "$name" != "$NI" ]]; then
+    set -- --mount "type=bind,src=$ARCHIVE_ROOT/$name,dst=/qualification-archive" \
+      -e RUXBASE_REALTIME_QUALIFICATION_ARCHIVE_DIR=/qualification-archive "$@"
+  fi
   docker run -d --name "$name" --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges \
     --memory 768m --pids-limit 128 --tmpfs /tmp:rw,nosuid,nodev,size=128m,mode=1777 --add-host host.docker.internal:host-gateway \
     --mount "type=bind,src=$BIN,dst=/srv/ruxbase,readonly" -p "127.0.0.1:$hport:8090" \
@@ -90,6 +96,18 @@ lab_up() { # scenario dir
   local dir=$1
   mkdir -p "$dir"
   LAB_REPORT=$dir
+  ARCHIVE_ROOT=
+  ARCHIVE_INCOMPLETE=0
+  if [[ "${AUDIT10_HOSTED_ARCHIVE_DIAGNOSTIC:-}" == YES && "$(basename "$dir")" == s7-soak-evidence ]]; then
+    [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || return 1
+    : "${SCRATCH:?}" "${TOOLING:?}"
+    ARCHIVE_ROOT=$(mktemp -d "$SCRATCH/s7-archive.XXXXXXXX") || return 1
+    for node in "$NA" "$NB"; do
+      # Only these fresh, private directories are assigned to the container UID.
+      mkdir -m 0700 "$ARCHIVE_ROOT/$node" || return 1
+      sudo -n chown 10001:10001 "$ARCHIVE_ROOT/$node" || return 1
+    done
+  fi
   DB="fl${SLOT}_$(date +%s)_$RANDOM"
   psql_ -c "CREATE DATABASE $DB OWNER ruxbase_app" || return 1
   psql_ -d "$DB" -c 'CREATE EXTENSION vector; CREATE EXTENSION pgcrypto' || return 1
@@ -131,7 +149,57 @@ scenario_bootstrap() {
 lb() { curl -fsS "http://127.0.0.1:$LBA/$1" >/dev/null; }
 pga() { curl -fsS "http://127.0.0.1:$PXAA/mode?m=$1" >/dev/null; }
 pgb() { curl -fsS "http://127.0.0.1:$PXBA/mode?m=$1" >/dev/null; }
-kill_node() { say "SIGKILL $1"; docker kill "$1" >/dev/null; }
+# Independent host witness: inspect the actual stopped container, not an
+# application assertion. Only the first process on each S7 node is collected
+# here. A verified prefix never changes a replay/coverage verdict.
+archive_witness() {
+  local node=$1 before=$2 after=$3 witness="$LAB_REPORT/archive-$1-witness.json"
+  local dir="$ARCHIVE_ROOT/$node" list file prefix="$LAB_REPORT/archive-$1-prefix.json"
+  jq -en --argjson before "$before" --argjson after "$after" '
+    ($before.Id | test("^[0-9a-f]{64}$")) and
+    ($before.Id == $after.Id and $before.State.Running == true and
+     $before.State.Pid > 0 and $before.State.StartedAt == $after.State.StartedAt and
+     $after.State.Running == false and $after.State.Pid == 0 and
+      $after.State.ExitCode == 137 and $after.State.OOMKilled == false and
+     $after.State.FinishedAt != "0001-01-01T00:00:00Z")' >/dev/null || return 1
+  jq -n --argjson before "$before" --argjson after "$after" '
+    {classification:"DIAGNOSTIC_ONLY", containerId:$before.Id,
+     pid:$before.State.Pid, startedAt:$before.State.StartedAt,
+     finishedAt:$after.State.FinishedAt, exitCode:$after.State.ExitCode,
+     oomKilled:$after.State.OOMKilled, observedTermination:true,
+     recoveryCredit:false, qualificationPass:false}' >"$witness" || return 1
+  # The victim is stopped, so its first archive cannot be concurrently
+  # modified. Read only one regular, narrowly named file in the private mount.
+  list=$(sudo -n find "$dir" -mindepth 1 -maxdepth 1 -printf '%f\n') || return 1
+  [[ "$list" =~ ^realtime-observation-[0-9]+\.jsonl$ ]] || return 1
+  file="$dir/$list"
+  sudo -n test -f "$file" && ! sudo -n test -L "$file" || return 1
+  if ! sudo -n cat -- "$file" | python3 "$TOOLING/scripts/verify-audit10-observer-archive.py" >"$prefix.tmp"; then
+    rm -f "$prefix.tmp"
+    return 1
+  fi
+  mv "$prefix.tmp" "$prefix" || return 1
+  jq -e '.prefixIntegrityVerified == true and .archiveEndObserved == false and
+    .recoveryCredit == false and .qualificationPass == false and
+    .kinds.bind > 0 and .kinds.queue_intent > 0 and .kinds.write_result > 0' "$prefix" >/dev/null
+}
+kill_node() {
+  local node=$1 before= after=
+  say "SIGKILL $node"
+  if [[ -n ${ARCHIVE_ROOT:-} ]]; then
+    before=$(docker inspect --format '{"Id":{{json .Id}},"State":{{json .State}}}' "$node") || return 1
+  fi
+  docker kill "$node" >/dev/null || return 1
+  if [[ -n ${ARCHIVE_ROOT:-} ]]; then
+    after=$(docker inspect --format '{"Id":{{json .Id}},"State":{{json .State}}}' "$node") || return 1
+    if archive_witness "$node" "$before" "$after"; then
+      printf '%s\tPREFIX_VERIFIED_ONLY\n' "$node" >>"$LAB_REPORT/archive-status.tsv" || return 1
+    else
+      printf '%s\tINCOMPLETE\n' "$node" >>"$LAB_REPORT/archive-status.tsv" || return 1
+      ARCHIVE_INCOMPLETE=1
+    fi
+  fi
+}
 start_node() { say "start $1"; [[ $(docker inspect -f '{{.State.Running}}' "$1") == false ]] || { say "$1 was not stopped"; return 1; }; docker start "$1" >/dev/null || return 1; wait_ready "$2" "$1" || { say "$1 NOT READY"; return 1; }; say "$1 ready"; }
 gap_watermark() { psql_ -d "$DB" -c "INSERT INTO public._realtime_replay_gaps (collection_id, gap_at) SELECT id, clock_timestamp() + interval '2 seconds' FROM public._collections WHERE name='soak_items' ON CONFLICT (collection_id) DO UPDATE SET gap_at = greatest(_realtime_replay_gaps.gap_at, EXCLUDED.gap_at)" >/dev/null; }
 arm() { if [[ -n ${2:-} ]]; then curl -fsS -G --data-urlencode "pre=$2" "http://127.0.0.1:$LBA/arm?$1" >/dev/null; else curl -fsS "http://127.0.0.1:$LBA/arm?$1" >/dev/null; fi; }
@@ -300,6 +368,9 @@ soak_campaign() {
   printf "%s\n" "$rc" >"$d/runner.exit"
   docker logs $NA >"$d/node-a.log" 2>&1; docker logs $NB >"$d/node-b.log" 2>&1
   say "soak run exit=$rc"
+  if [[ -n ${ARCHIVE_ROOT:-} && "${ARCHIVE_INCOMPLETE:-0}" != 0 ]]; then
+    say "archive diagnostic incomplete (no recovery credit)"
+  fi
   # Dev reconciliation/audit is non-qualifying. Inspect the structured
   # evidence rather than treating any nonzero exit as success.
   local reconcile_rc=0 audit_rc=0
@@ -317,6 +388,7 @@ soak_campaign() {
     jq -e '.sseRecoveryEvidence.formalRecoveryCompleted == true and .sseRecoveryEvidence.verifiedGenerations > 0' "$d/campaign/final-reconciliation.json" >/dev/null || { say "full-record recovery evidence missing"; return 1; }
   fi
   [[ "$rc" == 0 ]] || { say "campaign process did not complete"; return 1; }
+  [[ "${ARCHIVE_INCOMPLETE:-0}" == 0 ]] || { say "archive diagnostic incomplete"; return 1; }
   jq -s '{events:length, byType:(group_by(.eventType)|map({(.[0].eventType):length})|add), replayOutcomes:([.[]|select(.eventType=="replay_reconciled")|.outcome]|group_by(.)|map({(.[0]):length})|add), unexplainedMissing:([.[]|select(.eventType=="replay_reconciled")|.unexplainedMissing//0]|add), replayFrames:([.[]|select(.eventType=="replay_reconciled")|.replayFrames//0]|add), closeGaps:([.[]|.connectionCloseGaps//0]|add), closeGapsResolved:([.[]|.connectionCloseGapsResolved//0]|add), recoveryOutcomes:([.[]|select(.eventType=="recovery_verified")|.outcome]|group_by(.)|map({(.[0]):length})|add)}' "$ev/$cid/sse-recovery.jsonl" 2>/dev/null | tee "$d/ledger-summary.json" | tee -a "$OUT/lab.log"
   grep -Eo '"(evidenceValid|finalized|eventCount|replayWindows|replayFrames|unexplainedMissing|generationCount|verifiedGenerations|replayCoverageEstablished|formalRecoveryCompleted|integrityViolations)": [^,]*' "$d/reconcile.log" | tee -a "$OUT/lab.log"
   say "non-complete chain dumps: $(ls "$ev/$cid/sse-nonconforming-chains" 2>/dev/null | wc -l | tr -d ' ')"

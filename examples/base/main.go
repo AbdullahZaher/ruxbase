@@ -102,6 +102,13 @@ func main() {
 	})
 
 	// ruxbase: only an isolated qualification deployment should enable this route.
+	archiveDir := os.Getenv("RUXBASE_REALTIME_QUALIFICATION_ARCHIVE_DIR")
+	if archiveDir != "" {
+		enabled, err := strconv.ParseBool(os.Getenv("RUXBASE_REALTIME_QUALIFICATION_OBSERVER"))
+		if err != nil || !enabled || !filepath.IsAbs(archiveDir) {
+			log.Fatal("qualification archive requires an enabled observer and an absolute private directory")
+		}
+	}
 	if value := os.Getenv("RUXBASE_REALTIME_QUALIFICATION_OBSERVER"); value != "" {
 		enabled, err := strconv.ParseBool(value)
 		if err != nil {
@@ -109,7 +116,7 @@ func main() {
 		}
 		if enabled {
 			app.OnServe().BindFunc(func(e *core.ServeEvent) error {
-				observer, err := apis.BindRealtimeQualificationObserver(e.App, e.Router, apis.RealtimeObserverConfig{})
+				observer, err := apis.BindRealtimeQualificationObserver(e.App, e.Router, apis.RealtimeObserverConfig{ArchiveDirectory: archiveDir})
 				if err != nil {
 					return err
 				}

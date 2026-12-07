@@ -24,7 +24,7 @@ die() { printf 'BLOCKED [%s]: %s\n' "$stage" "$*" | tee "$OUT/export/admission-e
 stage=tools
 # rg was only used for an informational log summary, not the runtime. Use
 # portable grep there instead of requiring an extra runner package.
-for command in docker git go jq openssl curl grep timeout sha256sum; do
+for command in docker git go jq openssl curl grep timeout sha256sum python3 sudo; do
   command -v "$command" >/dev/null || die "missing required command: $command"
 done
 stage=checkout
@@ -67,7 +67,7 @@ finish() {
   # Structured evidence and public trust only, never private keys or raw app logs.
   while IFS= read -r -d '' file; do
     rel=${file#"$OUT/"}; mkdir -p "$OUT/export/$(dirname "$rel")"; cp "$file" "$OUT/export/$rel" || rc=1
-  done < <(find "$OUT" -mindepth 2 -maxdepth 2 -type f \( -name report.json -o -name runner.exit -o -name verification.exit -o -name v2-evidence-gate.txt -o -name audit.json -o -name ledger-summary.json -o -name termination-counts.tsv -o -name startup-status.tsv -o -name exit \) -print0)
+  done < <(find "$OUT" -mindepth 2 -maxdepth 2 -type f \( -name report.json -o -name runner.exit -o -name verification.exit -o -name v2-evidence-gate.txt -o -name audit.json -o -name ledger-summary.json -o -name termination-counts.tsv -o -name startup-status.tsv -o -name 'archive-*-witness.json' -o -name 'archive-*-prefix.json' -o -name archive-status.tsv -o -name exit \) -print0)
   # Preserve fault injection and binding chronology, excluding raw error text.
   for trace in "$OUT"/s*/lb.jsonl; do
     [[ -f "$trace" ]] || continue
@@ -97,9 +97,13 @@ finish() {
     fi
   done
   [[ ! -f "$OUT/scenario-status.tsv" ]] || cp "$OUT/scenario-status.tsv" "$OUT/export/" || rc=1
+  for archive_dir in "$scratch"/s7-archive.????????; do
+    [[ -d "$archive_dir" && ! -L "$archive_dir" ]] || continue
+    sudo -n rm -rf -- "$archive_dir" || rc=1
+  done
+  rm -rf -- "$scratch" || rc=1
   printf 'classification=DIAGNOSTIC_ONLY\nphase=%s\nexit=%s\nproduction_authorized=false\n' "$stage" "$rc" >"$OUT/export/status.txt"
   (cd "$OUT/export" && find . -type f ! -name EXPORT-SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > EXPORT-SHA256SUMS.txt && sha256sum -c EXPORT-SHA256SUMS.txt) || rc=1
-  rm -rf -- "$scratch"
   exit "$rc"
 }
 trap finish EXIT
@@ -189,6 +193,7 @@ docker exec "$container" psql -X -U postgres -At -c 'SHOW server_version' >>"$OU
 # A failed shared bootstrap is not twelve distinct fault-test failures.
 # Prove both actual application nodes are ready before starting the matrix.
 stage=bootstrap
+export AUDIT10_HOSTED_ARCHIVE_DIAGNOSTIC=YES
 bootstrap_rc=0
 timeout --kill-after=30s 3m bash scripts/audit10-fault-lab.sh bootstrap >"$OUT/bootstrap.console" 2>&1 || bootstrap_rc=$?
 printf 'bootstrap\t%s\n' "$bootstrap_rc" | tee -a "$OUT/scenario-status.tsv"
