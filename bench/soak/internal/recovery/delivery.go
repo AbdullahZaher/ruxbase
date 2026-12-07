@@ -391,7 +391,12 @@ func ReconcileChain(in ChainInput) ChainReport {
 
 		windows := map[string]*ObsReplayWindow{}
 		for i := range o.Replay {
-			windows[o.Replay[i].Window] = &o.Replay[i]
+			w := &o.Replay[i]
+			if w.Window == "" || windows[w.Window] != nil {
+				ambiguous("%s: missing or duplicate replay window identity", tag)
+				continue
+			}
+			windows[w.Window] = w
 		}
 		confirmedHere := map[string]bool{}
 		confirmedReplay := map[string][]replayReceipt{} // observed window -> parsed replay frames
@@ -424,9 +429,6 @@ func ReconcileChain(in ChainInput) ChainReport {
 					continue
 				}
 				replayed[f.JournalID] = true
-				if confirmed {
-					r.ReplayFrames++
-				}
 			case originLive:
 				if f.Window != "" || f.JournalID != "" {
 					ambiguous("%s: live frame %s carries replay attribution", tag, f.SSEID)
@@ -442,12 +444,21 @@ func ReconcileChain(in ChainInput) ChainReport {
 				row := byID[p.id]
 				if !valid || row.CollectionID != f.CollectionID || row.RecordID != f.RecordID || row.Op != f.Op || (f.Origin == originReplay && row.ID != f.JournalID) {
 					ambiguous("%s: journal-backed frame %s has no matching independent row", tag, f.SSEID)
-				} else if confirmed {
-					confirmedHere[row.ID], exactCovered[row.ID] = true, true
-					if f.Origin == originReplay {
-						confirmedReplay[f.Window] = append(confirmedReplay[f.Window], replayReceipt{row.ID, f.Name})
+				} else {
+					a := authz[row.ID]
+					if !a.Known {
+						ambiguous("%s: authorization of observed journal frame %s is unknown", tag, f.SSEID)
+					} else if !a.Allowed {
+						violation("%s: unauthorized journal frame %s", tag, f.SSEID)
+					} else if confirmed {
+						confirmedHere[row.ID], exactCovered[row.ID] = true, true
+						if f.Origin == originReplay {
+							confirmedReplay[f.Window] = append(confirmedReplay[f.Window], replayReceipt{row.ID, f.Name})
+						}
 					}
 				}
+			} else if f.Origin == originReplay {
+				ambiguous("%s: replay frame %s lacks an exact journal-backed cursor", tag, f.SSEID)
 			} else if confirmed {
 				covered[rowKey(f.CollectionID, f.RecordID, f.Op)]++
 			}
@@ -456,7 +467,11 @@ func ReconcileChain(in ChainInput) ChainReport {
 			}
 		}
 
-		for _, w := range o.Replay {
+		for wi := range o.Replay {
+			w := &o.Replay[wi]
+			if windows[w.Window] != w {
+				continue // missing/duplicate window was already rejected
+			}
 			cur, curOK := cursorPosition(w.Cursor, pos)
 			if w.Decision != "complete" {
 				gap("%s: replay window %s decision %q is not complete; resynchronization remains required", tag, w.Window, w.Decision)
@@ -471,6 +486,15 @@ func ReconcileChain(in ChainInput) ChainReport {
 			}
 			cand := map[string]ObsReplayCandidate{}
 			for _, cd := range w.Candidates {
+				if _, exists := cand[cd.JournalID]; exists || cd.JournalID == "" {
+					ambiguous("%s: duplicate or missing candidate identity in window %s", tag, w.Window)
+					continue
+				}
+				row, known := byID[cd.JournalID]
+				if !known || cd.CollectionID != row.CollectionID || cd.RecordID != row.RecordID || cd.Op != row.Op {
+					ambiguous("%s: replay candidate %s does not match the independent journal", tag, cd.JournalID)
+					continue
+				}
 				cand[cd.JournalID] = cd
 			}
 			for _, row := range rows { // independent rows the window was responsible for
@@ -511,7 +535,14 @@ func ReconcileChain(in ChainInput) ChainReport {
 				}
 				if cd := cand[row.ID]; afterCursor && !p.after(bind) && cd.Disposition == "sent" &&
 					cd.CollectionID == row.CollectionID && cd.RecordID == row.RecordID && cd.Op == row.Op {
+					if confirmedByConn[ci][receipt] {
+						ambiguous("%s: duplicate confirmed replay receipt for row %s and topic %s", tag, row.ID, receipt.topic)
+						continue
+					}
 					confirmedByConn[ci][receipt] = true
+					r.ReplayFrames++
+				} else {
+					ambiguous("%s: confirmed replay receipt for row %s lies outside its complete window or disposition", tag, row.ID)
 				}
 			}
 			r.ReplayWindows++

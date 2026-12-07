@@ -224,3 +224,56 @@ func TestTrailingConnectionCloseGapCanBeDeferredToTheNextChainButNeverCredited(t
 		t.Fatalf("an undeferred trailing gap must fail: %+v", r)
 	}
 }
+
+func TestReplayEvidenceRejectsAmbiguousWindowAndCandidateIdentity(t *testing.T) {
+	cases := []struct {
+		name   string
+		mutate func(*ChainInput)
+	}{
+		{"duplicate window", func(in *ChainInput) {
+			o := &in.Connections[1].Observation
+			o.Replay = append(o.Replay, o.Replay[0])
+		}},
+		{"duplicate candidate", func(in *ChainInput) {
+			w := &in.Connections[1].Observation.Replay[0]
+			w.Candidates = append(w.Candidates, w.Candidates[0])
+		}},
+		{"mismatched candidate", func(in *ChainInput) {
+			in.Connections[1].Observation.Replay[0].Candidates[0].RecordID = "different-record"
+		}},
+		{"receipt outside window", func(in *ChainInput) {
+			in.Connections[1].Observation.Replay[0].Cursor = in.Connections[1].Client[1].SSEID
+		}},
+		{"unknown authorization before first bind", func(in *ChainInput) {
+			in.Connections[0].Observation.BindJournal = in.Connections[1].Observation.BindJournal
+			in.Authorize = func(r JournalRow) Authz {
+				return Authz{Known: r.ID != "rt.r2", Allowed: true}
+			}
+		}},
+		{"crash with no closed observation", func(in *ChainInput) {
+			in.Connections[0].Observation.Closed = false
+			in.Connections[0].PlannedClose = false
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			in := pendingChain(t, nil)
+			tc.mutate(&in)
+			r := ReconcileChain(in)
+			if r.Verdict == VerdictComplete || r.ReplayCredit || r.ReplayEvent(baseEvent()).Outcome == "complete" {
+				t.Fatalf("ambiguous evidence received credit: %+v", r)
+			}
+		})
+	}
+}
+
+func TestReplayEvidenceCountsOnlyConfirmedAuthorizedCompleteWindowReceipts(t *testing.T) {
+	in := pendingChain(t, nil)
+	if r := ReconcileChain(in); !r.ReplayCredit || r.ReplayFrames != 1 {
+		t.Fatalf("valid replay rejected: %+v", r)
+	}
+	in.Connections[1].Observation.Replay[0].Decision = "pending"
+	if r := ReconcileChain(in); r.ReplayCredit || r.ReplayFrames != 0 {
+		t.Fatalf("incomplete window received frame credit: %+v", r)
+	}
+}
