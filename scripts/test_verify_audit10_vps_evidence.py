@@ -24,12 +24,34 @@ class EvidenceTest(unittest.TestCase):
         for arm in ("baseline", "candidate"):
             for r in (1, 2):
                 self.write(f"fanout-{arm}-{r}", [self.fanout])
-        self.write("concurrent-fanout", ["concurrent_fanout_observation events=40 authorized_clients=8 forbidden_clients=4 writers=4 delivered=320 missing=0 unexpected=0 elapsed_ms=2500"])
+        self.concurrent = "concurrent_fanout_observation events=40 authorized_clients=8 forbidden_clients=4 writers=4 delivered=320 missing=0 unexpected=0 elapsed_ms=2500"
+        latency = {"p50": 10, "p95": 20, "p99": 30, "max": 40}
+        self.profile = {
+            "classification": "DIAGNOSTIC_ONLY", "profile": "preflight", "events": 40,
+            "authorizedClients": 8, "forbiddenClients": 4, "writers": 4,
+            "enqueueToSaveUs": dict(latency), "saveUs": dict(latency),
+            "saveStartToAllBrokerReceiptsUs": dict(latency), "postSaveDrainUs": dict(latency),
+            "dbPoolWaitCount": 0, "dbPoolWaitUs": 0, "maxBatchBefore": 1, "maxBatchAfter": 4,
+            "frontierCounterDelta": {
+                "horizonFallbacks": 0, "blockedPolls": 2, "loopErrors": 0,
+                "steps": 60, "emptySteps": 20, "rows": 40, "horizonMs": 1,
+                "rowsQueryMs": 2, "loadMs": 3, "prepareMs": 4, "fanoutMs": 5,
+            },
+        }
+        self.write_profile()
         self.write("crash", ["physical_crash_observation acknowledged_source_losses=0 uncommitted_source_survivors=0 ack_state_verified=true legacy_durability_verified=true"])
         self.write("promotion", ["standby_promotion_observation acknowledged_source_losses=0 uncommitted_source_survivors=0 old_primary_removed=true epoch_rotated=true legacy_durability_verified=true"])
 
     def write(self, name, rows):
         (self.root / (name + ".jsonl")).write_text("".join(json.dumps({"Action": "output", "Output": row}) + "\n" for row in rows))
+
+    def write_profile(self, raw=None, test="TestRealtimeConcurrentTenantFanout", repeats=1):
+        rows = [{"Action": "output", "Output": self.concurrent, "Test": test}]
+        payload = json.dumps(self.profile) if raw is None else raw
+        rows.extend({"Action": "output", "Output": "concurrent_fanout_profile " + payload,
+                     "Test": test} for _ in range(repeats))
+        (self.root / "concurrent-fanout.jsonl").write_text(
+            "".join(json.dumps(row) + "\n" for row in rows))
 
     def verify(self, success):
         result = subprocess.run([sys.executable, "-O", str(SCRIPT), str(self.root), "256", "64"], env={**os.environ, "PYTHONOPTIMIZE": "1"}, capture_output=True)
@@ -38,6 +60,71 @@ class EvidenceTest(unittest.TestCase):
 
     def test_valid(self):
         self.verify(True)
+        result = json.loads((self.root / "observations.json").read_text())
+        self.assertEqual(result["concurrent_profile"], self.profile)
+        self.assertIs(result["qualification_pass"], False)
+        self.assertIsNone(result["approved_budgets"])
+
+    def test_missing_profile_removes_old_report(self):
+        self.verify(True)
+        self.write_profile(repeats=0)
+        self.verify(False)
+
+    def test_duplicate_profile(self):
+        self.write_profile(repeats=2)
+        self.verify(False)
+
+    def test_wrong_test_profile(self):
+        self.write_profile(test="TestOther")
+        self.verify(False)
+
+    def test_duplicate_nested_key(self):
+        raw = json.dumps(self.profile).replace('"p50": 10', '"p50": 10, "p50": 10', 1)
+        self.write_profile(raw=raw)
+        self.verify(False)
+
+    def test_negative_phase(self):
+        self.profile["frontierCounterDelta"]["fanoutMs"] = -1
+        self.write_profile()
+        self.verify(False)
+
+    def test_missing_phase_counter(self):
+        del self.profile["frontierCounterDelta"]["rowsQueryMs"]
+        self.write_profile()
+        self.verify(False)
+
+    def test_invalid_latency_order(self):
+        self.profile["saveUs"]["p99"] = 1
+        self.write_profile()
+        self.verify(False)
+
+    def test_nonfinite_profile_value(self):
+        self.profile["dbPoolWaitUs"] = float("nan")
+        self.write_profile()
+        self.verify(False)
+
+    def test_boolean_not_counter(self):
+        self.profile["dbPoolWaitCount"] = True
+        self.write_profile()
+        self.verify(False)
+
+    def test_inconsistent_workload(self):
+        self.profile["events"] = 41
+        self.write_profile()
+        self.verify(False)
+
+    def test_insufficient_processed_rows(self):
+        self.profile["frontierCounterDelta"]["rows"] = 39
+        self.write_profile()
+        self.verify(False)
+
+    def test_nonzero_errors_retained(self):
+        self.profile["frontierCounterDelta"]["loopErrors"] = 2
+        self.write_profile()
+        self.verify(True)
+        result = json.loads((self.root / "observations.json").read_text())
+        self.assertEqual(result["concurrent_profile"]["frontierCounterDelta"]["loopErrors"], 2)
+        self.assertIs(result["qualification_pass"], False)
 
     def test_duplicate_phase(self):
         self.write("capture", self.capture[:-1] + [self.capture[0]])

@@ -31,6 +31,66 @@ def validate_latency(x, rate, elapsed):
     value = float(x[rate])
     require(math.isfinite(value) and value > 0 and int(x[elapsed]) > 0, "invalid rate or duration")
 
+def unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, "duplicate profile key: " + key)
+        result[key] = value
+    return result
+
+def profile_integer(value, name):
+    require(type(value) is int and value >= 0, "invalid profile integer: " + name)
+    return value
+
+def concurrent_profile(event_count):
+    marker = "concurrent_fanout_profile "
+    found = []
+    for line in (root / "concurrent-fanout.jsonl").read_text().splitlines():
+        row = json.loads(line)
+        if row.get("Action") == "output" and marker in row.get("Output", ""):
+            require(row.get("Test") == "TestRealtimeConcurrentTenantFanout",
+                    "profile emitted outside intended test")
+            found.append(json.loads(row["Output"].split(marker, 1)[1],
+                                    object_pairs_hook=unique_json_object))
+    require(len(found) == 1, "missing or duplicate concurrent profile")
+    p = found[0]
+    latencies = ("enqueueToSaveUs", "saveUs", "saveStartToAllBrokerReceiptsUs", "postSaveDrainUs")
+    counters = {"horizonFallbacks", "blockedPolls", "loopErrors", "steps", "emptySteps",
+                "rows", "horizonMs", "rowsQueryMs", "loadMs", "prepareMs", "fanoutMs"}
+    require(isinstance(p, dict) and set(p) == {
+        "classification", "profile", "events", "authorizedClients", "forbiddenClients",
+        "writers", "dbPoolWaitCount", "dbPoolWaitUs", "frontierCounterDelta",
+        "maxBatchBefore", "maxBatchAfter", *latencies
+    }, "concurrent profile schema mismatch")
+    require(p["classification"] == "DIAGNOSTIC_ONLY" and
+            p["profile"] == ("preflight" if event_count == 40 else "extended"),
+            "concurrent profile classification or workload mismatch")
+    for key, expected in (("events", event_count), ("authorizedClients", 8),
+                          ("forbiddenClients", 4), ("writers", 4)):
+        require(profile_integer(p[key], key) == expected, "profile workload mismatch: " + key)
+    for key in latencies:
+        value = p[key]
+        order = ("p50", "p95", "p99", "max")
+        require(isinstance(value, dict) and set(value) == set(order),
+                "missing or extra profile percentiles: " + key)
+        samples = [profile_integer(value[k], key + "." + k) for k in order]
+        require(samples == sorted(samples), "nonmonotone profile percentiles: " + key)
+        if key in ("saveUs", "saveStartToAllBrokerReceiptsUs"):
+            require(samples[-1] > 0, "empty timing measurement: " + key)
+    for key in ("dbPoolWaitCount", "dbPoolWaitUs", "maxBatchBefore", "maxBatchAfter"):
+        profile_integer(p[key], key)
+    require(p["maxBatchAfter"] >= p["maxBatchBefore"] and p["maxBatchAfter"] > 0,
+            "invalid cumulative batch high-water marks")
+    phase = p["frontierCounterDelta"]
+    require(isinstance(phase, dict) and set(phase) == counters, "frontier counter schema mismatch")
+    for key, value in phase.items():
+        profile_integer(value, key)
+    require(phase["steps"] >= phase["emptySteps"] and phase["steps"] > 0 and
+            phase["rows"] >= event_count, "inconsistent frontier workload counters")
+    # Nonzero stalls/errors are observations, not permission to hide them.
+    # Keep all measured counters; this report never evaluates acceptance budgets.
+    return p
+
 capture = metrics("capture", "matched_perf_metric ")
 expected = {(str(c), str(r), a) for c in (1, 8) for r in (1, 2) for a in ("control", "capture")}
 require(len(capture) == 8 and {(x["workers"], x["round"], x["arm"]) for x in capture} == expected, "evidence invariant 1")
@@ -66,8 +126,10 @@ concurrent_events = 40 if events == 64 else 1200
 require(int(x["events"]) == concurrent_events and int(x["delivered"]) == concurrent_events * 8, "concurrent delivery cardinality")
 require(x["authorized_clients"] == "8" and x["forbidden_clients"] == "4" and x["writers"] == "4", "concurrent workload mismatch")
 require(x["missing"] == x["unexpected"] == "0" and int(x["elapsed_ms"]) >= concurrent_events * 50, "concurrent delivery or duration invalid")
+profile = concurrent_profile(concurrent_events)
 (root / "observations.json").write_text(json.dumps({
     "classification": "DIAGNOSTIC_ONLY", "capture": capture, "fanout": fanout,
-    "crash": crash, "promotion": promotion, "concurrent": concurrent, "approved_budgets": None,
+    "crash": crash, "promotion": promotion, "concurrent": concurrent,
+    "concurrent_profile": profile, "approved_budgets": None,
     "qualification_pass": False
 }, indent=2) + "\n")
