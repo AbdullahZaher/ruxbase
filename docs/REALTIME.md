@@ -34,8 +34,10 @@ clients of the `hooks` instances don't receive the changes made through the
   table and notifies all instances, which broadcast it to their own clients with
   the same API rules checks. The deleted records are checked against their last
   state (see the limitations below).
-- The delivery is "at least once" internally and the instances discard the
-  duplicated events, so a client receives each change once.
+- Internal event delivery may be repeated. Instances suppress recent duplicates
+  within their supported delivery scope; reconnects can repeat events, especially
+  when the subscription response is interrupted. This is not an end-to-end
+  exactly-once guarantee.
 - The events are stored and published in batches while the transactions are
   decoded, so a large transaction doesn't need to fit in the leader memory. A
   single transaction sends at most 10 000 events: the changes above it don't
@@ -82,6 +84,14 @@ WHERE database = current_database() AND slot_name LIKE 'ruxbase\_rt\_%';
 ```
 
 ## Reconnect, Cursor Replay & Authorization
+
+For the hooks source, the ordered release loop can process independent clients
+of a single journal row concurrently, bounded by the existing database pool
+budget. Each client still undergoes fresh authorization and final admission
+checks. The loop waits for every client before advancing its journal position;
+this does not guarantee that the client has received the bytes on the network.
+A failed single-row worker discards the affected connection rather than silently
+advancing its delivery cursor. No public protocol or replay limit is changed.
 
 Clients reconnecting to `GET /api/realtime` may supply a `Last-Event-ID` header or `?lastEventId=` query parameter:
 
