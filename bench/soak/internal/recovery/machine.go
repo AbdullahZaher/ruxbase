@@ -56,6 +56,8 @@ type Machine struct {
 	bound              bool
 	generation         uint64
 	verifiedGeneration uint64
+	formalGeneration   uint64 // independently verified continuous boundary
+	retiredGeneration  uint64 // previous scope; not recovery credit
 	phase              Phase
 	active             *attempt
 }
@@ -78,10 +80,46 @@ func (m *Machine) Connect(ctx context.Context, scope Scope) (*Session, bool) {
 	m.session = &Session{ctx: ctx}
 	m.bound = false
 	m.phase = Connected
-	if m.generation != 0 {
+	if m.pendingLocked() {
 		m.phase = ResyncRequired
 	}
 	return m.session, changed
+}
+
+func (m *Machine) pendingLocked() bool {
+	return m.generation > m.formalGeneration && m.generation > m.retiredGeneration
+}
+
+// RetirePreviousScope fences a generation belonging to a replaced identity.
+// It does not verify that generation: its signed unresolved outcome remains.
+func (m *Machine) RetirePreviousScope(session *Session) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.currentLocked(session) {
+		m.retiredGeneration = m.generation
+		m.phase = Connected
+	}
+}
+
+// CompleteFormal is only used after the independently reconciled boundary
+// has been recorded. Neither a bind nor a diagnostic baseline can invoke
+// this transition successfully without an exact confirmed journal cursor.
+func (m *Machine) CompleteFormal(generation uint64, scope Scope, in BoundaryInput) (string, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.session != nil || m.active != nil || !m.pendingLocked() ||
+		generation != m.generation || scope != m.scope ||
+		in.Connection.Generation != generation ||
+		in.Connection.Observation.PrincipalID != scope.Principal ||
+		in.Connection.Observation.TenantID != scope.Tenant {
+		return "", false
+	}
+	cursor, ok := verifiedResumeCursor(in)
+	if !ok {
+		return "", false
+	}
+	m.formalGeneration = generation
+	return cursor, true
 }
 
 func (m *Machine) currentLocked(session *Session) bool {
@@ -96,7 +134,7 @@ func (m *Machine) Acknowledge(session *Session) bool {
 		return false
 	}
 	m.bound = true
-	if m.generation == 0 {
+	if !m.pendingLocked() {
 		m.phase = Subscribed
 	}
 	return true
@@ -126,7 +164,7 @@ func (m *Machine) Require(session *Session) bool {
 func (m *Machine) Observe(session *Session) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.currentLocked(session) || m.generation == 0 {
+	if !m.currentLocked(session) || !m.pendingLocked() {
 		return false
 	}
 	if m.active != nil || m.phase == BaselineVerified {
@@ -168,7 +206,7 @@ func (m *Machine) Snapshot() Snapshot {
 	if phase == "" {
 		phase = Disconnected
 	}
-	return Snapshot{Phase: phase, Generation: m.generation, Pending: m.generation != 0, Bound: m.bound}
+	return Snapshot{Phase: phase, Generation: m.generation, Pending: m.pendingLocked(), Bound: m.bound}
 }
 
 // Verify runs the independent fixture oracle for the exact current generation.
@@ -178,7 +216,7 @@ func (m *Machine) Snapshot() Snapshot {
 // supplied Evidence value can be used to mark the generation verified.
 func (m *Machine) Verify(ctx context.Context, session *Session, oracle *FixtureOracle, client *http.Client, baseURL string, perPage int) (Diagnostic, error) {
 	m.mu.Lock()
-	if !m.currentLocked(session) || !m.bound || session.ctx.Err() != nil || ctx.Err() != nil || m.generation == 0 || m.verifiedGeneration == m.generation || m.active != nil {
+	if !m.currentLocked(session) || !m.bound || session.ctx.Err() != nil || ctx.Err() != nil || !m.pendingLocked() || m.verifiedGeneration == m.generation || m.active != nil {
 		m.mu.Unlock()
 		return Diagnostic{}, errors.New("recovery attempt not admissible")
 	}

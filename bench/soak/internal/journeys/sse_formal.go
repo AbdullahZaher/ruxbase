@@ -271,8 +271,9 @@ func fetchBaseline(ctx context.Context, client *http.Client, baseURL, token stri
 type formalSubscriberState struct {
 	prev        *recovery.ConnectionBundle
 	prevEvent   state.SSERecoveryEvidenceEvent
-	deferred    bool   // the prior close has not been settled by a replay report
-	recoveryGen uint64 // a resync generation whose recovery connection has not ended yet
+	deferred    bool                    // the prior close has not been settled by a replay report
+	recoveryGen uint64                  // pending until a complete independent boundary can resume
+	resume      *recovery.BoundaryInput // consumed immediately by the subscriber
 
 	// Separate from the signed reconciliation chain: retain at most one
 	// unavailable predecessor for the immediately following connection.
@@ -321,15 +322,17 @@ func (p *SSEPool) formalBaseEvent(idx int, user SyntheticUser, connectionID stri
 }
 
 // recordFormal persists a prepared V2 event through the same recorder as every other event.
-func (p *SSEPool) recordFormal(event state.SSERecoveryEvidenceEvent) {
+func (p *SSEPool) recordFormal(event state.SSERecoveryEvidenceEvent) bool {
 	p.evidenceMu.Lock()
 	defer p.evidenceMu.Unlock()
-	if p.evidenceFailed {
-		return
+	if p.evidenceFailed || p.evidenceRecorder == nil {
+		return false
 	}
 	if err := p.evidenceRecorder(event); err != nil {
 		p.evidenceFailed, p.evidenceErr, p.evidenceFailureClass = true, err, "persistence"
+		return false
 	}
+	return true
 }
 
 func unavailableReport(reason string) recovery.ChainReport {
@@ -409,8 +412,10 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 	}
 	if st.recoveryGen != 0 {
 		recGen := st.recoveryGen
-		st.recoveryGen, st.prev = 0, nil
-		p.formalRecover(ctx, src, idx, user, connectionID, recGen, fc, bundle, obsErr)
+		st.prev = nil
+		// Failed, truncated or interrupted attempts leave the same generation
+		// pending. A subsequent fresh connection must retry its full baseline.
+		st.resume = p.formalRecover(ctx, src, idx, user, connectionID, recGen, fc, bundle, obsErr)
 		return
 	}
 	prev := st.prev
@@ -519,7 +524,7 @@ func (p *SSEPool) formalFinalize(idx int, st *formalSubscriberState) {
 
 // formalRecover verifies one baseline-to-stream recovery on the fresh connection that followed a
 // resynchronization request, against an independently read end state.
-func (p *SSEPool) formalRecover(ctx context.Context, src SSEEvidenceSource, idx int, user SyntheticUser, connectionID string, generation uint64, fc *formalCapture, bundle recovery.ConnectionBundle, obsErr error) {
+func (p *SSEPool) formalRecover(ctx context.Context, src SSEEvidenceSource, idx int, user SyntheticUser, connectionID string, generation uint64, fc *formalCapture, bundle recovery.ConnectionBundle, obsErr error) *recovery.BoundaryInput {
 	event := func(report recovery.BoundaryReport, in recovery.BoundaryInput) state.SSERecoveryEvidenceEvent {
 		return report.RecoveryEvent(p.formalBaseEvent(idx, user, connectionID, generation), generation, in)
 	}
@@ -535,22 +540,22 @@ func (p *SSEPool) formalRecover(ctx context.Context, src SSEEvidenceSource, idx 
 		}
 		unresolved(fmt.Sprintf("the baseline, the observation or the connection preconditions are unavailable (observation error: %v; baseline error: %v; baseline read: %v; used cursor: %v)",
 			obsErr, fc.baselineErr, fc.baseline != nil, fc.usedCursor))
-		return
+		return nil
 	}
 	final, err := src.AuthorizedState(ctx, user.TenantID)
 	if err != nil {
 		unresolved("the independent final state is unavailable")
-		return
+		return nil
 	}
 	atEnd, err := src.AuthorizedAtEnd(ctx, user.UserID, user.TenantID)
 	if err != nil {
 		unresolved("the independent authorization state is unavailable")
-		return
+		return nil
 	}
 	head, err := src.Head(ctx)
 	if err != nil {
 		unresolved("the journal head is unavailable")
-		return
+		return nil
 	}
 	// The independent head is a conservative bound (it can lag behind rows the stream already
 	// delivered while unrelated transactions are open); the inventory must reach at least the
@@ -562,7 +567,7 @@ func (p *SSEPool) formalRecover(ctx context.Context, src SSEEvidenceSource, idx 
 	rows, authorize, err := src.Journal(ctx, user.TenantID, bundle.Observation.BindJournal, to)
 	if err != nil {
 		unresolved("the journal inventory is unavailable")
-		return
+		return nil
 	}
 	chainIn := recovery.ChainInput{
 		Principal: user.UserID, Tenant: user.TenantID, Connections: []recovery.ConnectionBundle{bundle},
@@ -581,7 +586,10 @@ func (p *SSEPool) formalRecover(ctx context.Context, src SSEEvidenceSource, idx 
 		details = append(details, "diff: "+d)
 	}
 	logFormalOutcome(idx, connectionID, "recovery", boundary.Verdict, details)
-	p.recordFormal(event(boundary, in))
+	if p.recordFormal(event(boundary, in)) && boundary.Verdict == recovery.BoundaryVerified {
+		return &in
+	}
+	return nil
 }
 
 // journalPositionBefore orders two positions like the journal: commit fence, statement time, id.
@@ -595,4 +603,43 @@ func journalPositionBefore(a, b recovery.ObsJournalPosition) bool {
 		return a.Created < b.Created
 	}
 	return a.ID < b.ID
+}
+
+// WaitForFormalDrain uses the remainder of the existing drain budget after
+// writers stop. Quiescence is an admission condition for final close only,
+// never delivery/recovery credit; the signed independent gates still apply.
+func (p *SSEPool) WaitForFormalDrain(ctx context.Context) bool {
+	return p.waitForFormalDrain(ctx, 2*time.Second, 250*time.Millisecond)
+}
+
+func (p *SSEPool) waitForFormalDrain(ctx context.Context, quiet, interval time.Duration) bool {
+	p.evidenceMu.Lock()
+	src := p.formalSource
+	p.evidenceMu.Unlock()
+	if src == nil {
+		return true
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	var previous recovery.ObsJournalPosition
+	var events, attempts int64
+	var since time.Time
+	for ctx.Err() == nil {
+		head, err := src.Head(ctx)
+		received, connects, active := p.EventsRecv.Load(), p.ConnAttempts.Load(), p.ActiveClients.Load()
+		if err != nil || head.Empty || head.ID == "" || head.Created == "" || head.Xid == "" || active != int64(p.count) {
+			since = time.Time{}
+		} else if since.IsZero() || head != previous || received != events || connects != attempts {
+			since = time.Now()
+		} else if time.Since(since) >= quiet {
+			return ctx.Err() == nil
+		}
+		previous, events, attempts = head, received, connects
+		select {
+		case <-ctx.Done():
+			return false
+		case <-ticker.C:
+		}
+	}
+	return false
 }

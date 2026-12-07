@@ -149,3 +149,54 @@ func TestMachineDiagnosticVerification(t *testing.T) {
 		t.Fatalf("disconnect lost outstanding recovery: %+v", got)
 	}
 }
+
+func TestFormalCompletionRequiresExactVerifiedCursor(t *testing.T) {
+	scope := Scope{Principal: "user", Tenant: "tenant", Token: "secret"}
+	in := pendingChain(t, nil)
+	in.Connections = in.Connections[:1]
+	c := &in.Connections[0]
+	c.Observation.Frames = c.Observation.Frames[:2]
+	c.Observation.JournalAtClose = ObsJournalPosition{
+		ID: in.Journal[1].ID, Created: in.Journal[1].Created, Xid: in.Journal[1].Xid,
+	}
+	c.Client[1].Version, c.Client[1].Digest = "version", "digest"
+	boundary := BoundaryInput{
+		Connection:        *c,
+		Chain:             ReconcileChain(in),
+		Journal:           in.Journal[:2],
+		BaselineAfterBind: true,
+		AuthorizedAtEnd:   true,
+		Baseline:          map[string]RecordVersion{},
+		Final:             map[string]RecordVersion{c.Client[1].RecordID: {Version: "version", Digest: "digest"}},
+	}
+	if got := VerifyBoundary(boundary); got.Verdict != BoundaryVerified {
+		t.Fatalf("fixture boundary invalid: %+v", got)
+	}
+	var m Machine
+	session, _ := m.Connect(context.Background(), scope)
+	m.Require(session)
+	m.Acknowledge(session)
+	if _, ok := m.CompleteFormal(1, scope, boundary); ok {
+		t.Fatal("active connection completed")
+	}
+	m.Disconnect(session)
+	invalid := boundary
+	invalid.Chain.Verdict = VerdictGap
+	if _, ok := m.CompleteFormal(1, scope, invalid); ok || !m.Snapshot().Pending {
+		t.Fatal("incomplete boundary completed")
+	}
+	if _, ok := m.CompleteFormal(2, scope, boundary); ok {
+		t.Fatal("wrong generation completed")
+	}
+	if _, ok := m.CompleteFormal(1, Scope{Principal: "other", Tenant: "tenant", Token: "secret"}, boundary); ok {
+		t.Fatal("wrong scope completed")
+	}
+	cursor, ok := m.CompleteFormal(1, scope, boundary)
+	if !ok || cursor != c.Client[1].SSEID || m.Snapshot().Pending {
+		t.Fatalf("verified boundary did not restore exact cursor: %q %v %+v", cursor, ok, m.Snapshot())
+	}
+	next, _ := m.Connect(context.Background(), scope)
+	if !m.Require(next) || !m.Snapshot().Pending || m.Snapshot().Generation != 2 {
+		t.Fatal("new generation did not remain monotonic and pending")
+	}
+}

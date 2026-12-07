@@ -1737,6 +1737,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 	seenEventIDs := make(map[string]struct{})
 	streamClient := &http.Client{Transport: p.client.Transport}
 	successfulConnections := 0
+	var scopeGenerationFloor uint64
 	for ctx.Err() == nil {
 		p.fixtures.mu.RLock()
 		if len(p.fixtures.Users) == 0 {
@@ -1769,9 +1770,12 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		}
 		connTTL := baseTTL + time.Duration(idx%4)*(baseTTL/5)
 		connCtx, connCancel := context.WithTimeout(ctx, connTTL)
-		session, scopeChanged := recoveryMachine.Connect(connCtx, recovery.Scope{Principal: user.UserID, Tenant: user.TenantID, Token: user.Token})
+		scope := recovery.Scope{Principal: user.UserID, Tenant: user.TenantID, Token: user.Token}
+		session, scopeChanged := recoveryMachine.Connect(connCtx, scope)
 		if scopeChanged {
 			p.resetFormalScope(idx, formalState)
+			scopeGenerationFloor = recoveryMachine.Snapshot().Generation
+			recoveryMachine.RetirePreviousScope(session)
 			lastEventID = ""
 			p.setCursor(idx, "", user)
 			clear(seenEventIDs)
@@ -1787,7 +1791,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 				lastEvidenceConnection = connectionID
 				hasEvidenceConnection = true
 				initialGeneration := recoveryMachine.Snapshot().Generation
-				if scopeChanged {
+				if initialGeneration <= scopeGenerationFloor {
 					initialGeneration = 0
 				}
 				evidenceGeneration.Store(initialGeneration)
@@ -2219,6 +2223,14 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			fc.committedCursor = lastEventID
 		}
 		p.formalConnectionEnded(idx, user, connectionID, generation, planned, fc, formalState)
+		if proof := formalState.resume; proof != nil {
+			formalState.resume = nil
+			if cursor, ok := recoveryMachine.CompleteFormal(formalState.recoveryGen, scope, *proof); ok {
+				formalState.recoveryGen = 0
+				lastEventID = cursor
+				p.setCursor(idx, cursor, user)
+			}
+		}
 
 		if ctx.Err() == nil {
 			p.Reconnects.Add(1)

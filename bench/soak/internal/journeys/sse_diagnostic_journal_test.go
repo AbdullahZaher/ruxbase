@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/recovery"
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/state"
 )
 
 type diagnosticJournalSource struct {
@@ -132,5 +134,58 @@ func TestSSECaptureFailureMarkerCannotBeOverwritten(t *testing.T) {
 		pinSSECaptureFailure(missing, "124_j.rt.next") != missing ||
 		pinSSECaptureFailure(missing, "125_j.missing.other") != missing {
 		t.Fatal("non-resumable marker was lost or ordinary cursor was pinned")
+	}
+}
+
+func TestFormalDrainRequiresStableIndependentHead(t *testing.T) {
+	head := recovery.ObsJournalPosition{ID: "row", Created: "2026-12-07 12:00:00+00", Xid: "123"}
+	p := &SSEPool{count: 1, formalSource: &diagnosticJournalSource{head: head}}
+	p.ActiveClients.Store(1)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if !p.waitForFormalDrain(ctx, 10*time.Millisecond, time.Millisecond) {
+		t.Fatal("stable independently observed drain rejected")
+	}
+	p.ActiveClients.Store(0)
+	short, stop := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer stop()
+	if p.waitForFormalDrain(short, 5*time.Millisecond, time.Millisecond) {
+		t.Fatal("inactive subscriber credited as drained")
+	}
+}
+
+type unavailableRecoverySource struct{ SSEEvidenceSource }
+
+func (unavailableRecoverySource) Observation(context.Context, string) (recovery.Observation, error) {
+	return recovery.Observation{}, errors.New("observation unavailable")
+}
+
+func TestFormalRecoveryRetainsPendingGenerationAfterFailure(t *testing.T) {
+	var events []state.SSERecoveryEvidenceEvent
+	p := &SSEPool{
+		formalSource: unavailableRecoverySource{},
+		evidenceRecorder: func(event state.SSERecoveryEvidenceEvent) error {
+			events = append(events, event)
+			return nil
+		},
+	}
+	st := &formalSubscriberState{recoveryGen: 1}
+	user := SyntheticUser{UserID: "principal", TenantID: "tenant"}
+	for _, id := range []string{"attempt-a", "attempt-b"} {
+		p.formalConnectionEnded(0, user, id, 1, false, &formalCapture{
+			clientID: id, subscribed: true, baselineErr: errors.New("incomplete baseline"),
+		}, st)
+		if st.recoveryGen != 1 || st.resume != nil {
+			t.Fatal("failed verification dropped or credited the pending generation")
+		}
+	}
+	if len(events) != 2 {
+		t.Fatalf("expected two independently failed attempts, got %d", len(events))
+	}
+	for _, event := range events {
+		if event.EventType != state.SSERecoveryEvidenceRecoveryVerified || event.Generation != 1 ||
+			event.Outcome != "unresolved" || event.BaselineSHA256 != "" {
+			t.Fatalf("failed attempt was not preserved faithfully: %+v", event)
+		}
 	}
 }

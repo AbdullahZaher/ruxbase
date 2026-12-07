@@ -18,6 +18,7 @@ package recovery
 import (
 	"fmt"
 	"sort"
+	"strings"
 )
 
 const (
@@ -181,4 +182,42 @@ func confirmedDataFrames(o Observation, client []ClientFrame) []ClientFrame {
 		}
 	}
 	return out
+}
+
+// verifiedResumeCursor is deliberately stricter than a verified baseline
+// alone: only an actual final confirmed application cursor with an exact
+// independent journal identity can restart incremental consumption.
+func verifiedResumeCursor(in BoundaryInput) (string, bool) {
+	o := in.Connection.Observation
+	if !o.Closed || o.Truncated || in.Connection.ClientRequestedCursor != "" ||
+		in.Chain.Connections != 1 || len(in.Chain.ConnectionCloseGaps) != 0 ||
+		VerifyBoundary(in).Verdict != BoundaryVerified {
+		return "", false
+	}
+	frames := confirmedDataFrames(o, in.Connection.Client)
+	if len(frames) == 0 {
+		return "", false
+	}
+	last := frames[len(frames)-1]
+	_, id, ok := strings.Cut(last.SSEID, "_j.")
+	if !ok || !strings.HasPrefix(id, "rt.") {
+		return "", false
+	}
+	closeAt, err := parsePosition(o.JournalAtClose.Created, o.JournalAtClose.ID, o.JournalAtClose.Xid)
+	if err != nil {
+		return "", false
+	}
+	for _, row := range in.Journal {
+		if row.ID != id {
+			continue
+		}
+		p, err := parsePosition(row.Created, row.ID, row.Xid)
+		if err != nil || p.after(closeAt) || row.RecordID != last.RecordID || row.Op != last.Action {
+			return "", false
+		}
+		if _, ok := cursorPosition(last.SSEID, map[string]position{id: p}); ok {
+			return last.SSEID, true
+		}
+	}
+	return "", false
 }

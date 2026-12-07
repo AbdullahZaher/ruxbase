@@ -1138,6 +1138,7 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 		inFlightWG.Wait()
 		close(drainCh)
 	}()
+	drainDeadline := time.Now().Add(*drainTimeout)
 	drainTimedOut := false
 	select {
 	case <-drainCh:
@@ -1151,6 +1152,22 @@ func cmdRunCampaign(args []string, isPilot bool) error {
 			Controlled:    false,
 			Disqualifying: true,
 		})
+	}
+	if !drainTimedOut {
+		sseDrainCtx, cancelSSEDrain := context.WithDeadline(context.Background(), drainDeadline)
+		quiet := ssePool.WaitForFormalDrain(sseDrainCtx)
+		cancelSSEDrain()
+		if !quiet {
+			drainTimedOut = true
+			_ = store.AppendInterruption(state.InterruptionEvent{
+				TimestampUTC:  time.Now().UTC().Format(time.RFC3339),
+				Kind:          "drain_timeout",
+				GapSeconds:    drainTimeout.Seconds(),
+				Detail:        "formal SSE stream did not reach quiescence within remaining drain budget",
+				Controlled:    false,
+				Disqualifying: true,
+			})
+		}
 	}
 	sseCancel()
 	sseWG.Wait()
