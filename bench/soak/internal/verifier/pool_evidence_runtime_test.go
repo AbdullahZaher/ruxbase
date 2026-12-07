@@ -496,19 +496,53 @@ func TestPostgreSQL_SSEPoolEvidenceIsWithheldOrFailsForEveryUncertainInput(t *te
 			}}
 		}, true},
 		{"a queued frame the next connection never delivers stays unresolved", func(rt *poolRuntime) journeys.SSEEvidenceSource {
-			var n atomic.Int32
+			var injected atomic.Bool
+			rt.t.Cleanup(func() {
+				if !injected.Load() {
+					rt.t.Error("negative control did not inject a gap before a confirmed cursor")
+				}
+			})
 			return &tamperingSource{Source: rt.source, observation: func(o recovery.Observation) recovery.Observation {
-				if n.Add(1) != 2 {
+				if injected.Load() {
 					return o
 				}
-				frames := append([]recovery.ObsFrame(nil), o.Frames...)
-				for i := len(frames) - 1; i >= 0; i-- {
-					if frames[i].Origin == "live" && frames[i].Written {
-						frames[i].Written, frames[i].WriteSeq = false, 0 // queued, never written, never delivered later
+				// The previous fixture selected the last written frame. That
+				// frame could be unconfirmed and legitimately replayed. Select
+				// a frame strictly before this subscriber's confirmed cursor
+				// instead, so a normal successor cannot replay the old row.
+				var cursor string
+				for _, c := range rt.pool.CursorSnapshot() {
+					if c.PrincipalID == o.PrincipalID && c.TenantID == o.TenantID {
+						cursor = c.LastEventID
 						break
 					}
 				}
-				o.Frames = frames
+				if cursor == "" {
+					return o
+				}
+				var anchor recovery.ObsFrame
+				for _, f := range o.Frames {
+					if f.Written && f.SSEID == cursor {
+						anchor = f
+						break
+					}
+				}
+				if anchor.WriteSeq == 0 || anchor.JournalID == "" {
+					return o
+				}
+				for i, f := range o.Frames {
+					if f.Origin != "live" || !f.Enqueued || !f.Written || f.WriteSeq >= anchor.WriteSeq ||
+						f.JournalID == "" || f.JournalID == anchor.JournalID || f.Name != anchor.Name {
+						continue
+					}
+					if !injected.CompareAndSwap(false, true) {
+						return o
+					}
+					frames := append([]recovery.ObsFrame(nil), o.Frames...)
+					frames[i].Written, frames[i].WriteSeq = false, 0
+					o.Frames = frames
+					break
+				}
 				return o
 			}}
 		}, true},
