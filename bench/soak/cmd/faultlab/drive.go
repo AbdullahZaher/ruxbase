@@ -702,6 +702,8 @@ type subReport struct {
 	ReceiptOverflow       bool                      `json:"receiptOverflow,omitempty"`
 	MalformedFrames       int                       `json:"malformedFrames,omitempty"`
 	ReceiptMismatches     int                       `json:"receiptMismatches,omitempty"`
+	ReceiptMismatchKinds  map[string]int            `json:"receiptMismatchKinds,omitempty"`
+	ReceiptMismatchSample []string                  `json:"receiptMismatchSample,omitempty"`
 	OwedJournalRows       int                       `json:"owedJournalRows"`
 	MissingJournalRows    []string                  `json:"missingJournalRows,omitempty"`
 	StateDiffExplained    int                       `json:"stateDiffsExplainedByUnacknowledgedWrites"`
@@ -809,17 +811,27 @@ func (d *drive) evaluate(ctx context.Context) (*report, error) {
 			Revoked: !s.revokedAt.IsZero(), Baselined: s.baselineDone}
 		sr.ReceiptOverflow = s.receiptOverflow
 		sr.MalformedFrames = s.malformed
+		noteMismatch := func(jid, reason string) {
+			sr.ReceiptMismatches++
+			if sr.ReceiptMismatchKinds == nil {
+				sr.ReceiptMismatchKinds = make(map[string]int)
+			}
+			sr.ReceiptMismatchKinds[reason]++
+			if len(sr.ReceiptMismatchSample) < 32 {
+				sr.ReceiptMismatchSample = append(sr.ReceiptMismatchSample, jid+":"+reason)
+			}
+		}
 		for jid, n := range s.frames {
 			// Every receipt, not only repetitions, must match an independent
 			// journal row and the tenant scope of this diagnostic fixture.
 			r, known := byID[jid]
 			receipts := s.receipts[jid]
 			if len(receipts) != n {
-				sr.ReceiptMismatches++
+				noteMismatch(jid, "receipt_count")
 			}
 			for _, receipt := range receipts {
-				if !known || r.tenant != s.user.TenantID || r.record != receipt.RecordID || r.op != receipt.Action || receipt.Topic != collection {
-					sr.ReceiptMismatches++
+				if reason := receiptMismatch(r, known, s.user.TenantID, receipt); reason != "" {
+					noteMismatch(jid, reason)
 				}
 			}
 			if n > 1 {
@@ -889,6 +901,27 @@ func (d *drive) evaluate(ctx context.Context) (*report, error) {
 	}
 	rep.Pass = len(rep.Failures) == 0
 	return rep, nil
+}
+
+// Distinguish absent inventory from a contradictory row. All reasons still
+// fail the diagnostic; none excuses a delivery after revocation.
+func receiptMismatch(row jrow, known bool, tenant string, receipt frameReceipt) string {
+	switch {
+	case !known:
+		return "journal_row_missing"
+	case row.tenant == "":
+		return "journal_tenant_unknown"
+	case row.tenant != tenant:
+		return "journal_tenant_mismatch"
+	case row.record != receipt.RecordID:
+		return "record_mismatch"
+	case row.op != receipt.Action:
+		return "action_mismatch"
+	case receipt.Topic != collection:
+		return "topic_mismatch"
+	default:
+		return ""
+	}
 }
 
 func subscriberIntegrityFailures(sr subReport) []string {

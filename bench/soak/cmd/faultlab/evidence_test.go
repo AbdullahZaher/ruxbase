@@ -215,3 +215,30 @@ func TestFaultlabBindCommitsOnlyAcknowledgedFrames(t *testing.T) {
 		})
 	}
 }
+
+func TestFaultlabReceiptMismatchClassification(t *testing.T) {
+	row := jrow{tenant: "t", record: "r", op: "create"}
+	receipt := frameReceipt{RecordID: "r", Action: "create", Topic: collection}
+	for _, tc := range []struct {
+		name   string
+		row    jrow
+		known  bool
+		tenant string
+		frame  frameReceipt
+	}{
+		{"", row, true, "t", receipt},
+		{"journal_row_missing", row, false, "t", receipt},
+		{"journal_tenant_unknown", jrow{record: "r", op: "create"}, true, "t", receipt},
+		{"journal_tenant_mismatch", row, true, "other", receipt},
+		{"record_mismatch", jrow{tenant: "t", record: "other", op: "create"}, true, "t", receipt},
+		{"action_mismatch", jrow{tenant: "t", record: "r", op: "update"}, true, "t", receipt},
+		{"topic_mismatch", row, true, "t", frameReceipt{RecordID: "r", Action: "create", Topic: "other"}},
+	} {
+		if got := receiptMismatch(tc.row, tc.known, tc.tenant, tc.frame); got != tc.name {
+			t.Fatalf("mismatch reason %q, want %q", got, tc.name)
+		}
+	}
+	if len(subscriberIntegrityFailures(subReport{ReceiptMismatches: 1})) == 0 {
+		t.Fatal("unresolved receipt mismatch accepted")
+	}
+}

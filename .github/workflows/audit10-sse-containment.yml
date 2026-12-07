@@ -110,6 +110,17 @@ jobs:
             and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabBindCommitsOnlyAcknowledgedFrames")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 2
           ' containment-observation-identity.jsonl
+      - name: Independent retained journal and receipt diagnostics
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -timeout 2m -json -run '^(TestDiagnosticJournalUsesIndependentHeadNotMissingClose|TestDiagnosticJournalRejectsMissingHead|TestFaultlabReceiptMismatchClassification)$' ./bench/soak/internal/journeys ./bench/soak/cmd/faultlab > containment-diagnostic-journal.jsonl
+          jq -es '
+            ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Action == "pass" and .Test == "TestDiagnosticJournalUsesIndependentHeadNotMissingClose")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestDiagnosticJournalRejectsMissingHead")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabReceiptMismatchClassification")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 2
+          ' containment-diagnostic-journal.jsonl
       - name: Independent archive prefix verifier regressions
         run: |
           set -euo pipefail

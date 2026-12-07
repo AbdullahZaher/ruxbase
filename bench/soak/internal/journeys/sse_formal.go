@@ -74,6 +74,43 @@ func (p *SSEPool) formalEnabled() bool {
 var FormalDumpDir string
 
 func dumpFormalChain(idx int, connectionID string, in recovery.ChainInput, report recovery.ChainReport) {
+	dumpFormalChainScoped(idx, connectionID, in, report, "connection_bounds", recovery.ObsJournalPosition{})
+}
+
+// Capture a retained-prefix inventory even if the node-local observation was
+// destroyed. The independent head is not a connection close boundary. Never
+// pass these diagnostic facts to the replay or baseline acceptance verifier.
+func diagnosticJournal(ctx context.Context, src SSEEvidenceSource, tenant string) ([]recovery.JournalRow, func(recovery.JournalRow) recovery.Authz, recovery.ObsJournalPosition, error) {
+	head, err := src.Head(ctx)
+	if err != nil {
+		return nil, nil, head, err
+	}
+	if head.Empty || head.ID == "" || head.Created == "" || head.Xid == "" {
+		return nil, nil, head, errors.New("independent diagnostic head unavailable")
+	}
+	rows, authorize, err := src.Journal(ctx, tenant, head, head)
+	if err == nil && authorize == nil {
+		err = errors.New("independent diagnostic authorization unavailable")
+	}
+	return rows, authorize, head, err
+}
+
+func dumpUnavailableObservationChain(src SSEEvidenceSource, idx int, connectionID string, in recovery.ChainInput, report recovery.ChainReport) {
+	if FormalDumpDir == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	rows, authorize, head, err := diagnosticJournal(ctx, src, in.Tenant)
+	scope := "independent_retained_prefix_unavailable"
+	if err == nil {
+		in.Journal, in.Authorize = rows, authorize
+		scope = "independent_retained_prefix_not_connection_close"
+	}
+	dumpFormalChainScoped(idx, connectionID, in, report, scope, head)
+}
+
+func dumpFormalChainScoped(idx int, connectionID string, in recovery.ChainInput, report recovery.ChainReport, scope string, head recovery.ObsJournalPosition) {
 	if FormalDumpDir == "" || (report.Verdict == recovery.VerdictComplete && len(report.ConnectionCloseGaps) == 0) {
 		return
 	}
@@ -88,6 +125,7 @@ func dumpFormalChain(idx int, connectionID string, in recovery.ChainInput, repor
 	raw, err := json.MarshalIndent(map[string]any{
 		"subscriber": idx, "connection": connectionID, "principal": in.Principal, "tenant": in.Tenant,
 		"connections": in.Connections, "journal": facts, "report": report,
+		"journalScope": scope, "diagnosticJournalHead": head,
 	}, "", " ")
 	if err != nil || os.MkdirAll(FormalDumpDir, 0o700) != nil {
 		return
@@ -309,7 +347,7 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 	if !fc.usedCursor {
 		if obsErr != nil {
 			report := unavailableReport("observation")
-			dumpFormalChain(idx, connectionID, recovery.ChainInput{
+			dumpUnavailableObservationChain(src, idx, connectionID, recovery.ChainInput{
 				Principal: user.UserID, Tenant: user.TenantID, Connections: []recovery.ConnectionBundle{bundle},
 			}, report)
 			p.recordFormal(report.ReplayEvent(baseEvent))
@@ -340,7 +378,11 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 	}
 	// Unavailable independent inputs are themselves important failure evidence.
 	// Do not synthesize inventory or observation from the parsed client stream.
-	dumpFormalChain(idx, connectionID, chainIn, report)
+	if obsErr != nil {
+		dumpUnavailableObservationChain(src, idx, connectionID, chainIn, report)
+	} else {
+		dumpFormalChain(idx, connectionID, chainIn, report)
+	}
 	logFormalOutcome(idx, connectionID, "replay", report.Verdict, report.Reasons)
 	p.recordFormal(report.ReplayEvent(baseEvent))
 }
@@ -407,7 +449,7 @@ func (p *SSEPool) formalRecover(ctx context.Context, src SSEEvidenceSource, idx 
 	}
 	if obsErr != nil || fc.baselineErr != nil || fc.baseline == nil || fc.usedCursor {
 		if obsErr != nil {
-			dumpFormalChain(idx, connectionID+"-recovery-unavailable", recovery.ChainInput{
+			dumpUnavailableObservationChain(src, idx, connectionID+"-recovery-unavailable", recovery.ChainInput{
 				Principal: user.UserID, Tenant: user.TenantID, Connections: []recovery.ConnectionBundle{bundle},
 			}, unavailableReport("observation"))
 		}

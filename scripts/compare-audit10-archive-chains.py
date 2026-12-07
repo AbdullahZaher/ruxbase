@@ -113,6 +113,7 @@ def compare(lifecycle, archive_dir, chain_dir):
             client = bundle.get("clientReportedId") or bundle["Observation"].get("clientId")
             sources = by_client.get(client, {})
             item = dict(chain=filename, archiveSources=len(sources),
+                        journalScope=data.get("journalScope", "unspecified"),
                         applicationReceipts=0, matchedWritten=0, matchedIntentOnly=0,
                         unmatchedOrAmbiguous=0, journalAuthorizedMatches=0,
                         journalUnavailableOrMismatch=0, bindingMatched=False,
