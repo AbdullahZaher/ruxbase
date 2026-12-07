@@ -66,7 +66,8 @@ verify_legacy_resume() {
   fi
 }
 
-psql_ -c "CREATE DATABASE $DB OWNER ruxbase_app"; psql_ -d "$DB" -c 'CREATE EXTENSION vector'
+psql_ -c "CREATE DATABASE $DB OWNER ruxbase_app"
+psql_ -d "$DB" -c 'CREATE EXTENSION vector; CREATE EXTENSION pgcrypto'
 
 say "== 1. older binary: schema, data and journal rows"
 start old "$OLD_BIN" || exit 1

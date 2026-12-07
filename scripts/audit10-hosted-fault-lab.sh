@@ -131,8 +131,52 @@ docker exec "$container" pg_isready -U postgres -q
 address=$(docker port "$container" 5432/tcp)
 [[ "$address" =~ ^127\.0\.0\.1:[0-9]+$ ]]
 export PG_PORT="${address##*:}"
-docker exec "$container" psql -X -U postgres -v ON_ERROR_STOP=1 -c 'CREATE ROLE ruxbase_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS'
+# The ordinary owner-capable migration path requires the external RLS roles.
+# Provision them using the disposable administrator, not by granting CREATEROLE
+# to the application. Match the contract in core/rls_sync.go.
+docker exec -i "$container" psql -X -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+CREATE ROLE ruxbase_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+CREATE ROLE ruxbase_anon NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
+CREATE ROLE ruxbase_authenticated NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
+CREATE ROLE ruxbase_api NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
+GRANT ruxbase_anon, ruxbase_authenticated, ruxbase_api TO ruxbase_app WITH INHERIT FALSE, SET TRUE;
+SQL
+# Verify direct and inherited privileges and role usability as the actual app
+# identity before launching any migration. Do not grant ADMIN OPTION.
+stage=rls-provisioning
+roles_ok=$(docker exec -i "$container" psql -X -qAt -U ruxbase_app -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+SELECT current_user = 'ruxbase_app'
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_roles r
+    WHERE (r.rolname = current_user OR pg_has_role(current_user,r.oid,'MEMBER'))
+      AND (r.rolsuper OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolbypassrls)
+  )
+  AND (
+    SELECT count(*) = 3 FROM pg_roles r
+    WHERE r.rolname IN ('ruxbase_anon','ruxbase_authenticated','ruxbase_api')
+      AND NOT (r.rolcanlogin OR r.rolinherit)
+      AND pg_has_role(current_user,r.oid,'SET')
+      AND NOT pg_has_role(current_user,r.oid,'USAGE')
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_auth_members m
+    JOIN pg_roles r ON r.oid=m.member
+    WHERE r.rolname=current_user AND m.admin_option
+  );
+SQL
+) || die "RLS role admission query failed"
+[[ "$roles_ok" == t ]] || die "RLS role admission rejected"
+printf 'rls_roles_preprovisioned=true\n' >>"$OUT/identity.txt"
+echo "RLS role admission PASS (non-administrative application identity)"
 docker exec "$container" psql -X -U postgres -At -c 'SHOW server_version' >>"$OUT/identity.txt"
+# A failed shared bootstrap is not twelve distinct fault-test failures.
+# Prove both actual application nodes are ready before starting the matrix.
+stage=bootstrap
+bootstrap_rc=0
+timeout --kill-after=30s 3m bash scripts/audit10-fault-lab.sh bootstrap >"$OUT/bootstrap.console" 2>&1 || bootstrap_rc=$?
+printf 'bootstrap\t%s\n' "$bootstrap_rc" | tee -a "$OUT/scenario-status.tsv"
+[[ ! -f "$OUT/bootstrap/startup-status.tsv" ]] || cat "$OUT/bootstrap/startup-status.tsv"
+[[ "$bootstrap_rc" == 0 ]] || die "shared cluster bootstrap failed; fault scenarios NOT RUN"
 rc=0
 for scenario in s1 s2 s3 s4 s5 s6 s8 s10 n1 s7 s9 s11; do
   stage="scenario-$scenario"

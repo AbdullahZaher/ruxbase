@@ -47,6 +47,25 @@ node_run() { # name hostport proxyport extra...
     -e RUXBASE_REALTIME_QUALIFICATION_OBSERVER=true -e RUXBASE_DB_MAX_CONNS=20 "$@" \
     --entrypoint /srv/ruxbase "$IMAGE" serve --dev=false --dir=/tmp/ruxbase-data --http=0.0.0.0:8090 >/dev/null
 }
+# Export only fixed diagnostic categories and SQLSTATEs, not unrestricted
+# logs which could contain fixture credentials or generated bootstrap tokens.
+startup_reason() {
+  local name=$1 raw category=unclassified
+  raw=$(docker logs --tail 80 "$name" 2>&1) || true
+  case "$raw" in
+    *"can't create or use the RLS roles"*|*"requires separately provisioned RLS roles"*) category=rls-provisioning ;;
+    *"pgcrypto extension is required"*) category=missing-pgcrypto ;;
+    *"connection refused"*|*"failed to connect"*|*"no pg_hba.conf entry"*) category=database-connectivity ;;
+    *"permission denied"*|*"read-only file system"*) category=permission-denied ;;
+    *"unknown flag"*) category=invalid-cli-flag ;;
+    *"cluster mode"*|*"S3"*) category=cluster-settings ;;
+  esac
+  startup_status "$name" reason "$category"
+  local states
+  states=$(printf '%s\n' "$raw" | grep -Eo 'SQLSTATE [0-9A-Z]{5}' | sort -u | paste -sd, -) || true
+  [[ -z "$states" ]] || startup_status "$name" sqlstate "$states"
+  return 0
+}
 startup_status() {
   printf '%s\t%s\t%s\n' "$1" "$2" "$3" >>"$LAB_REPORT/startup-status.tsv"
 }
@@ -56,13 +75,14 @@ wait_ready() { # host port, expected container
     status=$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$name" 2>/dev/null) || { startup_status "$name" ready missing; return 1; }
     case "$status" in
       running\ *) ;;
-      exited\ *|dead\ *|created\ *) startup_status "$name" ready "$status"; return 1 ;;
+      exited\ *|dead\ *|created\ *) startup_status "$name" ready "$status"; startup_reason "$name"; return 1 ;;
       *) ;;
     esac
     if curl --max-time 2 -fsS "http://127.0.0.1:$port/api/health?ready" >/dev/null 2>&1; then startup_status "$name" ready pass; return 0; fi
     sleep .5
   done
   startup_status "$name" ready timeout
+  startup_reason "$name"
   return 1
 }
 
@@ -86,16 +106,26 @@ lab_up() { # scenario dir
   tok=$(printf '{"identity":"%s","password":"%s"}' "$EMAIL" "$PASS" | curl -fsS -H 'Content-Type: application/json' --data-binary @- "http://127.0.0.1:$PORTA/api/collections/_superusers/auth-with-password" | jq -er .token) || { startup_status "$NI" auth failed; return 1; }
   startup_status "$NI" auth pass
   printf 'Authorization: %s\n' "$tok" | curl -fsS -X PATCH -H @- -H 'Content-Type: application/json' "http://127.0.0.1:$PORTA/api/settings" \
-    -d '{"s3":{"enabled":true,"bucket":"faultlab","region":"us-east-1","endpoint":"http://127.0.0.1:9","accessKey":"unused","secret":"unused","forcePathStyle":true}}' >/dev/null || { say "enabling the S3 settings failed"; return 1; }
+    -d '{"s3":{"enabled":true,"bucket":"faultlab","region":"us-east-1","endpoint":"http://127.0.0.1:9","accessKey":"unused","secret":"unused","forcePathStyle":true}}' >/dev/null || { startup_status "$NI" s3-settings failed; say "enabling the S3 settings failed"; return 1; }
+  startup_status "$NI" s3-settings pass
   docker rm -f $NI >/dev/null || return 1
   node_run $NA $PORTA $PXA -e RUXBASE_CLUSTER=true || { startup_status "$NA" launch failed; return 1; }
   startup_status "$NA" launch pass
   node_run $NB $PORTB $PXB -e RUXBASE_CLUSTER=true || { startup_status "$NB" launch failed; return 1; }
   startup_status "$NB" launch pass
   wait_ready $PORTA "$NA" && wait_ready $PORTB "$NB" || { say "cluster nodes not ready"; return 1; }
+  startup_status "$NA" cluster-ready pass
+  startup_status "$NB" cluster-ready pass
   "$FAULTLAB" lb -listen 127.0.0.1:$LBP -admin 127.0.0.1:$LBA -backends a=127.0.0.1:$PORTA,b=127.0.0.1:$PORTB -log "$dir/lb.jsonl" >"$dir/lb.out" 2>&1 & PIDS+=($!)
   sleep 1
   say "lab up: db=$DB nodes $NA,$NB (cluster), lb :$LBP"
+}
+scenario_bootstrap() {
+  lab_up "$OUT/bootstrap" || return 1
+  # Both nodes have completed migrations / readiness with the provisioned roles.
+  # This proves only startup, not a fault or campaign result.
+  startup_status "$NA" bootstrap pass
+  startup_status "$NB" bootstrap pass
 }
 
 lb() { curl -fsS "http://127.0.0.1:$LBA/$1" >/dev/null; }
