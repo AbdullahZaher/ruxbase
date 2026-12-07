@@ -648,6 +648,47 @@ func TestRealtimeCursorMissingAnchorRequiresResync(t *testing.T) {
 	}
 }
 
+func TestRealtimeCursorDeletedRecordRequiresResync(t *testing.T) {
+	f, _ := newObserverFixture(t, false)
+	topics := []string{f.collection.Name + "/*"}
+	first := openObserverSSE(t, f.server.URL, "", f.tokenA, f.tenantA, topics)
+	defer first.close()
+	anchor := f.create(t, f.tenantA, "anchor")
+	cursor := first.waitFor(func(fr []observerSSEFrame) bool {
+		return len(fr) >= 2 && strings.Contains(fr[len(fr)-1].data, anchor)
+	})[1].id
+	first.close()
+
+	// An earlier reconstructable event must not be emitted as a partial
+	// successful replay before discovering the unreconstructable event.
+	earlier := f.create(t, f.tenantA, "before deletion")
+	missing := f.create(t, f.tenantA, "deleted while disconnected")
+	rec, err := f.app.FindRecordById(f.collection, missing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.app.Delete(rec); err != nil {
+		t.Fatal(err)
+	}
+	second := openObserverSSE(t, f.server.URL, cursor, f.tokenA, f.tenantA, topics)
+	defer second.close()
+	frames := second.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 2 })
+	if frames[1].event != "PB_RESYNC_REQUIRED" || !strings.Contains(frames[1].data, "replay_unavailable") {
+		t.Fatalf("unreconstructable replay must request resync before application frames: %+v", frames)
+	}
+	if strings.Contains(frames[1].data, earlier) || strings.Contains(frames[1].data, missing) {
+		t.Fatal("resync control disclosed record identity")
+	}
+	// A record-specific subscription to an unrelated, existing record
+	// must not resync merely because another record in the collection died.
+	third := openObserverSSE(t, f.server.URL, cursor, f.tokenA, f.tenantA, []string{f.collection.Name + "/" + earlier})
+	defer third.close()
+	frames = third.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 2 })
+	if frames[1].event == "PB_RESYNC_REQUIRED" || !strings.Contains(frames[1].data, earlier) {
+		t.Fatalf("unrelated record incorrectly prevented scoped replay: %+v", frames)
+	}
+}
+
 func TestRealtimeObserver_DisabledByDefaultAndWireInvariant(t *testing.T) {
 	var normalized [2][]string
 	for i, bind := range []bool{false, true} {

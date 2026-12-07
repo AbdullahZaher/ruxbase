@@ -1670,6 +1670,28 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		return
 	}
 
+	// A missing current record cannot be replayed or authorized from a
+	// create/update journal identifier alone. Do not advance a relevant
+	// replay window past this uncertainty, even if a later delete exists.
+	// Check the entire bounded window before emitting application frames.
+	for _, ev := range events {
+		if ev.Op == "delete" || loadedRecords[ev.CollectionId][ev.RecordId] != nil {
+			continue
+		}
+		col := subscribedCols[ev.CollectionId]
+		if col == nil {
+			continue
+		}
+		for prefix := range realtimeSubscriptionRuleMap(col, ev.RecordId) {
+			if len(client.Subscriptions(prefix)) == 0 {
+				continue
+			}
+			win.disposition(ev.Id, RealtimeDispositionSkippedRecord)
+			unavailable()
+			return
+		}
+	}
+
 	for _, ev := range events {
 		if client.IsDiscarded() {
 			win.decide("aborted")
