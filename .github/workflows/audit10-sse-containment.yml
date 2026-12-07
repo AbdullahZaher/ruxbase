@@ -86,15 +86,9 @@ jobs:
       - name: Retry deadline and fault-lab evidence regressions
         run: |
           set -euo pipefail
-          bash -n scripts/audit10-fault-lab.sh scripts/audit10-upgrade-check.sh
-          go test -race -count=1 -timeout 5m -json -run '^(TestRealtimeReadRetryBudgetSurvivesSuccessfulReadPhase|TestFaultlabRejectsUnadjudicatedDuplicate|TestFaultlabSSERequiresCompleteFrameAndAcknowledgedBind)
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: audit10-sse-containment-diagnostic
-          path: containment-*
-          if-no-files-found: warn
- ./apis ./bench/soak/cmd/faultlab > containment-faultlab.jsonl
+          bash -n scripts/audit10-fault-lab.sh
+          bash -n scripts/audit10-upgrade-check.sh
+          go test -race -count=1 -timeout 5m -json -run '^(TestRealtimeReadRetryBudgetSurvivesSuccessfulReadPhase|TestFaultlabRejectsUnadjudicatedDuplicate|TestFaultlabSSERequiresCompleteFrameAndAcknowledgedBind)$' ./apis ./bench/soak/cmd/faultlab > containment-faultlab.jsonl
           jq -es '
             ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
             and ([.[] | select(.Action == "pass" and .Test == "TestRealtimeReadRetryBudgetSurvivesSuccessfulReadPhase")] | length) == 1
