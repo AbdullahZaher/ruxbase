@@ -308,7 +308,11 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 	}
 	if !fc.usedCursor {
 		if obsErr != nil {
-			p.recordFormal(unavailableReport("observation").ReplayEvent(baseEvent))
+			report := unavailableReport("observation")
+			dumpFormalChain(idx, connectionID, recovery.ChainInput{
+				Principal: user.UserID, Tenant: user.TenantID, Connections: []recovery.ConnectionBundle{bundle},
+			}, report)
+			p.recordFormal(report.ReplayEvent(baseEvent))
 		}
 		return // a fresh connection starts a new chain
 	}
@@ -321,19 +325,22 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 		connections, from = []recovery.ConnectionBundle{*prev, bundle}, prev.Observation.BindJournal
 	}
 	report := unavailableReport("observation")
+	chainIn := recovery.ChainInput{
+		Principal: user.UserID, Tenant: user.TenantID, Connections: connections,
+		DeferTrailingGaps: true,
+	}
 	if obsErr == nil {
 		rows, authorize, err := src.Journal(ctx, user.TenantID, from, bundle.Observation.JournalAtClose)
 		if err != nil {
 			report = unavailableReport("journal")
 		} else {
-			chainIn := recovery.ChainInput{
-				Principal: user.UserID, Tenant: user.TenantID, Connections: connections,
-				Journal: rows, Authorize: authorize, DeferTrailingGaps: true,
-			}
+			chainIn.Journal, chainIn.Authorize = rows, authorize
 			report = recovery.ReconcileChain(chainIn)
-			dumpFormalChain(idx, connectionID, chainIn, report)
 		}
 	}
+	// Unavailable independent inputs are themselves important failure evidence.
+	// Do not synthesize inventory or observation from the parsed client stream.
+	dumpFormalChain(idx, connectionID, chainIn, report)
 	logFormalOutcome(idx, connectionID, "replay", report.Verdict, report.Reasons)
 	p.recordFormal(report.ReplayEvent(baseEvent))
 }
@@ -376,14 +383,14 @@ func (p *SSEPool) formalFinalize(idx int, st *formalSubscriberState) {
 	ctx, cancel := context.WithTimeout(context.Background(), formalEvidenceTimeout)
 	defer cancel()
 	report := unavailableReport("journal")
-	if rows, authorize, err := src.Journal(ctx, event.TenantID, prev.Observation.BindJournal, prev.Observation.JournalAtClose); err == nil {
-		in := recovery.ChainInput{
-			Principal: event.PrincipalID, Tenant: event.TenantID, Connections: []recovery.ConnectionBundle{prev},
-			Journal: rows, Authorize: authorize,
-		}
-		report = recovery.ReconcileChain(in)
-		dumpFormalChain(idx, event.ConnectionID+"-terminal", in, report)
+	in := recovery.ChainInput{
+		Principal: event.PrincipalID, Tenant: event.TenantID, Connections: []recovery.ConnectionBundle{prev},
 	}
+	if rows, authorize, err := src.Journal(ctx, event.TenantID, prev.Observation.BindJournal, prev.Observation.JournalAtClose); err == nil {
+		in.Journal, in.Authorize = rows, authorize
+		report = recovery.ReconcileChain(in)
+	}
+	dumpFormalChain(idx, event.ConnectionID+"-terminal", in, report)
 	logFormalOutcome(idx, event.ConnectionID, "final replay", report.Verdict, report.Reasons)
 	p.recordFormal(report.ReplayEvent(event))
 }

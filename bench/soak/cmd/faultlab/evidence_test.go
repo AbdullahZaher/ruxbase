@@ -92,6 +92,8 @@ func TestFaultlabReadStreamJoinsCanceledBind(t *testing.T) {
 	started := make(chan struct{})
 	stopped := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Drain the request so net/http can observe the canceled connection.
+		_, _ = io.Copy(io.Discard, r.Body)
 		close(started)
 		<-r.Context().Done()
 		close(stopped)

@@ -68,6 +68,13 @@ finish() {
   while IFS= read -r -d '' file; do
     rel=${file#"$OUT/"}; mkdir -p "$OUT/export/$(dirname "$rel")"; cp "$file" "$OUT/export/$rel" || rc=1
   done < <(find "$OUT" -mindepth 2 -maxdepth 2 -type f \( -name report.json -o -name runner.exit -o -name verification.exit -o -name v2-evidence-gate.txt -o -name audit.json -o -name ledger-summary.json -o -name termination-counts.tsv -o -name startup-status.tsv -o -name exit \) -print0)
+  # Preserve fault injection and binding chronology, excluding raw error text.
+  for trace in "$OUT"/s*/lb.jsonl; do
+    [[ -f "$trace" ]] || continue
+    dest="$OUT/export/$(basename "$(dirname "$trace")")"
+    mkdir -p "$dest"
+    jq -c '{t,ev,backend,ms,status,sse,resume,mode,on,streams,container,match,after,delay,kill,killSucceeded:(if .ev == "killed" then .err == "<nil>" else null end)}' "$trace" >"$dest/lb-events.jsonl" || rc=1
+  done
   for scenario in "$OUT"/s*/campaign; do
     [[ -d "$scenario" ]] || continue
     dest="$OUT/export/$(basename "$(dirname "$scenario")")"
