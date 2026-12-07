@@ -88,12 +88,14 @@ jobs:
           set -euo pipefail
           bash -n scripts/audit10-fault-lab.sh
           bash -n scripts/audit10-upgrade-check.sh
-          go test -race -count=1 -timeout 5m -json -run '^(TestRealtimeReadRetryBudgetSurvivesSuccessfulReadPhase|TestFaultlabRejectsUnadjudicatedDuplicate|TestFaultlabSSERequiresCompleteFrameAndAcknowledgedBind)$' ./apis ./bench/soak/cmd/faultlab > containment-faultlab.jsonl
+          go test -race -count=1 -timeout 5m -json -run '^(TestRealtimeReadRetryBudgetSurvivesSuccessfulReadPhase|TestFaultlabRejectsUnadjudicatedDuplicate|TestFaultlabSSERequiresCompleteFrameAndAcknowledgedBind|TestFaultlabProxyPreservesInterruptedResponse|TestFaultlabReadStreamJoinsCanceledBind)$' ./apis ./bench/soak/cmd/faultlab > containment-faultlab.jsonl
           jq -es '
             ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
             and ([.[] | select(.Action == "pass" and .Test == "TestRealtimeReadRetryBudgetSurvivesSuccessfulReadPhase")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabRejectsUnadjudicatedDuplicate")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabSSERequiresCompleteFrameAndAcknowledgedBind")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabProxyPreservesInterruptedResponse")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabReadStreamJoinsCanceledBind")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 2
           ' containment-faultlab.jsonl
       - name: Preserve diagnostic logs

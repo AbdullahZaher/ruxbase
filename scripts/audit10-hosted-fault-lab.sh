@@ -75,6 +75,16 @@ finish() {
     for file in final-reconciliation.json SHA256SUMS.txt sse-recovery.jsonl; do
       [[ ! -f "$scenario/$file" ]] || cp "$scenario/$file" "$dest/$file" || rc=1
     done
+    # These chains contain typed synthetic record IDs, journal metadata and
+    # projected digests, not raw record payloads, auth headers or signing keys.
+    # Preserve non-complete chains even when the diagnostic gate fails.
+    if [[ -d "$scenario/sse-nonconforming-chains" ]]; then
+      mkdir -p "$dest/sse-nonconforming-chains"
+      for chain in "$scenario"/sse-nonconforming-chains/chain-*.json; do
+        [[ -f "$chain" ]] || continue
+        cp "$chain" "$dest/sse-nonconforming-chains/" || rc=1
+      done
+    fi
     if [[ -d "$(dirname "$scenario")/external-trust" ]]; then
       cp -R "$(dirname "$scenario")/external-trust" "$dest/" || rc=1
     fi

@@ -201,9 +201,13 @@ func (s *lbServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.observation(w, r)
 		return
 	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, 8<<20))
+	body, err := io.ReadAll(io.LimitReader(r.Body, (8<<20)+1))
 	if err != nil {
 		http.Error(w, "bad request body", 400)
+		return
+	}
+	if len(body) > 8<<20 {
+		http.Error(w, "request body exceeds fault-lab limit", http.StatusRequestEntityTooLarge)
 		return
 	}
 	start := int(s.rr.Add(1))
@@ -260,8 +264,11 @@ func (s *lbServer) observation(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+		raw, readErr := io.ReadAll(io.LimitReader(resp.Body, (16<<20)+1))
 		_ = resp.Body.Close()
+		if readErr != nil || len(raw) > 16<<20 {
+			continue // incomplete observations cannot earn provenance credit
+		}
 		if resp.StatusCode == http.StatusOK {
 			status, body = resp.StatusCode, raw
 			break
@@ -346,6 +353,13 @@ func (s *lbServer) forward(w http.ResponseWriter, r *http.Request, i int, body [
 			}
 		}
 		if rerr != nil {
+			if !errors.Is(rerr, io.EOF) {
+				// Headers may already be committed. Returning normally would
+				// turn a truncated chunked body into a successful EOF, hiding
+				// a transport interruption (including on binary downloads).
+				s.logf("upstream_read_interrupted", map[string]any{"backend": b.name, "sse": sse})
+				panic(http.ErrAbortHandler)
+			}
 			break
 		}
 	}
