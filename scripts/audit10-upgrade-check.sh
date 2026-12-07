@@ -19,11 +19,21 @@ trap cleanup EXIT
 start() { # label binary
   docker rm -f fl-up >/dev/null 2>&1
   docker run -d --name fl-up --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges --memory 768m \
-    --tmpfs /tmp:rw,nosuid,nodev,size=128m --add-host host.docker.internal:host-gateway --mount "type=bind,src=$2,dst=/srv/ruxbase,readonly" \
+    --tmpfs /tmp:rw,nosuid,nodev,size=128m,mode=1777 --add-host host.docker.internal:host-gateway --mount "type=bind,src=$2,dst=/srv/ruxbase,readonly" \
     -p 127.0.0.1:$PORT:8090 -e "DATABASE_URL=postgres://ruxbase_app@host.docker.internal:$PG_PORT/$DB?sslmode=disable" -e RUXBASE_DB_MAX_CONNS=10 \
-    --entrypoint /srv/ruxbase "$IMAGE" serve --dev=false --dir=/tmp/ruxbase-data --http=0.0.0.0:8090 >/dev/null || return 1
-  for _ in $(seq 1 120); do curl -fsS "http://127.0.0.1:$PORT/api/health?ready" >/dev/null 2>&1 && { say "$1 ready"; return 0; }; sleep .5; done
-  say "$1 NOT READY"; docker logs fl-up 2>&1 | tail -5; return 1
+    --entrypoint /srv/ruxbase "$IMAGE" serve --dev=false --dir=/tmp/ruxbase-data --http=0.0.0.0:8090 >/dev/null || { printf '%s\tlaunch\tfailed\n' "$1" >>"$OUT/startup-status.tsv"; return 1; }
+  printf '%s\tlaunch\tpass\n' "$1" >>"$OUT/startup-status.tsv"
+  local status
+  for _ in $(seq 1 120); do
+    status=$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' fl-up 2>/dev/null) || { printf '%s\tready\tmissing\n' "$1" >>"$OUT/startup-status.tsv"; return 1; }
+    case "$status" in
+      exited\ *|dead\ *|created\ *) printf '%s\tready\t%s\n' "$1" "$status" >>"$OUT/startup-status.tsv"; return 1 ;;
+    esac
+    if curl --max-time 2 -fsS "http://127.0.0.1:$PORT/api/health?ready" >/dev/null 2>&1; then printf '%s\tready\tpass\n' "$1" >>"$OUT/startup-status.tsv"; say "$1 ready"; return 0; fi
+    sleep .5
+  done
+  printf '%s\tready\ttimeout\n' "$1" >>"$OUT/startup-status.tsv"
+  say "$1 NOT READY"; return 1
 }
 api() { curl -fsS -H 'Content-Type: application/json' "$@"; }
 xid0_rows() { psql_ -d "$DB" -c "SELECT count(*) FROM public._realtime_events WHERE commit_xid = '0'::xid8"; }

@@ -67,7 +67,7 @@ finish() {
   # Structured evidence and public trust only, never private keys or raw app logs.
   while IFS= read -r -d '' file; do
     rel=${file#"$OUT/"}; mkdir -p "$OUT/export/$(dirname "$rel")"; cp "$file" "$OUT/export/$rel" || rc=1
-  done < <(find "$OUT" -mindepth 2 -maxdepth 2 -type f \( -name report.json -o -name runner.exit -o -name verification.exit -o -name v2-evidence-gate.txt -o -name audit.json -o -name ledger-summary.json -o -name termination-counts.tsv -o -name exit \) -print0)
+  done < <(find "$OUT" -mindepth 2 -maxdepth 2 -type f \( -name report.json -o -name runner.exit -o -name verification.exit -o -name v2-evidence-gate.txt -o -name audit.json -o -name ledger-summary.json -o -name termination-counts.tsv -o -name startup-status.tsv -o -name exit \) -print0)
   for scenario in "$OUT"/s*/campaign; do
     [[ -d "$scenario" ]] || continue
     dest="$OUT/export/$(basename "$(dirname "$scenario")")"
@@ -107,6 +107,19 @@ go build -o "$SOAK" ./bench/soak/cmd/soak
 git worktree add --detach "$scratch/base" "$base"
 export OLD_BIN="$scratch/old-ruxbase" NEW_BIN="$BIN"
 (cd "$scratch/base" && go build -o "$OLD_BIN" ./examples/base)
+# Go honors umask 077 and otherwise creates owner-only executables. The
+# read-only bind mounts are executed by UID 10001, not the runner's UID.
+# Only public app binaries need execute permission; keep scratch, evidence
+# and signing keys private.
+chmod 0555 "$BIN" "$OLD_BIN"
+stage=runtime-binary-probe
+for binary in "$BIN" "$OLD_BIN"; do
+  printf '%s mode=%s\n' "$(basename "$binary")" "$(stat -c %a "$binary")" >>"$OUT/identity.txt"
+  docker run --rm --pull=never --network none --read-only --user 10001:10001 \
+    --cap-drop ALL --security-opt no-new-privileges \
+    --mount "type=bind,src=$binary,dst=/srv/ruxbase,readonly" \
+    --entrypoint /srv/ruxbase "$IMAGE" --version >>"$OUT/identity.txt" || die "non-root runtime binary probe failed"
+done
 [[ -z $(git status --porcelain --untracked-files=all) ]]
 sha256sum "$BIN" "$FAULTLAB" "$SOAK" "$OLD_BIN" >>"$OUT/identity.txt"
 stage=postgres
@@ -127,6 +140,10 @@ for scenario in s1 s2 s3 s4 s5 s6 s8 s10 n1 s7 s9 s11; do
   result=0
   timeout --kill-after=30s 6m bash scripts/audit10-fault-lab.sh "$scenario" >"$OUT/$scenario.console" 2>&1 || result=$?
   printf '%s\t%s\n' "$scenario" "$result" | tee -a "$OUT/scenario-status.tsv"
+  # Print only fixed-format startup stages, never unrestricted application logs.
+  for report in "$OUT"/"$scenario"-*/startup-status.tsv; do
+    [[ ! -f "$report" ]] || cat "$report"
+  done
   (( result == 0 )) || rc=1
   for name in fl-a fl-b fl-init; do
     if docker inspect "$name" >/dev/null 2>&1; then docker rm -f -v "$name" >/dev/null || exit 1; fi
@@ -143,5 +160,6 @@ sleep 1
 kill -0 "$upgrade_proxy"
 PG_PORT=28171 OUT="$OUT/upgrade" timeout --kill-after=30s 5m bash scripts/audit10-upgrade-check.sh >"$OUT/upgrade.console" 2>&1 || result=$?
 printf 'upgrade\t%s\n' "$result" | tee -a "$OUT/scenario-status.tsv"
+[[ ! -f "$OUT/upgrade/startup-status.tsv" ]] || cat "$OUT/upgrade/startup-status.tsv"
 (( result == 0 )) || rc=1
 exit "$rc"

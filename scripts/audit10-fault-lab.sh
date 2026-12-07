@@ -41,17 +41,35 @@ trap 'cleanup' EXIT
 node_run() { # name hostport proxyport extra...
   local name=$1 hport=$2 pport=$3; shift 3
   docker run -d --name "$name" --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges \
-    --memory 768m --pids-limit 128 --tmpfs /tmp:rw,nosuid,nodev,size=128m --add-host host.docker.internal:host-gateway \
+    --memory 768m --pids-limit 128 --tmpfs /tmp:rw,nosuid,nodev,size=128m,mode=1777 --add-host host.docker.internal:host-gateway \
     --mount "type=bind,src=$BIN,dst=/srv/ruxbase,readonly" -p "127.0.0.1:$hport:8090" \
     -e "DATABASE_URL=postgres://ruxbase_app@host.docker.internal:$pport/$DB?sslmode=disable" \
     -e RUXBASE_REALTIME_QUALIFICATION_OBSERVER=true -e RUXBASE_DB_MAX_CONNS=20 "$@" \
     --entrypoint /srv/ruxbase "$IMAGE" serve --dev=false --dir=/tmp/ruxbase-data --http=0.0.0.0:8090 >/dev/null
 }
-wait_ready() { for _ in $(seq 1 120); do curl -fsS "http://127.0.0.1:$1/api/health?ready" >/dev/null 2>&1 && return 0; sleep .5; done; return 1; }
+startup_status() {
+  printf '%s\t%s\t%s\n' "$1" "$2" "$3" >>"$LAB_REPORT/startup-status.tsv"
+}
+wait_ready() { # host port, expected container
+  local port=$1 name=$2 status
+  for _ in $(seq 1 120); do
+    status=$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$name" 2>/dev/null) || { startup_status "$name" ready missing; return 1; }
+    case "$status" in
+      running\ *) ;;
+      exited\ *|dead\ *|created\ *) startup_status "$name" ready "$status"; return 1 ;;
+      *) ;;
+    esac
+    if curl --max-time 2 -fsS "http://127.0.0.1:$port/api/health?ready" >/dev/null 2>&1; then startup_status "$name" ready pass; return 0; fi
+    sleep .5
+  done
+  startup_status "$name" ready timeout
+  return 1
+}
 
 lab_up() { # scenario dir
   local dir=$1
   mkdir -p "$dir"
+  LAB_REPORT=$dir
   DB="fl${SLOT}_$(date +%s)_$RANDOM"
   psql_ -c "CREATE DATABASE $DB OWNER ruxbase_app" || return 1
   psql_ -d "$DB" -c 'CREATE EXTENSION vector; CREATE EXTENSION pgcrypto' || return 1
@@ -59,17 +77,22 @@ lab_up() { # scenario dir
   "$FAULTLAB" pgproxy -listen 0.0.0.0:$PXB -admin 127.0.0.1:$PXBA -target 127.0.0.1:"$PG_PORT" >"$dir/pgproxy-b.log" 2>&1 & PIDS+=($!)
   sleep 1
   # one non-cluster instance prepares the superuser and enables the S3 settings that cluster mode requires (never used)
-  node_run $NI $PORTA $PXA
-  wait_ready $PORTA || { say "init node not ready"; docker logs $NI | tail -5; return 1; }
-  docker exec $NI /srv/ruxbase superuser upsert "$EMAIL" "$PASS" --dir=/tmp/ruxbase-data >/dev/null
+  node_run $NI $PORTA $PXA || { startup_status "$NI" launch failed; return 1; }
+  startup_status "$NI" launch pass
+  wait_ready $PORTA "$NI" || { say "init node not ready"; return 1; }
+  docker exec $NI /srv/ruxbase superuser upsert "$EMAIL" "$PASS" --dir=/tmp/ruxbase-data >/dev/null || { startup_status "$NI" superuser failed; return 1; }
+  startup_status "$NI" superuser pass
   local tok
-  tok=$(printf '{"identity":"%s","password":"%s"}' "$EMAIL" "$PASS" | curl -fsS -H 'Content-Type: application/json' --data-binary @- "http://127.0.0.1:$PORTA/api/collections/_superusers/auth-with-password" | jq -er .token)
+  tok=$(printf '{"identity":"%s","password":"%s"}' "$EMAIL" "$PASS" | curl -fsS -H 'Content-Type: application/json' --data-binary @- "http://127.0.0.1:$PORTA/api/collections/_superusers/auth-with-password" | jq -er .token) || { startup_status "$NI" auth failed; return 1; }
+  startup_status "$NI" auth pass
   printf 'Authorization: %s\n' "$tok" | curl -fsS -X PATCH -H @- -H 'Content-Type: application/json' "http://127.0.0.1:$PORTA/api/settings" \
     -d '{"s3":{"enabled":true,"bucket":"faultlab","region":"us-east-1","endpoint":"http://127.0.0.1:9","accessKey":"unused","secret":"unused","forcePathStyle":true}}' >/dev/null || { say "enabling the S3 settings failed"; return 1; }
-  docker rm -f $NI >/dev/null
-  node_run $NA $PORTA $PXA -e RUXBASE_CLUSTER=true
-  node_run $NB $PORTB $PXB -e RUXBASE_CLUSTER=true
-  wait_ready $PORTA && wait_ready $PORTB || { say "cluster nodes not ready"; docker logs $NA | tail -5; docker logs $NB | tail -5; return 1; }
+  docker rm -f $NI >/dev/null || return 1
+  node_run $NA $PORTA $PXA -e RUXBASE_CLUSTER=true || { startup_status "$NA" launch failed; return 1; }
+  startup_status "$NA" launch pass
+  node_run $NB $PORTB $PXB -e RUXBASE_CLUSTER=true || { startup_status "$NB" launch failed; return 1; }
+  startup_status "$NB" launch pass
+  wait_ready $PORTA "$NA" && wait_ready $PORTB "$NB" || { say "cluster nodes not ready"; return 1; }
   "$FAULTLAB" lb -listen 127.0.0.1:$LBP -admin 127.0.0.1:$LBA -backends a=127.0.0.1:$PORTA,b=127.0.0.1:$PORTB -log "$dir/lb.jsonl" >"$dir/lb.out" 2>&1 & PIDS+=($!)
   sleep 1
   say "lab up: db=$DB nodes $NA,$NB (cluster), lb :$LBP"
@@ -79,7 +102,7 @@ lb() { curl -fsS "http://127.0.0.1:$LBA/$1" >/dev/null; }
 pga() { curl -fsS "http://127.0.0.1:$PXAA/mode?m=$1" >/dev/null; }
 pgb() { curl -fsS "http://127.0.0.1:$PXBA/mode?m=$1" >/dev/null; }
 kill_node() { say "SIGKILL $1"; docker kill "$1" >/dev/null; }
-start_node() { say "start $1"; [[ $(docker inspect -f '{{.State.Running}}' "$1") == false ]] || { say "$1 was not stopped"; return 1; }; docker start "$1" >/dev/null || return 1; wait_ready "$2" || { say "$1 NOT READY"; return 1; }; say "$1 ready"; }
+start_node() { say "start $1"; [[ $(docker inspect -f '{{.State.Running}}' "$1") == false ]] || { say "$1 was not stopped"; return 1; }; docker start "$1" >/dev/null || return 1; wait_ready "$2" "$1" || { say "$1 NOT READY"; return 1; }; say "$1 ready"; }
 gap_watermark() { psql_ -d "$DB" -c "INSERT INTO public._realtime_replay_gaps (collection_id, gap_at) SELECT id, clock_timestamp() + interval '2 seconds' FROM public._collections WHERE name='soak_items' ON CONFLICT (collection_id) DO UPDATE SET gap_at = greatest(_realtime_replay_gaps.gap_at, EXCLUDED.gap_at)" >/dev/null; }
 arm() { if [[ -n ${2:-} ]]; then curl -fsS -G --data-urlencode "pre=$2" "http://127.0.0.1:$LBA/arm?$1" >/dev/null; else curl -fsS "http://127.0.0.1:$LBA/arm?$1" >/dev/null; fi; }
 
