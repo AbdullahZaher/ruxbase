@@ -1875,6 +1875,9 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		subIssued := false
 		var subWG sync.WaitGroup
 		var verifyWG sync.WaitGroup
+		// Serialize bind acknowledgment with resync generation publication.
+		// The ledger must declare a generation before any event references it.
+		var recoveryTransitionMu sync.Mutex
 		var verifyMu sync.Mutex
 		verifyStarted := make(map[uint64]bool)
 		var pendingEvent, pendingID string
@@ -2019,6 +2022,8 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 						}
 						// A response from an already canceled session must
 						// not acknowledge provisional frames in that session.
+						recoveryTransitionMu.Lock()
+						defer recoveryTransitionMu.Unlock()
 						if !recoveryMachine.Acknowledge(session) {
 							subFailed.Store(true)
 							setDisconnectCause("subscription_rejected")
@@ -2053,19 +2058,22 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			}
 			if curEvent == "PB_RESYNC_REQUIRED" {
 				log.Printf("[soak] SSE subscriber-%d: the server required a resynchronization (cursor sent %q): %s", idx, req.Header.Get("Last-Event-ID"), strings.TrimSpace(payload))
+				recoveryTransitionMu.Lock()
 				if recoveryMachine.Require(session) {
 					p.ResyncRequests.Add(1)
 					generation := recoveryMachine.Snapshot().Generation
 					// A repeated control frame supersedes the previous generation;
 					// close it explicitly so finalization can account for it.
-					if previous := evidenceGeneration.Swap(generation); previous > 0 && previous != generation {
+					if previous := evidenceGeneration.Load(); previous > 0 && previous != generation {
 						_ = p.recordRecoveryEvidence(idx, user, connectionID, previous,
 							state.SSERecoveryEvidenceUnresolved, "unresolved", "", "")
 					}
 					_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
 						state.SSERecoveryEvidenceResyncRequired, "", "", "")
+					evidenceGeneration.Store(generation)
 					tryVerify()
 				}
+				recoveryTransitionMu.Unlock()
 				lastEventID, bindPendingCursor, captureFailureMarker = "", "", ""
 				p.setCursor(idx, "", user)
 				if fc != nil {

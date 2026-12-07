@@ -489,3 +489,94 @@ func TestSSEPoolRepeatedResyncFloodExhaustsOnlyTheDiagnostic(t *testing.T) {
 		t.Fatalf("exhaustion must make only the diagnostic failed and unfinalized: %+v", snapshot)
 	}
 }
+
+// TestSSEPoolBindAndResyncEvidenceOrdering exercises bind acknowledgment while
+// a second control is superseding an earlier generation.
+func TestSSEPoolBindAndResyncEvidenceOrdering(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	releasePost := make(chan struct{})
+	postReturned := make(chan struct{})
+	var releaseOnce sync.Once
+	var postOnce sync.Once
+	var mu sync.Mutex
+	var events []state.SSERecoveryEvidenceEvent
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			select {
+			case <-releasePost:
+			case <-r.Context().Done():
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			w.(http.Flusher).Flush()
+			postOnce.Do(func() { close(postReturned) })
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprint(w, "event:PB_CONNECT\ndata:{\"clientId\":\"c1\"}\n\nevent:PB_RESYNC_REQUIRED\ndata:{}\n\nevent:PB_RESYNC_REQUIRED\ndata:{}\n\n")
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	pool := NewSSEPool(srv.URL, &Fixtures{Users: []SyntheticUser{
+		{TenantID: "tenant", UserID: "user", Token: "synthetic"},
+	}}, 1)
+	if err := pool.ConfigureSSERecoveryEvidence(
+		testJourneyEvidenceIdentity(t, "SSE-BIND-RESYNC-ORDER"),
+		"process-1",
+		func(event state.SSERecoveryEvidenceEvent) error {
+			if event.EventType == state.SSERecoveryEvidenceUnresolved && event.Generation == 1 {
+				releaseOnce.Do(func() { close(releasePost) })
+				select {
+				case <-postReturned:
+				case <-ctx.Done():
+					return ctx.Err()
+				}
+				// Widen the concurrent acknowledgment window.
+				time.Sleep(25 * time.Millisecond)
+			}
+			mu.Lock()
+			events = append(events, event)
+			mu.Unlock()
+			return nil
+		},
+		nil,
+	); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		pool.Run(ctx)
+		close(done)
+	}()
+	for pool.SubSuccess.Load() == 0 || pool.ResyncRequests.Load() < 2 {
+		select {
+		case <-ctx.Done():
+			t.Fatal("did not exercise concurrent bind and second resync")
+		case <-time.After(time.Millisecond):
+		}
+	}
+	cancel()
+	<-done
+	mu.Lock()
+	defer mu.Unlock()
+	declared := map[uint64]bool{}
+	bound := false
+	for _, event := range events {
+		if event.EventType == state.SSERecoveryEvidenceResyncRequired {
+			declared[event.Generation] = true
+		} else if event.Generation != 0 && !declared[event.Generation] {
+			t.Fatalf("event %s references undeclared generation %d", event.EventType, event.Generation)
+		}
+		if event.EventType == state.SSERecoveryEvidenceSubscribed {
+			bound = true
+			if event.Generation != 2 {
+				t.Fatalf("bind generation = %d, want the published second generation", event.Generation)
+			}
+		}
+	}
+	if !bound || !declared[1] || !declared[2] || pool.Snapshot().RecoveryEvidenceFailed {
+		t.Fatal("missing bind or generation evidence")
+	}
+}
