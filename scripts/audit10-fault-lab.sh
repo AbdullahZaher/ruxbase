@@ -30,6 +30,7 @@ admin() { curl -fsS "http://127.0.0.1:$1" >/dev/null; }
 
 cleanup() {
   for p in "${PIDS[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null; done
+  for p in "${PIDS[@]:-}"; do [[ -n "$p" ]] && wait "$p" 2>/dev/null; done
   PIDS=()
   docker rm -f $NA $NB $NI >/dev/null 2>&1
   [[ -n "${DB:-}" ]] && psql_ -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1
@@ -52,7 +53,8 @@ lab_up() { # scenario dir
   local dir=$1
   mkdir -p "$dir"
   DB="fl${SLOT}_$(date +%s)_$RANDOM"
-  psql_ -c "CREATE DATABASE $DB OWNER ruxbase_app"; psql_ -d "$DB" -c 'CREATE EXTENSION vector'
+  psql_ -c "CREATE DATABASE $DB OWNER ruxbase_app" || return 1
+  psql_ -d "$DB" -c 'CREATE EXTENSION vector; CREATE EXTENSION pgcrypto' || return 1
   "$FAULTLAB" pgproxy -listen 0.0.0.0:$PXA -admin 127.0.0.1:$PXAA -target 127.0.0.1:"$PG_PORT" >"$dir/pgproxy-a.log" 2>&1 & PIDS+=($!)
   "$FAULTLAB" pgproxy -listen 0.0.0.0:$PXB -admin 127.0.0.1:$PXBA -target 127.0.0.1:"$PG_PORT" >"$dir/pgproxy-b.log" 2>&1 & PIDS+=($!)
   sleep 1
@@ -77,7 +79,7 @@ lb() { curl -fsS "http://127.0.0.1:$LBA/$1" >/dev/null; }
 pga() { curl -fsS "http://127.0.0.1:$PXAA/mode?m=$1" >/dev/null; }
 pgb() { curl -fsS "http://127.0.0.1:$PXBA/mode?m=$1" >/dev/null; }
 kill_node() { say "SIGKILL $1"; docker kill "$1" >/dev/null; }
-start_node() { say "start $1"; docker start "$1" >/dev/null; wait_ready "$2" && say "$1 ready" || say "$1 NOT READY"; }
+start_node() { say "start $1"; [[ $(docker inspect -f '{{.State.Running}}' "$1") == false ]] || { say "$1 was not stopped"; return 1; }; docker start "$1" >/dev/null || return 1; wait_ready "$2" || { say "$1 NOT READY"; return 1; }; say "$1 ready"; }
 gap_watermark() { psql_ -d "$DB" -c "INSERT INTO public._realtime_replay_gaps (collection_id, gap_at) SELECT id, clock_timestamp() + interval '2 seconds' FROM public._collections WHERE name='soak_items' ON CONFLICT (collection_id) DO UPDATE SET gap_at = greatest(_realtime_replay_gaps.gap_at, EXCLUDED.gap_at)" >/dev/null; }
 arm() { if [[ -n ${2:-} ]]; then curl -fsS -G --data-urlencode "pre=$2" "http://127.0.0.1:$LBA/arm?$1" >/dev/null; else curl -fsS "http://127.0.0.1:$LBA/arm?$1" >/dev/null; fi; }
 
@@ -86,9 +88,13 @@ run_drive() {
   local dir=$1; shift
   "$FAULTLAB" drive -base "http://127.0.0.1:$LBP" -db "postgres://ruxbase_app@127.0.0.1:$PG_PORT/$DB?sslmode=disable" \
     -super-email "$EMAIL" -super-pass "$PASS" -out "$dir/report.json" "$@" >"$dir/drive.out" 2>"$dir/drive.log" &
-  DRIVE=$!
-  for _ in $(seq 1 240); do grep -q 'writers start' "$dir/drive.log" 2>/dev/null && break; kill -0 $DRIVE 2>/dev/null || break; sleep .5; done
-  T0=$(now)
+  DRIVE=$!; PIDS+=("$DRIVE")
+  for _ in $(seq 1 240); do
+    if grep -q 'writers start' "$dir/drive.log" 2>/dev/null; then T0=$(now); return 0; fi
+    kill -0 "$DRIVE" 2>/dev/null || return 1
+    sleep .5
+  done
+  say "writers did not start"; return 1
 }
 at() { local t=$((T0 + $1)); local d=$((t - $(now))); ((d > 0)) && sleep "$d"; }
 finish() { # dir
@@ -104,60 +110,61 @@ finish() { # dir
 
 scenario_s1() { # SIGKILL during live delivery, restart of the interrupted node
   local d=$OUT/s1-kill-live; lab_up "$d" || return 1
-  run_drive "$d" -duration 90s
-  at 20; kill_node $NA; at 40; start_node $NA $PORTA
-  at 55; kill_node $NB; at 70; start_node $NB $PORTB
+  run_drive "$d" -duration 90s || return 1
+  at 20; kill_node $NA || return 1; at 40; start_node $NA $PORTA || return 1
+  at 55; kill_node $NB || return 1; at 70; start_node $NB $PORTB || return 1
   finish "$d"
 }
 scenario_s2() { # SIGKILL during replay: a backlog builds while new streams are held, the node dies as the first bind reaches it
   local d=$OUT/s2-kill-replay; lab_up "$d" || return 1
-  run_drive "$d" -duration 100s -rate 4
+  run_drive "$d" -duration 100s -rate 4 || return 1
   for round in 1 2 3 4; do
     local victim=$NA idx=0 port=$PORTA t=$((12 + (round - 1) * 22))
     ((round % 2 == 0)) && victim=$NB idx=1 port=$PORTB
-    at $t; lb "mode?m=hold"; lb reset; say "round $round: streams held, backlog building"
-    at $((t + 2)); arm "match=/api/realtime&method=POST&backend=$idx&after=1&delay=0s&kill=$victim"; lb "mode?m=pass"
-    at $((t + 12)); start_node $victim $port
+    at $t; lb "mode?m=hold" || return 1; lb reset || return 1; say "round $round: streams held, backlog building"
+    at $((t + 2)); arm "match=/api/realtime&method=POST&backend=$idx&after=1&delay=0s&kill=$victim" || return 1; lb "mode?m=pass" || return 1
+    at $((t + 12)); start_node $victim $port || return 1
   done
   finish "$d"
 }
 scenario_s3() { # SIGKILL while a baseline page request is in flight (the node's database link is paused so the request stalls, then the node dies)
   local d=$OUT/s3-kill-baseline; lab_up "$d" || return 1
-  run_drive "$d" -duration 100s -seed 300 -per-page 20 -baseline-delay 120ms
+  run_drive "$d" -duration 100s -seed 300 -per-page 20 -baseline-delay 120ms || return 1
   for round in 1 2; do
     local victim=$NA idx=0 port=$PORTA t=$((15 + (round - 1) * 40)) pause="http://127.0.0.1:$PXAA/mode?m=blackhole" heal=pga
     ((round == 2)) && victim=$NB idx=1 port=$PORTB pause="http://127.0.0.1:$PXBA/mode?m=blackhole" heal=pgb
-    at $t; gap_watermark; arm "match=/api/collections/soak_items/records&backend=$idx&after=2&delay=300ms&kill=$victim" "$pause"; lb reset; say "round $round: resynchronization forced"
-    at $((t + 20)); $heal pass; start_node $victim $port
+    at $t; gap_watermark || return 1; arm "match=/api/collections/soak_items/records&backend=$idx&after=2&delay=300ms&kill=$victim" "$pause" || return 1; lb reset || return 1; say "round $round: resynchronization forced"
+    at $((t + 20)); $heal pass || return 1; start_node $victim $port || return 1
   done
   finish "$d"
 }
 scenario_s4() { # PostgreSQL connection partitions of one node at a time (pause, then reset)
   local d=$OUT/s4-pg-partition; lab_up "$d" || return 1
-  run_drive "$d" -duration 90s
-  at 20; say "partition: node a <-> PostgreSQL paused"; pga blackhole; at 38; pga pass; say "healed"
-  at 50; say "partition: node b <-> PostgreSQL reset"; pgb reset; at 60; pgb pass; say "healed"
+  run_drive "$d" -duration 90s || return 1
+  at 20; say "partition: node a <-> PostgreSQL paused"; pga blackhole || return 1; at 38; pga pass || return 1; say "healed"
+  at 50; say "partition: node b <-> PostgreSQL reset"; pgb reset || return 1; at 60; pgb pass || return 1; say "healed"
   finish "$d"
 }
 scenario_s5() { # client partitions: one node, then every client
   local d=$OUT/s5-client-partition; lab_up "$d" || return 1
-  run_drive "$d" -duration 90s
-  at 20; say "partition: clients <-> node a"; lb "cut?i=0&on=1"; at 35; lb "cut?i=0&on=0"; say "healed"
-  at 50; say "partition: every client"; lb "mode?m=blackhole"; at 58; lb "mode?m=pass"; say "healed"
+  run_drive "$d" -duration 90s || return 1
+  at 20; say "partition: clients <-> node a"; lb "cut?i=0&on=1" || return 1; at 35; lb "cut?i=0&on=0" || return 1; say "healed"
+  at 50; say "partition: every client"; lb "mode?m=blackhole" || return 1; at 58; lb "mode?m=pass" || return 1; say "healed"
   finish "$d"
 }
 scenario_s6() { # a membership is revoked while the node serving the subscribers cannot reach PostgreSQL
   local d=$OUT/s6-revocation-partition; lab_up "$d" || return 1
-  run_drive "$d" -duration 80s -revoke-at 25s
-  at 16; lb "cut?i=1&on=1"; lb reset; at 20; say "partition: node a <-> PostgreSQL; every client on node a"; pga blackhole
-  at 42; pga pass; say "healed"; at 46; lb "cut?i=1&on=0"
-  finish "$d"
+  run_drive "$d" -duration 80s -revoke-at 25s || return 1
+  at 16; lb "cut?i=1&on=1" || return 1; lb reset || return 1; at 20; say "partition: node a <-> PostgreSQL; every client on node a"; pga blackhole || return 1
+  at 42; pga pass || return 1; say "healed"; at 46; lb "cut?i=1&on=0" || return 1
+  finish "$d" || return 1
+  jq -e 'any(.subscribers[]; .revoked == true)' "$d/report.json" >/dev/null || { say "revocation was not observed"; return 1; }
 }
 
 scenario_s8() { # stalled journal insert: ended by commit, by rollback and by loss of the backend; delivery is held, then released in order
   local d=$OUT/s8-journal-stall; lab_up "$d" || return 1
   psql_ -d "$DB" -c "CREATE FUNCTION fl_journal_gate() RETURNS trigger LANGUAGE plpgsql AS \$\$ BEGIN PERFORM pg_advisory_xact_lock_shared(777); RETURN NEW; END \$\$; CREATE TRIGGER fl_journal_gate BEFORE INSERT ON public._realtime_events FOR EACH ROW WHEN (NEW.record_id <> 'stalledrecord00') EXECUTE FUNCTION fl_journal_gate()" >/dev/null || return 1
-  run_drive "$d" -duration 80s -rate 4
+  run_drive "$d" -duration 80s -rate 4 || return 1
   local coll; coll=$(psql_ -d "$DB" -c "SELECT id FROM public._collections WHERE name='soak_items'")
   at 12; say "stall 1: an application-written journal insert blocks for 8 s, then commits"
   psql_ -d "$DB" -c "SELECT pg_advisory_lock(777); SELECT pg_sleep(8); SELECT pg_advisory_unlock(777)" >/dev/null &
@@ -173,7 +180,7 @@ scenario_s8() { # stalled journal insert: ended by commit, by rollback and by lo
 
 scenario_s10() { # the scheduled staging fault: terminate the LISTEN backends; then every application backend (both nodes)
   local d=$OUT/s10-backend-termination; lab_up "$d" || return 1
-  run_drive "$d" -duration 80s
+  run_drive "$d" -duration 80s || return 1
   at 20; say "pg_terminate_backend: the LISTEN backends of both nodes"
   psql_ -d "$DB" -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename='ruxbase_app' AND datname='$DB' AND query ILIKE 'listen%'" | tee -a "$OUT/lab.log"
   at 45; say "pg_terminate_backend: every application backend of both nodes"
@@ -185,8 +192,9 @@ scenario_s10() { # the scheduled staging fault: terminate the LISTEN backends; t
 
 scenario_n1() { # NEGATIVE CONTROL: writes that bypass the application (no journal row) must be reported as unexplained
   local d=$OUT/n1-negative-control; lab_up "$d" || return 1
-  run_drive "$d" -duration 40s -settle 15s
-  at 12; psql_ -d "$DB" -c "INSERT INTO public.soak_items (id, tenant_id, seq) SELECT 'negcontrol00001', tenant_id, 1 FROM public.soak_items LIMIT 1; UPDATE public.soak_items SET seq = seq + 100 WHERE id = (SELECT id FROM public.soak_items LIMIT 1 OFFSET 3)" >/dev/null && say "bypass writes done"
+  run_drive "$d" -duration 40s -settle 15s || return 1
+  at 12; psql_ -d "$DB" -c "INSERT INTO public.soak_items (id, tenant_id, seq) SELECT 'negcontrol00001', tenant_id, 1 FROM public.soak_items LIMIT 1; UPDATE public.soak_items SET seq = seq + 100 WHERE id = (SELECT id FROM public.soak_items LIMIT 1 OFFSET 3)" >/dev/null || return 1
+  say "bypass writes done"
   finish "$d" && { say "NEGATIVE CONTROL NOT DETECTED"; return 1; }
   jq -e '.failures|length>0 and (map(test("diverges"))|any)' "$d/report.json" >/dev/null && say "negative control detected as expected" || { say "negative control failed for the wrong reason"; return 1; }
   return 0
@@ -213,28 +221,45 @@ soak_campaign() {
   local runner=$!
   for _ in $(seq 1 240); do grep -q 'tick=1 ' "$d/runner.log" 2>/dev/null && break; kill -0 $runner 2>/dev/null || break; sleep .5; done
   T0=$(now)
-  "$faults"
-  local rc=0; wait $runner || rc=$?
+  PIDS+=("$runner")
+  grep -q 'tick=1 ' "$d/runner.log" || { say "campaign never started"; return 1; }
+  "$faults" || return 1
+  local rc=0; wait "$runner" || rc=$?
+  printf "%s\n" "$rc" >"$d/runner.exit"
   docker logs $NA >"$d/node-a.log" 2>&1; docker logs $NB >"$d/node-b.log" 2>&1
   say "soak run exit=$rc"
-  "$SOAK" reconcile --mode=dev --evidence-dir="$ev/$cid" --require-sse-recovery-evidence --sse-recovery-trust-file="$trust/$cid.json" >"$d/reconcile.log" 2>&1 || true
-  cp -Rp "$ev/$cid" "$d/campaign" 2>/dev/null
+  # Dev reconciliation/audit is non-qualifying. Inspect the structured
+  # evidence rather than treating any nonzero exit as success.
+  local reconcile_rc=0 audit_rc=0
+  "$SOAK" reconcile --mode=dev --evidence-dir="$ev/$cid" --require-sse-recovery-evidence --sse-recovery-trust-file="$trust/$cid.json" >"$d/reconcile.log" 2>&1 || reconcile_rc=$?
+  "$SOAK" audit --mode=dev --evidence-dir="$ev/$cid" --require-sse-recovery-evidence --sse-recovery-trust-file="$trust/$cid.json" >"$d/audit.log" 2>&1 || audit_rc=$?
+  printf 'reconcile=%s\naudit=%s\n' "$reconcile_rc" "$audit_rc" >"$d/verification.exit"
+  cp -Rp "$ev/$cid" "$d/campaign" || return 1
+  rm -f "$key/signer.key"
+  jq -e '.mode == "dev" and .nonQualifyingDevMode == true and .integrityViolations == 0 and .crossTenantLeaks == 0 and .sseRecoveryEvidence.schemaVersion == 2 and .sseRecoveryEvidence.evidenceValid == true and .sseRecoveryEvidence.finalized == true and .sseRecoveryEvidence.replayWindows > 0 and .sseRecoveryEvidence.replayFrames > 0 and (.sseRecoveryEvidence.unexplainedMissing // 0) == 0 and .sseRecoveryEvidence.replayCoverageEstablished == true and ((.sseRecoveryEvidence.unresolvedGenerations // []) | length == 0)' "$d/campaign/final-reconciliation.json" >"$d/v2-evidence-gate.txt" || { say "V2 evidence gate failed"; return 1; }
+  # Read-only audit must verify the manifest and remain non-qualifying.
+  sed -n '1,/^}$/p' "$d/audit.log" >"$d/audit.json"
+  jq -e '.verdict == "DEV_NON_QUALIFYING" and .manifestVerified == true and .reconciliation.sseRecoveryEvidence.evidenceValid == true and .reconciliation.sseRecoveryEvidence.finalized == true' "$d/audit.json" >/dev/null || { say "V2 audit gate failed"; return 1; }
+  if [[ "$name" == s9-* ]]; then
+    jq -e '.sseRecoveryEvidence.formalRecoveryCompleted == true and .sseRecoveryEvidence.verifiedGenerations > 0' "$d/campaign/final-reconciliation.json" >/dev/null || { say "full-record recovery evidence missing"; return 1; }
+  fi
+  [[ "$rc" == 0 ]] || { say "campaign process did not complete"; return 1; }
   jq -s '{events:length, byType:(group_by(.eventType)|map({(.[0].eventType):length})|add), replayOutcomes:([.[]|select(.eventType=="replay_reconciled")|.outcome]|group_by(.)|map({(.[0]):length})|add), unexplainedMissing:([.[]|select(.eventType=="replay_reconciled")|.unexplainedMissing//0]|add), replayFrames:([.[]|select(.eventType=="replay_reconciled")|.replayFrames//0]|add), closeGaps:([.[]|.connectionCloseGaps//0]|add), closeGapsResolved:([.[]|.connectionCloseGapsResolved//0]|add), recoveryOutcomes:([.[]|select(.eventType=="recovery_verified")|.outcome]|group_by(.)|map({(.[0]):length})|add)}' "$ev/$cid/sse-recovery.jsonl" 2>/dev/null | tee "$d/ledger-summary.json" | tee -a "$OUT/lab.log"
   rg -o '"(evidenceValid|finalized|eventCount|replayWindows|replayFrames|unexplainedMissing|generationCount|verifiedGenerations|replayCoverageEstablished|formalRecoveryCompleted|integrityViolations)": [^,]*' "$d/reconcile.log" | tee -a "$OUT/lab.log"
   say "non-complete chain dumps: $(ls "$ev/$cid/sse-nonconforming-chains" 2>/dev/null | wc -l | tr -d ' ')"
   return 0
 }
 faults_s7() { # node kills, a database partition, a second node kill
-  at 25; kill_node $NA; at 45; start_node $NA $PORTA
-  at 65; say "partition: node b <-> PostgreSQL paused"; pgb blackhole; at 77; pgb pass; say "healed"
-  at 92; kill_node $NB; at 110; start_node $NB $PORTB
+  at 25; kill_node $NA || return 1; at 45; start_node $NA $PORTA || return 1
+  at 65; say "partition: node b <-> PostgreSQL paused"; pgb blackhole || return 1; at 77; pgb pass || return 1; say "healed"
+  at 92; kill_node $NB || return 1; at 110; start_node $NB $PORTB || return 1
 }
 faults_s9() { # forced resynchronization with a node kill during the baseline recovery, then a healthy recovery, then a paused partition
   # (a RESET partition makes the node answer 401 to authenticated requests; the soak verifier then stops the campaign by design, see s9a in the evidence)
-  at 30; gap_watermark; arm "match=/api/collections/soak_items/records&backend=0&after=1&delay=0s&kill=$NA"; lb reset; say "forced resynchronization; node a will be killed during a baseline"
-  at 50; start_node $NA $PORTA
-  at 80; gap_watermark; lb reset; say "second forced resynchronization (both nodes healthy)"
-  at 110; say "partition: node a <-> PostgreSQL paused"; pga blackhole; at 120; pga pass; say "healed"
+  at 30; gap_watermark || return 1; arm "match=/api/collections/soak_items/records&backend=0&after=1&delay=0s&kill=$NA" || return 1; lb reset || return 1; say "forced resynchronization; node a will be killed during a baseline"
+  at 50; start_node $NA $PORTA || return 1
+  at 80; gap_watermark || return 1; lb reset || return 1; say "second forced resynchronization (both nodes healthy)"
+  at 110; say "partition: node a <-> PostgreSQL paused"; pga blackhole || return 1; at 120; pga pass || return 1; say "healed"
 }
 faults_s11() { # the approved campaign drill (fault-inject.sh hour72_pg_disconnect): terminate the LISTEN backends, twice
   at 40; say "pg_terminate_backend: the LISTEN backends"
