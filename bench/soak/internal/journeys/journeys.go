@@ -1776,6 +1776,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			}
 		}
 		if scopeChanged {
+			formalState.diagnosticPredecessor = nil
 			lastEventID = ""
 			p.setCursor(idx, "", user)
 			clear(seenEventIDs)
@@ -1824,6 +1825,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			recoveryMachine.Disconnect(session)
 			consecFailures++
 			p.recordDisconnect("connect_failed")
+			formalState.diagnosticPredecessor = nil
 			p.formalFinalize(idx, formalState)
 			p.Reconnects.Add(1)
 			p.UnexpectedReconnects.Add(1)
@@ -1844,7 +1846,8 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 
 		var fc *formalCapture
 		if p.formalEnabled() {
-			fc = &formalCapture{usedCursor: req.Header.Get("Last-Event-ID") != ""}
+			cursor := req.Header.Get("Last-Event-ID")
+			fc = &formalCapture{usedCursor: cursor != "", requestedCursor: cursor}
 		}
 		const maxSSEFrame = 512 * 1024
 		scanner := bufio.NewScanner(resp.Body)
@@ -2165,6 +2168,9 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		}
 		_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
 			state.SSERecoveryEvidenceDisconnected, disconnectOutcome, disconnectClass, "")
+		if fc != nil {
+			fc.committedCursor = lastEventID
+		}
 		p.formalConnectionEnded(idx, user, connectionID, generation, planned, fc, formalState)
 
 		if ctx.Err() == nil {

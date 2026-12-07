@@ -130,11 +130,16 @@ type Authz struct {
 type ConnectionBundle struct {
 	// ClientReportedID is only a diagnostic lookup hint from PB_CONNECT.
 	// It is never a substitute for the independently observed ClientID.
-	ClientReportedID string `json:"clientReportedId,omitempty"`
-	Observation      Observation
-	Client           []ClientFrame
-	Generation       uint64 // subscriber's recovery generation at disconnect
-	PlannedClose     bool
+	ClientReportedID      string `json:"clientReportedId,omitempty"`
+	// These cursors and connection identity are client-side diagnostic facts.
+	// They do not substitute for a server replay window or terminal observation.
+	ClientConnectionID    string `json:"clientConnectionId,omitempty"`
+	ClientRequestedCursor string `json:"clientRequestedCursor,omitempty"`
+	ClientCommittedCursor string `json:"clientCommittedCursor,omitempty"`
+	Observation           Observation
+	Client                []ClientFrame
+	Generation            uint64 // subscriber's recovery generation at disconnect
+	PlannedClose          bool
 }
 
 // Dispositions of a connection-close gap.

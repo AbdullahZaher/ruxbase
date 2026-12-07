@@ -49,3 +49,66 @@ func TestDiagnosticJournalRejectsMissingHead(t *testing.T) {
 		}
 	}
 }
+
+func TestDiagnosticCrashSuccessorHandoff(t *testing.T) {
+	user := SyntheticUser{UserID: "principal", TenantID: "tenant"}
+	first := recovery.ConnectionBundle{
+		ClientReportedID: "server-a", ClientConnectionID: "attempt-a",
+		ClientCommittedCursor: "123_j.rt.row", Generation: 2,
+	}
+	next := recovery.ConnectionBundle{
+		ClientReportedID: "server-b", ClientConnectionID: "attempt-b",
+		ClientRequestedCursor: first.ClientCommittedCursor, Generation: 2,
+	}
+	st := &formalSubscriberState{}
+	if pair := st.diagnosticHandoff(user, first, true); pair != nil {
+		t.Fatal("missing predecessor produced a pair")
+	}
+	pair := st.diagnosticHandoff(user, next, false)
+	if len(pair) != 2 || pair[0].ClientConnectionID != "attempt-a" || pair[1].ClientConnectionID != "attempt-b" {
+		t.Fatalf("missing direct successor: %+v", pair)
+	}
+	if pair[0].Observation.Closed || pair[0].PlannedClose || st.prev != nil || st.diagnosticPredecessor != nil {
+		t.Fatal("diagnostic handoff synthesized close or polluted signed replay chain")
+	}
+}
+
+func TestDiagnosticCrashSuccessorRejectsNonmatchingHandoff(t *testing.T) {
+	user := SyntheticUser{UserID: "principal", TenantID: "tenant"}
+	first := recovery.ConnectionBundle{
+		ClientReportedID: "server-a", ClientConnectionID: "attempt-a",
+		ClientCommittedCursor: "123_j.rt.row", Generation: 2,
+	}
+	for _, name := range []string{"tenant", "principal", "generation", "cursor", "server", "attempt", "missing", "intervening"} {
+		t.Run(name, func(t *testing.T) {
+			st := &formalSubscriberState{}
+			st.diagnosticHandoff(user, first, true)
+			next := recovery.ConnectionBundle{
+				ClientReportedID: "server-b", ClientConnectionID: "attempt-b",
+				ClientRequestedCursor: first.ClientCommittedCursor, Generation: 2,
+			}
+			other := user
+			switch name {
+			case "tenant":
+				other.TenantID = "different"
+			case "principal":
+				other.UserID = "different"
+			case "generation":
+				next.Generation++
+			case "cursor":
+				next.ClientRequestedCursor = "123_j.rt.other"
+			case "server":
+				next.ClientReportedID = first.ClientReportedID
+			case "attempt":
+				next.ClientConnectionID = first.ClientConnectionID
+			case "missing":
+				next.ClientRequestedCursor = ""
+			case "intervening":
+				st.diagnosticPredecessor = nil
+			}
+			if pair := st.diagnosticHandoff(other, next, false); pair != nil || st.diagnosticPredecessor != nil {
+				t.Fatal("nonmatching successor retained or accepted")
+			}
+		})
+	}
+}

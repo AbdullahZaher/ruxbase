@@ -135,12 +135,14 @@ func dumpFormalChainScoped(idx int, connectionID string, in recovery.ChainInput,
 
 // formalCapture is what the client of one connection actually parsed and fetched.
 type formalCapture struct {
-	clientID   string
-	usedCursor bool
-	subscribed bool
-	resync     bool
-	frames     []recovery.ClientFrame
-	truncated  bool
+	clientID        string
+	usedCursor      bool
+	requestedCursor string
+	committedCursor string
+	subscribed      bool
+	resync          bool
+	frames          []recovery.ClientFrame
+	truncated       bool
 
 	baseline     map[string]recovery.RecordVersion
 	baselineErr  error
@@ -271,6 +273,36 @@ type formalSubscriberState struct {
 	prevEvent   state.SSERecoveryEvidenceEvent
 	deferred    bool   // the prior close has not been settled by a replay report
 	recoveryGen uint64 // a resync generation whose recovery connection has not ended yet
+
+	// Separate from the signed reconciliation chain: retain at most one
+	// unavailable predecessor for the immediately following connection.
+	diagnosticPredecessor *diagnosticPredecessor
+}
+
+// A missing terminal observation must never enter the positive replay chain.
+// This bounded handoff only preserves inputs for offline investigation.
+type diagnosticPredecessor struct {
+	bundle            recovery.ConnectionBundle
+	principal, tenant string
+}
+
+func (s *formalSubscriberState) diagnosticHandoff(user SyntheticUser, current recovery.ConnectionBundle, observationMissing bool) []recovery.ConnectionBundle {
+	previous := s.diagnosticPredecessor
+	s.diagnosticPredecessor = nil
+	if observationMissing {
+		s.diagnosticPredecessor = &diagnosticPredecessor{bundle: current, principal: user.UserID, tenant: user.TenantID}
+	}
+	if previous == nil || previous.principal != user.UserID || previous.tenant != user.TenantID ||
+		previous.bundle.Generation != current.Generation ||
+		previous.bundle.ClientReportedID == "" || current.ClientReportedID == "" ||
+		previous.bundle.ClientReportedID == current.ClientReportedID ||
+		previous.bundle.ClientConnectionID == "" || current.ClientConnectionID == "" ||
+		previous.bundle.ClientConnectionID == current.ClientConnectionID ||
+		previous.bundle.ClientCommittedCursor == "" ||
+		previous.bundle.ClientCommittedCursor != current.ClientRequestedCursor {
+		return nil
+	}
+	return []recovery.ConnectionBundle{previous.bundle, current}
 }
 
 func (p *SSEPool) formalBaseEvent(idx int, user SyntheticUser, connectionID string, generation uint64) state.SSERecoveryEvidenceEvent {
@@ -308,12 +340,14 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 		return
 	}
 	if fc != nil && fc.resync {
+		st.diagnosticPredecessor = nil
 		// An expired cursor can receive the resync control before the subscribe POST completes.
 		p.formalFinalize(idx, st)
 		st.recoveryGen = generation
 		return
 	}
 	if fc == nil || !fc.subscribed || fc.clientID == "" {
+		st.diagnosticPredecessor = nil
 		p.formalFinalize(idx, st)
 		return
 	}
@@ -326,12 +360,26 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 		<-fc.baselineDone
 	}
 	obs, obsErr := src.Observation(ctx, fc.clientID)
-	bundle := recovery.ConnectionBundle{ClientReportedID: fc.clientID, Observation: obs, Client: fc.frames, Generation: generation, PlannedClose: planned}
+	bundle := recovery.ConnectionBundle{
+		ClientReportedID: fc.clientID, ClientConnectionID: connectionID,
+		ClientRequestedCursor: fc.requestedCursor, ClientCommittedCursor: fc.committedCursor,
+		Observation: obs, Client: fc.frames, Generation: generation, PlannedClose: planned,
+	}
 	baseEvent := p.formalBaseEvent(idx, user, connectionID, generation)
 	if fc.truncated {
 		bundle.Observation.Truncated = true
 	}
 
+	// Capture the immediate same-scope cursor successor even if that successor
+	// has a complete normal replay report. This is diagnostic only; retain
+	// the original signed negative verdict and normal chain behavior below.
+	if FormalDumpDir != "" {
+		if pair := st.diagnosticHandoff(user, bundle, obsErr != nil); len(pair) == 2 {
+			dumpUnavailableObservationChain(src, idx, connectionID+"-crash-successor", recovery.ChainInput{
+				Principal: user.UserID, Tenant: user.TenantID, Connections: pair,
+			}, unavailableReport("predecessor observation"))
+		}
+	}
 	if st.recoveryGen != 0 {
 		recGen := st.recoveryGen
 		st.recoveryGen, st.prev = 0, nil
