@@ -54,6 +54,10 @@ const (
 type RealtimeObserverConfig struct {
 	MaxConnections         int
 	MaxFramesPerConnection int
+	// ArchiveDirectory is an explicit qualification-only opt-in. The caller
+	// owns the private external directory and must preserve the archive.
+	// Empty means the existing memory-only observer; stock server unchanged.
+	ArchiveDirectory string
 }
 
 // RealtimeJournalPosition is a position in the legacy _realtime_events journal.
@@ -137,6 +141,7 @@ type RealtimeObserver struct {
 	// Dropped counts connections evicted before being read; a nonzero value means
 	// the observer cannot support completeness for the evicted connections.
 	dropped atomic.Int64
+	archive *realtimeObserverArchive
 }
 
 var (
@@ -169,7 +174,17 @@ func BindRealtimeQualificationObserver(app core.App, r *router.Router[*core.Requ
 		cfg.MaxFramesPerConnection = defaultObserverMaxFrames
 	}
 	o := &RealtimeObserver{app: app, cfg: cfg, conns: make(map[string]*observedConnection)}
+	if cfg.ArchiveDirectory != "" {
+		archive, err := openRealtimeObserverArchive(cfg.ArchiveDirectory, realtimeArchiveMaxBytes)
+		if err != nil {
+			return nil, err
+		}
+		o.archive = archive
+	}
 	if _, loaded := realtimeObservers.LoadOrStore(app.SubscriptionsBroker(), o); loaded {
+		if o.archive != nil {
+			_ = o.archive.close()
+		}
 		return nil, errors.New("realtime qualification observer already bound")
 	}
 	realtimeObserverCount.Add(1)
@@ -179,6 +194,7 @@ func BindRealtimeQualificationObserver(app core.App, r *router.Router[*core.Requ
 		Id:       handlerID,
 		Priority: 1000, // outermost: Next() returns after WriteSSE and Flush
 		Func: func(e *core.RealtimeMessageEvent) error {
+			o.archiveWriteIntent(e.Client.Id(), e.Message)
 			err := e.Next()
 			o.written(e.Client.Id(), e.Message, err)
 			return err
@@ -218,6 +234,35 @@ func (o *RealtimeObserver) Unbind() {
 	o.app.SubscriptionsBroker().SetUnregisterHook(nil)
 	o.app.OnRealtimeMessageSend().Unbind("ruxbaseRealtimeQualificationObserver")
 	o.app.OnRealtimeConnectRequest().Unbind("ruxbaseRealtimeQualificationObserver")
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.archive != nil {
+		_ = o.archive.close()
+	}
+}
+
+// archiveLocked is called under o.mu. Any append failure permanently prevents
+// the observer from giving complete evidence, but never changes the API result.
+func (o *RealtimeObserver) archiveLocked(kind, clientID string, data any) {
+	if o.archive != nil {
+		_ = o.archive.append(kind, clientID, data)
+	}
+}
+
+// Archive control/untagged write intent too; no payload or auth token is stored.
+// For tagged messages the queue attempt already recorded producer intent.
+func (o *RealtimeObserver) archiveWriteIntent(clientID string, msg *subscriptions.Message) {
+	if o.archive == nil || msg == nil {
+		return
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if msg.Provenance != nil && msg.Provenance.Seq > 0 {
+		o.archiveLocked("write_intent", clientID, msg.Provenance.Seq)
+		return
+	}
+	c := o.connLocked(clientID)
+	o.archiveLocked("untagged_write_intent", clientID, c.observedTopic(msg.Name))
 }
 
 // Dropped returns the number of connections evicted before they were read.
@@ -240,7 +285,11 @@ func (o *RealtimeObserver) Observation(clientID string, release bool) (RealtimeC
 	out.Frames = append([]RealtimeFrame(nil), c.obs.Frames...)
 	out.Subscriptions = append([]string(nil), c.obs.Subscriptions...)
 	if release {
+		o.archiveLocked("release", clientID, nil)
 		o.removeLocked(clientID)
+	}
+	if o.archive != nil && o.archive.failed != nil {
+		out.Truncated = true
 	}
 	return out, true
 }
@@ -271,6 +320,7 @@ func (o *RealtimeObserver) connLocked(clientID string) *observedConnection {
 			evict = o.order[0]
 		}
 		if evict != "" {
+			o.archiveLocked("evict", evict, nil)
 			o.removeLocked(evict)
 			o.dropped.Add(1)
 		}
@@ -338,6 +388,12 @@ func (o *RealtimeObserver) bound(client subscriptions.Client, auth *core.Record,
 			c.obs.PrincipalColl = auth.Collection().Name
 		}
 	}
+	if o.archive != nil {
+		// Only binding metadata, not the accumulated frames or replay history.
+		binding := c.obs
+		binding.Frames, binding.Replay = nil, nil
+		o.archiveLocked("bind", client.Id(), binding)
+	}
 }
 
 // Subscription options can include credentials. Redacted bindings cannot prove
@@ -355,6 +411,7 @@ func (o *RealtimeObserver) queueAttempt(clientID string, msg *subscriptions.Mess
 	c := o.connLocked(clientID)
 	if len(c.obs.Frames) >= o.cfg.MaxFramesPerConnection {
 		c.obs.Truncated = true
+		o.archiveLocked("truncated", clientID, nil)
 		return 0
 	}
 	c.nextSeq++
@@ -364,6 +421,7 @@ func (o *RealtimeObserver) queueAttempt(clientID string, msg *subscriptions.Mess
 		Seq: p.Seq, SSEID: msg.Id, Name: c.observedTopic(msg.Name), Origin: p.Origin, Window: p.Window, JournalID: p.JournalID,
 		CollectionID: p.CollectionID, RecordID: p.RecordID, Op: p.Op,
 	})
+	o.archiveLocked("queue_intent", clientID, c.obs.Frames[len(c.obs.Frames)-1])
 	return p.Seq
 }
 
@@ -372,6 +430,7 @@ func (o *RealtimeObserver) admitted(clientID string, seq int64) {
 	defer o.mu.Unlock()
 	if c := o.conns[clientID]; c != nil && seq > 0 && seq <= int64(len(c.obs.Frames)) {
 		c.obs.Frames[seq-1].Enqueued = true
+		o.archiveLocked("admitted", clientID, seq)
 	}
 }
 
@@ -391,6 +450,7 @@ func (o *RealtimeObserver) written(clientID string, msg *subscriptions.Message, 
 				c.nextWrite++
 				c.obs.Frames[i].WriteSeq = c.nextWrite
 			}
+			o.archiveLocked("write_result", clientID, c.obs.Frames[i])
 			return
 		}
 	}
@@ -398,6 +458,7 @@ func (o *RealtimeObserver) written(clientID string, msg *subscriptions.Message, 
 	// the writer so the written sequence is complete; the reconciler classifies them.
 	if len(c.obs.Frames) >= o.cfg.MaxFramesPerConnection {
 		c.obs.Truncated = true
+		o.archiveLocked("truncated", clientID, nil)
 		return
 	}
 	origin := RealtimeOriginUnknown
@@ -415,6 +476,7 @@ func (o *RealtimeObserver) written(clientID string, msg *subscriptions.Message, 
 		fr.WriteSeq = c.nextWrite
 	}
 	c.obs.Frames = append(c.obs.Frames, fr)
+	o.archiveLocked("write_result", clientID, fr)
 }
 
 // leaving records the delivery boundary of a connection right before it stops receiving: rows the
@@ -425,6 +487,7 @@ func (o *RealtimeObserver) leaving(clientID string) {
 	defer o.mu.Unlock()
 	if c := o.conns[clientID]; c != nil && !c.leftSet {
 		c.leftPos, c.leftSet = pos, true
+		o.archiveLocked("leaving", clientID, pos)
 	}
 }
 
@@ -439,6 +502,7 @@ func (o *RealtimeObserver) closed(clientID string) {
 		c.obs.Closed = true
 		c.obs.JournalAtClose = pos
 		c.closedAt = time.Now()
+		o.archiveLocked("closed", clientID, pos)
 	}
 }
 
@@ -458,6 +522,18 @@ func (o *RealtimeObserver) replayStart(clientID, cursor string) *replayWindowObs
 		Window: security.RandomString(16), Cursor: cursor, Decision: "pending", Candidates: []RealtimeReplayCandidate{},
 	}
 	c.obs.Replay = append(c.obs.Replay, w)
+	if o.archive != nil {
+		// The supplied cursor can contain arbitrary input. Persist only the
+		// expected journal/legacy token alphabet, never arbitrary text.
+		if len(cursor) > 256 || strings.IndexFunc(cursor, func(r rune) bool {
+			return !(r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r == '_' || r == '.' || r == '-')
+		}) >= 0 {
+			c.obs.Truncated = true
+			o.archiveLocked("truncated", clientID, nil)
+		} else {
+			o.archiveLocked("replay_start", clientID, w)
+		}
+	}
 	return &replayWindowObserver{o: o, clientID: clientID, window: w.Window, index: len(c.obs.Replay) - 1}
 }
 
@@ -477,6 +553,7 @@ func (w *replayWindowObserver) decide(decision string) {
 	w.update(func(r *RealtimeReplayWindow) {
 		if r.Decision == "pending" {
 			r.Decision = decision
+			w.o.archiveLocked("replay_decision", w.clientID, struct{ Window, Decision string }{w.window, decision})
 		}
 	})
 }
@@ -488,6 +565,12 @@ func (w *replayWindowObserver) candidates(events []realtimeReplayStoredEvent) {
 				JournalID: ev.Id, CollectionID: ev.CollectionId, RecordID: ev.RecordId, Op: ev.Op,
 				Disposition: RealtimeDispositionPending,
 			})
+			if w.o.archive != nil {
+				w.o.archiveLocked("replay_candidate", w.clientID, struct {
+					Window    string
+					Candidate RealtimeReplayCandidate
+				}{w.window, r.Candidates[len(r.Candidates)-1]})
+			}
 		}
 	})
 }
@@ -498,6 +581,7 @@ func (w *replayWindowObserver) disposition(journalID, disposition string) {
 		for i := range r.Candidates {
 			if r.Candidates[i].JournalID == journalID && r.Candidates[i].Disposition == RealtimeDispositionPending {
 				r.Candidates[i].Disposition = disposition
+				w.o.archiveLocked("replay_disposition", w.clientID, struct{ Window, JournalID, Disposition string }{w.window, journalID, disposition})
 				return
 			}
 		}
@@ -510,6 +594,7 @@ func (w *replayWindowObserver) sent(journalID string) {
 		for i := range r.Candidates {
 			if r.Candidates[i].JournalID == journalID && (r.Candidates[i].Disposition == RealtimeDispositionPending || r.Candidates[i].Disposition == RealtimeDispositionOverlap) {
 				r.Candidates[i].Disposition = RealtimeDispositionSent
+				w.o.archiveLocked("replay_disposition", w.clientID, struct{ Window, JournalID, Disposition string }{w.window, journalID, RealtimeDispositionSent})
 				return
 			}
 		}
@@ -529,6 +614,7 @@ func (w *replayWindowObserver) finish() {
 			}
 		}
 		r.Decision = "complete"
+		w.o.archiveLocked("replay_finish", w.clientID, w.window)
 	})
 }
 

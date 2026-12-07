@@ -110,6 +110,19 @@ jobs:
             and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabBindCommitsOnlyAcknowledgedFrames")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 2
           ' containment-observation-identity.jsonl
+      - name: Qualification archive crash and capacity regressions
+        run: |
+          set -euo pipefail
+          gofmt -l apis/realtime_observer_archive.go apis/realtime_observer_archive_test.go | tee containment-archive-gofmt.txt
+          test ! -s containment-archive-gofmt.txt
+          go test -race -count=1 -timeout 2m -json -run '^TestRealtimeObserverArchive(ProcessCrash|CapacityFailureIsSticky|FailureTruncatesObservation)$' ./apis > containment-archive.jsonl
+          jq -es '
+            ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Action == "pass" and .Test == "TestRealtimeObserverArchiveProcessCrash")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestRealtimeObserverArchiveCapacityFailureIsSticky")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestRealtimeObserverArchiveFailureTruncatesObservation")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 1
+          ' containment-archive.jsonl
       - name: Preserve diagnostic logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
