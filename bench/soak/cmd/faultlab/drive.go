@@ -61,6 +61,7 @@ type driveSub struct {
 	bindAcks        map[int64]bool
 	receiptCount    int
 	receiptOverflow bool
+	malformed       int
 	cursor          string
 	coverFrom       time.Time // database time at the bind of the current fresh connection
 	baselineDone    bool
@@ -471,7 +472,13 @@ func (d *drive) readStream(ctx context.Context, cancel context.CancelFunc, s *dr
 		case strings.HasPrefix(ev, "PB_") || payload == "":
 		default:
 			cs.mu.Lock()
-			d.applyFrame(s, ev, eid, payload, cs.connection, cs.bound)
+			if !d.applyFrame(s, ev, eid, payload, cs.connection, cs.bound) {
+				// Invalid frames must not become a resume position, even if
+				// the subscription POST concurrently succeeds.
+				cancel()
+				cs.mu.Unlock()
+				return false
+			}
 			if cs.bound {
 				s.mu.Lock()
 				s.cursor = eid
@@ -573,46 +580,58 @@ func (d *drive) baseline(ctx context.Context, s *driveSub) {
 	}
 }
 
-func (d *drive) applyFrame(s *driveSub, event, eid, payload string, connection int64, bound bool) {
+func (d *drive) applyFrame(s *driveSub, event, eid, payload string, connection int64, bound bool) bool {
+	invalid := func() bool {
+		s.mu.Lock()
+		s.malformed++
+		s.mu.Unlock()
+		return false
+	}
 	var f struct {
 		Action string         `json:"action"`
 		Record map[string]any `json:"record"`
 	}
-	if json.Unmarshal([]byte(payload), &f) != nil || f.Action == "" {
-		return
+	if json.Unmarshal([]byte(payload), &f) != nil {
+		return invalid()
 	}
 	id, _ := f.Record["id"].(string)
-	seq, _ := f.Record["seq"].(float64)
-	if t, _ := f.Record["tenant_id"].(string); t != "" && t != s.user.TenantID {
+	seq, hasSeq := f.Record["seq"].(float64)
+	tenant, _ := f.Record["tenant_id"].(string)
+	prefix, jid, journal := strings.Cut(eid, "_j.")
+	if tenant != "" && tenant != s.user.TenantID {
 		s.isolation.Add(1)
-		return
+		return false
+	}
+	if event != collection || !journal || prefix == "" || jid == "" || id == "" || tenant == "" ||
+		(f.Action != "create" && f.Action != "update" && f.Action != "delete") ||
+		(f.Action != "delete" && !hasSeq) {
+		return invalid()
 	}
 	s.events.Add(1)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, jid, ok := strings.Cut(eid, "_j."); ok {
-		s.frames[jid]++
-		if s.receiptCount >= maxDriveReceipts {
-			s.receiptOverflow = true
-		} else {
-			if s.receipts == nil {
-				s.receipts = make(map[string][]frameReceipt)
-			}
-			s.receipts[jid] = append(s.receipts[jid], frameReceipt{
-				Connection: connection, BoundAtReceipt: bound,
-				RecordID: id, Action: f.Action, Topic: event,
-			})
-			s.receiptCount++
-		}
+	if s.receiptCount >= maxDriveReceipts {
+		s.receiptOverflow = true
+		return false
 	}
+	s.frames[jid]++
+	if s.receipts == nil {
+		s.receipts = make(map[string][]frameReceipt)
+	}
+	s.receipts[jid] = append(s.receipts[jid], frameReceipt{
+		Connection: connection, BoundAtReceipt: bound,
+		RecordID: id, Action: f.Action, Topic: event,
+	})
+	s.receiptCount++
 	if f.Action == "delete" {
 		s.tomb[id] = true
 		delete(s.state, id)
-		return
+		return true
 	}
 	if cur, ok := s.state[id]; !s.tomb[id] && (!ok || seq >= cur) {
 		s.state[id] = seq
 	}
+	return true
 }
 
 // ---- oracle ------------------------------------------------------------------------------
@@ -631,6 +650,8 @@ type subReport struct {
 	DuplicateDeliveries   int                       `json:"duplicateDeliveries"`
 	DuplicateReceipts     map[string][]frameReceipt `json:"duplicateJournalReceipts,omitempty"`
 	ReceiptOverflow       bool                      `json:"receiptOverflow,omitempty"`
+	MalformedFrames       int                       `json:"malformedFrames,omitempty"`
+	ReceiptMismatches     int                       `json:"receiptMismatches,omitempty"`
 	OwedJournalRows       int                       `json:"owedJournalRows"`
 	MissingJournalRows    []string                  `json:"missingJournalRows,omitempty"`
 	StateDiffExplained    int                       `json:"stateDiffsExplainedByUnacknowledgedWrites"`
@@ -737,7 +758,20 @@ func (d *drive) evaluate(ctx context.Context) (*report, error) {
 			Resyncs: s.resyncs.Load(), Baselines: s.baselines.Load(), BaselineRetries: s.baselineRetries.Load(), BindRetries: s.bindRetries.Load(), Events: s.events.Load(), IsolationViolations: s.isolation.Load(),
 			Revoked: !s.revokedAt.IsZero(), Baselined: s.baselineDone}
 		sr.ReceiptOverflow = s.receiptOverflow
+		sr.MalformedFrames = s.malformed
 		for jid, n := range s.frames {
+			// Every receipt, not only repetitions, must match an independent
+			// journal row and the tenant scope of this diagnostic fixture.
+			r, known := byID[jid]
+			receipts := s.receipts[jid]
+			if len(receipts) != n {
+				sr.ReceiptMismatches++
+			}
+			for _, receipt := range receipts {
+				if !known || r.tenant != s.user.TenantID || r.record != receipt.RecordID || r.op != receipt.Action || receipt.Topic != collection {
+					sr.ReceiptMismatches++
+				}
+			}
 			if n > 1 {
 				sr.DuplicateDeliveries += n - 1
 				if sr.DuplicateReceipts == nil {
@@ -819,6 +853,9 @@ func subscriberIntegrityFailures(sr subReport) []string {
 	// This diagnostic does not have evidence to adjudicate repeated logical
 	// journal deliveries as expected replay. Withhold a clean pass rather
 	// than silently accepting duplicates. This is not a public exactly-once promise.
+	if sr.MalformedFrames > 0 || sr.ReceiptMismatches > 0 {
+		fail("subscriber %d has %d malformed frames and %d independent receipt mismatches", sr.Subscriber, sr.MalformedFrames, sr.ReceiptMismatches)
+	}
 	if sr.ReceiptOverflow {
 		fail("subscriber %d exceeded bounded raw receipt evidence", sr.Subscriber)
 	}

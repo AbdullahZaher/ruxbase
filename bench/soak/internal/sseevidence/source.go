@@ -25,7 +25,6 @@ import (
 const (
 	maxObservationBytes = 8 << 20
 	maxJournalRows      = 200000
-	journalLookback     = 6 * time.Minute // the realtime journal retains five minutes
 	closeWait           = 15 * time.Second
 )
 
@@ -83,7 +82,10 @@ func (s *Source) fetchObservation(ctx context.Context, clientID string) (recover
 		return recovery.Observation{}, err
 	}
 	req.Header.Set("Authorization", s.superToken())
-	resp, err := s.client.Do(req)
+	// Never follow redirects carrying the qualification superuser credential.
+	client := *s.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := client.Do(req)
 	if err != nil {
 		return recovery.Observation{}, err
 	}
@@ -96,11 +98,16 @@ func (s *Source) fetchObservation(ctx context.Context, clientID string) (recover
 	if err := json.Unmarshal(raw, &obs); err != nil {
 		return recovery.Observation{}, err
 	}
+	if obs.Version != 1 || obs.ClientID != clientID {
+		return recovery.Observation{}, errors.New("observation identity or version mismatch")
+	}
 	return obs, nil
 }
 
-// Journal reads the hooks journal rows of the collection from shortly before `from` to `to`
-// (inclusive) in commit-safe order, together with the authorization facts of each row for the
+// Journal reads the retained hooks journal through to (inclusive), in commit-safe order,
+// with both supplied bounds verified in the same read-only snapshot. Reading the retained
+// prefix supports replay cursors preceding the bind, without a wall-clock cutoff that
+// could omit commit-inverted rows. The authorization facts of each row are for the
 // principal's tenant: a row is allowed when its record (or, for a deleted record, the snapshot of its
 // delete row) belongs to the tenant. The facts come from the database, not from the server's rules.
 func (s *Source) Journal(ctx context.Context, tenantID string, from, to recovery.ObsJournalPosition) ([]recovery.JournalRow, func(recovery.JournalRow) recovery.Authz, error) {
@@ -127,18 +134,32 @@ func (s *Source) Journal(ctx context.Context, tenantID string, from, to recovery
 }
 
 func (s *Source) journalOnce(ctx context.Context, tenantID string, from, to recovery.ObsJournalPosition) ([]recovery.JournalRow, func(recovery.JournalRow) recovery.Authz, error) {
-	if from.Empty || to.Empty {
+	if from.Empty || to.Empty || from.ID == "" || to.ID == "" || from.Created == "" || to.Created == "" || from.Xid == "" || to.Xid == "" {
 		return nil, nil, errors.New("journal bounds unavailable")
 	}
-	var upper bool
-	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public._realtime_events WHERE id = $1)`, to.ID).Scan(&upper); err != nil || !upper {
-		return nil, nil, errors.New("the closing journal row is not retained")
+	// A retention race between the bound check and inventory query must not
+	// silently replace an absent anchor with a timestamp estimate.
+	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, nil, err
 	}
-	rows, err := s.db.Query(ctx, `
-		WITH bound AS (
-			SELECT created::timestamptz AS lo FROM public._realtime_events WHERE id = $2
-		), up AS (
-			SELECT commit_xid, created, id FROM public._realtime_events WHERE id = $3
+	defer func() { _ = tx.Rollback(ctx) }()
+	var boundsOK bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM public._realtime_events lo CROSS JOIN public._realtime_events hi
+			WHERE lo.id = $1 AND lo.created = $2::timestamptz AND lo.commit_xid = $3::text::xid8
+			  AND hi.id = $4 AND hi.created = $5::timestamptz AND hi.commit_xid = $6::text::xid8
+			  AND (lo.commit_xid, lo.created, lo.id COLLATE "C") <= (hi.commit_xid, hi.created, hi.id COLLATE "C")
+		)`, from.ID, from.Created, from.Xid, to.ID, to.Created, to.Xid).Scan(&boundsOK); err != nil {
+		return nil, nil, fmt.Errorf("verify journal anchors: %w", err)
+	}
+	if !boundsOK {
+		return nil, nil, errors.New("journal anchor missing, mismatched or reversed")
+	}
+	rows, err := tx.Query(ctx, `
+		WITH up AS (
+			SELECT commit_xid, created, id FROM public._realtime_events WHERE id = $2
 		)
 		SELECT e.created::text, e.commit_xid::text, e.id, e.collection_id, e.record_id, e.op,
 		       coalesce(i.tenant_id, d.tenant, '') AS tenant, (i.id IS NULL) AS gone
@@ -150,10 +171,9 @@ func (s *Source) journalOnce(ctx context.Context, tenantID string, from, to reco
 			WHERE x.record_id = e.record_id AND x.op = 'delete' AND x.snapshot IS NOT NULL ORDER BY x.created LIMIT 1
 		) d ON i.id IS NULL
 		WHERE e.source = 'hooks'
-		  AND e.created >= coalesce((SELECT lo FROM bound), now() - make_interval(secs => $4)) - make_interval(secs => $4)
 		  AND (e.commit_xid, e.created, e.id COLLATE "C") <= (SELECT commit_xid, created, id COLLATE "C" FROM up)
 		ORDER BY e.commit_xid, e.created, e.id COLLATE "C"
-		LIMIT $5`, s.collection, from.ID, to.ID, journalLookback.Seconds(), maxJournalRows+1)
+		LIMIT $3`, s.collection, to.ID, maxJournalRows+1)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -175,6 +195,10 @@ func (s *Source) journalOnce(ctx context.Context, tenantID string, from, to reco
 	}
 	if len(out) > maxJournalRows {
 		return nil, nil, errors.New("journal inventory exceeds the bound")
+	}
+	rows.Close()
+	if err := tx.Commit(ctx); err != nil {
+		return nil, nil, err
 	}
 	return out, func(r recovery.JournalRow) recovery.Authz { return facts[r.ID] }, nil
 }

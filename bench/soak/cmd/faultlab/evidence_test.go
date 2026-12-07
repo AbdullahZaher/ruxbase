@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/journeys"
 )
 
 func TestFaultlabRejectsUnadjudicatedDuplicate(t *testing.T) {
@@ -134,5 +136,36 @@ func TestFaultlabReadStreamJoinsCanceledBind(t *testing.T) {
 	defer s.mu.Unlock()
 	if len(s.bindAcks) != 0 || s.cursor != "" {
 		t.Fatal("canceled binding modified the successor state")
+	}
+}
+
+func TestFaultlabInvalidFrameCannotAdvanceCursor(t *testing.T) {
+	for _, tc := range []struct {
+		name, topic, cursor, payload string
+	}{
+		{"bad JSON", collection, "client_j.row", "{"},
+		{"wrong topic", "other", "client_j.row", `{"action":"create","record":{"id":"r","tenant_id":"t","seq":1}}`},
+		{"missing cursor", collection, "", `{"action":"create","record":{"id":"r","tenant_id":"t","seq":1}}`},
+		{"missing tenant", collection, "client_j.row", `{"action":"create","record":{"id":"r","seq":1}}`},
+		{"wrong tenant", collection, "client_j.row", `{"action":"create","record":{"id":"r","tenant_id":"other","seq":1}}`},
+		{"bad action", collection, "client_j.row", `{"action":"other","record":{"id":"r","tenant_id":"t","seq":1}}`},
+		{"missing state", collection, "client_j.row", `{"action":"update","record":{"id":"r","tenant_id":"t"}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			defer server.Close()
+			d := &drive{cfg: driveCfg{base: server.URL}, client: server.Client()}
+			s := &driveSub{user: journeys.SyntheticUser{TenantID: "t"}, cursor: "prior_j.anchor",
+				state: map[string]float64{}, tomb: map[string]bool{}, frames: map[string]int{}}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			stream := fmt.Sprintf("event: PB_CONNECT\ndata: {\"clientId\":\"fixture\"}\n\nid: %s\nevent: %s\ndata: %s\n\n", tc.cursor, tc.topic, tc.payload)
+			d.readStream(ctx, cancel, s, strings.NewReader(stream), false)
+			if s.cursor != "prior_j.anchor" || len(s.frames) != 0 || len(s.state) != 0 || s.malformed+int(s.isolation.Load()) != 1 {
+				t.Fatal("invalid frame advanced state or escaped failure accounting")
+			}
+		})
 	}
 }
