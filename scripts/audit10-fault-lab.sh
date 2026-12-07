@@ -201,7 +201,9 @@ archive_witness() {
   retained="$ARCHIVE_ROOT/retained/$node-g$generation.jsonl"
   [[ ! -e "$retained" && ! -L "$retained" ]] || return 1
   sudo -n mv -- "$file" "$retained" || return 1
-  if ! sudo -n cat -- "$retained" | python3 "$TOOLING/scripts/verify-audit10-observer-archive.py" >"$stem-prefix.tmp"; then
+  sudo -n chown -- "$(id -u):$(id -g)" "$retained" || return 1
+  chmod 0600 "$retained" || return 1
+  if ! python3 "$TOOLING/scripts/verify-audit10-observer-archive.py" <"$retained" >"$stem-prefix.tmp"; then
     rm -f "$stem-prefix.tmp"
     return 1
   fi
@@ -260,6 +262,9 @@ archive_finish_campaign() {
   head=$(git -C "$TOOLING" rev-parse HEAD) || return 1
   python3 "$TOOLING/scripts/verify-audit10-archive-lifecycle.py" \
     "$LAB_REPORT" "$ARCHIVE_CAMPAIGN" "$head" "$NA" "$NB" >"$LAB_REPORT/archive-lifecycle.json" || return 1
+  python3 -B "$TOOLING/scripts/compare-audit10-archive-chains.py" \
+    "$LAB_REPORT/archive-lifecycle.json" "$ARCHIVE_ROOT/retained" "$LAB_REPORT/campaign/sse-nonconforming-chains" \
+    >"$LAB_REPORT/archive-chain-comparison.json" || return 1
 }
 gap_watermark() { psql_ -d "$DB" -c "INSERT INTO public._realtime_replay_gaps (collection_id, gap_at) SELECT id, clock_timestamp() + interval '2 seconds' FROM public._collections WHERE name='soak_items' ON CONFLICT (collection_id) DO UPDATE SET gap_at = greatest(_realtime_replay_gaps.gap_at, EXCLUDED.gap_at)" >/dev/null; }
 arm() { if [[ -n ${2:-} ]]; then curl -fsS -G --data-urlencode "pre=$2" "http://127.0.0.1:$LBA/arm?$1" >/dev/null; else curl -fsS "http://127.0.0.1:$LBA/arm?$1" >/dev/null; fi; }

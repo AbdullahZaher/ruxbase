@@ -288,7 +288,7 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 		<-fc.baselineDone
 	}
 	obs, obsErr := src.Observation(ctx, fc.clientID)
-	bundle := recovery.ConnectionBundle{Observation: obs, Client: fc.frames, Generation: generation, PlannedClose: planned}
+	bundle := recovery.ConnectionBundle{ClientReportedID: fc.clientID, Observation: obs, Client: fc.frames, Generation: generation, PlannedClose: planned}
 	baseEvent := p.formalBaseEvent(idx, user, connectionID, generation)
 	if fc.truncated {
 		bundle.Observation.Truncated = true
@@ -406,6 +406,11 @@ func (p *SSEPool) formalRecover(ctx context.Context, src SSEEvidenceSource, idx 
 		p.recordFormal(event(recovery.BoundaryReport{Verdict: recovery.BoundaryUnresolved, Reasons: []string{"unresolved: " + reason}}, recovery.BoundaryInput{}))
 	}
 	if obsErr != nil || fc.baselineErr != nil || fc.baseline == nil || fc.usedCursor {
+		if obsErr != nil {
+			dumpFormalChain(idx, connectionID+"-recovery-unavailable", recovery.ChainInput{
+				Principal: user.UserID, Tenant: user.TenantID, Connections: []recovery.ConnectionBundle{bundle},
+			}, unavailableReport("observation"))
+		}
 		unresolved(fmt.Sprintf("the baseline, the observation or the connection preconditions are unavailable (observation error: %v; baseline error: %v; baseline read: %v; used cursor: %v)",
 			obsErr, fc.baselineErr, fc.baseline != nil, fc.usedCursor))
 		return

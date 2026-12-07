@@ -128,10 +128,13 @@ type Authz struct {
 
 // ConnectionBundle is one connection of a subscriber's chain.
 type ConnectionBundle struct {
-	Observation  Observation
-	Client       []ClientFrame
-	Generation   uint64 // subscriber's recovery generation at disconnect
-	PlannedClose bool
+	// ClientReportedID is only a diagnostic lookup hint from PB_CONNECT.
+	// It is never a substitute for the independently observed ClientID.
+	ClientReportedID string `json:"clientReportedId,omitempty"`
+	Observation      Observation
+	Client           []ClientFrame
+	Generation       uint64 // subscriber's recovery generation at disconnect
+	PlannedClose     bool
 }
 
 // Dispositions of a connection-close gap.
