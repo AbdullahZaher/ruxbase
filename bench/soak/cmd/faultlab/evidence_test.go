@@ -116,18 +116,18 @@ func TestFaultlabReadStreamJoinsCanceledBind(t *testing.T) {
 	}
 	select {
 	case <-started:
-	case <-time.After(3*time.Second):
+	case <-time.After(3 * time.Second):
 		t.Fatal("bind did not start")
 	}
 	_ = writer.Close()
 	select {
 	case <-finished:
-	case <-time.After(3*time.Second):
+	case <-time.After(3 * time.Second):
 		t.Fatal("stream did not join canceled bind")
 	}
 	select {
 	case <-stopped:
-	case <-time.After(3*time.Second):
+	case <-time.After(3 * time.Second):
 		t.Fatal("old subscription request was not canceled")
 	}
 	s.mu.Lock()

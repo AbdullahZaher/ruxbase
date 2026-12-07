@@ -53,18 +53,18 @@ type driveSub struct {
 	idx  int
 	user journeys.SyntheticUser
 
-	mu           sync.Mutex
-	state        map[string]float64
-	tomb         map[string]bool
-	frames       map[string]int // journal id -> deliveries
-	receipts     map[string][]frameReceipt
-	bindAcks     map[int64]bool
-	receiptCount int
+	mu              sync.Mutex
+	state           map[string]float64
+	tomb            map[string]bool
+	frames          map[string]int // journal id -> deliveries
+	receipts        map[string][]frameReceipt
+	bindAcks        map[int64]bool
+	receiptCount    int
 	receiptOverflow bool
-	cursor       string
-	coverFrom    time.Time // database time at the bind of the current fresh connection
-	baselineDone bool
-	revokedAt    time.Time
+	cursor          string
+	coverFrom       time.Time // database time at the bind of the current fresh connection
+	baselineDone    bool
+	revokedAt       time.Time
 
 	connects, reconnects, resyncs, baselines, baselineRetries, bindRetries, isolation, events atomic.Int64
 }
@@ -404,12 +404,12 @@ type connState struct {
 // Raw receipt metadata is diagnostic only. An unacknowledged binding does not
 // erase a parsed delivery or excuse a repeated logical event.
 type frameReceipt struct {
-	Connection int64  `json:"connection"`
-	BoundAtReceipt bool `json:"boundAtReceipt"`
-	BindAcknowledged bool `json:"bindAcknowledged"`
-	RecordID string `json:"recordId"`
-	Action string `json:"action"`
-	Topic string `json:"topic"`
+	Connection       int64  `json:"connection"`
+	BoundAtReceipt   bool   `json:"boundAtReceipt"`
+	BindAcknowledged bool   `json:"bindAcknowledged"`
+	RecordID         string `json:"recordId"`
+	Action           string `json:"action"`
+	Topic            string `json:"topic"`
 }
 
 const maxDriveReceipts = 20000
@@ -618,27 +618,27 @@ func (d *drive) applyFrame(s *driveSub, event, eid, payload string, connection i
 // ---- oracle ------------------------------------------------------------------------------
 
 type subReport struct {
-	Subscriber            int      `json:"subscriber"`
-	Tenant                string   `json:"tenant"`
-	Revoked               bool     `json:"revoked,omitempty"`
-	Connects              int64    `json:"connects"`
-	Reconnects            int64    `json:"cursorReconnects"`
-	Resyncs               int64    `json:"resyncs"`
-	Baselines             int64    `json:"baselines"`
-	BaselineRetries       int64    `json:"baselinePageRetries"`
-	BindRetries           int64    `json:"bindRetries"`
-	Events                int64    `json:"events"`
-	DuplicateDeliveries   int      `json:"duplicateDeliveries"`
-	DuplicateReceipts map[string][]frameReceipt `json:"duplicateJournalReceipts,omitempty"`
-	ReceiptOverflow bool `json:"receiptOverflow,omitempty"`
-	OwedJournalRows       int      `json:"owedJournalRows"`
-	MissingJournalRows    []string `json:"missingJournalRows,omitempty"`
-	StateDiffExplained    int      `json:"stateDiffsExplainedByUnacknowledgedWrites"`
-	ExplainedNoJournal    int      `json:"explainedDiffsWithoutAnyJournalRow"`
-	StateDiffsUnexplained []string `json:"stateDiffsUnexplained,omitempty"`
-	IsolationViolations   int64    `json:"isolationViolations"`
-	StaleAfterRevoke      int      `json:"deliveriesAfterRevocation,omitempty"`
-	Baselined             bool     `json:"baselined"`
+	Subscriber            int                       `json:"subscriber"`
+	Tenant                string                    `json:"tenant"`
+	Revoked               bool                      `json:"revoked,omitempty"`
+	Connects              int64                     `json:"connects"`
+	Reconnects            int64                     `json:"cursorReconnects"`
+	Resyncs               int64                     `json:"resyncs"`
+	Baselines             int64                     `json:"baselines"`
+	BaselineRetries       int64                     `json:"baselinePageRetries"`
+	BindRetries           int64                     `json:"bindRetries"`
+	Events                int64                     `json:"events"`
+	DuplicateDeliveries   int                       `json:"duplicateDeliveries"`
+	DuplicateReceipts     map[string][]frameReceipt `json:"duplicateJournalReceipts,omitempty"`
+	ReceiptOverflow       bool                      `json:"receiptOverflow,omitempty"`
+	OwedJournalRows       int                       `json:"owedJournalRows"`
+	MissingJournalRows    []string                  `json:"missingJournalRows,omitempty"`
+	StateDiffExplained    int                       `json:"stateDiffsExplainedByUnacknowledgedWrites"`
+	ExplainedNoJournal    int                       `json:"explainedDiffsWithoutAnyJournalRow"`
+	StateDiffsUnexplained []string                  `json:"stateDiffsUnexplained,omitempty"`
+	IsolationViolations   int64                     `json:"isolationViolations"`
+	StaleAfterRevoke      int                       `json:"deliveriesAfterRevocation,omitempty"`
+	Baselined             bool                      `json:"baselined"`
 }
 
 type report struct {
