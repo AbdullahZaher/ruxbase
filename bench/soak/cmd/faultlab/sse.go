@@ -34,11 +34,46 @@ func runSSE(args []string) error {
 		return err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("SSE returned HTTP %d", resp.StatusCode)
+	}
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	var id, event string
+	var data []string
+	var bindResult chan error
 	for sc.Scan() {
 		line := sc.Text()
+		if line == "" {
+			// Only a terminated SSE frame is an observation. A partial frame
+			// at the end of the connection cannot earn compatibility credit.
+			if len(data) > 0 {
+				payload := strings.Join(data, "\n")
+				if event == "PB_CONNECT" {
+					var c struct {
+						ClientID string `json:"clientId"`
+					}
+					if err := json.Unmarshal([]byte(payload), &c); err != nil || c.ClientID == "" || bindResult != nil {
+						return fmt.Errorf("invalid or repeated PB_CONNECT")
+					}
+					bindResult = make(chan error, 1)
+					go func(clientID string, result chan<- error) {
+						st, _, err := journeys.DoJSON(ctx, http.DefaultClient, http.MethodPost, *base+"/api/realtime", *token, map[string]any{"clientId": clientID, "subscriptions": []string{*col}})
+						if err == nil && st != http.StatusNoContent {
+							err = fmt.Errorf("subscription returned HTTP %d", st)
+						}
+						result <- err
+					}(c.ClientID, bindResult)
+				}
+				raw, err := json.Marshal(map[string]string{"id": id, "event": event, "data": payload})
+				if err != nil {
+					return err
+				}
+				fmt.Println(string(raw))
+			}
+			id, event, data = "", "", nil
+			continue
+		}
 		f, v, _ := strings.Cut(line, ":")
 		v = strings.TrimPrefix(v, " ")
 		switch f {
@@ -47,23 +82,21 @@ func runSSE(args []string) error {
 		case "event":
 			event = v
 		case "data":
-			if event == "PB_CONNECT" {
-				var c struct {
-					ClientID string `json:"clientId"`
-				}
-				_ = json.Unmarshal([]byte(v), &c)
-				go func() {
-					st, _, err := journeys.DoJSON(ctx, http.DefaultClient, http.MethodPost, *base+"/api/realtime", *token, map[string]any{"clientId": c.ClientID, "subscriptions": []string{*col}})
-					fmt.Printf("{\"bind\":%d,\"err\":%q}\n", st, fmt.Sprint(err))
-				}()
-			}
-			if len(v) > 400 {
-				v = v[:400]
-			}
-			raw, _ := json.Marshal(map[string]string{"id": id, "event": event, "data": v})
-			fmt.Println(string(raw))
-			id, event = "", ""
+			data = append(data, v)
 		}
 	}
+	if ctx.Err() == nil {
+		if err := sc.Err(); err != nil {
+			return err
+		}
+		return fmt.Errorf("SSE closed before the observation interval ended")
+	}
+	if bindResult == nil {
+		return fmt.Errorf("SSE never established a subscription")
+	}
+	if err := <-bindResult; err != nil {
+		return fmt.Errorf("SSE subscription failed: %w", err)
+	}
+	fmt.Println(`{"bind":204}`)
 	return nil
 }

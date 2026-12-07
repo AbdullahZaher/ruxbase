@@ -221,7 +221,8 @@ func (f *realtimeFrontier) restoreLocal(journalID string, op *realtimeLocalOp) {
 // cannot hold the delivery of the whole node.
 func (f *realtimeFrontier) holdUnreadable(err error) bool {
 	if err == nil {
-		f.readFailSince = time.Time{}
+		// Success in just one read phase must not restart the retry budget.
+		// Reset only after the entire batch has been handled.
 		return false
 	}
 	if f.readFailSince.IsZero() {
@@ -570,17 +571,21 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	t2 := time.Now()
 
 	cols := make(map[string]*core.Collection)
+	checked := make(map[string]struct{})
+	collectionErrors := make(map[string]error)
 	var readErr error
 	for _, ev := range ready {
-		if _, ok := cols[ev.CollectionId]; ok {
+		if _, ok := checked[ev.CollectionId]; ok {
 			continue
 		}
+		checked[ev.CollectionId] = struct{}{}
 		col, cerr := f.app.FindCachedCollectionByNameOrId(ev.CollectionId)
 		switch {
 		case cerr == nil && col != nil:
 			cols[ev.CollectionId] = col
 		case cerr != nil && !errors.Is(cerr, sql.ErrNoRows):
 			readErr = cerr // not "the collection was deleted": the lookup itself failed
+			collectionErrors[ev.CollectionId] = cerr
 		}
 	}
 	if f.holdUnreadable(readErr) {
@@ -614,7 +619,7 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	// observer boundary) never lands inside a half-delivered batch.
 	deliveries := make([]realtimeClientDelivery, 0, len(ready))
 	for _, ev := range ready {
-		if d := f.prepare(ev, ops[ev.Id], cols, loaded, loadErr); d.commit != nil {
+		if d := f.prepare(ev, ops[ev.Id], cols, loaded, collectionErrors[ev.CollectionId], loadErr); d.commit != nil {
 			deliveries = append(deliveries, d)
 		}
 	}
@@ -632,6 +637,7 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	}
 	f.stats.fanoutNs.Add(int64(time.Since(t4)))
 	f.pos = last.key()
+	f.readFailSince = time.Time{} // next batch gets its own bounded retry budget
 	f.posText = RealtimeJournalPosition{Created: texts[last.Id], ID: last.Id, Xid: last.Xid}
 	close(f.advanced)
 	f.advanced = make(chan struct{})
@@ -679,7 +685,7 @@ func (f *realtimeFrontier) loadRecords(cols map[string]*core.Collection, events 
 // deliver). A row that cannot be delivered because the database failed is
 // recorded as a replay gap so a later reconnect from an older cursor requires a
 // resync instead of silently skipping it.
-func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLocalOp, cols map[string]*core.Collection, loaded map[string]map[string]*core.Record, loadErr error) realtimeClientDelivery {
+func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLocalOp, cols map[string]*core.Collection, loaded map[string]map[string]*core.Record, collectionErr, loadErr error) realtimeClientDelivery {
 	col := cols[ev.CollectionId]
 	cursor := ev.cursor()
 	order := ev.key()
@@ -697,12 +703,15 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 		f.app.Logger().Warn("Realtime frontier could not deliver a journal row", attrs...)
 	}
 
+	// An unreadable collection is not a deleted collection, for any operation.
+	if collectionErr != nil {
+		gap("collection", collectionErr)
+		return realtimeClientDelivery{}
+	}
+
 	switch ev.Op {
 	case "create", "update":
 		if col == nil {
-			if !f.readFailSince.IsZero() {
-				gap("collection", nil) // the lookup kept failing: not known to be deleted
-			}
 			return realtimeClientDelivery{} // the collection was deleted
 		}
 		var rec *core.Record

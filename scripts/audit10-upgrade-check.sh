@@ -30,7 +30,30 @@ xid0_rows() { psql_ -d "$DB" -c "SELECT count(*) FROM public._realtime_events WH
 fenced_rows() { psql_ -d "$DB" -c "SELECT count(*) FROM public._realtime_events WHERE commit_xid > '0'::xid8"; }
 journal_rows() { psql_ -d "$DB" -c "SELECT count(*) FROM public._realtime_events WHERE source='hooks'"; }
 frames() { "$FAULTLAB" sse -base "http://127.0.0.1:$PORT" -collection up_items "$@"; }
-create() { api -X POST "http://127.0.0.1:$PORT/api/collections/up_items/records" -d "{\"title\":\"$1\"}" | jq -r .id; }
+create() { api -X POST "http://127.0.0.1:$PORT/api/collections/up_items/records" -d "{\"title\":\"$1\"}" | jq -er '.id | strings | select(length > 0)'; }
+
+# The exact expected record and action must be present, not just an arbitrary frame.
+has_create_frame() {
+  jq -e -s --arg id "$2" 'any(.[]; .event == "up_items" and ((.data | fromjson?) | .action == "create" and .record.id == $id))' "$1" >/dev/null
+}
+# An explicit resync is not completion: compare the complete REST baseline to
+# an independent inventory of the bounded upgrade fixture.
+verify_resync_baseline() {
+  local expected actual page
+  expected=$(psql_ -d "$DB" -c "SELECT coalesce(json_agg(json_build_object('id', id, 'title', title) ORDER BY id), '[]'::json) FROM public.up_items") || return 1
+  page=$(api "http://127.0.0.1:$PORT/api/collections/up_items/records?page=1&perPage=100&sort=id") || return 1
+  actual=$(jq -ce 'select(.page == 1 and .totalPages == 1 and .totalItems == (.items | length)) | [.items[] | {id,title}]' <<<"$page") || return 1
+  jq -en --argjson expected "$expected" --argjson actual "$actual" --arg id "$1" '
+    ($expected | sort_by(.id)) == ($actual | sort_by(.id))
+    and any($actual[]; .id == $id)
+  ' >/dev/null
+}
+verify_legacy_resume() {
+  if has_create_frame "$1" "$2"; then
+    return 0
+  fi
+  jq -e -s 'any(.[]; .event == "PB_RESYNC_REQUIRED")' "$1" >/dev/null && verify_resync_baseline "$2"
+}
 
 psql_ -c "CREATE DATABASE $DB OWNER ruxbase_app"; psql_ -d "$DB" -c 'CREATE EXTENSION vector'
 
@@ -57,10 +80,10 @@ check "journal rows written before the migration are kept with commit_xid 0" '[[
 check "the older data is intact" '[[ $(psql_ -d "$DB" -c "SELECT count(*) FROM public.up_items") == 7 ]]'
 
 say "== 3. legacy cursor against the candidate (resume or explicit resynchronization, never a silent skip)"
-before=$(create after-upgrade-1)
-frames -cursor "$old_cursor" -for 5s >"$OUT/legacy-resume.jsonl"
+before=$(create after-upgrade-1) || exit 1
+frames -cursor "$old_cursor" -for 5s >"$OUT/legacy-resume.jsonl" || exit 1
 jq -r 'select(.event=="up_items" or .event=="PB_RESYNC_REQUIRED")|"\(.event) \(.id) \(.data)"' "$OUT/legacy-resume.jsonl" | sed -E 's/\{.*"title":"([^"]*)".*/ title=\1/' | tee -a "$OUT/upgrade.log"
-check "legacy cursor: events after it were replayed or a resynchronization was required" 'jq -e -s "[.[]|select(.event==\"up_items\" or .event==\"PB_RESYNC_REQUIRED\")]|length>0" "$OUT/legacy-resume.jsonl" >/dev/null'
+check "legacy cursor: exact record replayed or complete resync baseline verified" 'verify_legacy_resume "$OUT/legacy-resume.jsonl" "$before"'
 frames -for 5s >"$OUT/new-live.jsonl" & fp=$!
 sleep 2; live=$(create new-live-1); wait $fp
 check "candidate delivers a live frame carrying a journal anchor" 'jq -e -s --arg id "$live" "any(.[]; .event==\"up_items\" and (.id|test(\"_j\\\\.rt\\\\.\")) and (.data|contains(\$id)))" "$OUT/new-live.jsonl" >/dev/null'

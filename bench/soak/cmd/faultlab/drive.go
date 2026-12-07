@@ -622,6 +622,9 @@ func (d *drive) evaluate(ctx context.Context) (*report, error) {
 		journal = append(journal, r)
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("incomplete journal inventory: %w", err)
+	}
 	byID := map[string]jrow{}
 	journaled := map[string]bool{} // record ids that have at least one journal row
 	for _, r := range journal {
@@ -635,9 +638,11 @@ func (d *drive) evaluate(ctx context.Context) (*report, error) {
 	d.latMu.Unlock()
 	sort.Slice(lats, func(i, j int) bool { return lats[i] < lats[j] })
 	rep.WriteLatencyMs = map[string]float64{}
-	for k, q := range map[string]float64{"p50": .5, "p95": .95, "p99": .99, "max": 1} {
+	for k, q := range map[string]int{"p50": 50, "p95": 95, "p99": 99, "max": 100} {
 		if len(lats) > 0 {
-			rep.WriteLatencyMs[k] = float64(lats[int(float64(len(lats)-1)*q)]) / 1e6
+			// Nearest-rank percentiles, not a rounded-down index.
+			rank := (len(lats)*q + 99) / 100
+			rep.WriteLatencyMs[k] = float64(lats[rank-1]) / 1e6
 		}
 	}
 	fail := func(f string, a ...any) { rep.Failures = append(rep.Failures, fmt.Sprintf(f, a...)) }
@@ -662,6 +667,9 @@ func (d *drive) evaluate(ctx context.Context) (*report, error) {
 			m[id] = seq
 		}
 		r.Close()
+		if err := r.Err(); err != nil {
+			return nil, fmt.Errorf("incomplete tenant inventory: %w", err)
+		}
 		dbState[s.user.TenantID] = m
 	}
 
@@ -730,6 +738,12 @@ func (d *drive) evaluate(ctx context.Context) (*report, error) {
 		}
 		if len(sr.StateDiffsUnexplained) > 0 {
 			fail("subscriber %d state diverges from the database on %d records not explained by an unacknowledged write", s.idx, len(sr.StateDiffsUnexplained))
+		}
+		// This diagnostic does not have evidence to adjudicate repeated logical
+		// journal deliveries as expected replay. Withhold a clean pass rather
+		// than silently accepting duplicates. This is not a public exactly-once promise.
+		if sr.DuplicateDeliveries > 0 {
+			fail("subscriber %d has %d unadjudicated duplicate journal deliveries", s.idx, sr.DuplicateDeliveries)
 		}
 		if sr.IsolationViolations > 0 {
 			fail("subscriber %d received %d records of another tenant", s.idx, sr.IsolationViolations)
