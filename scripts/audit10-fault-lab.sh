@@ -104,6 +104,9 @@ finish() { # dir
   say "drive exit=$rc; $(jq -c '{pass,writeLatencyMs:.acknowledgedWriteLatencyMs,acknowledgedWrites,unacknowledgedOrFailedWrites,recordsWithUnacknowledgedWrites,journalRowsRead}' "$dir/report.json" 2>/dev/null)"
   jq -c '.subscribers[]|{subscriber,connects,cursorReconnects,resyncs,baselines,baselinePageRetries,bindRetries,events,duplicateDeliveries,owedJournalRows,missing:(.missingJournalRows//[]|length),explainedByUnacked:.stateDiffsExplainedByUnacknowledgedWrites,explainedWithoutJournalRow:.explainedDiffsWithoutAnyJournalRow,unexplained:(.stateDiffsUnexplained//[]|length),isolation:.isolationViolations,afterRevoke:(.deliveriesAfterRevocation//0)}' "$dir/report.json" 2>/dev/null | tee -a "$OUT/lab.log"
   jq -c '.failures' "$dir/report.json" 2>/dev/null | tee -a "$OUT/lab.log"
+  if [[ "$rc" == 0 ]]; then
+    jq -e '.pass == true and .acknowledgedWrites > 0 and .journalRowsRead > 0 and (.subscribers | length == 4) and any(.subscribers[]; .revoked != true and .owedJournalRows > 0 and .events > 0)' "$dir/report.json" >/dev/null || rc=1
+  fi
   echo "$rc" >"$dir/exit"
   return "$rc"
 }
@@ -125,7 +128,8 @@ scenario_s2() { # SIGKILL during replay: a backlog builds while new streams are 
     at $((t + 2)); arm "match=/api/realtime&method=POST&backend=$idx&after=1&delay=0s&kill=$victim" || return 1; lb "mode?m=pass" || return 1
     at $((t + 12)); start_node $victim $port || return 1
   done
-  finish "$d"
+  finish "$d" || return 1
+  jq -e -s '([.[] | select(.ev == "killed" and .err == "<nil>")] | length) == 4' "$d/lb.jsonl" >/dev/null
 }
 scenario_s3() { # SIGKILL while a baseline page request is in flight (the node's database link is paused so the request stalls, then the node dies)
   local d=$OUT/s3-kill-baseline; lab_up "$d" || return 1
@@ -136,7 +140,8 @@ scenario_s3() { # SIGKILL while a baseline page request is in flight (the node's
     at $t; gap_watermark || return 1; arm "match=/api/collections/soak_items/records&backend=$idx&after=2&delay=300ms&kill=$victim" "$pause" || return 1; lb reset || return 1; say "round $round: resynchronization forced"
     at $((t + 20)); $heal pass || return 1; start_node $victim $port || return 1
   done
-  finish "$d"
+  finish "$d" || return 1
+  jq -e -s '([.[] | select(.ev == "killed" and .err == "<nil>")] | length) == 2' "$d/lb.jsonl" >/dev/null
 }
 scenario_s4() { # PostgreSQL connection partitions of one node at a time (pause, then reset)
   local d=$OUT/s4-pg-partition; lab_up "$d" || return 1
@@ -165,28 +170,43 @@ scenario_s8() { # stalled journal insert: ended by commit, by rollback and by lo
   local d=$OUT/s8-journal-stall; lab_up "$d" || return 1
   psql_ -d "$DB" -c "CREATE FUNCTION fl_journal_gate() RETURNS trigger LANGUAGE plpgsql AS \$\$ BEGIN PERFORM pg_advisory_xact_lock_shared(777); RETURN NEW; END \$\$; CREATE TRIGGER fl_journal_gate BEFORE INSERT ON public._realtime_events FOR EACH ROW WHEN (NEW.record_id <> 'stalledrecord00') EXECUTE FUNCTION fl_journal_gate()" >/dev/null || return 1
   run_drive "$d" -duration 80s -rate 4 || return 1
-  local coll; coll=$(psql_ -d "$DB" -c "SELECT id FROM public._collections WHERE name='soak_items'")
+  local coll; coll=$(psql_ -d "$DB" -c "SELECT id FROM public._collections WHERE name='soak_items'") || return 1
+  [[ -n "$coll" ]] || return 1
   at 12; say "stall 1: an application-written journal insert blocks for 8 s, then commits"
   psql_ -d "$DB" -c "SELECT pg_advisory_lock(777); SELECT pg_sleep(8); SELECT pg_advisory_unlock(777)" >/dev/null &
+  local stall=$!; PIDS+=("$stall")
+  wait "$stall" || return 1
   at 32; say "stall 2: an uncommitted journal row holds the horizon for 8 s, then rolls back"
   psql_ -d "$DB" -c "BEGIN; INSERT INTO public._realtime_events (id, source, op, collection_id, record_id) VALUES ('rt.stallrollback001','hooks','create','$coll','stalledrecord00'); SELECT pg_sleep(8); ROLLBACK" >/dev/null &
+  stall=$!; PIDS+=("$stall")
+  wait "$stall" || return 1
   at 52; say "stall 3: an uncommitted journal row holds the horizon, its backend is terminated after 6 s"
   psql_ -d "$DB" -c "BEGIN; SELECT set_config('application_name','fl_stall',false); INSERT INTO public._realtime_events (id, source, op, collection_id, record_id) VALUES ('rt.stallterminate01','hooks','create','$coll','stalledrecord00'); SELECT pg_sleep(30)" >/dev/null 2>&1 &
-  sleep 6; psql_ -d "$DB" -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name='fl_stall'" >/dev/null
+  stall=$!; PIDS+=("$stall")
+  sleep 6; terminate_selected "$d" stalled-journal "application_name='fl_stall'" || return 1
+  if wait "$stall"; then say "stalled transaction was not interrupted"; return 1; fi
   finish "$d"; local rc=$?
   say "persisted stall warnings (applications log table): $(psql_ -d "$DB" -c "SELECT count(*) FROM _aux._logs WHERE message LIKE 'Realtime delivery is held%'" 2>&1 | tail -1)"
   return $rc
+}
+
+# Record successful termination, not merely the number of matched backends.
+terminate_selected() {
+  local dir=$1 tag=$2 predicate=$3 count
+  count=$(psql_ -d "$DB" -c "WITH terminated AS MATERIALIZED (SELECT pg_terminate_backend(pid) AS ok FROM pg_stat_activity WHERE datname='$DB' AND pid <> pg_backend_pid() AND ($predicate)) SELECT count(*) FROM terminated WHERE ok") || return 1
+  printf '%s\t%s\n' "$tag" "$count" | tee -a "$dir/termination-counts.tsv"
+  [[ "$count" =~ ^[0-9]+$ ]] && (( count > 0 ))
 }
 
 scenario_s10() { # the scheduled staging fault: terminate the LISTEN backends; then every application backend (both nodes)
   local d=$OUT/s10-backend-termination; lab_up "$d" || return 1
   run_drive "$d" -duration 80s || return 1
   at 20; say "pg_terminate_backend: the LISTEN backends of both nodes"
-  psql_ -d "$DB" -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename='ruxbase_app' AND datname='$DB' AND query ILIKE 'listen%'" | tee -a "$OUT/lab.log"
+  terminate_selected "$d" listen-1 "usename='ruxbase_app' AND query ILIKE 'listen%'" || return 1
   at 45; say "pg_terminate_backend: every application backend of both nodes"
-  psql_ -d "$DB" -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename='ruxbase_app' AND datname='$DB' AND pid <> pg_backend_pid()" | tee -a "$OUT/lab.log"
+  terminate_selected "$d" application-1 "usename='ruxbase_app'" || return 1
   at 55; say "pg_terminate_backend: every application backend again"
-  psql_ -d "$DB" -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename='ruxbase_app' AND datname='$DB' AND pid <> pg_backend_pid()" | tee -a "$OUT/lab.log"
+  terminate_selected "$d" application-2 "usename='ruxbase_app'" || return 1
   finish "$d"
 }
 
@@ -209,19 +229,18 @@ soak_campaign() {
   mkdir -p "$ev" "$key" "$trust" "$SCRATCH/runner-data-$name"
   "$SOAK" freeze --campaign-id="$cid" --repo-dir="$TOOLING" --evidence-dir="$ev" --binary="$BIN" --deployed-container=$NA \
     --deployed-binary-path=/srv/ruxbase --postgres-container="$PG_CONTAINER" --postgres-db="$DB" --allow-unisolated >"$d/freeze.log" 2>&1 || { say "freeze failed"; tail -3 "$d/freeze.log"; return 1; }
-  openssl genpkey -algorithm ED25519 -out "$key/private.pem"
-  { openssl pkey -in "$key/private.pem" -outform DER | tail -c 32; openssl pkey -in "$key/private.pem" -pubout -outform DER | tail -c 32; } | openssl base64 -A >"$key/signer.key"
-  rm -f "$key/private.pem"; chmod 0400 "$key/signer.key"
+  openssl genpkey -algorithm ED25519 -out "$key/private.pem" || return 1
+  { openssl pkey -in "$key/private.pem" -outform DER | tail -c 32; openssl pkey -in "$key/private.pem" -pubout -outform DER | tail -c 32; } | openssl base64 -A >"$key/signer.key" || return 1
+  rm -f "$key/private.pem"; chmod 0400 "$key/signer.key" || return 1
   "$SOAK" run --dev-non-qualifying --campaign-id="$cid" --base-url="http://127.0.0.1:$LBP" \
     --db="postgres://ruxbase_app@127.0.0.1:$PG_PORT/$DB?sslmode=disable" --data-dir="$SCRATCH/runner-data-$name" --evidence-dir="$ev" \
     --superuser-email="$EMAIL" --superuser-password="$PASS" --duration=${secs}s --sample-interval=2s --verify-interval=10s --drain-timeout=20s \
     --capacity-rps=40 --tenants=2 --sse-clients=4 --sse-formal-evidence --sse-planned-reconnect-ttl=10s --metrics-addr='' \
     --sse-recovery-evidence --sse-recovery-key-file="$key/signer.key" --sse-recovery-trust-file="$trust/$cid.json" --tool-repo-dir="$TOOLING" \
     >"$d/runner.log" 2>&1 &
-  local runner=$!
+  local runner=$!; PIDS+=("$runner")
   for _ in $(seq 1 240); do grep -q 'tick=1 ' "$d/runner.log" 2>/dev/null && break; kill -0 $runner 2>/dev/null || break; sleep .5; done
   T0=$(now)
-  PIDS+=("$runner")
   grep -q 'tick=1 ' "$d/runner.log" || { say "campaign never started"; return 1; }
   "$faults" || return 1
   local rc=0; wait "$runner" || rc=$?
@@ -241,6 +260,7 @@ soak_campaign() {
   sed -n '1,/^}$/p' "$d/audit.log" >"$d/audit.json"
   jq -e '.verdict == "DEV_NON_QUALIFYING" and .manifestVerified == true and .reconciliation.sseRecoveryEvidence.evidenceValid == true and .reconciliation.sseRecoveryEvidence.finalized == true' "$d/audit.json" >/dev/null || { say "V2 audit gate failed"; return 1; }
   if [[ "$name" == s9-* ]]; then
+    jq -e -s 'any(.[]; .ev == "killed" and .err == "<nil>")' "$d/lb.jsonl" >/dev/null || { say "baseline kill was not observed"; return 1; }
     jq -e '.sseRecoveryEvidence.formalRecoveryCompleted == true and .sseRecoveryEvidence.verifiedGenerations > 0' "$d/campaign/final-reconciliation.json" >/dev/null || { say "full-record recovery evidence missing"; return 1; }
   fi
   [[ "$rc" == 0 ]] || { say "campaign process did not complete"; return 1; }
@@ -263,9 +283,9 @@ faults_s9() { # forced resynchronization with a node kill during the baseline re
 }
 faults_s11() { # the approved campaign drill (fault-inject.sh hour72_pg_disconnect): terminate the LISTEN backends, twice
   at 40; say "pg_terminate_backend: the LISTEN backends"
-  psql_ -d "$DB" -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename='ruxbase_app' AND datname='$DB' AND query ILIKE 'listen%'" | tee -a "$OUT/lab.log"
+  terminate_selected "$d" listen-2 "usename='ruxbase_app' AND query ILIKE 'listen%'" || return 1
   at 85; say "pg_terminate_backend: the LISTEN backends again"
-  psql_ -d "$DB" -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename='ruxbase_app' AND datname='$DB' AND query ILIKE 'listen%'" | tee -a "$OUT/lab.log"
+  terminate_selected "$d" listen-3 "usename='ruxbase_app' AND query ILIKE 'listen%'" || return 1
 }
 scenario_s11() { soak_campaign s11-soak-listen-drill faults_s11 120; }
 scenario_s7() { soak_campaign s7-soak-evidence faults_s7 150; }

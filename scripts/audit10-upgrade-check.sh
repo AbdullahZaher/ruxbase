@@ -5,7 +5,7 @@
 # started again on the migrated schema (rollback of the binary); finally the candidate is started once more.
 #
 #   PG_CONTAINER=... PG_PORT=... IMAGE=... OLD_BIN=... NEW_BIN=... FAULTLAB=... OUT=... scripts/audit10-upgrade-check.sh
-set -uo pipefail
+set -euo pipefail
 umask 077
 : "${PG_CONTAINER:?}" "${PG_PORT:?}" "${IMAGE:?}" "${OLD_BIN:?}" "${NEW_BIN:?}" "${FAULTLAB:?}" "${OUT:?}"
 mkdir -p "$OUT"
@@ -66,7 +66,7 @@ printf 'Authorization: %s\n' "$tok" | api -H @- -X POST "http://127.0.0.1:$PORT/
   -d '{"name":"up_items","type":"base","listRule":"","viewRule":"","createRule":"","updateRule":"","deleteRule":"","fields":[{"name":"title","type":"text"}]}' >/dev/null
 for i in 1 2 3 4 5; do create "old-$i" >/dev/null; done
 frames -for 6s >"$OUT/old-frames.jsonl" & fp=$!
-sleep 2; old_ids=$(create old-live-a; create old-live-b)
+sleep 2; create old-live-a >/dev/null; create old-live-b >/dev/null
 wait $fp || exit 1
 old_cursor=$(jq -rs '[.[]|select(.event=="up_items")|.id]|last // empty' "$OUT/old-frames.jsonl")
 [[ -n "$old_cursor" ]] || { say "missing old cursor"; exit 1; }

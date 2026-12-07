@@ -19,10 +19,12 @@ scratch=$(mktemp -d)
 export OUT="$RUNNER_TEMP/audit10-faultlab-pg$major"
 mkdir -p "$OUT"
 container=
+upgrade_proxy=
 finish() {
   local rc=$?
   trap - EXIT
   set +e
+  if [[ -n "$upgrade_proxy" ]]; then kill "$upgrade_proxy" 2>/dev/null; wait "$upgrade_proxy" 2>/dev/null; fi
   # Fixed names belong only to this disposable runner; no external Docker endpoint.
   for name in fl-a fl-b fl-init fl-up; do
     if docker inspect "$name" >/dev/null 2>&1; then docker rm -f -v "$name" >/dev/null || rc=1; fi
@@ -34,7 +36,7 @@ finish() {
   # Structured evidence and public trust only, never private keys or raw app logs.
   while IFS= read -r -d '' file; do
     rel=${file#"$OUT/"}; mkdir -p "$OUT/export/$(dirname "$rel")"; cp "$file" "$OUT/export/$rel" || rc=1
-  done < <(find "$OUT" -mindepth 2 -maxdepth 2 -type f \( -name report.json -o -name runner.exit -o -name verification.exit -o -name v2-evidence-gate.txt -o -name audit.json -o -name ledger-summary.json -o -name exit \) -print0)
+  done < <(find "$OUT" -mindepth 2 -maxdepth 2 -type f \( -name report.json -o -name runner.exit -o -name verification.exit -o -name v2-evidence-gate.txt -o -name audit.json -o -name ledger-summary.json -o -name termination-counts.tsv -o -name exit \) -print0)
   for scenario in "$OUT"/s*/campaign; do
     [[ -d "$scenario" ]] || continue
     dest="$OUT/export/$(basename "$(dirname "$scenario")")"
@@ -95,7 +97,13 @@ for scenario in s1 s2 s3 s4 s5 s6 s8 s10 n1 s7 s9 s11; do
 done
 result=0
 mkdir -p "$OUT/upgrade"
-OUT="$OUT/upgrade" timeout --kill-after=30s 5m bash scripts/audit10-upgrade-check.sh >"$OUT/upgrade.console" 2>&1 || result=$?
+# The app container cannot reach the host's loopback-only PG port directly.
+# Reuse the lab proxy for the upgrade path and keep its control port local.
+"$FAULTLAB" pgproxy -listen 0.0.0.0:28171 -admin 127.0.0.1:28172 -target "127.0.0.1:$PG_PORT" >"$OUT/upgrade/proxy.log" 2>&1 &
+upgrade_proxy=$!
+sleep 1
+kill -0 "$upgrade_proxy"
+PG_PORT=28171 OUT="$OUT/upgrade" timeout --kill-after=30s 5m bash scripts/audit10-upgrade-check.sh >"$OUT/upgrade.console" 2>&1 || result=$?
 printf 'upgrade\t%s\n' "$result" | tee -a "$OUT/scenario-status.tsv"
 (( result == 0 )) || rc=1
 exit "$rc"
