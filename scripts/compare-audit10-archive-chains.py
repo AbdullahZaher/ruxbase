@@ -41,6 +41,27 @@ def receipt(frame):
     return (frame.get("SSEID"), frame.get("Name"), frame.get("RecordID"), frame.get("Action"))
 
 
+def journal_identity(frame):
+    # Live frames carry their journal identity in the SSE cursor, while
+    # replay frames additionally carry an explicit journalId. Never accept
+    # an explicit identity that contradicts the cursor.
+    cursor = frame.get("sseId")
+    if not isinstance(cursor, str):
+        return None
+    match = re.fullmatch(r"[0-9]+_j\.(rt\.[a-z0-9]+)", cursor)
+    if not match:
+        return None
+    jid = match.group(1)
+    explicit = frame.get("journalId")
+    if explicit is not None and explicit != "" and explicit != jid:
+        return None
+    if frame.get("origin") == "replay" and explicit != jid:
+        return None
+    if frame.get("origin") not in ("live", "replay"):
+        return None
+    return jid
+
+
 def compare(lifecycle, archive_dir, chain_dir):
     require(lifecycle.get("processInventoryVerified") is True and
             lifecycle.get("recoveryCredit") is False and
@@ -117,6 +138,7 @@ def compare(lifecycle, archive_dir, chain_dir):
                         applicationReceipts=0, matchedWritten=0, matchedIntentOnly=0,
                         unmatchedOrAmbiguous=0, journalAuthorizedMatches=0,
                         journalUnavailableOrMismatch=0, bindingMatched=False,
+                        journalMismatchKinds={},
                         actualCloseObserved=False, recoveryCredit=False)
             receipts = [x for x in bundle.get("Client") or []
                         if not x.get("Name", "").startswith("PB_")]
@@ -158,7 +180,8 @@ def compare(lifecycle, archive_dir, chain_dir):
                     item["unmatchedOrAmbiguous"] += 1
                     continue
                 if len(candidates) == 1 and len(queued) == 1 and \
-                        candidates[0].get("seq") == queued[0].get("seq"):
+                        all(candidates[0].get(field) == queued[0].get(field)
+                            for field in ("seq", "origin", "window", "journalId", "collectionId")):
                     item["matchedWritten"] += 1
                     observed = candidates[0]
                 elif not candidates and len(queued) == 1:
@@ -167,14 +190,25 @@ def compare(lifecycle, archive_dir, chain_dir):
                 else:
                     item["unmatchedOrAmbiguous"] += 1
                     continue
-                fact = journal.get(observed.get("journalId"))
-                if fact and fact["Authz"].get("Known") is True and \
-                        fact["Authz"].get("Allowed") is True and \
-                        (fact["Row"]["CollectionID"], fact["Row"]["RecordID"], fact["Row"]["Op"]) == \
-                        (observed.get("collectionId"), observed.get("recordId"), observed.get("op")):
-                    item["journalAuthorizedMatches"] += 1
+                jid = journal_identity(observed)
+                fact = journal.get(jid)
+                if jid is None:
+                    reason = "invalid_or_conflicting_cursor"
+                elif fact is None:
+                    reason = "journal_row_missing"
+                elif fact["Authz"].get("Known") is not True or fact["Authz"].get("Allowed") is not True:
+                    reason = "authorization_unknown_or_denied"
+                elif (fact["Row"]["CollectionID"], fact["Row"]["RecordID"], fact["Row"]["Op"]) != (
+                        observed.get("collectionId"), observed.get("recordId"), observed.get("op")):
+                    reason = "journal_identity_mismatch"
                 else:
+                    reason = ""
+                if reason:
                     item["journalUnavailableOrMismatch"] += 1
+                    kinds = item["journalMismatchKinds"]
+                    kinds[reason] = kinds.get(reason, 0) + 1
+                else:
+                    item["journalAuthorizedMatches"] += 1
             output.append(item)
     return dict(classification="DIAGNOSTIC_ONLY", campaign=lifecycle["campaign"],
                 head=lifecycle["head"], chainCount=len(chains), comparisons=output,

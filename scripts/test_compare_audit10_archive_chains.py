@@ -19,7 +19,7 @@ class ComparisonTest(unittest.TestCase):
         self.chains = self.root / "chains"
         self.chains.mkdir()
         self.frame = dict(seq=1, sseId="123_j.rt.row", name="items", recordId="r",
-                          op="create", journalId="rt.row", collectionId="c", written=True)
+                          op="create", journalId="rt.row", collectionId="c", origin="replay", written=True)
         self.bind = dict(clientId="client", principalId="p", tenantId="t",
                          bound=True, truncated=False)
         self.data = dict(principal="p", tenant="t", connections=[
@@ -74,6 +74,36 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(r["matchedWritten"], 1)
         self.assertEqual(r["journalAuthorizedMatches"], 1)
         self.assertFalse(r["actualCloseObserved"])
+
+    def test_live_cursor_without_explicit_journal_id(self):
+        self.frame["origin"] = "live"
+        del self.frame["journalId"]
+        self.write_archives()
+        self.assertEqual(self.result()["journalAuthorizedMatches"], 1)
+
+    def test_conflicting_explicit_journal_id(self):
+        self.frame["journalId"] = "rt.other"
+        self.write_archives()
+        r = self.result()
+        self.assertEqual(r["journalAuthorizedMatches"], 0)
+        self.assertEqual(r["journalMismatchKinds"], {"invalid_or_conflicting_cursor": 1})
+
+    def test_replay_requires_explicit_journal_id(self):
+        del self.frame["journalId"]
+        self.write_archives()
+        self.assertEqual(self.result()["journalAuthorizedMatches"], 0)
+
+    def test_non_journal_and_gap_cursor_rejected(self):
+        for cursor in ("123_j.missing.row", "123_legacy", "123_j.rt.row_extra"):
+            with self.subTest(cursor=cursor):
+                self.assertIsNone(cmp.journal_identity(dict(sseId=cursor, origin="live")))
+
+    def test_denied_journal_fact(self):
+        self.data["journal"][0]["Authz"]["Allowed"] = False
+        self.write_chain()
+        r = self.result()
+        self.assertEqual(r["journalAuthorizedMatches"], 0)
+        self.assertEqual(r["journalMismatchKinds"], {"authorization_unknown_or_denied": 1})
 
     def test_intent_only(self):
         self.write_archives(written=False)
