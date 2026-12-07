@@ -66,7 +66,7 @@ func TestFaultlabProxyPreservesInterruptedResponse(t *testing.T) {
 			defer backend.Close()
 			s := &lbServer{
 				backends: []*lbBackend{{name: "test", addr: strings.TrimPrefix(backend.URL, "http://")}},
-				client: backend.Client(), streams: map[uint64]*lbStream{}, logOut: io.Discard,
+				client:   backend.Client(), streams: map[uint64]*lbStream{}, logOut: io.Discard,
 			}
 			s.mode.Store("pass")
 			proxy := httptest.NewServer(s)
