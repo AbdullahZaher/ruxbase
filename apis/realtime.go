@@ -807,6 +807,30 @@ func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool
 	if total == 0 {
 		return nil // no subscribers
 	}
+	if fine && len(deliveries) == 1 {
+		// Single-row release is typically dominated by per-client database reads,
+		// not CPU work. CPU-sized chunks serialize independent subscriptions.
+		// Bound full per-client prepare+commit work by the existing database
+		// budget, and wait for every client before advancing the journal.
+		// Never share authorization or prepared frames between clients.
+		group := new(errgroup.Group)
+		group.SetLimit(realtimePrepareBudget(app))
+		for _, client := range broker.Clients() {
+			group.Go(func() error {
+				err := routine.SafeWrap(func() error {
+					deliveries[0].run(client)
+					return nil
+				})()
+				if err != nil {
+					// A failed delivery is not a denial. Stop this stream
+					// before a later cursor can hide the missing event.
+					client.Discard()
+				}
+				return err
+			})
+		}
+		return group.Wait()
+	}
 	size := clientsChunkSize
 	if per := (total + runtime.GOMAXPROCS(0) - 1) / runtime.GOMAXPROCS(0); fine && per < size {
 		size = max(per, 1)
