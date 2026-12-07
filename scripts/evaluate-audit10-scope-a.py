@@ -15,6 +15,11 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 BUDGET = json.loads((HERE / "audit10-scope-a-budget-v1.json").read_text())
+# The budget is intentionally bound to the historical candidate. Its raw
+# evidence predates concurrent profiling; re-derive it with the exact verifier
+# frozen in PR #80, never the current-head diagnostic schema.
+FROZEN_VERIFIER = HERE / "verify-audit10-vps-evidence-frozen-v1.py"
+FROZEN_VERIFIER_BLOB = "d512bdd6d3281c02499887feb67abafcee3dd671"
 TESTS = {
     "capture": ("core", "TestPostgreSQL_SyncJournalMatchedPerformance"),
     "crash": ("core", "TestPostgreSQL_SyncJournalPhysicalCrash"),
@@ -148,6 +153,13 @@ def validate_test(path, package, test):
     return first_ns, last_ns
 
 
+def frozen_verifier():
+    data = FROZEN_VERIFIER.read_bytes()
+    blob = hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
+    require(blob == FROZEN_VERIFIER_BLOB, "frozen diagnostic verifier identity mismatch")
+    return FROZEN_VERIFIER
+
+
 def read_run(root):
     files, manifest_hash = checked_files(root)
     status = fields((root / "status.txt").read_text(), {"exit_code", "classification", "production_authorized"})
@@ -176,7 +188,7 @@ def read_run(root):
             shutil.copyfile(root / (name + ".jsonl"), scratch / (name + ".jsonl"))
             require(digest(scratch / (name + ".jsonl")) == files[name + ".jsonl"], "evidence changed")
         result = subprocess.run(
-            [sys.executable, "-I", str(HERE / "verify-audit10-vps-evidence.py"), tmp,
+            [sys.executable, "-I", str(frozen_verifier()), tmp,
              str(BUDGET["transactions"]), str(BUDGET["events"])],
             capture_output=True, text=True, timeout=120)
         require(result.returncode == 0, "raw diagnostic validator failed: " + result.stderr[-500:])

@@ -28,7 +28,7 @@ class ScopeABudgetTest(unittest.TestCase):
         ))
 
     def derive(self, root):
-        result = subprocess.run([sys.executable, "-I", str(HERE / "verify-audit10-vps-evidence.py"),
+        result = subprocess.run([sys.executable, "-I", str(evaluator.frozen_verifier()),
                                  str(root), "16384", "2048"], capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr.decode())
 
@@ -76,6 +76,24 @@ class ScopeABudgetTest(unittest.TestCase):
         self.assertFalse(result["production_authorized"])
         self.assertEqual(result["formal_verdict"], "NOT_EVALUABLE")
         self.assertEqual(result["diagnostic_comparison"], "WITHIN_PROPOSED_LIMITS")
+
+    def test_frozen_verifier_matches_historical_blob(self):
+        data = evaluator.frozen_verifier().read_bytes()
+        blob = hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
+        self.assertEqual(blob, "d512bdd6d3281c02499887feb67abafcee3dd671")
+        self.assertNotIn("concurrent_profile", json.loads(
+            (self.runs[0] / "observations.json").read_text()))
+
+    def test_frozen_verifier_rejects_tampering(self):
+        path = self.root / "altered-verifier.py"
+        path.write_bytes(evaluator.FROZEN_VERIFIER.read_bytes() + b"\n# changed\n")
+        original = evaluator.FROZEN_VERIFIER
+        try:
+            evaluator.FROZEN_VERIFIER = path
+            with self.assertRaisesRegex(ValueError, "frozen diagnostic verifier identity mismatch"):
+                evaluator.frozen_verifier()
+        finally:
+            evaluator.FROZEN_VERIFIER = original
 
     def test_duplicate_run(self):
         with self.assertRaisesRegex(ValueError, "duplicate evidence"):
