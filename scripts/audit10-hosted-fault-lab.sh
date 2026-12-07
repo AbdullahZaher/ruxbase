@@ -67,7 +67,7 @@ finish() {
   # Structured evidence and public trust only, never private keys or raw app logs.
   while IFS= read -r -d '' file; do
     rel=${file#"$OUT/"}; mkdir -p "$OUT/export/$(dirname "$rel")"; cp "$file" "$OUT/export/$rel" || rc=1
-  done < <(find "$OUT" -mindepth 2 -maxdepth 2 -type f \( -name report.json -o -name runner.exit -o -name verification.exit -o -name v2-evidence-gate.txt -o -name audit.json -o -name ledger-summary.json -o -name termination-counts.tsv -o -name startup-status.tsv -o -name 'archive-*-witness.json' -o -name 'archive-*-prefix.json' -o -name archive-status.tsv -o -name exit \) -print0)
+  done < <(find "$OUT" -mindepth 2 -maxdepth 2 -type f \( -name report.json -o -name runner.exit -o -name verification.exit -o -name v2-evidence-gate.txt -o -name audit.json -o -name ledger-summary.json -o -name termination-counts.tsv -o -name startup-status.tsv -o -name 'archive-*-start.json' -o -name 'archive-*-witness.json' -o -name 'archive-*-prefix.json' -o -name archive-lifecycle.json -o -name archive-status.tsv -o -name exit \) -print0)
   # Preserve fault injection and binding chronology, excluding raw error text.
   for trace in "$OUT"/s*/lb.jsonl; do
     [[ -f "$trace" ]] || continue

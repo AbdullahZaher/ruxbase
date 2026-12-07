@@ -102,6 +102,8 @@ lab_up() { # scenario dir
     [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || return 1
     : "${SCRATCH:?}" "${TOOLING:?}"
     ARCHIVE_ROOT=$(mktemp -d "$SCRATCH/s7-archive.XXXXXXXX") || return 1
+    mkdir -m 0700 "$ARCHIVE_ROOT/retained" || return 1
+    [[ "${ARCHIVE_CAMPAIGN:-}" =~ ^DEV-ONLY-FAULTLAB-s7-soak-evidence-[0-9]+$ ]] || return 1
     for node in "$NA" "$NB"; do
       # Only these fresh, private directories are assigned to the container UID.
       mkdir -m 0700 "$ARCHIVE_ROOT/$node" || return 1
@@ -134,6 +136,10 @@ lab_up() { # scenario dir
   wait_ready $PORTA "$NA" && wait_ready $PORTB "$NB" || { say "cluster nodes not ready"; return 1; }
   startup_status "$NA" cluster-ready pass
   startup_status "$NB" cluster-ready pass
+  if [[ -n ${ARCHIVE_ROOT:-} ]]; then
+    archive_started "$NA" 1 || return 1
+    archive_started "$NB" 1 || return 1
+  fi
   "$FAULTLAB" lb -listen 127.0.0.1:$LBP -admin 127.0.0.1:$LBA -backends a=127.0.0.1:$PORTA,b=127.0.0.1:$PORTB -log "$dir/lb.jsonl" >"$dir/lb.out" 2>&1 & PIDS+=($!)
   sleep 1
   say "lab up: db=$DB nodes $NA,$NB (cluster), lb :$LBP"
@@ -149,58 +155,112 @@ scenario_bootstrap() {
 lb() { curl -fsS "http://127.0.0.1:$LBA/$1" >/dev/null; }
 pga() { curl -fsS "http://127.0.0.1:$PXAA/mode?m=$1" >/dev/null; }
 pgb() { curl -fsS "http://127.0.0.1:$PXBA/mode?m=$1" >/dev/null; }
-# Independent host witness: inspect the actual stopped container, not an
-# application assertion. Only the first process on each S7 node is collected
-# here. A verified prefix never changes a replay/coverage verdict.
+# Host-owned start/stop records identify each process generation. The
+# archive's hash chain is not an external signature or a delivery verdict.
+archive_inspect() {
+  docker inspect --format '{"Id":{{json .Id}},"State":{{json .State}}}' "$1"
+}
+archive_started() {
+  local node=$1 generation=$2 current head
+  current=$(archive_inspect "$node") || return 1
+  head=$(git -C "$TOOLING" rev-parse HEAD) || return 1
+  jq -en --argjson state "$current" --arg node "$node" --arg campaign "$ARCHIVE_CAMPAIGN" \
+    --arg head "$head" --argjson generation "$generation" '
+    select(($state.Id | test("^[0-9a-f]{64}$")) and
+      $state.State.Running == true and $state.State.Pid > 0 and
+      $state.State.StartedAt != "0001-01-01T00:00:00Z") |
+    {classification:"DIAGNOSTIC_ONLY",campaign:$campaign,head:$head,node:$node,
+     generation:$generation,containerId:$state.Id,pid:$state.State.Pid,
+     startedAt:$state.State.StartedAt}' >"$LAB_REPORT/archive-$node-g$generation-start.json" || return 1
+}
 archive_witness() {
-  local node=$1 before=$2 after=$3 witness="$LAB_REPORT/archive-$1-witness.json"
-  local dir="$ARCHIVE_ROOT/$node" list file prefix="$LAB_REPORT/archive-$1-prefix.json"
-  jq -en --argjson before "$before" --argjson after "$after" '
-    ($before.Id | test("^[0-9a-f]{64}$")) and
-    ($before.Id == $after.Id and $before.State.Running == true and
+  local node=$1 generation=$2 mode=$3 before=$4 after=$5
+  local stem="$LAB_REPORT/archive-$1-g$2" dir="$ARCHIVE_ROOT/$1" list file retained
+  # Match the process observed at readiness, not simply whichever process
+  # happens to be running when the fault is issued.
+  jq -en --slurpfile start "$stem-start.json" --argjson before "$before" --argjson after "$after" --arg mode "$mode" '
+    select(($start | length) == 1 and
+     $start[0].containerId == $before.Id and $start[0].pid == $before.State.Pid and
+     $start[0].startedAt == $before.State.StartedAt and
+     $before.Id == $after.Id and $before.State.Running == true and
      $before.State.Pid > 0 and $before.State.StartedAt == $after.State.StartedAt and
      $after.State.Running == false and $after.State.Pid == 0 and
-      $after.State.ExitCode == 137 and $after.State.OOMKilled == false and
-     $after.State.FinishedAt != "0001-01-01T00:00:00Z")' >/dev/null || return 1
-  jq -n --argjson before "$before" --argjson after "$after" '
-    {classification:"DIAGNOSTIC_ONLY", containerId:$before.Id,
-     pid:$before.State.Pid, startedAt:$before.State.StartedAt,
-     finishedAt:$after.State.FinishedAt, exitCode:$after.State.ExitCode,
-     oomKilled:$after.State.OOMKilled, observedTermination:true,
-     recoveryCredit:false, qualificationPass:false}' >"$witness" || return 1
-  # The victim is stopped, so its first archive cannot be concurrently
-  # modified. Read only one regular, narrowly named file in the private mount.
+     $after.State.OOMKilled == false and
+     $after.State.FinishedAt != "0001-01-01T00:00:00Z" and
+     (if $mode == "SIGKILL" then $after.State.ExitCode == 137 else
+       $mode == "POST_CAMPAIGN_STOP" and $after.State.ExitCode == 0 end)) |
+    $start[0] + {finishedAt:$after.State.FinishedAt,exitCode:$after.State.ExitCode,
+     oomKilled:$after.State.OOMKilled,observedTermination:true,terminationMode:$mode,
+     recoveryCredit:false,qualificationPass:false}' >"$stem-witness.json" || return 1
+  # Move the stopped generation's only regular archive outside both writable
+  # mounts before restarting. The next process cannot modify that file.
   list=$(sudo -n find "$dir" -mindepth 1 -maxdepth 1 -printf '%f\n') || return 1
   [[ "$list" =~ ^realtime-observation-[0-9]+\.jsonl$ ]] || return 1
   file="$dir/$list"
   sudo -n test -f "$file" && ! sudo -n test -L "$file" || return 1
-  if ! sudo -n cat -- "$file" | python3 "$TOOLING/scripts/verify-audit10-observer-archive.py" >"$prefix.tmp"; then
-    rm -f "$prefix.tmp"
+  retained="$ARCHIVE_ROOT/retained/$node-g$generation.jsonl"
+  [[ ! -e "$retained" && ! -L "$retained" ]] || return 1
+  sudo -n mv -- "$file" "$retained" || return 1
+  if ! sudo -n cat -- "$retained" | python3 "$TOOLING/scripts/verify-audit10-observer-archive.py" >"$stem-prefix.tmp"; then
+    rm -f "$stem-prefix.tmp"
     return 1
   fi
-  mv "$prefix.tmp" "$prefix" || return 1
-  jq -e '.prefixIntegrityVerified == true and .archiveEndObserved == false and
+  # Tie the summary to the host witness in a single exported record.
+  jq -en --slurpfile prefix "$stem-prefix.tmp" --slurpfile witness "$stem-witness.json" '
+    select(($prefix|length)==1 and ($witness|length)==1) |
+    $prefix[0] + {witness:$witness[0]}' >"$stem-prefix.json" || return 1
+  rm -f "$stem-prefix.tmp"
+  jq -e --arg mode "$mode" '.prefixIntegrityVerified == true and
     .recoveryCredit == false and .qualificationPass == false and
-    .kinds.bind > 0 and .kinds.queue_intent > 0 and .kinds.write_result > 0' "$prefix" >/dev/null
+    (if $mode == "SIGKILL" then .archiveEndObserved == false and
+      .kinds.bind > 0 and .kinds.queue_intent > 0 and .kinds.write_result > 0
+     else .archiveEndObserved == true end)' "$stem-prefix.json" >/dev/null
+}
+archive_collect() {
+  local node=$1 generation=$2 mode=$3 before=$4 after=$5
+  if archive_witness "$node" "$generation" "$mode" "$before" "$after"; then
+    printf '%s\t%s\tPREFIX_VERIFIED_ONLY\n' "$node" "$generation" >>"$LAB_REPORT/archive-status.tsv" || return 1
+  else
+    printf '%s\t%s\tINCOMPLETE\n' "$node" "$generation" >>"$LAB_REPORT/archive-status.tsv" || return 1
+    ARCHIVE_INCOMPLETE=1
+  fi
 }
 kill_node() {
   local node=$1 before= after=
   say "SIGKILL $node"
   if [[ -n ${ARCHIVE_ROOT:-} ]]; then
-    before=$(docker inspect --format '{"Id":{{json .Id}},"State":{{json .State}}}' "$node") || return 1
+    before=$(archive_inspect "$node") || return 1
   fi
   docker kill "$node" >/dev/null || return 1
   if [[ -n ${ARCHIVE_ROOT:-} ]]; then
-    after=$(docker inspect --format '{"Id":{{json .Id}},"State":{{json .State}}}' "$node") || return 1
-    if archive_witness "$node" "$before" "$after"; then
-      printf '%s\tPREFIX_VERIFIED_ONLY\n' "$node" >>"$LAB_REPORT/archive-status.tsv" || return 1
-    else
-      printf '%s\tINCOMPLETE\n' "$node" >>"$LAB_REPORT/archive-status.tsv" || return 1
-      ARCHIVE_INCOMPLETE=1
-    fi
+    after=$(archive_inspect "$node") || return 1
+    archive_collect "$node" 1 SIGKILL "$before" "$after" || return 1
   fi
 }
-start_node() { say "start $1"; [[ $(docker inspect -f '{{.State.Running}}' "$1") == false ]] || { say "$1 was not stopped"; return 1; }; docker start "$1" >/dev/null || return 1; wait_ready "$2" "$1" || { say "$1 NOT READY"; return 1; }; say "$1 ready"; }
+start_node() {
+  say "start $1"
+  [[ $(docker inspect -f '{{.State.Running}}' "$1") == false ]] || return 1
+  docker start "$1" >/dev/null || return 1
+  wait_ready "$2" "$1" || { say "$1 NOT READY"; return 1; }
+  if [[ -n ${ARCHIVE_ROOT:-} ]]; then
+    archive_started "$1" 2 || return 1
+  fi
+  say "$1 ready"
+}
+archive_finish_campaign() {
+  local node before after head
+  for node in "$NA" "$NB"; do
+    before=$(archive_inspect "$node") || return 1
+    # Only after the existing runner has terminated: not an extra fault
+    # inside the measured campaign.
+    docker stop --time 15 "$node" >/dev/null || return 1
+    after=$(archive_inspect "$node") || return 1
+    archive_collect "$node" 2 POST_CAMPAIGN_STOP "$before" "$after" || return 1
+  done
+  head=$(git -C "$TOOLING" rev-parse HEAD) || return 1
+  python3 "$TOOLING/scripts/verify-audit10-archive-lifecycle.py" \
+    "$LAB_REPORT" "$ARCHIVE_CAMPAIGN" "$head" "$NA" "$NB" >"$LAB_REPORT/archive-lifecycle.json" || return 1
+}
 gap_watermark() { psql_ -d "$DB" -c "INSERT INTO public._realtime_replay_gaps (collection_id, gap_at) SELECT id, clock_timestamp() + interval '2 seconds' FROM public._collections WHERE name='soak_items' ON CONFLICT (collection_id) DO UPDATE SET gap_at = greatest(_realtime_replay_gaps.gap_at, EXCLUDED.gap_at)" >/dev/null; }
 arm() { if [[ -n ${2:-} ]]; then curl -fsS -G --data-urlencode "pre=$2" "http://127.0.0.1:$LBA/arm?$1" >/dev/null; else curl -fsS "http://127.0.0.1:$LBA/arm?$1" >/dev/null; fi; }
 
@@ -345,7 +405,9 @@ scenario_n1() { # NEGATIVE CONTROL: writes that bypass the application (no journ
 soak_campaign() {
   : "${SOAK:?}" "${TOOLING:?}" "${SCRATCH:?}"
   local name=$1 faults=$2 secs=${3:-150}
-  local d=$OUT/$name cid="DEV-ONLY-FAULTLAB-$name-$(date +%s)"; lab_up "$d" || return 1
+  local d=$OUT/$name cid="DEV-ONLY-FAULTLAB-$name-$(date +%s)"
+  ARCHIVE_CAMPAIGN=$cid
+  lab_up "$d" || return 1
   local ev="$SCRATCH/evidence" key="$SCRATCH/secret-inputs-$name" trust="$d/external-trust"
   mkdir -p "$ev" "$key" "$trust" "$SCRATCH/runner-data-$name"
   "$SOAK" freeze --campaign-id="$cid" --repo-dir="$TOOLING" --evidence-dir="$ev" --binary="$BIN" --deployed-container=$NA \
@@ -379,6 +441,9 @@ soak_campaign() {
   printf 'reconcile=%s\naudit=%s\n' "$reconcile_rc" "$audit_rc" >"$d/verification.exit"
   cp -Rp "$ev/$cid" "$d/campaign" || return 1
   rm -f "$key/signer.key"
+  if [[ -n ${ARCHIVE_ROOT:-} ]]; then
+    archive_finish_campaign || ARCHIVE_INCOMPLETE=1
+  fi
   jq -e '.mode == "dev" and .nonQualifyingDevMode == true and .integrityViolations == 0 and .crossTenantLeaks == 0 and .sseRecoveryEvidence.schemaVersion == 2 and .sseRecoveryEvidence.evidenceValid == true and .sseRecoveryEvidence.finalized == true and .sseRecoveryEvidence.replayWindows > 0 and .sseRecoveryEvidence.replayFrames > 0 and (.sseRecoveryEvidence.unexplainedMissing // 0) == 0 and .sseRecoveryEvidence.replayCoverageEstablished == true and ((.sseRecoveryEvidence.unresolvedGenerations // []) | length == 0)' "$d/campaign/final-reconciliation.json" >"$d/v2-evidence-gate.txt" || { say "V2 evidence gate failed"; return 1; }
   # Read-only audit must verify the manifest and remain non-qualifying.
   sed -n '1,/^}$/p' "$d/audit.log" >"$d/audit.json"

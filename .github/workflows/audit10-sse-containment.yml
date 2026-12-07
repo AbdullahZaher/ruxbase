@@ -114,6 +114,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -B scripts/test_verify_audit10_observer_archive.py
+          python3 -B scripts/test_verify_audit10_archive_lifecycle.py
           bash -n scripts/audit10-fault-lab.sh
           bash -n scripts/audit10-hosted-fault-lab.sh
       - name: Qualification archive crash and capacity regressions

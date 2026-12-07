@@ -277,3 +277,19 @@ func TestReplayEvidenceCountsOnlyConfirmedAuthorizedCompleteWindowReceipts(t *te
 		t.Fatalf("incomplete window received frame credit: %+v", r)
 	}
 }
+
+func TestReplayEvidenceInWindowCandidateContradictionIsGap(t *testing.T) {
+	for _, remove := range []bool{false, true} {
+		in := pendingChain(t, nil)
+		w := &in.Connections[1].Observation.Replay[0]
+		if remove {
+			w.Candidates = nil
+		} else {
+			w.Candidates[0].Disposition = "skipped_unauthorized"
+		}
+		r := ReconcileChain(in)
+		if r.Verdict != VerdictGap || r.ReplayCredit || r.ReplayFrames != 0 {
+			t.Fatalf("candidate contradiction must remain a gap without replay credit: %+v", r)
+		}
+	}
+}

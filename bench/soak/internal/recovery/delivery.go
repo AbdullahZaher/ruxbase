@@ -541,8 +541,12 @@ func ReconcileChain(in ChainInput) ChainReport {
 					}
 					confirmedByConn[ci][receipt] = true
 					r.ReplayFrames++
+				} else if afterCursor && !p.after(bind) {
+					// The independent row is in this window, but its candidate
+					// is absent or not marked sent: a definite evidence gap.
+					gap("%s: confirmed replay receipt for row %s lacks a matching sent candidate", tag, row.ID)
 				} else {
-					ambiguous("%s: confirmed replay receipt for row %s lies outside its complete window or disposition", tag, row.ID)
+					ambiguous("%s: confirmed replay receipt for row %s lies outside its complete window", tag, row.ID)
 				}
 			}
 			r.ReplayWindows++
