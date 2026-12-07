@@ -766,3 +766,9 @@ Do not equate the older throughput diagnostic or a green workflow with formal
 qualification. Feature freeze; no new public API or protocol. Stage E HOLD,
 W11-05 BLOCKED, production NO-GO. No VPS execution, merge, release or formal
 campaign authorized by this checkpoint.
+
+### Hosted diagnostic checkpoint — 2026-12-07
+
+Revision `801c7f1d772d39947fc2f3f3c5b6fc3a1125ec21`, tree `77deb4fe9287853dba9341727128227ea7227b28`: 21 of 23 hosted checks passed. Both extended fault-lab jobs (run 47802107510, jobs 146570521967 and 146570522141) exited before setup completed and produced no artifact. The logs do not identify the exact failed admission predicate. These are not executed fault scenarios. The launcher now reports each admission failure, preserves a checksummed failure artifact, uses standard grep instead of optional ripgrep, and has a hosted negative test for the external-Docker guard. No admission safety guard is removed.
+
+The same revision's two ordinary disposable preflight jobs passed. Their 64-event matched authenticated fan-out diagnostics (16 authorized, 8 forbidden clients, 1,024 expected deliveries per arm) reported zero missing/unexpected deliveries. Candidate PG17: 60.056 and 54.250 events/s, p95 35.713 and 67.574 ms, p99 135.252 and 181.688 ms. Candidate PG18: 56.632 and 58.035 events/s, p95 38.148 and 43.370 ms, p99 118.463 and 118.770 ms. The historical control arms were substantially faster; the candidate's latency measurements exceed the approved B06 target values, but this short shared-runner preflight is not formal B06 qualification. Preserve all budgets and investigate measured bottlenecks without weakening the journal horizon. No claim of production performance, A11 acceptance or VPS readiness.

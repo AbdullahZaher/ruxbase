@@ -265,7 +265,7 @@ soak_campaign() {
   fi
   [[ "$rc" == 0 ]] || { say "campaign process did not complete"; return 1; }
   jq -s '{events:length, byType:(group_by(.eventType)|map({(.[0].eventType):length})|add), replayOutcomes:([.[]|select(.eventType=="replay_reconciled")|.outcome]|group_by(.)|map({(.[0]):length})|add), unexplainedMissing:([.[]|select(.eventType=="replay_reconciled")|.unexplainedMissing//0]|add), replayFrames:([.[]|select(.eventType=="replay_reconciled")|.replayFrames//0]|add), closeGaps:([.[]|.connectionCloseGaps//0]|add), closeGapsResolved:([.[]|.connectionCloseGapsResolved//0]|add), recoveryOutcomes:([.[]|select(.eventType=="recovery_verified")|.outcome]|group_by(.)|map({(.[0]):length})|add)}' "$ev/$cid/sse-recovery.jsonl" 2>/dev/null | tee "$d/ledger-summary.json" | tee -a "$OUT/lab.log"
-  rg -o '"(evidenceValid|finalized|eventCount|replayWindows|replayFrames|unexplainedMissing|generationCount|verifiedGenerations|replayCoverageEstablished|formalRecoveryCompleted|integrityViolations)": [^,]*' "$d/reconcile.log" | tee -a "$OUT/lab.log"
+  grep -Eo '"(evidenceValid|finalized|eventCount|replayWindows|replayFrames|unexplainedMissing|generationCount|verifiedGenerations|replayCoverageEstablished|formalRecoveryCompleted|integrityViolations)": [^,]*' "$d/reconcile.log" | tee -a "$OUT/lab.log"
   say "non-complete chain dumps: $(ls "$ev/$cid/sse-nonconforming-chains" 2>/dev/null | wc -l | tr -d ' ')"
   return 0
 }

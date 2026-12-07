@@ -5,19 +5,50 @@ umask 077
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || { echo "GitHub-hosted disposable runner required" >&2; exit 1; }
 [[ $# == 3 && "$1" =~ ^[0-9a-f]{40}$ && "$2" =~ ^[0-9a-f]{40}$ && "$3" =~ ^(17|18)$ ]] || exit 2
 head=$1; base=$2; major=$3
-root=$(git rev-parse --show-toplevel)
+# Retain an admission failure report even if the first check fails. Until all
+# admission checks pass, do not install the trap which removes lab containers.
+: "${RUNNER_TEMP:?hosted runner temporary directory required}"
+export OUT="$RUNNER_TEMP/audit10-faultlab-pg$major"
+mkdir -p "$OUT/export"
+stage=admission
+admission_exit() {
+  local rc=$?
+  printf 'classification=DIAGNOSTIC_ONLY\nphase=%s\nexit=%s\nproduction_authorized=false\n' "$stage" "$rc" >"$OUT/export/status.txt"
+  printf 'head=%s\nbase=%s\npostgres=%s\n' "$head" "$base" "$major" >"$OUT/export/identity.txt"
+  if command -v sha256sum >/dev/null; then
+    (cd "$OUT/export" && find . -type f ! -name EXPORT-SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > EXPORT-SHA256SUMS.txt && sha256sum -c EXPORT-SHA256SUMS.txt)
+  fi
+}
+trap admission_exit EXIT
+die() { printf 'BLOCKED [%s]: %s\n' "$stage" "$*" | tee "$OUT/export/admission-error.txt" >&2; exit 1; }
+stage=tools
+# rg was only used for an informational log summary, not the runtime. Use
+# portable grep there instead of requiring an extra runner package.
+for command in docker git go jq openssl curl grep timeout sha256sum; do
+  command -v "$command" >/dev/null || die "missing required command: $command"
+done
+stage=checkout
+root=$(git rev-parse --show-toplevel) || die "cannot resolve checkout"
 cd "$root"
-[[ $(git rev-parse HEAD) == "$head" && -z $(git status --porcelain --untracked-files=all) ]]
-git merge-base --is-ancestor "$base" "$head"
-[[ -z ${DOCKER_HOST:-} && -z ${DOCKER_CONTEXT:-} && -z $(docker ps -q) ]]
-[[ $(docker context inspect --format '{{.Endpoints.docker.Host}}' "$(docker context show)") == unix:///var/run/docker.sock ]]
-for command in docker git go jq openssl rg timeout sha256sum; do command -v "$command" >/dev/null; done
+actual=$(git rev-parse HEAD) || die "cannot read HEAD"
+[[ "$actual" == "$head" ]] || die "candidate identity mismatch"
+checkout_status=$(git status --porcelain --untracked-files=all) || die "cannot inspect checkout"
+[[ -z "$checkout_status" ]] || die "checkout is not clean"
+git merge-base --is-ancestor "$base" "$head" || die "base is not an ancestor"
+stage=docker
+[[ -z ${DOCKER_HOST:-} && -z ${DOCKER_CONTEXT:-} ]] || die "external Docker endpoint overrides are forbidden"
+context=$(docker context show) || die "cannot inspect Docker context"
+endpoint=$(docker context inspect --format '{{.Endpoints.docker.Host}}' "$context") || die "cannot inspect Docker endpoint"
+[[ "$endpoint" == unix:///var/run/docker.sock ]] || die "local Docker socket required"
+running=$(docker ps -q) || die "cannot list running containers"
+[[ -z "$running" ]] || die "other running containers detected"
+stage=environment
 for var in $(compgen -e); do
   case "$var" in RUXBASE_*|PG*|PB_*|DATABASE_URL|GOFLAGS|GOWORK) unset "$var";; esac
 done
-scratch=$(mktemp -d)
-export OUT="$RUNNER_TEMP/audit10-faultlab-pg$major"
-mkdir -p "$OUT"
+scratch=$(mktemp -d) || die "cannot allocate scratch directory"
+printf 'Admission PASS: local Docker, clean exact-head checkout, required commands available\n'
+rm -f "$OUT/export/status.txt" "$OUT/export/identity.txt" "$OUT/export/EXPORT-SHA256SUMS.txt" "$OUT/export/admission-error.txt"
 container=
 upgrade_proxy=
 finish() {
@@ -49,12 +80,14 @@ finish() {
     fi
   done
   [[ ! -f "$OUT/scenario-status.tsv" ]] || cp "$OUT/scenario-status.tsv" "$OUT/export/" || rc=1
-  printf 'classification=DIAGNOSTIC_ONLY\nexit=%s\nproduction_authorized=false\n' "$rc" >"$OUT/export/status.txt"
+  printf 'classification=DIAGNOSTIC_ONLY\nphase=%s\nexit=%s\nproduction_authorized=false\n' "$stage" "$rc" >"$OUT/export/status.txt"
   (cd "$OUT/export" && find . -type f ! -name EXPORT-SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > EXPORT-SHA256SUMS.txt && sha256sum -c EXPORT-SHA256SUMS.txt) || rc=1
   rm -rf -- "$scratch"
   exit "$rc"
 }
 trap finish EXIT
+trap 'printf "Diagnostic failed in phase %s (line %s)\n" "$stage" "$LINENO" >&2' ERR
+stage=image
 printf 'head=%s\ntree=%s\nbase=%s\npostgres=%s\nclassification=DIAGNOSTIC_ONLY\n' "$head" "$(git rev-parse HEAD^{tree})" "$base" "$major" >"$OUT/identity.txt"
 tag="pgvector/pgvector:0.8.7-pg$major-trixie"
 case "$major" in
@@ -65,6 +98,7 @@ export IMAGE
 docker pull "$tag"
 [[ $(docker image inspect --format '{{.Id}}' "$tag") == "$IMAGE" ]]
 printf 'image=%s\n' "$IMAGE" >>"$OUT/identity.txt"
+stage=build
 export CGO_ENABLED=0
 export BIN="$scratch/ruxbase" FAULTLAB="$scratch/faultlab" SOAK="$scratch/soak" TOOLING="$root" SCRATCH="$scratch"
 go build -o "$BIN" ./examples/base
@@ -75,6 +109,7 @@ export OLD_BIN="$scratch/old-ruxbase" NEW_BIN="$BIN"
 (cd "$scratch/base" && go build -o "$OLD_BIN" ./examples/base)
 [[ -z $(git status --porcelain --untracked-files=all) ]]
 sha256sum "$BIN" "$FAULTLAB" "$SOAK" "$OLD_BIN" >>"$OUT/identity.txt"
+stage=postgres
 # Trust authentication is confined to this throwaway loopback-published fixture.
 container=$(docker run --pull=never -d -p 127.0.0.1::5432 -e POSTGRES_HOST_AUTH_METHOD=trust "$IMAGE" postgres -c wal_level=logical -c fsync=on -c synchronous_commit=on -c full_page_writes=on)
 export PG_CONTAINER="$container"
@@ -87,6 +122,8 @@ docker exec "$container" psql -X -U postgres -v ON_ERROR_STOP=1 -c 'CREATE ROLE 
 docker exec "$container" psql -X -U postgres -At -c 'SHOW server_version' >>"$OUT/identity.txt"
 rc=0
 for scenario in s1 s2 s3 s4 s5 s6 s8 s10 n1 s7 s9 s11; do
+  stage="scenario-$scenario"
+  printf "Starting %s (PG%s)\n" "$scenario" "$major"
   result=0
   timeout --kill-after=30s 6m bash scripts/audit10-fault-lab.sh "$scenario" >"$OUT/$scenario.console" 2>&1 || result=$?
   printf '%s\t%s\n' "$scenario" "$result" | tee -a "$OUT/scenario-status.tsv"
@@ -95,6 +132,7 @@ for scenario in s1 s2 s3 s4 s5 s6 s8 s10 n1 s7 s9 s11; do
     if docker inspect "$name" >/dev/null 2>&1; then docker rm -f -v "$name" >/dev/null || exit 1; fi
   done
 done
+stage=upgrade
 result=0
 mkdir -p "$OUT/upgrade"
 # The app container cannot reach the host's loopback-only PG port directly.

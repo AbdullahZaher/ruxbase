@@ -70,6 +70,24 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version: '1.27.x'
+      - name: Reject external Docker and preserve admission diagnostics
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PG_MAJOR: ${{ matrix.postgres }}
+        run: |
+          set -euo pipefail
+          temp=$(mktemp -d)
+          trap 'rm -rf "$temp"' EXIT
+          if RUNNER_TEMP="$temp" DOCKER_HOST=tcp://127.0.0.1:1 bash scripts/audit10-hosted-fault-lab.sh "$EXPECTED_HEAD" "$BASE_SHA" "$PG_MAJOR"; then
+            echo "external Docker override was accepted" >&2
+            exit 1
+          fi
+          dir="$temp/audit10-faultlab-pg$PG_MAJOR/export"
+          grep -Fx 'phase=docker' "$dir/status.txt"
+          grep -Fx 'exit=1' "$dir/status.txt"
+          grep -F 'external Docker endpoint overrides are forbidden' "$dir/admission-error.txt"
+          (cd "$dir" && sha256sum --strict -c EXPORT-SHA256SUMS.txt)
       - name: Exact-head disposable fault and upgrade diagnostics
         env:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
