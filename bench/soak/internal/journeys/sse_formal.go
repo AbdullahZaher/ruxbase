@@ -305,6 +305,14 @@ func (s *formalSubscriberState) diagnosticHandoff(user SyntheticUser, current re
 	return []recovery.ConnectionBundle{previous.bundle, current}
 }
 
+// Finish old-scope evidence using its original identity, then fence all
+// retained handoffs before starting a different principal, tenant or token.
+// An outstanding old generation must never be verified by a new identity.
+func (p *SSEPool) resetFormalScope(idx int, st *formalSubscriberState) {
+	p.formalFinalize(idx, st)
+	*st = formalSubscriberState{}
+}
+
 func (p *SSEPool) formalBaseEvent(idx int, user SyntheticUser, connectionID string, generation uint64) state.SSERecoveryEvidenceEvent {
 	return state.SSERecoveryEvidenceEvent{
 		Identity: p.evidenceIdentity, SubscriberID: fmt.Sprintf("subscriber-%d", idx), PrincipalID: user.UserID, TenantID: user.TenantID,
@@ -349,6 +357,25 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 	if fc == nil || !fc.subscribed || fc.clientID == "" {
 		st.diagnosticPredecessor = nil
 		p.formalFinalize(idx, st)
+		// A failed acknowledgment does not erase already parsed receipts.
+		// Preserve them for independent archive comparison without giving
+		// the connection a bind, close, cursor or replay credit.
+		if fc != nil && fc.clientID != "" && FormalDumpDir != "" {
+			for _, frame := range fc.frames {
+				if !strings.HasPrefix(frame.Name, "PB_") {
+					bundle := recovery.ConnectionBundle{
+						ClientReportedID: fc.clientID, ClientConnectionID: connectionID,
+						ClientRequestedCursor: fc.requestedCursor, ClientCommittedCursor: fc.committedCursor,
+						Client: fc.frames, Generation: generation,
+					}
+					bundle.Observation.Truncated = fc.truncated
+					dumpUnavailableObservationChain(src, idx, connectionID+"-unacknowledged", recovery.ChainInput{
+						Principal: user.UserID, Tenant: user.TenantID, Connections: []recovery.ConnectionBundle{bundle},
+					}, unavailableReport("bind acknowledgment"))
+					break
+				}
+			}
+		}
 		return
 	}
 	if st.recoveryGen != 0 || !fc.usedCursor {

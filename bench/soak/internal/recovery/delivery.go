@@ -327,10 +327,17 @@ func ReconcileChain(in ChainInput) ChainReport {
 	var declared []interval // (cursor, bind] ranges of windows the server declared unresolved
 	var inventory []string
 	var firstBind, lastClose position
+	seenConnections := map[string]bool{}
 	for ci, c := range in.Connections {
 		o := c.Observation
 		tag := fmt.Sprintf("connection %d (%s)", ci, o.ClientID)
 		switch {
+		case o.ClientID == "" || seenConnections[o.ClientID]:
+			ambiguous("%s: missing or repeated server connection identity", tag)
+			continue
+		case c.ClientReportedID != "" && c.ClientReportedID != o.ClientID:
+			ambiguous("%s: reported client identity conflicts with observed identity", tag)
+			continue
 		case !o.Bound || o.BindCount != 1:
 			ambiguous("%s: expected exactly one authenticated bind, got bound=%v count=%d", tag, o.Bound, o.BindCount)
 			continue
@@ -346,6 +353,25 @@ func ReconcileChain(in ChainInput) ChainReport {
 		case o.BindJournal.Empty || o.JournalAtClose.Empty:
 			ambiguous("%s: journal positions unavailable", tag)
 			continue
+		}
+		seenConnections[o.ClientID] = true
+		if c.ClientConnectionID != "" {
+			// New client captures carry the actual request cursor. Never
+			// credit a replay window that contradicts that request.
+			for _, w := range o.Replay {
+				if c.ClientRequestedCursor == "" || w.Cursor != c.ClientRequestedCursor {
+					ambiguous("%s: replay window cursor differs from client request", tag)
+				}
+			}
+			if c.ClientRequestedCursor != "" && len(o.Replay) == 0 {
+				ambiguous("%s: requested cursor has no observed replay window", tag)
+			}
+			if ci > 0 {
+				prev := in.Connections[ci-1]
+				if prev.ClientConnectionID != "" && prev.ClientCommittedCursor != c.ClientRequestedCursor {
+					ambiguous("%s: successor did not request predecessor's committed cursor", tag)
+				}
+			}
 		}
 		bind, err1 := parsePosition(o.BindJournal.Created, o.BindJournal.ID, o.BindJournal.Xid)
 		closeAt, err2 := parsePosition(o.JournalAtClose.Created, o.JournalAtClose.ID, o.JournalAtClose.Xid)

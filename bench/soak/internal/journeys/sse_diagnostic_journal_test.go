@@ -112,3 +112,25 @@ func TestDiagnosticCrashSuccessorRejectsNonmatchingHandoff(t *testing.T) {
 		})
 	}
 }
+
+func TestFormalScopeChangeFencesPreviousRecovery(t *testing.T) {
+	p := &SSEPool{}
+	st := &formalSubscriberState{
+		prev: &recovery.ConnectionBundle{}, deferred: true, recoveryGen: 7,
+		diagnosticPredecessor: &diagnosticPredecessor{principal: "old"},
+	}
+	p.resetFormalScope(0, st)
+	if st.prev != nil || st.deferred || st.recoveryGen != 0 || st.diagnosticPredecessor != nil {
+		t.Fatal("previous scope remained eligible for recovery credit")
+	}
+}
+
+func TestSSECaptureFailureMarkerCannotBeOverwritten(t *testing.T) {
+	const missing = "123_j.missing.gap"
+	if pinSSECaptureFailure("", "123_j.rt.row") != "" ||
+		pinSSECaptureFailure("", missing) != missing ||
+		pinSSECaptureFailure(missing, "124_j.rt.next") != missing ||
+		pinSSECaptureFailure(missing, "125_j.missing.other") != missing {
+		t.Fatal("non-resumable marker was lost or ordinary cursor was pinned")
+	}
+}

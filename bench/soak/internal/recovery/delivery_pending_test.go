@@ -293,3 +293,33 @@ func TestReplayEvidenceInWindowCandidateContradictionIsGap(t *testing.T) {
 		}
 	}
 }
+
+func TestReplayRejectsConflictingClientHandoff(t *testing.T) {
+	for _, name := range []string{"server identity", "repeated identity", "requested cursor", "predecessor cursor"} {
+		t.Run(name, func(t *testing.T) {
+			in := pendingChain(t, nil)
+			first, next := &in.Connections[0], &in.Connections[1]
+			first.ClientConnectionID, next.ClientConnectionID = "attempt-a", "attempt-b"
+			first.ClientReportedID, next.ClientReportedID = first.Observation.ClientID, next.Observation.ClientID
+			next.ClientRequestedCursor = next.Observation.Replay[0].Cursor
+			first.ClientCommittedCursor = next.ClientRequestedCursor
+			if r := ReconcileChain(in); r.Verdict != VerdictComplete || !r.ReplayCredit {
+				t.Fatalf("valid handoff rejected: %+v", r)
+			}
+			switch name {
+			case "server identity":
+				next.ClientReportedID = "wrong"
+			case "repeated identity":
+				next.Observation.ClientID, next.ClientReportedID = first.Observation.ClientID, first.Observation.ClientID
+			case "requested cursor":
+				next.ClientRequestedCursor = "123_j.rt.other"
+				first.ClientCommittedCursor = next.ClientRequestedCursor
+			case "predecessor cursor":
+				first.ClientCommittedCursor = "123_j.rt.other"
+			}
+			if r := ReconcileChain(in); r.Verdict == VerdictComplete || r.ReplayCredit {
+				t.Fatalf("conflicting handoff credited: %+v", r)
+			}
+		})
+	}
+}

@@ -1692,6 +1692,20 @@ func (p *SSEPool) restoredCursor(idx int, user SyntheticUser) string {
 	return ""
 }
 
+// A capture-failure marker is a non-resumable boundary. Retain it until
+// the server explicitly requires a baseline; a later normal frame cannot
+// turn the unbacked history into a verified replay cursor.
+func pinSSECaptureFailure(marker, candidate string) string {
+	if marker != "" {
+		return marker
+	}
+	_, suffix, _ := strings.Cut(candidate, "_j.")
+	if strings.HasPrefix(suffix, "missing.") {
+		return candidate
+	}
+	return ""
+}
+
 func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 	lastEventID := ""
 	restoreOnce := true
@@ -1756,6 +1770,12 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		connTTL := baseTTL + time.Duration(idx%4)*(baseTTL/5)
 		connCtx, connCancel := context.WithTimeout(ctx, connTTL)
 		session, scopeChanged := recoveryMachine.Connect(connCtx, recovery.Scope{Principal: user.UserID, Tenant: user.TenantID, Token: user.Token})
+		if scopeChanged {
+			p.resetFormalScope(idx, formalState)
+			lastEventID = ""
+			p.setCursor(idx, "", user)
+			clear(seenEventIDs)
+		}
 		connectionID := ""
 		if p.evidenceEnabled.Load() {
 			var idErr error
@@ -1774,12 +1794,6 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 				_ = p.recordRecoveryEvidence(idx, user, connectionID, initialGeneration,
 					state.SSERecoveryEvidenceConnectionAttempted, "", "", "")
 			}
-		}
-		if scopeChanged {
-			formalState.diagnosticPredecessor = nil
-			lastEventID = ""
-			p.setCursor(idx, "", user)
-			clear(seenEventIDs)
 		}
 		req, err := http.NewRequestWithContext(connCtx, http.MethodGet, p.baseURL+"/api/realtime", nil)
 		if err != nil {
@@ -1860,7 +1874,8 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 		var verifyMu sync.Mutex
 		verifyStarted := make(map[uint64]bool)
 		var pendingEvent, pendingID string
-		var bindPendingCursor string
+		var bindPendingCursor, captureFailureMarker string
+		var cursorBlocked bool
 		var pendingData strings.Builder
 		var frameErr error
 		var discMu sync.Mutex
@@ -1998,8 +2013,15 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 							connCancel()
 							return
 						}
+						// A response from an already canceled session must
+						// not acknowledge provisional frames in that session.
+						if !recoveryMachine.Acknowledge(session) {
+							subFailed.Store(true)
+							setDisconnectCause("subscription_rejected")
+							connCancel()
+							return
+						}
 						if subscribed.CompareAndSwap(false, true) {
-							recoveryMachine.Acknowledge(session)
 							_ = p.recordRecoveryEvidence(idx, user, connectionID, evidenceGeneration.Load(),
 								state.SSERecoveryEvidenceSubscribed, "ok", "", "")
 							p.ConsecutiveAuthErrors.Store(0)
@@ -2040,7 +2062,7 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 						state.SSERecoveryEvidenceResyncRequired, "", "", "")
 					tryVerify()
 				}
-				lastEventID, bindPendingCursor = "", ""
+				lastEventID, bindPendingCursor, captureFailureMarker = "", "", ""
 				p.setCursor(idx, "", user)
 				if fc != nil {
 					// Formal recovery runs on a fresh connection without a replay cursor.
@@ -2062,8 +2084,17 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 					TenantID string `json:"tenant_id"`
 				} `json:"record"`
 			}
-			if uErr := json.Unmarshal([]byte(payload), &evt); uErr != nil || evt.Action == "" || evt.Record.ID == "" {
+			if uErr := json.Unmarshal([]byte(payload), &evt); uErr != nil ||
+				(evt.Action != "create" && evt.Action != "update" && evt.Action != "delete") ||
+				evt.Record.ID == "" || curEvent != SoakItemsCollection || (fc != nil && (curID == "" || evt.Record.TenantID == "")) {
 				p.MalformedEvents.Add(1)
+				cursorBlocked = true
+				if fc != nil {
+					fc.truncated = true // this connection cannot establish formal coverage
+					frameErr = errors.New("invalid application SSE frame")
+					connCancel()
+					break
+				}
 				continue
 			}
 			if curID != "" {
@@ -2086,14 +2117,6 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 			}
 			// The stream can deliver before the subscribe POST returns. Keep those
 			// frames, but never advance a cursor on an unacknowledged binding.
-			if !duringRecovery && curID != "" {
-				if subscribed.Load() {
-					lastEventID, bindPendingCursor = curID, ""
-					p.setCursor(idx, curID, user)
-				} else {
-					bindPendingCursor = curID
-				}
-			}
 			if evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
 				p.recordLeak(state.LeakEvidence{
 					TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
@@ -2106,6 +2129,30 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 					ActualTenant:   evt.Record.TenantID,
 					RecordID:       evt.Record.ID,
 				})
+				cursorBlocked = true
+				if fc != nil {
+					fc.truncated = true
+					frameErr = errors.New("application SSE frame outside subscriber tenant")
+					connCancel()
+					break
+				}
+			}
+			if !duringRecovery && !cursorBlocked && curID != "" {
+				captureFailureMarker = pinSSECaptureFailure(captureFailureMarker, curID)
+				if captureFailureMarker != "" {
+					curID = captureFailureMarker
+				}
+				if subscribed.Load() {
+					lastEventID, bindPendingCursor = curID, ""
+					p.setCursor(idx, curID, user)
+					if captureFailureMarker != "" {
+						setDisconnectCause("journal_capture_missing")
+						connCancel()
+						break
+					}
+				} else {
+					bindPendingCursor = curID
+				}
 			}
 		}
 
