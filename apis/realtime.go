@@ -841,6 +841,7 @@ func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool
 	group := new(errgroup.Group)
 	for _, chunk := range broker.ChunkedClients(size) {
 		group.Go(routine.SafeWrap(func() error {
+			var clientErrors error
 			for _, client := range chunk {
 				if !fine || len(deliveries) == 1 {
 					for _, d := range deliveries {
@@ -850,6 +851,7 @@ func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool
 				}
 				frames := make([][]realtimeFrame, len(deliveries))
 				var wg sync.WaitGroup
+				prepareErrors := make([]error, len(deliveries))
 				sem := make(chan struct{}, realtimeFanOutPrepareConcurrency)
 				for i, d := range deliveries {
 					if d.prepare == nil {
@@ -862,8 +864,9 @@ func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool
 						defer func() { <-sem }()
 						defer func() {
 							if r := recover(); r != nil {
-								// A failed prepare must never look like "nothing to deliver": count it and
-								// record a gap for the collection so a reconnect from an older cursor resyncs.
+								// Publish the failure before invoking the existing gap recorder.
+								// Each worker owns its index; the reader waits for all workers.
+								prepareErrors[i] = fmt.Errorf("realtime batch preparation failed")
 								app.Cluster().AddRealtimeFailure()
 								if d.collectionID != "" {
 									realtimeRecordReplayGap(app, d.collectionID)
@@ -877,11 +880,26 @@ func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool
 					}()
 				}
 				wg.Wait()
-				for i, d := range deliveries {
-					d.commit(client, frames[i])
+				if err := errors.Join(prepareErrors...); err != nil {
+					// Do not queue any part of an incompletely prepared batch.
+					// Later rows must not conceal a missing event behind a newer
+					// cursor. Other clients in the chunk are independent.
+					client.Discard()
+					clientErrors = errors.Join(clientErrors, err)
+					continue
+				}
+				err := routine.SafeWrap(func() error {
+					for i, d := range deliveries {
+						d.commit(client, frames[i])
+					}
+					return nil
+				})()
+				if err != nil {
+					client.Discard()
+					clientErrors = errors.Join(clientErrors, err)
 				}
 			}
-			return nil
+			return clientErrors
 		}))
 	}
 	return group.Wait()

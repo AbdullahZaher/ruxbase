@@ -142,3 +142,48 @@ func TestRealtimeAuthorizationSingleRowFailureClosesAffectedClient(t *testing.T)
 		t.Fatal("failure did not isolate the affected stream")
 	}
 }
+
+func TestRealtimeAuthorizationBatchFailureClosesAffectedClient(t *testing.T) {
+	for _, phase := range []string{"prepare", "commit"} {
+		t.Run(phase, func(t *testing.T) {
+			app := core.NewBaseApp(core.BaseAppConfig{})
+			failed := subscriptions.NewDefaultClient()
+			healthy := subscriptions.NewDefaultClient()
+			app.SubscriptionsBroker().Register(failed)
+			app.SubscriptionsBroker().Register(healthy)
+			deliveries := make([]realtimeClientDelivery, 3)
+			for i := range deliveries {
+				deliveries[i] = realtimeClientDelivery{
+					prepare: func(c subscriptions.Client) []realtimeFrame {
+						if phase == "prepare" && i == 1 && c.Id() == failed.Id() {
+							panic("controlled prepare failure")
+						}
+						return nil
+					},
+					commit: func(c subscriptions.Client, _ []realtimeFrame) {
+						if phase == "commit" && i == 1 && c.Id() == failed.Id() {
+							panic("controlled commit failure")
+						}
+						var count int
+						if v, ok := c.Get("committed").(int); ok {
+							count = v
+						}
+						c.Set("committed", count+1)
+					},
+				}
+			}
+			if err := realtimeFanOut(app, deliveries, true); err == nil {
+				t.Fatal("batch failure was hidden")
+			}
+			if !failed.IsDiscarded() || healthy.IsDiscarded() || healthy.Get("committed") != 3 {
+				t.Fatal("batch failure did not isolate the affected stream")
+			}
+			if phase == "prepare" && failed.Get("committed") != nil {
+				t.Fatal("incompletely prepared batch was committed")
+			}
+			if phase == "commit" && failed.Get("committed") != 1 {
+				t.Fatal("later cursor committed after a failed delivery")
+			}
+		})
+	}
+}
