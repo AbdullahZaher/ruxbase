@@ -8,6 +8,9 @@ import (
 	"github.com/AbdullahZaher/ruxbase/core"
 )
 
+// RealtimeWarnStalled exports realtimeWarnStalled for the tests.
+var RealtimeWarnStalled = realtimeWarnStalled
+
 // FindOrCreateInstallerSuperuser exports findOrCreateInstallerSuperuser for the tests.
 var FindOrCreateInstallerSuperuser = findOrCreateInstallerSuperuser
 

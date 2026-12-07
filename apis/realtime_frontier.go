@@ -429,7 +429,7 @@ func (f *realtimeFrontier) run() {
 			if time.Since(blockedSince) > realtimeFrontierStallWarn && time.Since(lastWarn) > 30*time.Second {
 				lastWarn = time.Now()
 				f.app.Cluster().AddRealtimeFailure()
-				f.app.Logger().Warn("Realtime delivery is held by an unresolved write transaction", slog.Duration("for", time.Since(blockedSince)))
+				realtimeWarnStalled(f.app, time.Since(blockedSince))
 			}
 			wait = realtimeFrontierBlockedPoll
 		} else {
@@ -438,6 +438,13 @@ func (f *realtimeFrontier) run() {
 		}
 		f.sleep(wait)
 	}
+}
+
+// realtimeWarnStalled logs that live delivery is held by an unresolved journal write. The duration is
+// logged as milliseconds: the log writer cannot persist a time.Duration attribute, and a batch with one
+// would be dropped with every other entry in it.
+func realtimeWarnStalled(app core.App, held time.Duration) {
+	app.Logger().Warn("Realtime delivery is held by an unresolved write transaction", slog.Int64("heldMs", held.Milliseconds()))
 }
 
 func (f *realtimeFrontier) sleep(d time.Duration) {

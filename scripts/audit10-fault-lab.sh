@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+# AUDIT-10 fault-tolerance lab (DISPOSABLE environments only; never run it against a shared or real database).
+#
+# Two real cluster-mode application containers (non-root, read-only, restricted database role) share one
+# PostgreSQL container. A fault-injecting HTTP balancer (faultlab lb) sits in front of the clients and a TCP
+# proxy (faultlab pgproxy) in front of each node's database connection. `faultlab drive` generates tenant
+# traffic and runs an independent oracle (database journal and tenant state versus what the subscribers
+# parsed). Faults: SIGKILL of a node during live delivery, replay and baseline recovery, restart of the
+# interrupted node, PostgreSQL connection partitions per node, client partitions, a revocation during a partition.
+#
+#   PG_CONTAINER=<postgres container> PG_PORT=<host port> BIN=<linux ruxbase> FAULTLAB=<host faultlab> \
+#   IMAGE=<postgres image used as the runtime base> OUT=<dir> scripts/audit10-fault-lab.sh s1 s2 ...
+set -uo pipefail
+umask 077
+: "${PG_CONTAINER:?}" "${PG_PORT:?}" "${BIN:?}" "${FAULTLAB:?}" "${IMAGE:?}" "${OUT:?}"
+SCEN=("$@"); ((${#SCEN[@]})) || SCEN=(s1 s2 s3 s4 s5 s6)
+# LAB_SLOT (0, 1, ...) shifts every port and container name so two labs (for example PostgreSQL 17 and 18) can run side by side
+SLOT=${LAB_SLOT:-0}; O=$((SLOT * 100)); SUF=$([[ $SLOT == 0 ]] && echo "" || echo "-$SLOT")
+LBP=$((28090 + O)) LBA=$((28091 + O)) PORTA=$((28081 + O)) PORTB=$((28082 + O)) PXA=$((28071 + O)) PXAA=$((28072 + O)) PXB=$((28073 + O)) PXBA=$((28074 + O))
+NA=fl-a$SUF NB=fl-b$SUF NI=fl-init$SUF
+EMAIL=faultlab@example.invalid
+PASS=$(openssl rand -hex 16)
+PIDS=()
+mkdir -p "$OUT"
+
+psql_() { docker exec "$PG_CONTAINER" psql -q -At -U postgres -v ON_ERROR_STOP=1 "$@"; }
+now() { date +%s; }
+say() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/lab.log"; }
+admin() { curl -fsS "http://127.0.0.1:$1" >/dev/null; }
+
+cleanup() {
+  for p in "${PIDS[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null; done
+  PIDS=()
+  docker rm -f $NA $NB $NI >/dev/null 2>&1
+  [[ -n "${DB:-}" ]] && psql_ -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1
+  DB=
+}
+trap 'cleanup' EXIT
+
+node_run() { # name hostport proxyport extra...
+  local name=$1 hport=$2 pport=$3; shift 3
+  docker run -d --name "$name" --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges \
+    --memory 768m --pids-limit 128 --tmpfs /tmp:rw,nosuid,nodev,size=128m --add-host host.docker.internal:host-gateway \
+    --mount "type=bind,src=$BIN,dst=/srv/ruxbase,readonly" -p "127.0.0.1:$hport:8090" \
+    -e "DATABASE_URL=postgres://ruxbase_app@host.docker.internal:$pport/$DB?sslmode=disable" \
+    -e RUXBASE_REALTIME_QUALIFICATION_OBSERVER=true -e RUXBASE_DB_MAX_CONNS=20 "$@" \
+    --entrypoint /srv/ruxbase "$IMAGE" serve --dev=false --dir=/tmp/ruxbase-data --http=0.0.0.0:8090 >/dev/null
+}
+wait_ready() { for _ in $(seq 1 120); do curl -fsS "http://127.0.0.1:$1/api/health?ready" >/dev/null 2>&1 && return 0; sleep .5; done; return 1; }
+
+lab_up() { # scenario dir
+  local dir=$1
+  mkdir -p "$dir"
+  DB="fl${SLOT}_$(date +%s)_$RANDOM"
+  psql_ -c "CREATE DATABASE $DB OWNER ruxbase_app"; psql_ -d "$DB" -c 'CREATE EXTENSION vector'
+  "$FAULTLAB" pgproxy -listen 0.0.0.0:$PXA -admin 127.0.0.1:$PXAA -target 127.0.0.1:"$PG_PORT" >"$dir/pgproxy-a.log" 2>&1 & PIDS+=($!)
+  "$FAULTLAB" pgproxy -listen 0.0.0.0:$PXB -admin 127.0.0.1:$PXBA -target 127.0.0.1:"$PG_PORT" >"$dir/pgproxy-b.log" 2>&1 & PIDS+=($!)
+  sleep 1
+  # one non-cluster instance prepares the superuser and enables the S3 settings that cluster mode requires (never used)
+  node_run $NI $PORTA $PXA
+  wait_ready $PORTA || { say "init node not ready"; docker logs $NI | tail -5; return 1; }
+  docker exec $NI /srv/ruxbase superuser upsert "$EMAIL" "$PASS" --dir=/tmp/ruxbase-data >/dev/null
+  local tok
+  tok=$(printf '{"identity":"%s","password":"%s"}' "$EMAIL" "$PASS" | curl -fsS -H 'Content-Type: application/json' --data-binary @- "http://127.0.0.1:$PORTA/api/collections/_superusers/auth-with-password" | jq -er .token)
+  printf 'Authorization: %s\n' "$tok" | curl -fsS -X PATCH -H @- -H 'Content-Type: application/json' "http://127.0.0.1:$PORTA/api/settings" \
+    -d '{"s3":{"enabled":true,"bucket":"faultlab","region":"us-east-1","endpoint":"http://127.0.0.1:9","accessKey":"unused","secret":"unused","forcePathStyle":true}}' >/dev/null || { say "enabling the S3 settings failed"; return 1; }
+  docker rm -f $NI >/dev/null
+  node_run $NA $PORTA $PXA -e RUXBASE_CLUSTER=true
+  node_run $NB $PORTB $PXB -e RUXBASE_CLUSTER=true
+  wait_ready $PORTA && wait_ready $PORTB || { say "cluster nodes not ready"; docker logs $NA | tail -5; docker logs $NB | tail -5; return 1; }
+  "$FAULTLAB" lb -listen 127.0.0.1:$LBP -admin 127.0.0.1:$LBA -backends a=127.0.0.1:$PORTA,b=127.0.0.1:$PORTB -log "$dir/lb.jsonl" >"$dir/lb.out" 2>&1 & PIDS+=($!)
+  sleep 1
+  say "lab up: db=$DB nodes $NA,$NB (cluster), lb :$LBP"
+}
+
+lb() { curl -fsS "http://127.0.0.1:$LBA/$1" >/dev/null; }
+pga() { curl -fsS "http://127.0.0.1:$PXAA/mode?m=$1" >/dev/null; }
+pgb() { curl -fsS "http://127.0.0.1:$PXBA/mode?m=$1" >/dev/null; }
+kill_node() { say "SIGKILL $1"; docker kill "$1" >/dev/null; }
+start_node() { say "start $1"; docker start "$1" >/dev/null; wait_ready "$2" && say "$1 ready" || say "$1 NOT READY"; }
+gap_watermark() { psql_ -d "$DB" -c "INSERT INTO public._realtime_replay_gaps (collection_id, gap_at) SELECT id, clock_timestamp() + interval '2 seconds' FROM public._collections WHERE name='soak_items' ON CONFLICT (collection_id) DO UPDATE SET gap_at = greatest(_realtime_replay_gaps.gap_at, EXCLUDED.gap_at)" >/dev/null; }
+arm() { curl -fsS "http://127.0.0.1:$LBA/arm?$1" >/dev/null; }
+
+# run_drive <dir> <extra drive flags...>: starts the drive in the background and waits until the writers started
+run_drive() {
+  local dir=$1; shift
+  "$FAULTLAB" drive -base "http://127.0.0.1:$LBP" -db "postgres://ruxbase_app@127.0.0.1:$PG_PORT/$DB?sslmode=disable" \
+    -super-email "$EMAIL" -super-pass "$PASS" -out "$dir/report.json" "$@" >"$dir/drive.out" 2>"$dir/drive.log" &
+  DRIVE=$!
+  for _ in $(seq 1 240); do grep -q 'writers start' "$dir/drive.log" 2>/dev/null && break; kill -0 $DRIVE 2>/dev/null || break; sleep .5; done
+  T0=$(now)
+}
+at() { local t=$((T0 + $1)); local d=$((t - $(now))); ((d > 0)) && sleep "$d"; }
+finish() { # dir
+  local dir=$1 rc=0
+  wait $DRIVE || rc=$?
+  docker logs $NA >"$dir/node-a.log" 2>&1; docker logs $NB >"$dir/node-b.log" 2>&1
+  say "drive exit=$rc; $(jq -c '{pass,writeLatencyMs:.acknowledgedWriteLatencyMs,acknowledgedWrites,unacknowledgedOrFailedWrites,recordsWithUnacknowledgedWrites,journalRowsRead}' "$dir/report.json" 2>/dev/null)"
+  jq -c '.subscribers[]|{subscriber,connects,cursorReconnects,resyncs,baselines,baselinePageRetries,bindRetries,events,duplicateDeliveries,owedJournalRows,missing:(.missingJournalRows//[]|length),explainedByUnacked:.stateDiffsExplainedByUnacknowledgedWrites,explainedWithoutJournalRow:.explainedDiffsWithoutAnyJournalRow,unexplained:(.stateDiffsUnexplained//[]|length),isolation:.isolationViolations,afterRevoke:(.deliveriesAfterRevocation//0)}' "$dir/report.json" 2>/dev/null | tee -a "$OUT/lab.log"
+  jq -c '.failures' "$dir/report.json" 2>/dev/null | tee -a "$OUT/lab.log"
+  echo "$rc" >"$dir/exit"
+  return "$rc"
+}
+
+scenario_s1() { # SIGKILL during live delivery, restart of the interrupted node
+  local d=$OUT/s1-kill-live; lab_up "$d" || return 1
+  run_drive "$d" -duration 90s
+  at 20; kill_node $NA; at 40; start_node $NA $PORTA
+  at 55; kill_node $NB; at 70; start_node $NB $PORTB
+  finish "$d"
+}
+scenario_s2() { # SIGKILL during replay: a backlog builds while new streams are held, the node dies as the first bind reaches it
+  local d=$OUT/s2-kill-replay; lab_up "$d" || return 1
+  run_drive "$d" -duration 100s -rate 4
+  for round in 1 2 3 4; do
+    local victim=$NA idx=0 port=$PORTA t=$((12 + (round - 1) * 22))
+    ((round % 2 == 0)) && victim=$NB idx=1 port=$PORTB
+    at $t; lb "mode?m=hold"; lb reset; say "round $round: streams held, backlog building"
+    at $((t + 2)); arm "match=/api/realtime&method=POST&backend=$idx&after=1&delay=0s&kill=$victim"; lb "mode?m=pass"
+    at $((t + 12)); start_node $victim $port
+  done
+  finish "$d"
+}
+scenario_s3() { # SIGKILL during baseline recovery after a forced resynchronization
+  local d=$OUT/s3-kill-baseline; lab_up "$d" || return 1
+  run_drive "$d" -duration 100s -seed 300 -per-page 20 -baseline-delay 120ms
+  for round in 1 2; do
+    local victim=$NA idx=0 port=$PORTA t=$((15 + (round - 1) * 40))
+    ((round == 2)) && victim=$NB idx=1 port=$PORTB
+    at $t; gap_watermark; arm "match=/api/collections/soak_items/records&backend=$idx&after=2&delay=0s&kill=$victim"; lb reset; say "round $round: resynchronization forced"
+    at $((t + 20)); start_node $victim $port
+  done
+  finish "$d"
+}
+scenario_s4() { # PostgreSQL connection partitions of one node at a time (pause, then reset)
+  local d=$OUT/s4-pg-partition; lab_up "$d" || return 1
+  run_drive "$d" -duration 90s
+  at 20; say "partition: node a <-> PostgreSQL paused"; pga blackhole; at 38; pga pass; say "healed"
+  at 50; say "partition: node b <-> PostgreSQL reset"; pgb reset; at 60; pgb pass; say "healed"
+  finish "$d"
+}
+scenario_s5() { # client partitions: one node, then every client
+  local d=$OUT/s5-client-partition; lab_up "$d" || return 1
+  run_drive "$d" -duration 90s
+  at 20; say "partition: clients <-> node a"; lb "cut?i=0&on=1"; at 35; lb "cut?i=0&on=0"; say "healed"
+  at 50; say "partition: every client"; lb "mode?m=blackhole"; at 58; lb "mode?m=pass"; say "healed"
+  finish "$d"
+}
+scenario_s6() { # a membership is revoked while the node serving the subscribers cannot reach PostgreSQL
+  local d=$OUT/s6-revocation-partition; lab_up "$d" || return 1
+  run_drive "$d" -duration 80s -revoke-at 25s
+  at 16; lb "cut?i=1&on=1"; lb reset; at 20; say "partition: node a <-> PostgreSQL; every client on node a"; pga blackhole
+  at 42; pga pass; say "healed"; at 46; lb "cut?i=1&on=0"
+  finish "$d"
+}
+
+scenario_s8() { # stalled journal insert: ended by commit, by rollback and by loss of the backend; delivery is held, then released in order
+  local d=$OUT/s8-journal-stall; lab_up "$d" || return 1
+  psql_ -d "$DB" -c "CREATE FUNCTION fl_journal_gate() RETURNS trigger LANGUAGE plpgsql AS \$\$ BEGIN PERFORM pg_advisory_xact_lock_shared(777); RETURN NEW; END \$\$; CREATE TRIGGER fl_journal_gate BEFORE INSERT ON public._realtime_events FOR EACH ROW WHEN (NEW.record_id <> 'stalledrecord00') EXECUTE FUNCTION fl_journal_gate()" >/dev/null || return 1
+  run_drive "$d" -duration 80s -rate 4
+  local coll; coll=$(psql_ -d "$DB" -c "SELECT id FROM public._collections WHERE name='soak_items'")
+  at 12; say "stall 1: an application-written journal insert blocks for 8 s, then commits"
+  psql_ -d "$DB" -c "SELECT pg_advisory_lock(777); SELECT pg_sleep(8); SELECT pg_advisory_unlock(777)" >/dev/null &
+  at 32; say "stall 2: an uncommitted journal row holds the horizon for 8 s, then rolls back"
+  psql_ -d "$DB" -c "BEGIN; INSERT INTO public._realtime_events (id, source, op, collection_id, record_id) VALUES ('rt.stallrollback001','hooks','create','$coll','stalledrecord00'); SELECT pg_sleep(8); ROLLBACK" >/dev/null &
+  at 52; say "stall 3: an uncommitted journal row holds the horizon, its backend is terminated after 6 s"
+  psql_ -d "$DB" -c "BEGIN; SELECT set_config('application_name','fl_stall',false); INSERT INTO public._realtime_events (id, source, op, collection_id, record_id) VALUES ('rt.stallterminate01','hooks','create','$coll','stalledrecord00'); SELECT pg_sleep(30)" >/dev/null 2>&1 &
+  sleep 6; psql_ -d "$DB" -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name='fl_stall'" >/dev/null
+  finish "$d"; local rc=$?
+  say "persisted stall warnings (applications log table): $(psql_ -d "$DB" -c "SELECT count(*) FROM public._logs WHERE message LIKE 'Realtime delivery is held%'" 2>&1 | tail -1)"
+  return $rc
+}
+
+scenario_s10() { # the scheduled staging fault: terminate the LISTEN backends; then every application backend (both nodes)
+  local d=$OUT/s10-backend-termination; lab_up "$d" || return 1
+  run_drive "$d" -duration 80s
+  at 20; say "pg_terminate_backend: the LISTEN backends of both nodes"
+  psql_ -d "$DB" -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename='ruxbase_app' AND datname='$DB' AND query ILIKE 'listen%'" | tee -a "$OUT/lab.log"
+  at 45; say "pg_terminate_backend: every application backend of both nodes"
+  psql_ -d "$DB" -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename='ruxbase_app' AND datname='$DB' AND pid <> pg_backend_pid()" | tee -a "$OUT/lab.log"
+  at 55; say "pg_terminate_backend: every application backend again"
+  psql_ -d "$DB" -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename='ruxbase_app' AND datname='$DB' AND pid <> pg_backend_pid()" | tee -a "$OUT/lab.log"
+  finish "$d"
+}
+
+scenario_n1() { # NEGATIVE CONTROL: writes that bypass the application (no journal row) must be reported as unexplained
+  local d=$OUT/n1-negative-control; lab_up "$d" || return 1
+  run_drive "$d" -duration 40s -settle 15s
+  at 12; psql_ -d "$DB" -c "INSERT INTO public.soak_items (id, tenant_id, seq) SELECT 'negcontrol00001', tenant_id, 1 FROM public.soak_items LIMIT 1; UPDATE public.soak_items SET seq = seq + 100 WHERE id = (SELECT id FROM public.soak_items LIMIT 1 OFFSET 3)" >/dev/null && say "bypass writes done"
+  finish "$d" && { say "NEGATIVE CONTROL NOT DETECTED"; return 1; }
+  jq -e '.failures|length>0 and (map(test("diverges"))|any)' "$d/report.json" >/dev/null && say "negative control detected as expected" || { say "negative control failed for the wrong reason"; return 1; }
+  return 0
+}
+
+# soak_campaign <name> <fault function> [seconds]: the signed V2 campaign (actual SSEPool, independent evidence) through the balancer
+soak_campaign() {
+  : "${SOAK:?}" "${TOOLING:?}" "${SCRATCH:?}"
+  local name=$1 faults=$2 secs=${3:-150}
+  local d=$OUT/$name cid="DEV-ONLY-FAULTLAB-$name-$(date +%s)"; lab_up "$d" || return 1
+  local ev="$SCRATCH/evidence" key="$SCRATCH/secret-inputs-$name" trust="$d/external-trust"
+  mkdir -p "$ev" "$key" "$trust" "$SCRATCH/runner-data-$name"
+  "$SOAK" freeze --campaign-id="$cid" --repo-dir="$TOOLING" --evidence-dir="$ev" --binary="$BIN" --deployed-container=$NA \
+    --deployed-binary-path=/srv/ruxbase --postgres-container="$PG_CONTAINER" --postgres-db="$DB" --allow-unisolated >"$d/freeze.log" 2>&1 || { say "freeze failed"; tail -3 "$d/freeze.log"; return 1; }
+  openssl genpkey -algorithm ED25519 -out "$key/private.pem"
+  { openssl pkey -in "$key/private.pem" -outform DER | tail -c 32; openssl pkey -in "$key/private.pem" -pubout -outform DER | tail -c 32; } | openssl base64 -A >"$key/signer.key"
+  rm -f "$key/private.pem"; chmod 0400 "$key/signer.key"
+  "$SOAK" run --dev-non-qualifying --campaign-id="$cid" --base-url="http://127.0.0.1:$LBP" \
+    --db="postgres://ruxbase_app@127.0.0.1:$PG_PORT/$DB?sslmode=disable" --data-dir="$SCRATCH/runner-data-$name" --evidence-dir="$ev" \
+    --superuser-email="$EMAIL" --superuser-password="$PASS" --duration=${secs}s --sample-interval=2s --verify-interval=10s --drain-timeout=20s \
+    --capacity-rps=40 --tenants=2 --sse-clients=4 --sse-formal-evidence --sse-planned-reconnect-ttl=10s --metrics-addr='' \
+    --sse-recovery-evidence --sse-recovery-key-file="$key/signer.key" --sse-recovery-trust-file="$trust/$cid.json" --tool-repo-dir="$TOOLING" \
+    >"$d/runner.log" 2>&1 &
+  local runner=$!
+  for _ in $(seq 1 240); do grep -q 'tick=1 ' "$d/runner.log" 2>/dev/null && break; kill -0 $runner 2>/dev/null || break; sleep .5; done
+  T0=$(now)
+  "$faults"
+  local rc=0; wait $runner || rc=$?
+  docker logs $NA >"$d/node-a.log" 2>&1; docker logs $NB >"$d/node-b.log" 2>&1
+  say "soak run exit=$rc"
+  "$SOAK" reconcile --mode=dev --evidence-dir="$ev/$cid" --require-sse-recovery-evidence --sse-recovery-trust-file="$trust/$cid.json" >"$d/reconcile.log" 2>&1 || true
+  cp -Rp "$ev/$cid" "$d/campaign" 2>/dev/null
+  jq -s '{events:length, byType:(group_by(.eventType)|map({(.[0].eventType):length})|add), replayOutcomes:([.[]|select(.eventType=="replay_reconciled")|.outcome]|group_by(.)|map({(.[0]):length})|add), unexplainedMissing:([.[]|select(.eventType=="replay_reconciled")|.unexplainedMissing//0]|add), replayFrames:([.[]|select(.eventType=="replay_reconciled")|.replayFrames//0]|add), closeGaps:([.[]|.connectionCloseGaps//0]|add), closeGapsResolved:([.[]|.connectionCloseGapsResolved//0]|add), recoveryOutcomes:([.[]|select(.eventType=="recovery_verified")|.outcome]|group_by(.)|map({(.[0]):length})|add)}' "$ev/$cid/sse-recovery.jsonl" 2>/dev/null | tee "$d/ledger-summary.json" | tee -a "$OUT/lab.log"
+  rg -o '"(evidenceValid|finalized|eventCount|replayWindows|replayFrames|unexplainedMissing|generationCount|verifiedGenerations|replayCoverageEstablished|formalRecoveryCompleted|integrityViolations)": [^,]*' "$d/reconcile.log" | tee -a "$OUT/lab.log"
+  say "non-complete chain dumps: $(ls "$ev/$cid/sse-nonconforming-chains" 2>/dev/null | wc -l | tr -d ' ')"
+  return 0
+}
+faults_s7() { # node kills, a database partition, a second node kill
+  at 25; kill_node $NA; at 45; start_node $NA $PORTA
+  at 65; say "partition: node b <-> PostgreSQL paused"; pgb blackhole; at 77; pgb pass; say "healed"
+  at 92; kill_node $NB; at 110; start_node $NB $PORTB
+}
+faults_s9() { # forced resynchronization with a node kill during the baseline recovery, then a healthy recovery, then a partition
+  at 30; gap_watermark; arm "match=/api/collections/soak_items/records&backend=0&after=1&delay=0s&kill=$NA"; lb reset; say "forced resynchronization; node a will be killed during a baseline"
+  at 50; start_node $NA $PORTA
+  at 80; gap_watermark; lb reset; say "second forced resynchronization (both nodes healthy)"
+  at 110; say "partition: node a <-> PostgreSQL reset"; pga reset; at 118; pga pass; say "healed"
+}
+faults_s11() { # the approved campaign drill (fault-inject.sh hour72_pg_disconnect): terminate the LISTEN backends, twice
+  at 40; say "pg_terminate_backend: the LISTEN backends"
+  psql_ -d "$DB" -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename='ruxbase_app' AND datname='$DB' AND query ILIKE 'listen%'" | tee -a "$OUT/lab.log"
+  at 85; say "pg_terminate_backend: the LISTEN backends again"
+  psql_ -d "$DB" -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename='ruxbase_app' AND datname='$DB' AND query ILIKE 'listen%'" | tee -a "$OUT/lab.log"
+}
+scenario_s11() { soak_campaign s11-soak-listen-drill faults_s11 120; }
+scenario_s7() { soak_campaign s7-soak-evidence faults_s7 150; }
+scenario_s9() { soak_campaign s9-soak-forced-resync faults_s9 150; }
+
+rc=0
+for s in "${SCEN[@]}"; do
+  say "=== scenario $s ==="
+  if ! "scenario_$s"; then rc=1; say "scenario $s: FAIL"; else say "scenario $s: PASS"; fi
+  cleanup
+done
+exit "$rc"

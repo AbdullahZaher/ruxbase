@@ -1,0 +1,744 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"math/rand/v2"
+	"net/http"
+	"net/url"
+	"os"
+	"sort"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/journeys"
+)
+
+const collection = journeys.SoakItemsCollection
+
+type driveCfg struct {
+	base, db, dataDir, superEmail, superPass, out string
+	tenants, subs, workers, seed, perPage         int
+	rate                                          float64
+	duration, quiesce, settle, revokeAt           time.Duration
+	baselineDelay                                 time.Duration
+}
+
+type drive struct {
+	cfg    driveCfg
+	client *http.Client // bounded requests
+	stream *http.Client // SSE (no overall timeout)
+	pool   *pgxpool.Pool
+	fx     *journeys.Fixtures
+	subs   []*driveSub
+
+	unacked sync.Map // record id -> write attempts without an acknowledgement
+	latMu   sync.Mutex
+	lats    []time.Duration // latency of every acknowledged write
+	acked   atomic.Int64
+	failed  atomic.Int64
+}
+
+type driveSub struct {
+	idx  int
+	user journeys.SyntheticUser
+
+	mu           sync.Mutex
+	state        map[string]float64
+	tomb         map[string]bool
+	frames       map[string]int // journal id -> deliveries
+	cursor       string
+	coverFrom    time.Time // database time at the bind of the current fresh connection
+	baselineDone bool
+	revokedAt    time.Time
+
+	connects, reconnects, resyncs, baselines, baselineRetries, bindRetries, isolation, events atomic.Int64
+}
+
+type tenantWriter struct {
+	mu    sync.Mutex
+	live  []*liveRec
+	tuser journeys.SyntheticUser
+}
+
+type liveRec struct {
+	id   string
+	seq  int
+	busy bool
+}
+
+func runDrive(args []string) error {
+	var c driveCfg
+	fs := flag.NewFlagSet("drive", flag.ExitOnError)
+	fs.StringVar(&c.base, "base", "", "balancer URL")
+	fs.StringVar(&c.db, "db", "", "direct PostgreSQL DSN (independent reads and tenant provisioning)")
+	fs.StringVar(&c.dataDir, "data-dir", "", "scratch directory")
+	fs.StringVar(&c.superEmail, "super-email", "", "")
+	fs.StringVar(&c.superPass, "super-pass", "", "")
+	fs.StringVar(&c.out, "out", "", "JSON report path")
+	fs.IntVar(&c.tenants, "tenants", 2, "")
+	fs.IntVar(&c.subs, "subs", 2, "subscribers per tenant (max 2)")
+	fs.IntVar(&c.workers, "workers", 3, "writers per tenant")
+	fs.IntVar(&c.seed, "seed", 120, "records per tenant created before the run")
+	fs.IntVar(&c.perPage, "per-page", 25, "baseline page size")
+	fs.Float64Var(&c.rate, "rate", 8, "writes per second per writer")
+	fs.DurationVar(&c.duration, "duration", 90*time.Second, "")
+	fs.DurationVar(&c.quiesce, "quiesce", 6*time.Second, "")
+	fs.DurationVar(&c.settle, "settle", 45*time.Second, "")
+	fs.DurationVar(&c.revokeAt, "revoke-at", 0, "revoke the membership of the first subscriber of tenant 0 at this offset")
+	fs.DurationVar(&c.baselineDelay, "baseline-delay", 0, "pause between baseline pages")
+	_ = fs.Parse(args)
+	if c.base == "" || c.db == "" || c.superEmail == "" || c.superPass == "" || c.subs < 1 || c.subs > journeys.UsersPerTenant {
+		return errors.New("-base, -db, -super-email, -super-pass are required; -subs must be 1 or 2")
+	}
+	if c.dataDir == "" {
+		d, err := os.MkdirTemp("", "faultlab-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(d)
+		c.dataDir = d
+	}
+	d := &drive{cfg: c, client: journeys.NewHTTPClient(6 * time.Second), stream: journeys.NewHTTPClient(0)}
+	d.stream.Timeout = 0
+	// Like a real client: give up on a connection that never answers (the headers arrive at once when it works).
+	d.stream.Transport.(*http.Transport).ResponseHeaderTimeout = 10 * time.Second
+	return d.run()
+}
+
+func (d *drive) run() error {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	prov, cleanup, err := journeys.NewCoreTenantProvisioner(d.cfg.db, d.cfg.dataDir)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	d.fx, err = journeys.EnsureFixtures(ctx, d.client, d.cfg.base, d.cfg.superEmail, d.cfg.superPass, d.cfg.tenants, prov)
+	if err != nil {
+		return fmt.Errorf("fixtures: %w", err)
+	}
+	if d.pool, err = pgxpool.New(ctx, d.cfg.db); err != nil {
+		return err
+	}
+	defer d.pool.Close()
+
+	perTenant := map[string][]journeys.SyntheticUser{}
+	var tenantOrder []string
+	for _, u := range d.fx.Users {
+		if _, ok := perTenant[u.TenantID]; !ok {
+			tenantOrder = append(tenantOrder, u.TenantID)
+		}
+		perTenant[u.TenantID] = append(perTenant[u.TenantID], u)
+	}
+	if len(tenantOrder) > d.cfg.tenants {
+		tenantOrder = tenantOrder[:d.cfg.tenants]
+	}
+	var writers []*tenantWriter
+	for _, t := range tenantOrder {
+		w := &tenantWriter{tuser: perTenant[t][0]}
+		writers = append(writers, w)
+		for i := 0; i < d.cfg.seed; i++ {
+			d.create(ctx, w)
+		}
+		for _, u := range perTenant[t][:d.cfg.subs] {
+			d.subs = append(d.subs, &driveSub{idx: len(d.subs), user: u, state: map[string]float64{}, tomb: map[string]bool{}, frames: map[string]int{}})
+		}
+	}
+	log.Printf("seeded %d acknowledged records; starting %d subscribers", d.acked.Load(), len(d.subs))
+	var subWG sync.WaitGroup
+	subCtx, subCancel := context.WithCancel(ctx)
+	defer subCancel()
+	for _, s := range d.subs {
+		subWG.Add(1)
+		go func() { defer subWG.Done(); d.runSub(subCtx, s) }()
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for !d.allBaselined() {
+		if time.Now().After(deadline) {
+			return errors.New("subscribers did not finish their first baseline")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	log.Printf("all subscribers bound and baselined; writers start")
+
+	wctx, wstop := context.WithTimeout(ctx, d.cfg.duration)
+	var wwg sync.WaitGroup
+	for _, w := range writers {
+		for i := 0; i < d.cfg.workers; i++ {
+			wwg.Add(1)
+			go func() { defer wwg.Done(); d.writeLoop(wctx, w) }()
+		}
+	}
+	var revokeDB time.Time
+	if d.cfg.revokeAt > 0 {
+		go func() {
+			select {
+			case <-wctx.Done():
+				return
+			case <-time.After(d.cfg.revokeAt):
+			}
+			target := d.subs[0]
+			if rm, ok := prov.(interface{ RemoveTenantMember(string, string) error }); ok {
+				if err := rm.RemoveTenantMember(target.user.TenantID, target.user.UserID); err != nil {
+					log.Printf("REVOKE FAILED: %v", err)
+					return
+				}
+				_ = d.pool.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&revokeDB)
+				target.mu.Lock()
+				target.revokedAt = revokeDB
+				target.mu.Unlock()
+				log.Printf("revoked tenant membership of subscriber %d at database time %s", target.idx, revokeDB.Format(time.RFC3339Nano))
+			}
+		}()
+	}
+	<-wctx.Done()
+	wstop()
+	wwg.Wait()
+	log.Printf("writers stopped: acknowledged=%d failed=%d; settling", d.acked.Load(), d.failed.Load())
+	time.Sleep(d.cfg.quiesce)
+
+	var rep *report
+	settleBy := time.Now().Add(d.cfg.settle)
+	for {
+		rep, err = d.evaluate(ctx)
+		if err != nil {
+			return err
+		}
+		if rep.Pass || time.Now().After(settleBy) {
+			break
+		}
+		time.Sleep(2 * time.Second)
+	}
+	subCancel()
+	subWG.Wait()
+	raw, _ := json.MarshalIndent(rep, "", " ")
+	fmt.Println(string(raw))
+	if d.cfg.out != "" {
+		_ = os.WriteFile(d.cfg.out, raw, 0o600)
+	}
+	if !rep.Pass {
+		return errors.New("the independent oracle found unexplained loss, a stale authorization or an isolation violation")
+	}
+	return nil
+}
+
+func (d *drive) allBaselined() bool {
+	for _, s := range d.subs {
+		s.mu.Lock()
+		ok := s.baselineDone
+		s.mu.Unlock()
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func randID() string {
+	const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+	b := make([]byte, 15)
+	for i := range b {
+		b[i] = alphabet[rand.IntN(len(alphabet))]
+	}
+	return string(b)
+}
+
+func (d *drive) timed(ctx context.Context, method, url, token string, body any) (int, []byte, error) {
+	start := time.Now()
+	st, raw, err := journeys.DoJSON(ctx, d.client, method, url, token, body)
+	if err == nil && st >= 200 && st < 300 {
+		d.latMu.Lock()
+		d.lats = append(d.lats, time.Since(start))
+		d.latMu.Unlock()
+	}
+	return st, raw, err
+}
+
+func (d *drive) mark(id string) {
+	v, _ := d.unacked.LoadOrStore(id, new(atomic.Int32))
+	v.(*atomic.Int32).Add(1)
+}
+
+func (d *drive) create(ctx context.Context, w *tenantWriter) {
+	id := randID()
+	st, _, err := d.timed(ctx, http.MethodPost, d.cfg.base+"/api/collections/"+collection+"/records", w.tuser.Token, map[string]any{
+		"id": id, "tenant_id": w.tuser.TenantID, "owner": "faultlab", "op_id": "op-" + id, "category": "c",
+		"seq": 1, "amount": 1, "title": "t", "body": "b", "checksum": "x",
+	})
+	switch {
+	case err == nil && st >= 200 && st < 300:
+		d.acked.Add(1)
+		w.mu.Lock()
+		w.live = append(w.live, &liveRec{id: id, seq: 1})
+		w.mu.Unlock()
+	case err != nil || st >= 500:
+		d.failed.Add(1)
+		d.mark(id)
+	default:
+		d.failed.Add(1)
+	}
+}
+
+func (d *drive) writeLoop(ctx context.Context, w *tenantWriter) {
+	for ctx.Err() == nil {
+		time.Sleep(time.Duration(float64(time.Second) / d.cfg.rate))
+		w.mu.Lock()
+		var pick *liveRec
+		if n := len(w.live); n > 0 {
+			if cand := w.live[rand.IntN(n)]; !cand.busy {
+				cand.busy, pick = true, cand
+			}
+		}
+		w.mu.Unlock()
+		switch r := rand.IntN(10); {
+		case pick == nil || r < 5:
+			if pick != nil {
+				w.mu.Lock()
+				pick.busy = false
+				w.mu.Unlock()
+			}
+			d.create(ctx, w)
+		case r < 9:
+			next := pick.seq + 1
+			st, _, err := d.timed(ctx, http.MethodPatch, d.cfg.base+"/api/collections/"+collection+"/records/"+pick.id, w.tuser.Token, map[string]any{"seq": next, "title": "u"})
+			w.mu.Lock()
+			if err == nil && st >= 200 && st < 300 {
+				pick.seq = next
+				d.acked.Add(1)
+			} else if err != nil || st >= 500 {
+				d.failed.Add(1)
+				d.mark(pick.id)
+			}
+			pick.busy = false
+			w.mu.Unlock()
+		default:
+			st, _, err := d.timed(ctx, http.MethodDelete, d.cfg.base+"/api/collections/"+collection+"/records/"+pick.id, w.tuser.Token, nil)
+			w.mu.Lock()
+			if (err == nil && st >= 200 && st < 300) || (err == nil && st == http.StatusNotFound) {
+				d.acked.Add(1)
+				for i, r := range w.live {
+					if r == pick {
+						w.live = append(w.live[:i], w.live[i+1:]...)
+						break
+					}
+				}
+			} else {
+				if err != nil || st >= 500 {
+					d.failed.Add(1)
+					d.mark(pick.id)
+				}
+				pick.busy = false
+			}
+			w.mu.Unlock()
+		}
+	}
+}
+
+// ---- subscribers -------------------------------------------------------------------------
+
+func (d *drive) runSub(ctx context.Context, s *driveSub) {
+	fresh := true
+	for ctx.Err() == nil {
+		s.mu.Lock()
+		cursor := s.cursor
+		if fresh {
+			cursor = ""
+		}
+		s.mu.Unlock()
+		connCtx, cancel := context.WithCancel(ctx)
+		req, _ := http.NewRequestWithContext(connCtx, http.MethodGet, d.cfg.base+"/api/realtime", nil)
+		if cursor != "" {
+			req.Header.Set("Last-Event-ID", cursor)
+		}
+		resp, err := d.stream.Do(req)
+		if err != nil || resp.StatusCode != http.StatusOK {
+			if resp != nil {
+				_ = resp.Body.Close()
+			}
+			cancel()
+			time.Sleep(200 * time.Millisecond)
+			continue
+		}
+		s.connects.Add(1)
+		if cursor != "" {
+			s.reconnects.Add(1)
+		}
+		resync := d.readStream(connCtx, cancel, s, resp.Body, fresh)
+		_ = resp.Body.Close()
+		cancel()
+		if resync {
+			s.resyncs.Add(1)
+			fresh = true
+			log.Printf("subscriber %d: resynchronization required; recovering from a baseline", s.idx)
+		} else if fresh {
+			s.mu.Lock()
+			fresh = !s.baselineDone // a connection that never completed its bind or baseline starts over
+			s.mu.Unlock()
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+type connState struct {
+	mu      sync.Mutex
+	bound   bool
+	pending string
+}
+
+func (d *drive) readStream(ctx context.Context, cancel context.CancelFunc, s *driveSub, body io.Reader, fresh bool) (resync bool) {
+	cs := &connState{}
+	sc := bufio.NewScanner(body)
+	sc.Buffer(make([]byte, 64<<10), 1<<20)
+	var id, event string
+	var data strings.Builder
+	for sc.Scan() {
+		line := sc.Text()
+		if line != "" {
+			f, v, _ := strings.Cut(line, ":")
+			v = strings.TrimPrefix(v, " ")
+			switch f {
+			case "id":
+				id = v
+			case "event":
+				event = v
+			case "data":
+				data.WriteString(v)
+			}
+			continue
+		}
+		payload := data.String()
+		ev, eid := event, id
+		id, event = "", ""
+		data.Reset()
+		switch {
+		case ev == "PB_CONNECT":
+			var c struct {
+				ClientID string `json:"clientId"`
+			}
+			if json.Unmarshal([]byte(payload), &c) != nil || c.ClientID == "" {
+				return false
+			}
+			if fresh {
+				s.mu.Lock()
+				s.state, s.tomb, s.baselineDone, s.cursor = map[string]float64{}, map[string]bool{}, false, ""
+				s.mu.Unlock()
+			}
+			go d.bind(ctx, cancel, s, cs, c.ClientID, fresh)
+		case ev == "PB_RESYNC_REQUIRED":
+			return true
+		case strings.HasPrefix(ev, "PB_") || payload == "":
+		default:
+			d.applyFrame(s, ev, eid, payload)
+			cs.mu.Lock()
+			if cs.bound {
+				s.mu.Lock()
+				s.cursor = eid
+				s.mu.Unlock()
+			} else {
+				cs.pending = eid
+			}
+			cs.mu.Unlock()
+		}
+	}
+	return false
+}
+
+func (d *drive) bind(ctx context.Context, cancel context.CancelFunc, s *driveSub, cs *connState, clientID string, fresh bool) {
+	for attempt := 0; attempt < 5 && ctx.Err() == nil; attempt++ {
+		st, _, err := journeys.DoJSON(ctx, d.client, http.MethodPost, d.cfg.base+"/api/realtime", s.user.Token, map[string]any{
+			"clientId": clientID, "subscriptions": []string{collection},
+		})
+		if err == nil && st == http.StatusNoContent {
+			var now time.Time
+			_ = d.pool.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&now)
+			cs.mu.Lock()
+			cs.bound = true
+			if cs.pending != "" {
+				s.mu.Lock()
+				s.cursor = cs.pending
+				s.mu.Unlock()
+			}
+			cs.mu.Unlock()
+			if fresh {
+				s.mu.Lock()
+				s.coverFrom = now
+				s.mu.Unlock()
+				d.baseline(ctx, s)
+			}
+			return
+		}
+		s.bindRetries.Add(1)
+		time.Sleep(200 * time.Millisecond)
+	}
+	cancel() // the binding could not be established: reconnect
+}
+
+func (d *drive) baseline(ctx context.Context, s *driveSub) {
+	last := ""
+	for ctx.Err() == nil {
+		q := url.Values{"perPage": {fmt.Sprint(d.cfg.perPage)}, "sort": {"id"}, "skipTotal": {"1"}}
+		if last != "" {
+			q.Set("filter", fmt.Sprintf(`id > %q`, last))
+		}
+		st, raw, err := journeys.DoJSON(ctx, d.client, http.MethodGet, d.cfg.base+"/api/collections/"+collection+"/records?"+q.Encode(), s.user.Token, nil)
+		if err != nil || st != http.StatusOK {
+			s.baselineRetries.Add(1)
+			time.Sleep(150 * time.Millisecond) // a killed node: retry the same page
+			continue
+		}
+		var page struct {
+			Items []map[string]any `json:"items"`
+		}
+		if json.Unmarshal(raw, &page) != nil {
+			time.Sleep(150 * time.Millisecond)
+			continue
+		}
+		s.mu.Lock()
+		for _, it := range page.Items {
+			id, _ := it["id"].(string)
+			seq, _ := it["seq"].(float64)
+			if t, _ := it["tenant_id"].(string); t != "" && t != s.user.TenantID {
+				s.isolation.Add(1)
+				continue
+			}
+			if cur, ok := s.state[id]; !s.tomb[id] && (!ok || seq > cur) {
+				s.state[id] = seq
+			}
+			last = id
+		}
+		s.mu.Unlock()
+		if len(page.Items) < d.cfg.perPage {
+			s.mu.Lock()
+			s.baselineDone = true
+			s.mu.Unlock()
+			s.baselines.Add(1)
+			return
+		}
+		time.Sleep(d.cfg.baselineDelay)
+	}
+}
+
+func (d *drive) applyFrame(s *driveSub, event, eid, payload string) {
+	var f struct {
+		Action string         `json:"action"`
+		Record map[string]any `json:"record"`
+	}
+	if json.Unmarshal([]byte(payload), &f) != nil || f.Action == "" {
+		return
+	}
+	id, _ := f.Record["id"].(string)
+	seq, _ := f.Record["seq"].(float64)
+	if t, _ := f.Record["tenant_id"].(string); t != "" && t != s.user.TenantID {
+		s.isolation.Add(1)
+		return
+	}
+	s.events.Add(1)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, jid, ok := strings.Cut(eid, "_j."); ok {
+		s.frames[jid]++
+	}
+	if f.Action == "delete" {
+		s.tomb[id] = true
+		delete(s.state, id)
+		return
+	}
+	if cur, ok := s.state[id]; !s.tomb[id] && (!ok || seq >= cur) {
+		s.state[id] = seq
+	}
+}
+
+// ---- oracle ------------------------------------------------------------------------------
+
+type subReport struct {
+	Subscriber            int      `json:"subscriber"`
+	Tenant                string   `json:"tenant"`
+	Revoked               bool     `json:"revoked,omitempty"`
+	Connects              int64    `json:"connects"`
+	Reconnects            int64    `json:"cursorReconnects"`
+	Resyncs               int64    `json:"resyncs"`
+	Baselines             int64    `json:"baselines"`
+	BaselineRetries       int64    `json:"baselinePageRetries"`
+	BindRetries           int64    `json:"bindRetries"`
+	Events                int64    `json:"events"`
+	DuplicateDeliveries   int      `json:"duplicateDeliveries"`
+	OwedJournalRows       int      `json:"owedJournalRows"`
+	MissingJournalRows    []string `json:"missingJournalRows,omitempty"`
+	StateDiffExplained    int      `json:"stateDiffsExplainedByUnacknowledgedWrites"`
+	ExplainedNoJournal    int      `json:"explainedDiffsWithoutAnyJournalRow"`
+	StateDiffsUnexplained []string `json:"stateDiffsUnexplained,omitempty"`
+	IsolationViolations   int64    `json:"isolationViolations"`
+	StaleAfterRevoke      int      `json:"deliveriesAfterRevocation,omitempty"`
+	Baselined             bool     `json:"baselined"`
+}
+
+type report struct {
+	Pass           bool               `json:"pass"`
+	Acknowledged   int64              `json:"acknowledgedWrites"`
+	Failed         int64              `json:"unacknowledgedOrFailedWrites"`
+	UnackedIDs     int                `json:"recordsWithUnacknowledgedWrites"`
+	JournalRows    int                `json:"journalRowsRead"`
+	WriteLatencyMs map[string]float64 `json:"acknowledgedWriteLatencyMs"`
+	Subscribers    []subReport        `json:"subscribers"`
+	Failures       []string           `json:"failures,omitempty"`
+}
+
+type jrow struct {
+	id, op, record, tenant string
+	created                time.Time
+	gone                   bool
+}
+
+func (d *drive) evaluate(ctx context.Context) (*report, error) {
+	rows, err := d.pool.Query(ctx, `
+		SELECT e.id, e.op, e.record_id, e.created, coalesce(i.tenant_id, dd.tenant, ''), (i.id IS NULL)
+		FROM public._realtime_events e
+		JOIN public._collections c ON c.id = e.collection_id AND c.name = $1
+		LEFT JOIN LATERAL (SELECT tenant_id, id FROM public.`+collection+` WHERE id = e.record_id) i ON true
+		LEFT JOIN LATERAL (SELECT x.snapshot->>'tenant_id' AS tenant FROM public._realtime_events x
+			WHERE x.record_id = e.record_id AND x.op = 'delete' AND x.snapshot IS NOT NULL ORDER BY x.created LIMIT 1) dd ON i.id IS NULL
+		WHERE e.source = 'hooks'`, collection)
+	if err != nil {
+		return nil, err
+	}
+	var journal []jrow
+	for rows.Next() {
+		var r jrow
+		if err := rows.Scan(&r.id, &r.op, &r.record, &r.created, &r.tenant, &r.gone); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		journal = append(journal, r)
+	}
+	rows.Close()
+	byID := map[string]jrow{}
+	journaled := map[string]bool{} // record ids that have at least one journal row
+	for _, r := range journal {
+		byID[r.id] = r
+		journaled[r.record] = true
+	}
+	rep := &report{Acknowledged: d.acked.Load(), Failed: d.failed.Load(), JournalRows: len(journal)}
+	d.unacked.Range(func(_, _ any) bool { rep.UnackedIDs++; return true })
+	d.latMu.Lock()
+	lats := append([]time.Duration(nil), d.lats...)
+	d.latMu.Unlock()
+	sort.Slice(lats, func(i, j int) bool { return lats[i] < lats[j] })
+	rep.WriteLatencyMs = map[string]float64{}
+	for k, q := range map[string]float64{"p50": .5, "p95": .95, "p99": .99, "max": 1} {
+		if len(lats) > 0 {
+			rep.WriteLatencyMs[k] = float64(lats[int(float64(len(lats)-1)*q)]) / 1e6
+		}
+	}
+	fail := func(f string, a ...any) { rep.Failures = append(rep.Failures, fmt.Sprintf(f, a...)) }
+
+	dbState := map[string]map[string]float64{}
+	for _, s := range d.subs {
+		if _, ok := dbState[s.user.TenantID]; ok {
+			continue
+		}
+		m := map[string]float64{}
+		r, err := d.pool.Query(ctx, `SELECT id, seq::float8 FROM public.`+collection+` WHERE tenant_id = $1`, s.user.TenantID)
+		if err != nil {
+			return nil, err
+		}
+		for r.Next() {
+			var id string
+			var seq float64
+			if err := r.Scan(&id, &seq); err != nil {
+				r.Close()
+				return nil, err
+			}
+			m[id] = seq
+		}
+		r.Close()
+		dbState[s.user.TenantID] = m
+	}
+
+	for _, s := range d.subs {
+		s.mu.Lock()
+		sr := subReport{Subscriber: s.idx, Tenant: s.user.TenantID, Connects: s.connects.Load(), Reconnects: s.reconnects.Load(),
+			Resyncs: s.resyncs.Load(), Baselines: s.baselines.Load(), BaselineRetries: s.baselineRetries.Load(), BindRetries: s.bindRetries.Load(), Events: s.events.Load(), IsolationViolations: s.isolation.Load(),
+			Revoked: !s.revokedAt.IsZero(), Baselined: s.baselineDone}
+		for _, n := range s.frames {
+			if n > 1 {
+				sr.DuplicateDeliveries += n - 1
+			}
+		}
+		if s.revokedAt.IsZero() {
+			if !s.baselineDone || s.coverFrom.IsZero() {
+				fail("subscriber %d never completed a baseline", s.idx)
+			}
+			// 1. every authorized journal row after the bind is delivered, unless its record is gone
+			for _, r := range journal {
+				if r.tenant != s.user.TenantID || !r.created.After(s.coverFrom) {
+					continue
+				}
+				sr.OwedJournalRows++
+				if s.frames[r.id] == 0 && (r.op == "delete" || !r.gone) {
+					sr.MissingJournalRows = append(sr.MissingJournalRows, r.id)
+				}
+			}
+			// 2. the state rebuilt from the baseline and the stream converges to the database
+			want := dbState[s.user.TenantID]
+			var ids []string
+			for id := range want {
+				ids = append(ids, id)
+			}
+			for id := range s.state {
+				if _, ok := want[id]; !ok {
+					ids = append(ids, id)
+				}
+			}
+			sort.Strings(ids)
+			for _, id := range ids {
+				w, inDB := want[id]
+				g, has := s.state[id]
+				if inDB == has && w == g {
+					continue
+				}
+				if _, ok := d.unacked.Load(id); ok {
+					sr.StateDiffExplained++
+					if !journaled[id] {
+						sr.ExplainedNoJournal++
+					}
+				} else {
+					sr.StateDiffsUnexplained = append(sr.StateDiffsUnexplained, fmt.Sprintf("%s db=%v/%v client=%v/%v", id, inDB, w, has, g))
+				}
+			}
+		} else {
+			// stale authorization: nothing created after the revocation (plus a settle margin) may be delivered
+			for jid := range s.frames {
+				if r, ok := byID[jid]; ok && r.created.After(s.revokedAt.Add(3*time.Second)) {
+					sr.StaleAfterRevoke++
+				}
+			}
+		}
+		s.mu.Unlock()
+		if len(sr.MissingJournalRows) > 0 {
+			fail("subscriber %d missed %d authorized journal rows", s.idx, len(sr.MissingJournalRows))
+		}
+		if len(sr.StateDiffsUnexplained) > 0 {
+			fail("subscriber %d state diverges from the database on %d records not explained by an unacknowledged write", s.idx, len(sr.StateDiffsUnexplained))
+		}
+		if sr.IsolationViolations > 0 {
+			fail("subscriber %d received %d records of another tenant", s.idx, sr.IsolationViolations)
+		}
+		if sr.StaleAfterRevoke > 0 {
+			fail("revoked subscriber %d received %d events created after the revocation", s.idx, sr.StaleAfterRevoke)
+		}
+		rep.Subscribers = append(rep.Subscribers, sr)
+	}
+	rep.Pass = len(rep.Failures) == 0
+	return rep, nil
+}

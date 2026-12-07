@@ -11,7 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
+	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tools/logger"
 )
 
 // A journal row written by another cluster (a restored backup) has a transaction
@@ -83,6 +86,38 @@ func TestRealtimeExactReplayOrdersXIDsAcrossDecimalWidth(t *testing.T) {
 		if !strings.Contains(frames[i].data, ids[i]) {
 			t.Fatalf("replay frame %d is out of journal order: %+v", i, frames[i])
 		}
+	}
+}
+
+// The warning about a stalled journal write must reach the log table: a batch that the log writer
+// cannot encode is dropped together with every other entry in it.
+func TestRealtimeStallWarningIsPersisted(t *testing.T) {
+	f, _ := newObserverFixture(t, false)
+	settings, err := f.app.Settings().Clone()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings.Logs.MaxDays = 2
+	if err := f.app.Save(settings); err != nil {
+		t.Fatal(err)
+	}
+	apis.RealtimeWarnStalled(f.app, 6*time.Second)
+	handler, ok := f.app.Logger().Handler().(*logger.BatchHandler)
+	if !ok {
+		t.Fatalf("unexpected logger handler %T", f.app.Logger().Handler())
+	}
+	if err := handler.WriteAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	// the log writer persists the batch from its own goroutine
+	var n int
+	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline) && n == 0; time.Sleep(20 * time.Millisecond) {
+		if err := f.app.LogQuery().Select("count(*)").AndWhere(dbx.NewExp("message LIKE {:m}", dbx.Params{"m": "Realtime delivery is held%"})).Row(&n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n != 1 {
+		t.Fatalf("the stall warning was not persisted: count=%d", n)
 	}
 }
 

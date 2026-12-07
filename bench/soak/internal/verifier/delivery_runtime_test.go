@@ -589,6 +589,12 @@ func TestPostgreSQL_DeliveryReconciliationUnderConcurrentChurn_VerdictMatchesGro
 		t.Fatalf("a gap with missing rows must be classified as explained or unexplained: %+v", rep)
 	}
 	for _, reason := range rep.Reasons {
+		// The server records a write only after the frame was flushed and before the connection is
+		// reported closed, so a client can never have parsed a frame the observer did not account for.
+		// A disagreement in either direction would be a connection-close accounting defect.
+		if strings.Contains(reason, "client parsed") || strings.Contains(reason, "client frame") && strings.Contains(reason, "differs") {
+			t.Fatalf("connection-close accounting mismatch between the server and the client: %s", reason)
+		}
 		if len(reason) > 400 {
 			reason = reason[:400]
 		}

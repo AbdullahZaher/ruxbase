@@ -136,3 +136,22 @@ overrides the output directory. The observer bounds frames per connection
 (`RealtimeObserverConfig.MaxFramesPerConnection`); a truncated observation makes the outcome ambiguous.
 
 See `AUDIT10-SSE-RESYNC-CONTAINMENT.md` for the evidence contract, measured limits and the remaining blockers.
+
+### Fault-tolerance lab (`scripts/audit10-fault-lab.sh`, disposable environments only)
+
+Two real cluster-mode application containers (non-root, read-only, restricted database role) share one disposable
+PostgreSQL. `faultlab lb` is a fault-injecting HTTP balancer in front of the clients (failover, partitions, a one-shot
+kill armed on a matching request), `faultlab pgproxy` a TCP proxy in front of each node's database connection (pause or
+reset), and `faultlab drive` generates tenant traffic and runs an **independent oracle**: every authorized journal row
+read from PostgreSQL after a subscriber's bind must have been parsed by that subscriber (unless its record is gone), the
+state rebuilt from a keyset-paginated baseline plus the stream must converge to the database, no record of another tenant
+may arrive, and nothing created after a revocation may reach the revoked subscriber. A difference is "explained" only
+by a write that was never acknowledged (a node killed mid-request) and is reported separately; everything else fails.
+Scenarios: `s1` SIGKILL during live delivery with restart, `s2` SIGKILL while the first bind (replay) reaches the node,
+`s3` SIGKILL during baseline recovery after a forced resynchronization, `s4` PostgreSQL connection partitions per node,
+`s5` client partitions, `s6` revocation while the serving node cannot reach PostgreSQL, `s8` a stalled journal insert (commit, rollback,
+lost backend), `s10` backend termination, `s7`/`s9`/`s11` the signed V2 campaign through the balancer with node kills,
+a forced resynchronization with a kill during the baseline recovery, and the approved LISTEN-backend drill, and `n1` a
+negative control (writes that bypass the application must be reported as unexplained). It does not prove PostgreSQL
+failover, exactly-once delivery or any formal budget. `scripts/audit10-upgrade-check.sh` rehearses the migration, a
+legacy cursor, the rollback of the binary and the return to the candidate on one database.

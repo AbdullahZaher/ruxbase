@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -22,7 +23,8 @@ import (
 // It is skipped unless RUXBASE_PERF_DIAG is set. Parameters (environment):
 //
 //	PERF_WRITERS (default 8), PERF_SECONDS (10), PERF_RATE (total writes/s, 0 = saturated),
-//	PERF_SUBS (4), PERF_CONNS (database pool size, default the test default of 4), PERF_LABEL (printed).
+//	PERF_SUBS (4), PERF_CONNS (database pool size, default the test default of 4), PERF_LABEL (printed),
+//	PERF_OBSERVER=1 (bind the qualification observer, to measure its overhead).
 //
 // It prints writes/s, the latency of each Save call and the latency from the start
 // of a Save to the arrival of its frame on a subscriber (SSE over HTTP).
@@ -39,7 +41,7 @@ func TestRealtimePerfDiagnostic(t *testing.T) {
 	writers, seconds, rate, subs := envInt("PERF_WRITERS", 8), envInt("PERF_SECONDS", 10), envInt("PERF_RATE", 0), envInt("PERF_SUBS", 4)
 	observerFixtureDataConns = envInt("PERF_CONNS", 0)
 	defer func() { observerFixtureDataConns = 0 }()
-	f, _ := newObserverFixture(t, false)
+	f, _ := newObserverFixture(t, os.Getenv("PERF_OBSERVER") == "1")
 	topics := []string{f.collection.Name + "/*"}
 
 	var mu sync.Mutex
@@ -116,6 +118,38 @@ func TestRealtimePerfDiagnostic(t *testing.T) {
 		return n
 	}
 	xact0 := xacts()
+	cpuUsed := func() time.Duration {
+		var ru syscall.Rusage
+		_ = syscall.Getrusage(syscall.RUSAGE_SELF, &ru)
+		return time.Duration(ru.Utime.Nano() + ru.Stime.Nano())
+	}
+	walBytes := func() (n int64) {
+		_ = f.app.ConcurrentDB().NewQuery("SELECT pg_wal_lsn_diff(pg_current_wal_lsn(), '0/0')::bigint").Row(&n)
+		return n
+	}
+	cpu0, wal0 := cpuUsed(), walBytes()
+	// Sampled every 25 ms: the deepest server-side client queue and the backends waiting for a lock.
+	var maxQueue, lockWaits, samples atomic.Int64
+	sampleCtx, stopSampling := context.WithCancel(ctx)
+	go func() {
+		for sampleCtx.Err() == nil {
+			deepest := 0
+			for _, c := range f.app.SubscriptionsBroker().Clients() {
+				deepest = max(deepest, len(c.Channel()))
+			}
+			for {
+				m := maxQueue.Load()
+				if int64(deepest) <= m || maxQueue.CompareAndSwap(m, int64(deepest)) {
+					break
+				}
+			}
+			var waiting int64
+			_ = f.app.ConcurrentDB().NewQuery("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").Row(&waiting)
+			lockWaits.Add(waiting)
+			samples.Add(1)
+			time.Sleep(25 * time.Millisecond)
+		}
+	}()
 	var saves []time.Duration
 	var writes atomic.Int64
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
@@ -163,6 +197,8 @@ func TestRealtimePerfDiagnostic(t *testing.T) {
 	ww.Wait()
 	elapsed := time.Since(begin)
 	xact1 := xacts()
+	cpu1, wal1 := cpuUsed(), walBytes()
+	stopSampling()
 	time.Sleep(2 * time.Second)
 	cancel()
 	wg.Wait()
@@ -181,6 +217,9 @@ func TestRealtimePerfDiagnostic(t *testing.T) {
 		os.Getenv("PERF_LABEL"), writers, subs, rate, n, float64(n)/elapsed.Seconds(),
 		pct(saves, .5), pct(saves, .95), pct(saves, .99), pct(saves, 1),
 		pct(arrival, .5), pct(arrival, .95), pct(arrival, .99), pct(arrival, 1), got.Load(), float64(xact1-xact0)/float64(max(n, 1)))
+	t.Logf("PERFDIAG2 label=%s observer=%s cpu_ms/write=%.2f wal_bytes/write=%.0f max_queue_depth=%d lock_waiting_backends/sample=%.3f",
+		os.Getenv("PERF_LABEL"), os.Getenv("PERF_OBSERVER"), float64(cpu1-cpu0)/1e6/float64(max(n, 1)), float64(wal1-wal0)/float64(max(n, 1)),
+		maxQueue.Load(), float64(lockWaits.Load())/float64(max(samples.Load(), 1)))
 	if st := perfFrontierStats(f.app); st != nil {
 		t.Logf("PERFDIAG-FRONTIER label=%s %v", os.Getenv("PERF_LABEL"), st)
 	}
