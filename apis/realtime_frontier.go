@@ -507,6 +507,7 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 		}
 		if f.app.SubscriptionsBroker().TotalClients() == 0 {
 			f.mu.Lock()
+			f.readFailSince = time.Time{} // no connection is waiting for this batch
 			if end.after(f.pos) {
 				f.pos, f.posText = end, endText
 				close(f.advanced)
@@ -632,6 +633,15 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	last := ready[len(ready)-1]
 	t4 := time.Now()
 	f.mu.Lock()
+	if readErr != nil || loadErr != nil {
+		// The retry budget expired. prepare recorded the affected replay gaps.
+		// Never let an existing connection advance past a batch we could not
+		// read. Close it so it resumes from its last parsed cursor. We cannot
+		// safely narrow the affected subscriptions using a failed database read.
+		for _, client := range f.app.SubscriptionsBroker().Clients() {
+			client.Discard()
+		}
+	}
 	if err := realtimeFanOut(f.app, deliveries, true); err != nil {
 		f.app.Logger().Debug("Realtime fan-out failed", slog.String("error", err.Error()))
 	}

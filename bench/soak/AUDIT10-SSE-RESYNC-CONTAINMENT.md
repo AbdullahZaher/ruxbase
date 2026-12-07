@@ -730,3 +730,39 @@ clean tooling checkout inside the soak container, external trust path) — the l
 (4) multi-node (cluster) recovery tests were not written; (5) full-record recovery against its own authorized state
 contract; (6) independent A11 review of this exact revision and the Gate 02 combined assessment.
 Optional: tightening observer defaults, a monotonic record version token, richer fault injection for the ledger writer.
+
+## Engineering hardening checkpoint — 2026-12-07
+
+This section supersedes earlier **current-status** descriptions, not the historical
+diagnostic observations. Starting revision: `b8cf51a2436d525d73c1b325de1d9dc781cbbba1`,
+tree `6046a30d68b64b72fedd127a6b9e6b1c30887d29` (21/21 hosted checks).
+See PR #82 comment 7464420518 for the preceding exact-head V2 diagnostic results.
+The newer fault-lab and upgrade scripts are implementation evidence, not a complete
+exact-revision execution record.
+
+- The batch read retry deadline is no longer restarted by a successful intermediate
+  collection lookup. Collection read errors are tracked per collection (including
+  delete rows); each collection is looked up at most once per batch. On expiry the
+  existing gap path is retained, and live connections on the affected node are
+  discarded before later cursors can be sent. No timeout or acceptance threshold
+  was relaxed.
+- The disposable fault lab rejects incomplete PostgreSQL result streams and
+  unadjudicated duplicate journal deliveries. A duplicate without sufficient
+  reconciliation evidence withholds a clean diagnostic verdict; this is not a
+  public exactly-once guarantee. Latency reports use nearest-rank percentiles.
+- The upgrade check requires the exact created record in replay, or an explicit
+  resync followed by a complete REST fixture inventory matching PostgreSQL.
+  The compatibility probe accepts only terminated SSE frames and a successful
+  subscription POST; it no longer truncates record payloads.
+- Regression tests are wired into the exact-head containment workflow. The
+  editing environment cannot run the required Go 1.27 / Docker / PostgreSQL
+  matrix; the new candidate's hosted results must be checked separately.
+
+Still open: complete deployed fault-lab and upgrade runs (both PostgreSQL majors),
+faulted V2 campaign close-gap and restart accounting, performance measurements
+against the approved budget (including long transactions and horizon stalls),
+independent A11 review of the final candidate, and combined Gate 02 acceptance.
+Do not equate the older throughput diagnostic or a green workflow with formal
+qualification. Feature freeze; no new public API or protocol. Stage E HOLD,
+W11-05 BLOCKED, production NO-GO. No VPS execution, merge, release or formal
+campaign authorized by this checkpoint.

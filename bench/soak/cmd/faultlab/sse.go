@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -16,6 +18,10 @@ import (
 // runSSE connects, subscribes to one collection and prints every frame as a JSON line until -for elapses.
 // It is a small probe for compatibility checks (for example resuming from a cursor written by an older binary).
 func runSSE(args []string) error {
+	return runSSEProbe(args, os.Stdout)
+}
+
+func runSSEProbe(args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("sse", flag.ExitOnError)
 	base := fs.String("base", "", "application URL")
 	token := fs.String("token", "", "Authorization header value (empty: guest)")
@@ -41,6 +47,7 @@ func runSSE(args []string) error {
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	var id, event string
 	var data []string
+	var frameBytes int
 	var bindResult chan error
 	for sc.Scan() {
 		line := sc.Text()
@@ -69,9 +76,11 @@ func runSSE(args []string) error {
 				if err != nil {
 					return err
 				}
-				fmt.Println(string(raw))
+				if _, err := fmt.Fprintln(out, string(raw)); err != nil {
+					return err
+				}
 			}
-			id, event, data = "", "", nil
+			id, event, data, frameBytes = "", "", nil, 0
 			continue
 		}
 		f, v, _ := strings.Cut(line, ":")
@@ -82,6 +91,10 @@ func runSSE(args []string) error {
 		case "event":
 			event = v
 		case "data":
+			frameBytes += len(v) + 1
+			if frameBytes > 1<<20 {
+				return fmt.Errorf("SSE probe frame exceeds 1 MiB")
+			}
 			data = append(data, v)
 		}
 	}
@@ -97,6 +110,6 @@ func runSSE(args []string) error {
 	if err := <-bindResult; err != nil {
 		return fmt.Errorf("SSE subscription failed: %w", err)
 	}
-	fmt.Println(`{"bind":204}`)
-	return nil
+	_, err = fmt.Fprintln(out, `{"bind":204}`)
+	return err
 }

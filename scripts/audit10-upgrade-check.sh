@@ -49,10 +49,11 @@ verify_resync_baseline() {
   ' >/dev/null
 }
 verify_legacy_resume() {
-  if has_create_frame "$1" "$2"; then
-    return 0
+  if jq -e -s 'any(.[]; .event == "PB_RESYNC_REQUIRED")' "$1" >/dev/null; then
+    verify_resync_baseline "$2"
+  else
+    has_create_frame "$1" "$2"
   fi
-  jq -e -s 'any(.[]; .event == "PB_RESYNC_REQUIRED")' "$1" >/dev/null && verify_resync_baseline "$2"
 }
 
 psql_ -c "CREATE DATABASE $DB OWNER ruxbase_app"; psql_ -d "$DB" -c 'CREATE EXTENSION vector'
@@ -66,8 +67,9 @@ printf 'Authorization: %s\n' "$tok" | api -H @- -X POST "http://127.0.0.1:$PORT/
 for i in 1 2 3 4 5; do create "old-$i" >/dev/null; done
 frames -for 6s >"$OUT/old-frames.jsonl" & fp=$!
 sleep 2; old_ids=$(create old-live-a; create old-live-b)
-wait $fp
+wait $fp || exit 1
 old_cursor=$(jq -rs '[.[]|select(.event=="up_items")|.id]|last // empty' "$OUT/old-frames.jsonl")
+[[ -n "$old_cursor" ]] || { say "missing old cursor"; exit 1; }
 say "older binary: cursor captured from a live frame: ${old_cursor:-<none>}; journal rows: $(journal_rows)"
 check "older binary wrote journal rows and delivered live frames" '[[ -n "$old_cursor" ]] && [[ $(journal_rows) -ge 5 ]]'
 old_rows=$(journal_rows)
@@ -85,7 +87,7 @@ frames -cursor "$old_cursor" -for 5s >"$OUT/legacy-resume.jsonl" || exit 1
 jq -r 'select(.event=="up_items" or .event=="PB_RESYNC_REQUIRED")|"\(.event) \(.id) \(.data)"' "$OUT/legacy-resume.jsonl" | sed -E 's/\{.*"title":"([^"]*)".*/ title=\1/' | tee -a "$OUT/upgrade.log"
 check "legacy cursor: exact record replayed or complete resync baseline verified" 'verify_legacy_resume "$OUT/legacy-resume.jsonl" "$before"'
 frames -for 5s >"$OUT/new-live.jsonl" & fp=$!
-sleep 2; live=$(create new-live-1); wait $fp
+sleep 2; live=$(create new-live-1); wait $fp || exit 1
 check "candidate delivers a live frame carrying a journal anchor" 'jq -e -s --arg id "$live" "any(.[]; .event==\"up_items\" and (.id|test(\"_j\\\\.rt\\\\.\")) and (.data|contains(\$id)))" "$OUT/new-live.jsonl" >/dev/null'
 check "new journal rows carry a commit fence" '[[ $(fenced_rows) -ge 1 ]]'
 docker stop -t 5 fl-up >/dev/null
@@ -93,14 +95,14 @@ docker stop -t 5 fl-up >/dev/null
 say "== 4. rollback of the binary: the older binary on the migrated schema"
 start old-again "$OLD_BIN" || exit 1
 frames -for 5s >"$OUT/old-again-live.jsonl" & fp=$!
-sleep 2; live2=$(create old-again-1); wait $fp
+sleep 2; live2=$(create old-again-1); wait $fp || exit 1
 check "older binary serves writes and live frames on the migrated schema" 'jq -e -s --arg id "$live2" "any(.[]; .event==\"up_items\" and (.data|contains(\$id)))" "$OUT/old-again-live.jsonl" >/dev/null'
 docker stop -t 5 fl-up >/dev/null
 
 say "== 5. candidate again"
 start new-again "$NEW_BIN" || exit 1
 frames -for 5s >"$OUT/new-again-live.jsonl" & fp=$!
-sleep 2; live3=$(create new-again-1); wait $fp
+sleep 2; live3=$(create new-again-1); wait $fp || exit 1
 check "candidate serves live frames again after the rollback" 'jq -e -s --arg id "$live3" "any(.[]; .event==\"up_items\" and (.data|contains(\$id)))" "$OUT/new-again-live.jsonl" >/dev/null'
 check "no application errors were logged" '! docker logs fl-up 2>&1 | grep -E "\"level\":\"(ERROR|FATAL)\"|panic:" | head -1 | grep -q .'
 say "upgrade check finished: $fails failure(s)"

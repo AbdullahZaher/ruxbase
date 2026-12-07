@@ -733,26 +733,33 @@ func (d *drive) evaluate(ctx context.Context) (*report, error) {
 			}
 		}
 		s.mu.Unlock()
-		if len(sr.MissingJournalRows) > 0 {
-			fail("subscriber %d missed %d authorized journal rows", s.idx, len(sr.MissingJournalRows))
-		}
-		if len(sr.StateDiffsUnexplained) > 0 {
-			fail("subscriber %d state diverges from the database on %d records not explained by an unacknowledged write", s.idx, len(sr.StateDiffsUnexplained))
-		}
-		// This diagnostic does not have evidence to adjudicate repeated logical
-		// journal deliveries as expected replay. Withhold a clean pass rather
-		// than silently accepting duplicates. This is not a public exactly-once promise.
-		if sr.DuplicateDeliveries > 0 {
-			fail("subscriber %d has %d unadjudicated duplicate journal deliveries", s.idx, sr.DuplicateDeliveries)
-		}
-		if sr.IsolationViolations > 0 {
-			fail("subscriber %d received %d records of another tenant", s.idx, sr.IsolationViolations)
-		}
-		if sr.StaleAfterRevoke > 0 {
-			fail("revoked subscriber %d received %d events created after the revocation", s.idx, sr.StaleAfterRevoke)
-		}
+		rep.Failures = append(rep.Failures, subscriberIntegrityFailures(sr)...)
 		rep.Subscribers = append(rep.Subscribers, sr)
 	}
 	rep.Pass = len(rep.Failures) == 0
 	return rep, nil
+}
+
+func subscriberIntegrityFailures(sr subReport) []string {
+	var failures []string
+	fail := func(f string, a ...any) { failures = append(failures, fmt.Sprintf(f, a...)) }
+	if len(sr.MissingJournalRows) > 0 {
+		fail("subscriber %d missed %d authorized journal rows", sr.Subscriber, len(sr.MissingJournalRows))
+	}
+	if len(sr.StateDiffsUnexplained) > 0 {
+		fail("subscriber %d state diverges from the database on %d records not explained by an unacknowledged write", sr.Subscriber, len(sr.StateDiffsUnexplained))
+	}
+	// This diagnostic does not have evidence to adjudicate repeated logical
+	// journal deliveries as expected replay. Withhold a clean pass rather
+	// than silently accepting duplicates. This is not a public exactly-once promise.
+	if sr.DuplicateDeliveries > 0 {
+		fail("subscriber %d has %d unadjudicated duplicate journal deliveries", sr.Subscriber, sr.DuplicateDeliveries)
+	}
+	if sr.IsolationViolations > 0 {
+		fail("subscriber %d received %d records of another tenant", sr.Subscriber, sr.IsolationViolations)
+	}
+	if sr.StaleAfterRevoke > 0 {
+		fail("revoked subscriber %d received %d events created after the revocation", sr.Subscriber, sr.StaleAfterRevoke)
+	}
+	return failures
 }
