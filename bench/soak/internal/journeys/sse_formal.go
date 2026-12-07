@@ -467,7 +467,9 @@ func (p *SSEPool) formalFinalize(idx int, st *formalSubscriberState) {
 		}
 		unwritten = unwritten || (f.Enqueued && !f.Written && f.Origin != "control")
 	}
-	if !unwritten && writes <= len(prev.Client) {
+	// A fresh connection has not otherwise had its independent journal
+	// coverage reconciled. Equal frame counts alone cannot prove coverage.
+	if prev.ClientRequestedCursor != "" && !unwritten && writes == len(prev.Client) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), formalEvidenceTimeout)
@@ -479,6 +481,9 @@ func (p *SSEPool) formalFinalize(idx int, st *formalSubscriberState) {
 	if rows, authorize, err := src.Journal(ctx, event.TenantID, prev.Observation.BindJournal, prev.Observation.JournalAtClose); err == nil {
 		in.Journal, in.Authorize = rows, authorize
 		report = recovery.ReconcileChain(in)
+	}
+	if report.Verdict == recovery.VerdictComplete && len(report.ConnectionCloseGaps) == 0 {
+		return // no replay credit needed for a complete fresh terminal stream
 	}
 	dumpFormalChain(idx, event.ConnectionID+"-terminal", in, report)
 	logFormalOutcome(idx, event.ConnectionID, "final replay", report.Verdict, report.Reasons)

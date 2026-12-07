@@ -1591,6 +1591,12 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 	historySince := parsed.cursorTime
 	id, exact := realtimeCursorJournalID(lastEventId)
 	if exact {
+		// Non-resumable capture-failure markers can never be accepted as
+		// retained journal anchors, even if a conflicting row exists.
+		if strings.HasPrefix(id, "missing.") {
+			unavailable()
+			return
+		}
 		var anchor realtimeJournalAnchor
 		err := app.ConcurrentDB().Select(realtimeJournalColumns...).From(realtimeEventsTable).
 			Where(dbx.And(dbx.HashExp{"id": id}, dbx.In("collection_id", colIds...))).One(&anchor)

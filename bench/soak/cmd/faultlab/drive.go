@@ -61,6 +61,8 @@ type driveSub struct {
 	bindAcks        map[int64]bool
 	receiptCount    int
 	receiptOverflow bool
+	attempts        []driveAttempt
+	attemptOverflow bool
 	malformed       int
 	cursor          string
 	coverFrom       time.Time // database time at the bind of the current fresh connection
@@ -163,7 +165,10 @@ func (d *drive) run() error {
 	log.Printf("seeded %d acknowledged records; starting %d subscribers", d.acked.Load(), len(d.subs))
 	var subWG sync.WaitGroup
 	subCtx, subCancel := context.WithCancel(ctx)
-	defer subCancel()
+	defer func() {
+		subCancel()
+		subWG.Wait()
+	}()
 	for _, s := range d.subs {
 		subWG.Add(1)
 		go func() { defer subWG.Done(); d.runSub(subCtx, s) }()
@@ -185,31 +190,45 @@ func (d *drive) run() error {
 			go func() { defer wwg.Done(); d.writeLoop(wctx, w) }()
 		}
 	}
-	var revokeDB time.Time
+	var revokeWG sync.WaitGroup
+	var revokeErr error
 	if d.cfg.revokeAt > 0 {
+		revokeWG.Add(1)
 		go func() {
+			defer revokeWG.Done()
 			select {
 			case <-wctx.Done():
+				revokeErr = errors.New("configured revocation did not execute")
 				return
 			case <-time.After(d.cfg.revokeAt):
 			}
 			target := d.subs[0]
 			if rm, ok := prov.(interface{ RemoveTenantMember(string, string) error }); ok {
 				if err := rm.RemoveTenantMember(target.user.TenantID, target.user.UserID); err != nil {
-					log.Printf("REVOKE FAILED: %v", err)
+					revokeErr = fmt.Errorf("configured revocation failed: %w", err)
 					return
 				}
-				_ = d.pool.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&revokeDB)
+				var revokeDB time.Time
+				if err := d.pool.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&revokeDB); err != nil {
+					revokeErr = fmt.Errorf("revocation boundary unavailable: %w", err)
+					return
+				}
 				target.mu.Lock()
 				target.revokedAt = revokeDB
 				target.mu.Unlock()
 				log.Printf("revoked tenant membership of subscriber %d at database time %s", target.idx, revokeDB.Format(time.RFC3339Nano))
+			} else {
+				revokeErr = errors.New("configured revocation operation unavailable")
 			}
 		}()
 	}
 	<-wctx.Done()
 	wstop()
 	wwg.Wait()
+	revokeWG.Wait()
+	if revokeErr != nil {
+		return revokeErr
+	}
 	log.Printf("writers stopped: acknowledged=%d failed=%d; settling", d.acked.Load(), d.failed.Load())
 	time.Sleep(d.cfg.quiesce)
 
@@ -227,10 +246,21 @@ func (d *drive) run() error {
 	}
 	subCancel()
 	subWG.Wait()
-	raw, _ := json.MarshalIndent(rep, "", " ")
+	// Freeze the final receipt/state inventory only after every reader and
+	// bind worker has joined. The settling sample is not the final verdict.
+	rep, err = d.evaluate(ctx)
+	if err != nil {
+		return err
+	}
+	raw, err := json.MarshalIndent(rep, "", " ")
+	if err != nil {
+		return err
+	}
 	fmt.Println(string(raw))
 	if d.cfg.out != "" {
-		_ = os.WriteFile(d.cfg.out, raw, 0o600)
+		if err := os.WriteFile(d.cfg.out, raw, 0o600); err != nil {
+			return fmt.Errorf("write final diagnostic report: %w", err)
+		}
 	}
 	if !rep.Pass {
 		return errors.New("the independent oracle found unexplained loss, a stale authorization or an isolation violation")
@@ -360,6 +390,10 @@ func (d *drive) runSub(ctx context.Context, s *driveSub) {
 		if fresh {
 			cursor = ""
 		}
+		if !s.beginAttemptLocked(cursor) {
+			s.mu.Unlock()
+			return
+		}
 		s.mu.Unlock()
 		connCtx, cancel := context.WithCancel(ctx)
 		req, _ := http.NewRequestWithContext(connCtx, http.MethodGet, d.cfg.base+"/api/realtime", nil)
@@ -368,20 +402,24 @@ func (d *drive) runSub(ctx context.Context, s *driveSub) {
 		}
 		resp, err := d.stream.Do(req)
 		if err != nil || resp.StatusCode != http.StatusOK {
+			status := 0
 			if resp != nil {
+				status = resp.StatusCode
 				_ = resp.Body.Close()
 			}
 			cancel()
+			s.finishAttempt(status, 0, false)
 			time.Sleep(200 * time.Millisecond)
 			continue
 		}
-		s.connects.Add(1)
+		connection := s.connects.Add(1)
 		if cursor != "" {
 			s.reconnects.Add(1)
 		}
 		resync := d.readStream(connCtx, cancel, s, resp.Body, fresh)
 		_ = resp.Body.Close()
 		cancel()
+		s.finishAttempt(http.StatusOK, connection, resync)
 		if resync {
 			s.resyncs.Add(1)
 			fresh = true
@@ -395,24 +433,67 @@ func (d *drive) runSub(ctx context.Context, s *driveSub) {
 	}
 }
 
+// The complete bounded attempt history includes unsuccessful GETs, so an
+// intervening connection cannot disappear from a duplicate-delivery proof.
+type driveAttempt struct {
+	Number           int    `json:"number"`
+	Connection       int64  `json:"connection,omitempty"`
+	ClientID         string `json:"clientId,omitempty"`
+	RequestedCursor  string `json:"requestedCursor,omitempty"`
+	PriorCursor      string `json:"priorCursor,omitempty"`
+	CommittedCursor  string `json:"committedCursor,omitempty"`
+	HTTPStatus       int    `json:"httpStatus"`
+	BindAcknowledged bool   `json:"bindAcknowledged"`
+	Resync           bool   `json:"resync"`
+	Finished         bool   `json:"finished"`
+}
+
+const maxDriveAttempts = 2048
+
+// beginAttemptLocked requires s.mu.
+func (s *driveSub) beginAttemptLocked(cursor string) bool {
+	if len(s.attempts) >= maxDriveAttempts {
+		s.attemptOverflow = true
+		return false
+	}
+	s.attempts = append(s.attempts, driveAttempt{
+		Number: len(s.attempts) + 1, RequestedCursor: cursor, PriorCursor: s.cursor,
+	})
+	return true
+}
+
+func (s *driveSub) finishAttempt(status int, connection int64, resync bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := &s.attempts[len(s.attempts)-1]
+	a.HTTPStatus, a.Connection, a.Resync, a.Finished = status, connection, resync, true
+	a.CommittedCursor, a.BindAcknowledged = s.cursor, connection != 0 && s.bindAcks[connection]
+}
+
 type connState struct {
 	mu         sync.Mutex
 	bound      bool
 	pending    string
+	marker     string          // first non-resumable receipt, never overwritten by a newer cursor
 	staged     []driveMutation // parsed, not applied until this bind is acknowledged
 	connection int64
 }
 
 type driveMutation struct {
-	record string
-	action string
-	seq    float64
+	record       string
+	action       string
+	seq          float64
+	journalID    string
+	receiptIndex int
 }
 
 // Raw receipt metadata is diagnostic only. An unacknowledged binding does not
 // erase a parsed delivery or excuse a repeated logical event.
 type frameReceipt struct {
 	Connection       int64  `json:"connection"`
+	Attempt          int    `json:"attempt"`
+	SSEID            string `json:"sseId"`
+	Applied          bool   `json:"applied"`
 	BoundAtReceipt   bool   `json:"boundAtReceipt"`
 	BindAcknowledged bool   `json:"bindAcknowledged"`
 	RecordID         string `json:"recordId"`
@@ -447,6 +528,15 @@ func (d *drive) readStream(ctx context.Context, cancel context.CancelFunc, s *dr
 			case "event":
 				event = v
 			case "data":
+				if data.Len()+len(v)+1 > 1<<20 {
+					s.mu.Lock()
+					s.malformed++
+					s.mu.Unlock()
+					return false
+				}
+				if data.Len() > 0 {
+					data.WriteByte('\n')
+				}
 				data.WriteString(v)
 			}
 			continue
@@ -460,9 +550,17 @@ func (d *drive) readStream(ctx context.Context, cancel context.CancelFunc, s *dr
 			var c struct {
 				ClientID string `json:"clientId"`
 			}
-			if bindStarted || json.Unmarshal([]byte(payload), &c) != nil || c.ClientID == "" {
+			if bindStarted || json.Unmarshal([]byte(payload), &c) != nil || c.ClientID == "" || len(c.ClientID) > 255 {
+				s.mu.Lock()
+				s.malformed++
+				s.mu.Unlock()
 				return false
 			}
+			s.mu.Lock()
+			if len(s.attempts) > 0 {
+				s.attempts[len(s.attempts)-1].ClientID = c.ClientID
+			}
+			s.mu.Unlock()
 			if fresh {
 				s.mu.Lock()
 				s.state, s.tomb, s.baselineDone, s.cursor = map[string]float64{}, map[string]bool{}, false, ""
@@ -497,10 +595,21 @@ func (d *drive) readStream(ctx context.Context, cancel context.CancelFunc, s *dr
 				cs.mu.Unlock()
 				return false
 			}
+			// A best-effort unbacked event must not be hidden by the next
+			// normal journal cursor. Reconnect from the marker once bound,
+			// so the server can explicitly require a baseline.
+			if cs.marker != "" {
+				eid = cs.marker
+			}
 			if cs.bound {
 				s.mu.Lock()
 				s.cursor = eid
 				s.mu.Unlock()
+				if cs.marker != "" {
+					cancel()
+					cs.mu.Unlock()
+					return false
+				}
 			} else {
 				cs.pending = eid
 			}
@@ -536,7 +645,7 @@ func (d *drive) bind(ctx context.Context, cancel context.CancelFunc, s *driveSub
 			s.bindAcks[cs.connection] = true
 			// Commit only this connection's staged state and cursor after the 204.
 			for _, mutation := range cs.staged {
-				s.applyMutation(mutation)
+				s.applyCommittedMutation(mutation)
 			}
 			cs.staged = nil
 			if cs.pending != "" {
@@ -546,9 +655,14 @@ func (d *drive) bind(ctx context.Context, cancel context.CancelFunc, s *driveSub
 				s.coverFrom = now
 			}
 			s.mu.Unlock()
+			marker := cs.marker
 			cs.mu.Unlock()
-			if fresh {
-				d.baseline(ctx, s)
+			if marker != "" {
+				cancel()
+				return
+			}
+			if fresh && !d.baseline(ctx, s) {
+				cancel()
 			}
 			return
 		}
@@ -563,7 +677,34 @@ func (d *drive) bind(ctx context.Context, cancel context.CancelFunc, s *driveSub
 	cancel() // the binding could not be established: reconnect
 }
 
-func (d *drive) baseline(ctx context.Context, s *driveSub) {
+type baselineItem struct {
+	ID       string   `json:"id"`
+	TenantID string   `json:"tenant_id"`
+	Seq      *float64 `json:"seq"`
+}
+
+var errBaselineTenant = errors.New("baseline record tenant mismatch")
+
+func validatedBaselinePage(raw []byte, last, tenant string, limit int) ([]baselineItem, error) {
+	var page struct {
+		Items []baselineItem `json:"items"`
+	}
+	if json.Unmarshal(raw, &page) != nil || page.Items == nil || len(page.Items) > limit {
+		return nil, errors.New("invalid baseline page")
+	}
+	for _, item := range page.Items {
+		if item.TenantID != tenant {
+			return nil, errBaselineTenant
+		}
+		if item.ID == "" || item.ID <= last || item.Seq == nil {
+			return nil, errors.New("invalid or nonprogressing baseline record")
+		}
+		last = item.ID
+	}
+	return page.Items, nil
+}
+
+func (d *drive) baseline(ctx context.Context, s *driveSub) bool {
 	last := ""
 	for ctx.Err() == nil {
 		q := url.Values{"perPage": {fmt.Sprint(d.cfg.perPage)}, "sort": {"id"}, "skipTotal": {"1"}}
@@ -576,36 +717,34 @@ func (d *drive) baseline(ctx context.Context, s *driveSub) {
 			time.Sleep(150 * time.Millisecond) // a killed node: retry the same page
 			continue
 		}
-		var page struct {
-			Items []map[string]any `json:"items"`
-		}
-		if json.Unmarshal(raw, &page) != nil {
-			time.Sleep(150 * time.Millisecond)
-			continue
+		items, err := validatedBaselinePage(raw, last, s.user.TenantID, d.cfg.perPage)
+		if err != nil {
+			s.mu.Lock()
+			s.malformed++
+			s.mu.Unlock()
+			if errors.Is(err, errBaselineTenant) {
+				s.isolation.Add(1)
+			}
+			return false
 		}
 		s.mu.Lock()
-		for _, it := range page.Items {
-			id, _ := it["id"].(string)
-			seq, _ := it["seq"].(float64)
-			if t, _ := it["tenant_id"].(string); t != "" && t != s.user.TenantID {
-				s.isolation.Add(1)
-				continue
+		for _, it := range items {
+			if cur, ok := s.state[it.ID]; !s.tomb[it.ID] && (!ok || *it.Seq > cur) {
+				s.state[it.ID] = *it.Seq
 			}
-			if cur, ok := s.state[id]; !s.tomb[id] && (!ok || seq > cur) {
-				s.state[id] = seq
-			}
-			last = id
+			last = it.ID
 		}
 		s.mu.Unlock()
-		if len(page.Items) < d.cfg.perPage {
+		if len(items) < d.cfg.perPage {
 			s.mu.Lock()
 			s.baselineDone = true
 			s.mu.Unlock()
 			s.baselines.Add(1)
-			return
+			return true
 		}
 		time.Sleep(d.cfg.baselineDelay)
 	}
+	return false
 }
 
 // applyFrame is called with cs.mu held. Raw receipts are retained regardless
@@ -632,7 +771,7 @@ func (d *drive) applyFrame(s *driveSub, event, eid, payload string, cs *connStat
 		s.isolation.Add(1)
 		return false
 	}
-	if event != collection || !journal || prefix == "" || jid == "" || id == "" || tenant == "" ||
+	if event != collection || !journal || prefix == "" || jid == "" || len(eid) > 128 || id == "" || tenant == "" ||
 		(f.Action != "create" && f.Action != "update" && f.Action != "delete") ||
 		(f.Action != "delete" && !hasSeq) {
 		return invalid()
@@ -648,19 +787,30 @@ func (d *drive) applyFrame(s *driveSub, event, eid, payload string, cs *connStat
 	if s.receipts == nil {
 		s.receipts = make(map[string][]frameReceipt)
 	}
+	receiptIndex := len(s.receipts[jid])
 	s.receipts[jid] = append(s.receipts[jid], frameReceipt{
-		Connection: cs.connection, BoundAtReceipt: cs.bound,
+		Connection: cs.connection, Attempt: len(s.attempts), SSEID: eid, BoundAtReceipt: cs.bound,
 		RecordID: id, Action: f.Action, Topic: event,
 	})
 	s.receiptCount++
-	mutation := driveMutation{record: id, action: f.Action, seq: seq}
+	if strings.HasPrefix(jid, "missing.") && cs.marker == "" {
+		cs.marker = eid
+	}
+	mutation := driveMutation{record: id, action: f.Action, seq: seq, journalID: jid, receiptIndex: receiptIndex}
 	if !cs.bound {
 		// Bounded by maxDriveReceipts; no unbounded pre-ack payload buffer.
 		cs.staged = append(cs.staged, mutation)
 	} else {
-		s.applyMutation(mutation)
+		s.applyCommittedMutation(mutation)
 	}
 	return true
+}
+
+// applyCommittedMutation requires s.mu and is the single application path.
+// Preserve an actual per-receipt application fact, not an inference from 204.
+func (s *driveSub) applyCommittedMutation(m driveMutation) {
+	s.applyMutation(m)
+	s.receipts[m.journalID][m.receiptIndex].Applied = true
 }
 
 // applyMutation requires s.mu.
@@ -700,6 +850,8 @@ type subReport struct {
 	DuplicateDeliveries   int                       `json:"duplicateDeliveries"`
 	DuplicateReceipts     map[string][]frameReceipt `json:"duplicateJournalReceipts,omitempty"`
 	ReceiptOverflow       bool                      `json:"receiptOverflow,omitempty"`
+	AttemptOverflow       bool                      `json:"attemptOverflow,omitempty"`
+	Attempts              []driveAttempt            `json:"attempts,omitempty"`
 	MalformedFrames       int                       `json:"malformedFrames,omitempty"`
 	ReceiptMismatches     int                       `json:"receiptMismatches,omitempty"`
 	ReceiptMismatchKinds  map[string]int            `json:"receiptMismatchKinds,omitempty"`
@@ -810,6 +962,8 @@ func (d *drive) evaluate(ctx context.Context) (*report, error) {
 			Resyncs: s.resyncs.Load(), Baselines: s.baselines.Load(), BaselineRetries: s.baselineRetries.Load(), BindRetries: s.bindRetries.Load(), Events: s.events.Load(), IsolationViolations: s.isolation.Load(),
 			Revoked: !s.revokedAt.IsZero(), Baselined: s.baselineDone}
 		sr.ReceiptOverflow = s.receiptOverflow
+		sr.AttemptOverflow = s.attemptOverflow
+		sr.Attempts = append([]driveAttempt(nil), s.attempts...)
 		sr.MalformedFrames = s.malformed
 		noteMismatch := func(jid, reason string) {
 			sr.ReceiptMismatches++
@@ -830,7 +984,9 @@ func (d *drive) evaluate(ctx context.Context) (*report, error) {
 				noteMismatch(jid, "receipt_count")
 			}
 			for _, receipt := range receipts {
-				if reason := receiptMismatch(r, known, s.user.TenantID, receipt); reason != "" {
+				if strings.HasPrefix(jid, "missing.") {
+					noteMismatch(jid, "journal_capture_missing")
+				} else if reason := receiptMismatch(r, known, s.user.TenantID, receipt); reason != "" {
 					noteMismatch(jid, reason)
 				}
 			}
@@ -939,8 +1095,8 @@ func subscriberIntegrityFailures(sr subReport) []string {
 	if sr.MalformedFrames > 0 || sr.ReceiptMismatches > 0 {
 		fail("subscriber %d has %d malformed frames and %d independent receipt mismatches", sr.Subscriber, sr.MalformedFrames, sr.ReceiptMismatches)
 	}
-	if sr.ReceiptOverflow {
-		fail("subscriber %d exceeded bounded raw receipt evidence", sr.Subscriber)
+	if sr.ReceiptOverflow || sr.AttemptOverflow {
+		fail("subscriber %d exceeded bounded receipt or attempt evidence", sr.Subscriber)
 	}
 	if sr.DuplicateDeliveries > 0 {
 		fail("subscriber %d has %d unadjudicated duplicate journal deliveries", sr.Subscriber, sr.DuplicateDeliveries)

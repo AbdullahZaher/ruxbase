@@ -21,7 +21,7 @@ class ComparisonTest(unittest.TestCase):
         self.frame = dict(seq=1, sseId="123_j.rt.row", name="items", recordId="r",
                           op="create", journalId="rt.row", collectionId="c", origin="replay", written=True)
         self.bind = dict(clientId="client", principalId="p", tenantId="t",
-                         bound=True, truncated=False)
+                         bound=True, bindCount=1, truncated=False)
         self.data = dict(principal="p", tenant="t", connections=[
             dict(clientReportedId="client", Observation={}, Client=[
                 dict(SSEID="123_j.rt.row", Name="items", RecordID="r", Action="create")])],
@@ -35,7 +35,7 @@ class ComparisonTest(unittest.TestCase):
     def write_chain(self):
         (self.chains / "chain-fixture.json").write_text(json.dumps(self.data))
 
-    def write_archives(self, written=True, repeated=False):
+    def write_archives(self, written=True, repeated=False, intent=True):
         self.lifecycle["processes"] = []
         for node in ("fl-a", "fl-b"):
             for generation in (1, 2):
@@ -44,6 +44,8 @@ class ComparisonTest(unittest.TestCase):
                     rows += [("bind", "client", self.bind),
                              ("queue_intent", "client", self.frame)]
                     if written:
+                        if intent:
+                            rows += [("write_intent", "client", self.frame["seq"])]
                         rows += [("write_result", "client", self.frame)]
                     if repeated:
                         rows += [("write_result", "client", self.frame)]
@@ -104,6 +106,21 @@ class ComparisonTest(unittest.TestCase):
         r = self.result()
         self.assertEqual(r["journalAuthorizedMatches"], 0)
         self.assertEqual(r["journalMismatchKinds"], {"authorization_unknown_or_denied": 1})
+
+    def test_written_without_prior_intent_is_ambiguous(self):
+        self.write_archives(intent=False)
+        self.assertEqual(self.result()["unmatchedOrAmbiguous"], 1)
+
+    def test_conflicting_observation_identity(self):
+        self.data["connections"][0]["Observation"]["clientId"] = "other"
+        self.write_chain()
+        with self.assertRaises(ValueError):
+            self.result()
+
+    def test_multiple_bind_count_is_ambiguous(self):
+        self.bind["bindCount"] = 2
+        self.write_archives()
+        self.assertEqual(self.result()["unmatchedOrAmbiguous"], 1)
 
     def test_intent_only(self):
         self.write_archives(written=False)

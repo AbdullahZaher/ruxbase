@@ -205,6 +205,11 @@ func TestFaultlabBindCommitsOnlyAcknowledgedFrames(t *testing.T) {
 			if requests.Load() != 1 || len(s.frames) != 3 || s.receiptCount != 3 {
 				t.Fatal("ambiguous bind was retried or raw evidence was lost")
 			}
+			for _, receipts := range s.receipts {
+				if len(receipts) != 1 || receipts[0].Applied != (status == http.StatusNoContent) {
+					t.Fatal("receipt application evidence differs from actual bind result")
+				}
+			}
 			if status == http.StatusNoContent {
 				if !cs.bound || s.cursor != "client_j.delete" || s.state["new"] != 2 || len(s.state) != 1 || !s.tomb["deleted"] || !s.hasAcknowledgedReceipt("create") || len(cs.staged) != 0 {
 					t.Fatal("acknowledged bind did not commit the staged mutations and cursor")
@@ -240,5 +245,72 @@ func TestFaultlabReceiptMismatchClassification(t *testing.T) {
 	}
 	if len(subscriberIntegrityFailures(subReport{ReceiptMismatches: 1})) == 0 {
 		t.Fatal("unresolved receipt mismatch accepted")
+	}
+}
+
+func TestFaultlabAttemptHistoryRetainsFailedConnects(t *testing.T) {
+	s := &driveSub{cursor: "123_j.rt.anchor"}
+	for i, status := range []int{http.StatusOK, http.StatusServiceUnavailable, http.StatusOK} {
+		s.mu.Lock()
+		ok := s.beginAttemptLocked(s.cursor)
+		s.mu.Unlock()
+		if !ok {
+			t.Fatal("bounded fixture rejected")
+		}
+		connection := int64(0)
+		if status == http.StatusOK {
+			connection = int64(i + 1)
+		}
+		s.finishAttempt(status, connection, false)
+	}
+	if len(s.attempts) != 3 || s.attempts[1].HTTPStatus != http.StatusServiceUnavailable ||
+		!s.attempts[1].Finished || s.attempts[1].Connection != 0 || s.attempts[2].Number != 3 {
+		t.Fatalf("intervening failure was lost: %+v", s.attempts)
+	}
+	s.attempts = make([]driveAttempt, maxDriveAttempts)
+	if s.beginAttemptLocked(s.cursor) || !s.attemptOverflow {
+		t.Fatal("attempt cap did not fail closed")
+	}
+}
+
+func TestFaultlabBaselineRejectsInvalidInventory(t *testing.T) {
+	for _, body := range []string{
+		`{}`,
+		`{"items":[{"id":"b","tenant_id":"t"}]}`,
+		`{"items":[{"id":"a","tenant_id":"t","seq":1}]}`,
+		`{"items":[{"id":"b","tenant_id":"other","seq":1}]}`,
+		`{"items":[{"id":"b","tenant_id":"t","seq":1},{"id":"b","tenant_id":"t","seq":2}]}`,
+	} {
+		if _, err := validatedBaselinePage([]byte(body), "a", "t", 2); err == nil {
+			t.Fatalf("invalid baseline accepted: %s", body)
+		}
+	}
+	if items, err := validatedBaselinePage([]byte(`{"items":[{"id":"b","tenant_id":"t","seq":2}]}`), "a", "t", 2); err != nil || len(items) != 1 || *items[0].Seq != 2 {
+		t.Fatalf("valid baseline rejected: %+v %v", items, err)
+	}
+}
+
+func TestFaultlabUnbackedMarkerSurvivesLaterReceipt(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	d := &drive{cfg: driveCfg{base: server.URL}, client: server.Client()}
+	s := &driveSub{user: journeys.SyntheticUser{TenantID: "t"}, state: map[string]float64{}, tomb: map[string]bool{}, frames: map[string]int{}}
+	cs := &connState{connection: 1}
+	const marker = "123_j.missing.gap"
+	if !d.applyFrame(s, collection, marker, `{"action":"create","record":{"id":"r","tenant_id":"t","seq":1}}`, cs) ||
+		!d.applyFrame(s, collection, "124_j.rt.next", `{"action":"update","record":{"id":"r","tenant_id":"t","seq":2}}`, cs) {
+		t.Fatal("valid fixture rejected")
+	}
+	if cs.marker != marker || len(s.receipts["missing.gap"]) != 1 || s.receipts["missing.gap"][0].Applied {
+		t.Fatal("capture failure erased or prematurely committed")
+	}
+	cs.pending = cs.marker
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	d.bind(ctx, cancel, s, cs, "client", false)
+	if s.cursor != marker || ctx.Err() == nil || !s.receipts["missing.gap"][0].Applied || s.state["r"] != 2 {
+		t.Fatal("bound capture failure did not retain marker and force reconnect")
 	}
 }

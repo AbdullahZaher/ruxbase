@@ -80,7 +80,11 @@ def compare(lifecycle, archive_dir, chain_dir):
         bundles = data["connections"]
         require(isinstance(bundles, list) and 0 < len(bundles) <= 2, "connection count")
         for bundle in bundles:
-            target = bundle.get("clientReportedId") or bundle["Observation"].get("clientId")
+            observed_id = bundle["Observation"].get("clientId")
+            hint = bundle.get("clientReportedId")
+            require(not observed_id or not hint or observed_id == hint,
+                    "conflicting client identities")
+            target = hint or observed_id
             require(isinstance(target, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", target),
                     "missing or malformed client lookup identity")
             targets.add(target)
@@ -150,8 +154,8 @@ def compare(lifecycle, archive_dir, chain_dir):
             (node, generation), records = next(iter(sources.items()))
             item.update(node=node, generation=generation)
             bindings = [x["data"] for x in records if x["kind"] == "bind"]
-            item["bindingMatched"] = bool(bindings) and all(
-                b.get("clientId") == client and b.get("principalId") == data["principal"]
+            item["bindingMatched"] = len(bindings) == 1 and all(
+                b.get("clientId") == client and type(b.get("bindCount")) is int and b["bindCount"] == 1 and b.get("principalId") == data["principal"]
                 and b.get("tenantId") == data["tenant"] and b.get("bound") is True
                 and b.get("truncated") is False for b in bindings)
             item["actualCloseObserved"] = any(x["kind"] == "closed" for x in records)
@@ -160,13 +164,23 @@ def compare(lifecycle, archive_dir, chain_dir):
             attempts = collections.defaultdict(list)
             writes = collections.defaultdict(list)
             failed = set()
+            intents = collections.defaultdict(list)
+            queue_order = {}
+            write_order = {}
             for row in records:
                 if row["kind"] == "queue_intent":
-                    attempts[key(row["data"])].append(row["data"])
+                    frame = row["data"]
+                    attempts[key(frame)].append(frame)
+                    queue_order[key(frame)] = row["sequence"]
+                elif row["kind"] == "write_intent":
+                    seq = row["data"]
+                    require(type(seq) is int and seq > 0, "invalid write intent sequence")
+                    intents[seq].append(row["sequence"])
                 elif row["kind"] == "write_result":
                     frame = row["data"]
                     if frame.get("written") is True and not frame.get("writeError"):
                         writes[key(frame)].append(frame)
+                        write_order[key(frame)] = row["sequence"]
                     else:
                         failed.add(key(frame))
             frequencies = collections.Counter(receipt(x) for x in receipts)
@@ -182,6 +196,11 @@ def compare(lifecycle, archive_dir, chain_dir):
                 if len(candidates) == 1 and len(queued) == 1 and \
                         all(candidates[0].get(field) == queued[0].get(field)
                             for field in ("seq", "origin", "window", "journalId", "collectionId")):
+                    seq = candidates[0].get("seq")
+                    if (type(seq) is not int or seq <= 0 or len(intents[seq]) != 1 or
+                            not queue_order[k] < intents[seq][0] < write_order[k]):
+                        item["unmatchedOrAmbiguous"] += 1
+                        continue
                     item["matchedWritten"] += 1
                     observed = candidates[0]
                 elif not candidates and len(queued) == 1:
