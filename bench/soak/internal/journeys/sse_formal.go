@@ -285,6 +285,7 @@ type formalSubscriberState struct {
 type diagnosticPredecessor struct {
 	bundle            recovery.ConnectionBundle
 	principal, tenant string
+	historyCursorSHA256 string // set only after the negative report is signed
 }
 
 func (s *formalSubscriberState) diagnosticHandoff(user SyntheticUser, current recovery.ConnectionBundle, observationMissing bool) []recovery.ConnectionBundle {
@@ -333,6 +334,43 @@ func (s *formalSubscriberState) diagnosticResyncHandoff(user SyntheticUser, curr
 		return nil
 	}
 	return []recovery.ConnectionBundle{previous.bundle, current}
+}
+
+// A state-only invalidation may link exactly one unavailable observation to
+// its direct control-only successor. The cursor is hashed, not exposed in the ledger.
+// Neither the link nor a later baseline manufactures a historical receipt.
+func historyCursorDigest(b recovery.ConnectionBundle) string {
+	if b.PlannedClose || b.Observation.Truncated || b.ClientCommittedCursor == "" {
+		return ""
+	}
+	cursor := b.ClientCommittedCursor
+	_, suffix, ok := strings.Cut(cursor, "_j.")
+	if !ok || !strings.HasPrefix(suffix, "rt.") || len(suffix) <= 3 || len(cursor) > 256 {
+		return ""
+	}
+	for i := len(b.Client) - 1; i >= 0; i-- {
+		if strings.HasPrefix(b.Client[i].Name, "PB_") {
+			continue
+		}
+		if b.Client[i].SSEID != cursor {
+			return ""
+		}
+		sum := sha256.Sum256([]byte(cursor))
+		return hex.EncodeToString(sum[:])
+	}
+	return ""
+}
+
+func (p *SSEPool) recordUnavailableHistory(report recovery.ChainReport, event state.SSERecoveryEvidenceEvent, st *formalSubscriberState, bundle recovery.ConnectionBundle) {
+	e := report.ReplayEvent(event)
+	pred := st.diagnosticPredecessor
+	if pred != nil && pred.bundle.ClientConnectionID == bundle.ClientConnectionID && e.Outcome == "ambiguous" &&
+		e.UnexplainedMissing == 1 && e.ReplayWindows == 0 && e.ReplayFrames == 0 && e.ConnectionCloseGaps == 0 {
+		e.HistoryCursorSHA256 = historyCursorDigest(bundle)
+	}
+	if p.recordFormal(e) && pred != nil && pred.bundle.ClientConnectionID == bundle.ClientConnectionID {
+		pred.historyCursorSHA256 = e.HistoryCursorSHA256
+	}
 }
 
 // Finish old-scope evidence using its original identity, then fence all
@@ -390,7 +428,14 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 				Client: fc.frames, Generation: generation,
 			}
 			bundle.Observation.Truncated = fc.truncated
+			pred := st.diagnosticPredecessor
 			if pair := st.diagnosticResyncHandoff(user, bundle); len(pair) == 2 {
+				if pred.historyCursorSHA256 != "" && len(bundle.Client) == 2 && bundle.Client[0].Name == "PB_CONNECT" && bundle.Client[1].Name == "PB_RESYNC_REQUIRED" {
+					e := p.formalBaseEvent(idx, user, connectionID, generation)
+					e.EventType, e.Outcome = state.SSERecoveryEvidenceHistoryInvalidated, "unresolved"
+					e.HistoryPredecessor, e.HistoryCursorSHA256 = pred.bundle.ClientConnectionID, pred.historyCursorSHA256
+					p.recordFormal(e)
+				}
 				dumpUnavailableObservationChain(src, idx, connectionID+"-crash-resync-successor", recovery.ChainInput{
 					Principal: user.UserID, Tenant: user.TenantID, Connections: pair,
 				}, unavailableReport("predecessor observation; successor required resync"))
@@ -475,7 +520,7 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 			dumpUnavailableObservationChain(src, idx, connectionID, recovery.ChainInput{
 				Principal: user.UserID, Tenant: user.TenantID, Connections: []recovery.ConnectionBundle{bundle},
 			}, report)
-			p.recordFormal(report.ReplayEvent(baseEvent))
+			p.recordUnavailableHistory(report, baseEvent, st, bundle)
 		}
 		return // a fresh connection starts a new chain
 	}
@@ -509,7 +554,11 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 		dumpFormalChain(idx, connectionID, chainIn, report)
 	}
 	logFormalOutcome(idx, connectionID, "replay", report.Verdict, report.Reasons)
-	p.recordFormal(report.ReplayEvent(baseEvent))
+	if obsErr != nil {
+		p.recordUnavailableHistory(report, baseEvent, st, bundle)
+	} else {
+		p.recordFormal(report.ReplayEvent(baseEvent))
+	}
 }
 
 // logFormalOutcome keeps a non-credited outcome visible to the operator (the signed event only

@@ -56,6 +56,9 @@ type SSERecoveryEvidenceEvent struct {
 	BaselineSHA256  string                      `json:"baselineSha256,omitempty"`
 	// V2 fields (all omitted by V1 events).
 	InventorySHA256    string `json:"inventorySha256,omitempty"`
+	// History links preserve an invalidated interval; they are never replay credit.
+	HistoryPredecessor string `json:"historyPredecessor,omitempty"`
+	HistoryCursorSHA256 string `json:"historyCursorSha256,omitempty"`
 	ReplayWindows      int    `json:"replayWindows,omitempty"`
 	ReplayFrames       int    `json:"replayFrames,omitempty"`
 	UnexplainedMissing int    `json:"unexplainedMissing,omitempty"`
@@ -91,6 +94,7 @@ const (
 	// Evidence schema V2: positive, independently reconciled outcomes and process continuity.
 	SSERecoveryEvidenceReplayReconciled = "replay_reconciled"
 	SSERecoveryEvidenceRecoveryVerified = "recovery_verified"
+	SSERecoveryEvidenceHistoryInvalidated = "history_invalidated"
 	SSERecoveryEvidenceProcessStarted   = "process_started"
 
 	// SSERecoveryEvidenceSchemaV2 is required by the formal qualification profile.
@@ -407,7 +411,7 @@ func validateSSERecoveryEvent(event SSERecoveryEvidenceEvent, expected SSERecove
 		SSERecoveryEvidenceTimedOut,
 		SSERecoveryEvidenceUnresolved,
 		SSERecoveryEvidenceFinalized:
-	case SSERecoveryEvidenceReplayReconciled, SSERecoveryEvidenceRecoveryVerified, SSERecoveryEvidenceProcessStarted:
+	case SSERecoveryEvidenceReplayReconciled, SSERecoveryEvidenceRecoveryVerified, SSERecoveryEvidenceProcessStarted, SSERecoveryEvidenceHistoryInvalidated:
 		if event.Identity.SchemaVersion != SSERecoveryEvidenceSchemaV2 {
 			return fmt.Errorf("event %q requires evidence schema V2", event.EventType)
 		}
@@ -451,7 +455,7 @@ func validateSSERecoveryEvent(event SSERecoveryEvidenceEvent, expected SSERecove
 	if event.BaselineSHA256 != "" && !isHexDigest(event.BaselineSHA256, 32) {
 		return errors.New("invalid SSE recovery baseline digest")
 	}
-	for _, d := range []string{event.InventorySHA256, event.PredecessorHash, event.RestoredStateSHA256} {
+	for _, d := range []string{event.InventorySHA256, event.PredecessorHash, event.RestoredStateSHA256, event.HistoryCursorSHA256} {
 		if d != "" && !isHexDigest(d, 32) {
 			return errors.New("invalid SSE recovery V2 digest")
 		}
@@ -460,10 +464,23 @@ func validateSSERecoveryEvent(event SSERecoveryEvidenceEvent, expected SSERecove
 		event.ConnectionCloseGaps < 0 || event.ConnectionCloseGapsResolved < 0 || event.ConnectionCloseGapsResolved > event.ConnectionCloseGaps {
 		return errors.New("invalid SSE recovery V2 counter")
 	}
+	if event.HistoryPredecessor != "" && event.EventType != SSERecoveryEvidenceHistoryInvalidated {
+		return errors.New("history predecessor is only valid on an invalidation")
+	}
+	if event.HistoryCursorSHA256 != "" && event.EventType != SSERecoveryEvidenceReplayReconciled && event.EventType != SSERecoveryEvidenceHistoryInvalidated {
+		return errors.New("history cursor digest is not valid for this event")
+	}
 	switch event.EventType {
 	case SSERecoveryEvidenceReplayReconciled:
+		if event.HistoryCursorSHA256 != "" && (event.Outcome != "ambiguous" || event.UnexplainedMissing != 1 || event.ReplayWindows != 0 || event.ReplayFrames != 0 || event.ConnectionCloseGaps != 0) {
+			return errors.New("history cursor may mark only an unavailable-observation report")
+		}
 		if event.InventorySHA256 == "" || (event.Outcome != "complete" && event.Outcome != "gap" && event.Outcome != "ambiguous" && event.Outcome != "violation") {
 			return errors.New("replay_reconciled requires an inventory digest and a reconciliation outcome")
+		}
+	case SSERecoveryEvidenceHistoryInvalidated:
+		if event.Generation == 0 || event.Outcome != "unresolved" || event.HistoryPredecessor == "" || len(event.HistoryPredecessor) > 256 || strings.ContainsAny(event.HistoryPredecessor, "\r\n\x00") || event.HistoryPredecessor == event.ConnectionID || event.HistoryCursorSHA256 == "" || event.InventorySHA256 != "" || event.BaselineSHA256 != "" || event.ReplayWindows != 0 || event.ReplayFrames != 0 || event.UnexplainedMissing != 0 || event.ConnectionCloseGaps != 0 {
+			return errors.New("invalid history invalidation link")
 		}
 	case SSERecoveryEvidenceRecoveryVerified:
 		if event.Generation == 0 || (event.Outcome != "verified" && event.Outcome != "unresolved" && event.Outcome != "ambiguous") ||

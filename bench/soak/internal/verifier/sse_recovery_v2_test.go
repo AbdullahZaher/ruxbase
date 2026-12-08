@@ -428,3 +428,70 @@ func TestV2ConnectionCloseGapsNeedAResolvingReplayAndCannotBeForged(t *testing.T
 		t.Fatal("resolved > gaps must be rejected")
 	}
 }
+
+// State-only classification must preserve the original negative report and strict replay verdict.
+func TestV2StateRecoveryHistoryLink(t *testing.T) {
+	for _, mode := range []string{"valid", "wrong-cursor", "no-link", "no-recovery", "gap", "intervening-attempt"} {
+		t.Run(mode, func(t *testing.T) {
+			l := newV2Ledger(t, "V2-STATE-ONLY")
+			p := "process-1"
+			add := func(c, typ string, g uint64, mut func(*state.SSERecoveryEvidenceEvent)) { l.add(p, c, typ, g, mut) }
+			digest := strings.Repeat("a", 64)
+			add("a", state.SSERecoveryEvidenceConnectionAttempted, 0, nil)
+			add("a", state.SSERecoveryEvidenceConnected, 0, nil)
+			add("a", state.SSERecoveryEvidenceSubscribed, 0, nil)
+			add("a", state.SSERecoveryEvidenceDisconnected, 0, nil)
+			add("a", state.SSERecoveryEvidenceReplayReconciled, 0, func(e *state.SSERecoveryEvidenceEvent) {
+				e.Outcome, e.InventorySHA256, e.ReplayWindows, e.ReplayFrames = "complete", digest, 1, 4
+			})
+			add("b", state.SSERecoveryEvidenceConnectionAttempted, 0, nil)
+			add("b", state.SSERecoveryEvidenceReconnected, 0, nil)
+			add("b", state.SSERecoveryEvidenceSubscribed, 0, nil)
+			add("b", state.SSERecoveryEvidenceDisconnected, 0, nil)
+			add("b", state.SSERecoveryEvidenceReplayReconciled, 0, func(e *state.SSERecoveryEvidenceEvent) {
+				e.Outcome, e.InventorySHA256, e.UnexplainedMissing = "ambiguous", "d2d8789e7a6d1c39586b9062644ac86264a6cf79a7417f7fcb035f47cc47dddb", 1
+				e.HistoryCursorSHA256 = digest
+				if mode == "gap" {
+					e.Outcome, e.HistoryCursorSHA256 = "gap", ""
+				}
+			})
+			if mode == "intervening-attempt" {
+				add("failed", state.SSERecoveryEvidenceConnectionAttempted, 0, nil)
+				add("failed", state.SSERecoveryEvidenceConnectionFailed, 0, nil)
+			}
+			add("c", state.SSERecoveryEvidenceConnectionAttempted, 0, nil)
+			add("c", state.SSERecoveryEvidenceReconnected, 0, nil)
+			add("c", state.SSERecoveryEvidenceResyncRequired, 1, nil)
+			add("c", state.SSERecoveryEvidenceDisconnected, 1, nil)
+			if mode != "no-link" && mode != "gap" {
+				add("c", state.SSERecoveryEvidenceHistoryInvalidated, 1, func(e *state.SSERecoveryEvidenceEvent) {
+					e.Outcome, e.HistoryPredecessor, e.HistoryCursorSHA256 = "unresolved", "b", digest
+					if mode == "wrong-cursor" { e.HistoryCursorSHA256 = strings.Repeat("b", 64) }
+				})
+			}
+			add("d", state.SSERecoveryEvidenceConnectionAttempted, 1, nil)
+			add("d", state.SSERecoveryEvidenceReconnected, 1, nil)
+			add("d", state.SSERecoveryEvidenceSubscribed, 1, nil)
+			add("d", state.SSERecoveryEvidenceDisconnected, 1, nil)
+			if mode == "no-recovery" {
+				add("d", state.SSERecoveryEvidenceUnresolved, 1, func(e *state.SSERecoveryEvidenceEvent) { e.Outcome = "unresolved" })
+			} else {
+				add("d", state.SSERecoveryEvidenceRecoveryVerified, 1, func(e *state.SSERecoveryEvidenceEvent) { e.Outcome, e.BaselineSHA256 = "verified", digest })
+			}
+			add("d", state.SSERecoveryEvidenceFinalized, 1, nil)
+			if err := l.store.Update(func(cp *state.Checkpoint) { cp.SSEResyncRequests = 1; cp.ExpectedSSEClients = 1 }); err != nil { t.Fatal(err) }
+			report, err := l.reconcile()
+			if mode == "wrong-cursor" || mode == "intervening-attempt" {
+				if err == nil { t.Fatal("accepted contradictory history link") }
+				return
+			}
+			if err != nil { t.Fatal(err) }
+			if report.ReplayCoverageEstablished || report.UnexplainedMissing != 1 || report.StateRecoveryCandidate != (mode == "valid") {
+				t.Fatalf("incorrect state-only classification: %+v", report)
+			}
+			if _, failures := mandatorySSERecoveryEvidenceReasons(report); len(failures) == 0 {
+				t.Fatal("state-only candidate must not pass existing strict formal gate")
+			}
+		})
+	}
+}

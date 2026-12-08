@@ -53,9 +53,31 @@ type SSERecoveryEvidenceReport struct {
 	FormalRecoveryCompleted     bool                              `json:"formalRecoveryCompleted"`
 	ReplayCoverageEstablished   bool                              `json:"replayCoverageEstablished"`
 	FailureReasons              []string                          `json:"failureReasons,omitempty"`
+	// State-only candidates still require independent archive adjudication. Strict replay is unchanged.
+	StateRecoveryCandidate bool `json:"stateRecoveryCandidate"`
+	HistoryInvalidations []SSEHistoryInvalidation `json:"historyInvalidations,omitempty"`
+}
+
+// SSEHistoryInvalidation binds a preserved negative replay report to a resync
+// generation. A verified later boundary establishes state only, not historical delivery.
+type SSEHistoryInvalidation struct {
+	ProcessInstance string `json:"processInstance"`
+	SubscriberID string `json:"subscriberId"`
+	PrincipalID string `json:"principalId"`
+	TenantID string `json:"tenantId"`
+	Predecessor string `json:"predecessor"`
+	Successor string `json:"successor"`
+	CursorSHA256 string `json:"cursorSha256"`
+	Generation uint64 `json:"generation"`
+	RecoveryVerified bool `json:"recoveryVerified"`
 }
 
 type sseEvidenceConnection struct {
+	previousConnection string
+	historyCursorSHA256 string
+	badReplayReports int
+	historyLinked bool
+	resyncGeneration uint64
 	principal           string
 	tenant              string
 	attempted           bool
@@ -73,6 +95,7 @@ type sseEvidenceGeneration struct {
 	unresolved         bool
 	diagnosticVerified bool
 	formalVerified     bool // V2: recovery_verified outcome "verified" (independently reconciled boundary)
+	stateBoundaryVerified bool
 }
 
 type sseEvidenceSubscriber struct {
@@ -128,6 +151,8 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 	var processOrder []string
 	var prev *state.SSERecoveryEvidenceEvent
 	replayEvents, replayBad := 0, false
+	badReplayReports := 0
+	observationHash := "d2d8789e7a6d1c39586b9062644ac86264a6cf79a7417f7fcb035f47cc47dddb" // SHA256("unavailable|observation")
 	for ei := range events {
 		event := events[ei]
 		previous := prev
@@ -186,6 +211,7 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 				}
 			}
 			connection = &sseEvidenceConnection{
+				previousConnection: subscriber.lastConnection,
 				principal:           event.PrincipalID,
 				tenant:              event.TenantID,
 				attempted:           true,
@@ -241,6 +267,7 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 				return fail("SSE recovery evidence generation sequence is missing, repeated or reordered")
 			}
 			subscriber.highestGeneration = event.Generation
+			connection.resyncGeneration = event.Generation
 			subscriber.generations[event.Generation] = &sseEvidenceGeneration{
 				principal: event.PrincipalID,
 				tenant:    event.TenantID,
@@ -297,7 +324,28 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 			// A complete outcome with an unresolved connection-close gap is never credited.
 			if event.Outcome != "complete" || event.UnexplainedMissing != 0 || event.ConnectionCloseGapsResolved != event.ConnectionCloseGaps {
 				replayBad = true
+				badReplayReports++
+				connection.badReplayReports++
+				if event.Outcome == "ambiguous" && event.InventorySHA256 == observationHash && event.UnexplainedMissing == 1 &&
+					event.ReplayWindows == 0 && event.ReplayFrames == 0 && event.ConnectionCloseGaps == 0 {
+					connection.historyCursorSHA256 = event.HistoryCursorSHA256
+				}
 			}
+		case state.SSERecoveryEvidenceHistoryInvalidated:
+			prior := subscriber.connections[event.HistoryPredecessor]
+			if !v2 || !connection.disconnected || connection.previousConnection != event.HistoryPredecessor ||
+				connection.resyncGeneration != event.Generation || prior == nil || !prior.disconnected ||
+				prior.principal != event.PrincipalID || prior.tenant != event.TenantID ||
+				prior.badReplayReports != 1 || prior.historyLinked || prior.historyCursorSHA256 == "" ||
+				prior.historyCursorSHA256 != event.HistoryCursorSHA256 || !prior.subscribed {
+				return fail("history invalidation lacks an exact direct predecessor and resync")
+			}
+			prior.historyLinked = true
+			report.HistoryInvalidations = append(report.HistoryInvalidations, SSEHistoryInvalidation{
+				ProcessInstance: event.ProcessInstance, SubscriberID: event.SubscriberID, PrincipalID: event.PrincipalID,
+				TenantID: event.TenantID, Predecessor: event.HistoryPredecessor, Successor: event.ConnectionID,
+				CursorSHA256: event.HistoryCursorSHA256, Generation: event.Generation,
+			})
 		case state.SSERecoveryEvidenceRecoveryVerified:
 			generation := subscriber.generations[event.Generation]
 			if !v2 || generation == nil || !connection.connected {
@@ -305,6 +353,11 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 			}
 			if event.Outcome == "verified" {
 				generation.formalVerified = true
+				// The state-only contract requires a separate subscribed connection
+				// after the control-bearing connection, with a closed verified boundary.
+				if connection.subscribed && connection.disconnected && connection.resyncGeneration == 0 {
+					generation.stateBoundaryVerified = true
+				}
 			}
 		case state.SSERecoveryEvidenceFinalized:
 			if event.ConnectionID != subscriber.lastConnection {
@@ -412,6 +465,23 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 		// incomplete or with unexplained loss. Recovery: every generation verified, none unresolved.
 		report.ReplayCoverageEstablished = replayEvents > 0 && !replayBad && report.ReplayFrames > 0 && report.UnexplainedMissing == 0
 		report.FormalRecoveryCompleted = len(report.UnresolvedGenerations) == 0 && report.GenerationCount == report.VerifiedGenerations
+		verifiedLinks := 0
+		for i := range report.HistoryInvalidations {
+			link := &report.HistoryInvalidations[i]
+			sub := processes[link.ProcessInstance][link.SubscriberID]
+			gen := sub.generations[link.Generation]
+			prior := sub.connections[link.Predecessor]
+			link.RecoveryVerified = gen != nil && gen.stateBoundaryVerified && prior.badReplayReports == 1
+			if link.RecoveryVerified {
+				verifiedLinks++
+			}
+		}
+		// This candidate is NOT historical replay coverage or a qualification pass.
+		// The hosted S7 archive check and independent review must still adjudicate it.
+		report.StateRecoveryCandidate = report.FormalRecoveryCompleted && report.GenerationCount > 0 &&
+			len(report.InterruptedProcesses) == 0 && report.ReplayWindows > 0 && report.ReplayFrames > 0 &&
+			verifiedLinks == badReplayReports && verifiedLinks == len(report.HistoryInvalidations) &&
+			report.UnexplainedMissing == verifiedLinks && report.ConnectionCloseGaps == report.ConnectionCloseGapsResolved
 	}
 	return report, nil
 }
