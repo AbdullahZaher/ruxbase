@@ -283,8 +283,8 @@ type formalSubscriberState struct {
 // A missing terminal observation must never enter the positive replay chain.
 // This bounded handoff only preserves inputs for offline investigation.
 type diagnosticPredecessor struct {
-	bundle            recovery.ConnectionBundle
-	principal, tenant string
+	bundle              recovery.ConnectionBundle
+	principal, tenant   string
 	historyCursorSHA256 string // set only after the negative report is signed
 }
 

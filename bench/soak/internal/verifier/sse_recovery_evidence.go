@@ -54,30 +54,33 @@ type SSERecoveryEvidenceReport struct {
 	ReplayCoverageEstablished   bool                              `json:"replayCoverageEstablished"`
 	FailureReasons              []string                          `json:"failureReasons,omitempty"`
 	// State-only candidates still require independent archive adjudication. Strict replay is unchanged.
-	StateRecoveryCandidate bool `json:"stateRecoveryCandidate"`
-	HistoryInvalidations []SSEHistoryInvalidation `json:"historyInvalidations,omitempty"`
+
+	StateRecoveryCandidate bool                     `json:"stateRecoveryCandidate"`
+	HistoryInvalidations   []SSEHistoryInvalidation `json:"historyInvalidations,omitempty"`
 }
 
 // SSEHistoryInvalidation binds a preserved negative replay report to a resync
 // generation. A verified later boundary establishes state only, not historical delivery.
 type SSEHistoryInvalidation struct {
-	ProcessInstance string `json:"processInstance"`
-	SubscriberID string `json:"subscriberId"`
-	PrincipalID string `json:"principalId"`
-	TenantID string `json:"tenantId"`
-	Predecessor string `json:"predecessor"`
-	Successor string `json:"successor"`
-	CursorSHA256 string `json:"cursorSha256"`
-	Generation uint64 `json:"generation"`
-	RecoveryVerified bool `json:"recoveryVerified"`
+	ProcessInstance  string `json:"processInstance"`
+	SubscriberID     string `json:"subscriberId"`
+	PrincipalID      string `json:"principalId"`
+	TenantID         string `json:"tenantId"`
+	Predecessor      string `json:"predecessor"`
+	Successor        string `json:"successor"`
+	CursorSHA256     string `json:"cursorSha256"`
+	Generation       uint64 `json:"generation"`
+	RecoveryVerified bool   `json:"recoveryVerified"`
 }
 
 type sseEvidenceConnection struct {
-	previousConnection string
+	previousConnection  string
 	historyCursorSHA256 string
-	badReplayReports int
-	historyLinked bool
-	resyncGeneration uint64
+	historyGeneration   uint64
+	badReplayReports    int
+	historyLinked       bool
+	resyncGeneration    uint64
+
 	principal           string
 	tenant              string
 	attempted           bool
@@ -90,11 +93,11 @@ type sseEvidenceConnection struct {
 }
 
 type sseEvidenceGeneration struct {
-	principal          string
-	tenant             string
-	unresolved         bool
-	diagnosticVerified bool
-	formalVerified     bool // V2: recovery_verified outcome "verified" (independently reconciled boundary)
+	principal             string
+	tenant                string
+	unresolved            bool
+	diagnosticVerified    bool
+	formalVerified        bool // V2: recovery_verified outcome "verified" (independently reconciled boundary)
 	stateBoundaryVerified bool
 }
 
@@ -211,7 +214,7 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 				}
 			}
 			connection = &sseEvidenceConnection{
-				previousConnection: subscriber.lastConnection,
+				previousConnection:  subscriber.lastConnection,
 				principal:           event.PrincipalID,
 				tenant:              event.TenantID,
 				attempted:           true,
@@ -329,14 +332,16 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 				if event.Outcome == "ambiguous" && event.InventorySHA256 == observationHash && event.UnexplainedMissing == 1 &&
 					event.ReplayWindows == 0 && event.ReplayFrames == 0 && event.ConnectionCloseGaps == 0 {
 					connection.historyCursorSHA256 = event.HistoryCursorSHA256
+					connection.historyGeneration = event.Generation
 				}
 			}
 		case state.SSERecoveryEvidenceHistoryInvalidated:
 			prior := subscriber.connections[event.HistoryPredecessor]
-			if !v2 || !connection.disconnected || connection.previousConnection != event.HistoryPredecessor ||
+			if !v2 || !connection.disconnected || subscriber.lastConnection != event.ConnectionID || connection.previousConnection != event.HistoryPredecessor ||
 				connection.resyncGeneration != event.Generation || prior == nil || !prior.disconnected ||
 				prior.principal != event.PrincipalID || prior.tenant != event.TenantID ||
 				prior.badReplayReports != 1 || prior.historyLinked || prior.historyCursorSHA256 == "" ||
+				prior.historyGeneration != event.Generation-1 || subscriber.highestGeneration != event.Generation ||
 				prior.historyCursorSHA256 != event.HistoryCursorSHA256 || !prior.subscribed {
 				return fail("history invalidation lacks an exact direct predecessor and resync")
 			}

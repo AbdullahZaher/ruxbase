@@ -56,9 +56,6 @@ type SSERecoveryEvidenceEvent struct {
 	BaselineSHA256  string                      `json:"baselineSha256,omitempty"`
 	// V2 fields (all omitted by V1 events).
 	InventorySHA256    string `json:"inventorySha256,omitempty"`
-	// History links preserve an invalidated interval; they are never replay credit.
-	HistoryPredecessor string `json:"historyPredecessor,omitempty"`
-	HistoryCursorSHA256 string `json:"historyCursorSha256,omitempty"`
 	ReplayWindows      int    `json:"replayWindows,omitempty"`
 	ReplayFrames       int    `json:"replayFrames,omitempty"`
 	UnexplainedMissing int    `json:"unexplainedMissing,omitempty"`
@@ -71,9 +68,14 @@ type SSERecoveryEvidenceEvent struct {
 	PredecessorSeq      int64  `json:"predecessorSeq,omitempty"`
 	PredecessorHash     string `json:"predecessorHash,omitempty"`
 	RestoredStateSHA256 string `json:"restoredStateSha256,omitempty"`
-	PreviousHash        string `json:"previousHash,omitempty"`
-	Hash                string `json:"hash"`
-	Signature           string `json:"signature"`
+
+	// History links preserve an invalidated interval; they are never replay credit.
+	HistoryPredecessor  string `json:"historyPredecessor,omitempty"`
+	HistoryCursorSHA256 string `json:"historyCursorSha256,omitempty"`
+
+	PreviousHash string `json:"previousHash,omitempty"`
+	Hash         string `json:"hash"`
+	Signature    string `json:"signature"`
 }
 
 const (
@@ -92,10 +94,10 @@ const (
 	SSERecoveryEvidenceFinalized           = "finalized"
 
 	// Evidence schema V2: positive, independently reconciled outcomes and process continuity.
-	SSERecoveryEvidenceReplayReconciled = "replay_reconciled"
-	SSERecoveryEvidenceRecoveryVerified = "recovery_verified"
+	SSERecoveryEvidenceReplayReconciled   = "replay_reconciled"
+	SSERecoveryEvidenceRecoveryVerified   = "recovery_verified"
 	SSERecoveryEvidenceHistoryInvalidated = "history_invalidated"
-	SSERecoveryEvidenceProcessStarted   = "process_started"
+	SSERecoveryEvidenceProcessStarted     = "process_started"
 
 	// SSERecoveryEvidenceSchemaV2 is required by the formal qualification profile.
 	SSERecoveryEvidenceSchemaV2 = 2

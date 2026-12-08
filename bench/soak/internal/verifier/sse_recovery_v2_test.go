@@ -435,7 +435,9 @@ func TestV2StateRecoveryHistoryLink(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			l := newV2Ledger(t, "V2-STATE-ONLY")
 			p := "process-1"
-			add := func(c, typ string, g uint64, mut func(*state.SSERecoveryEvidenceEvent)) { l.add(p, c, typ, g, mut) }
+			add := func(c, typ string, g uint64, mut func(*state.SSERecoveryEvidenceEvent)) {
+				l.add(p, c, typ, g, mut)
+			}
 			digest := strings.Repeat("a", 64)
 			add("a", state.SSERecoveryEvidenceConnectionAttempted, 0, nil)
 			add("a", state.SSERecoveryEvidenceConnected, 0, nil)
@@ -466,7 +468,9 @@ func TestV2StateRecoveryHistoryLink(t *testing.T) {
 			if mode != "no-link" && mode != "gap" {
 				add("c", state.SSERecoveryEvidenceHistoryInvalidated, 1, func(e *state.SSERecoveryEvidenceEvent) {
 					e.Outcome, e.HistoryPredecessor, e.HistoryCursorSHA256 = "unresolved", "b", digest
-					if mode == "wrong-cursor" { e.HistoryCursorSHA256 = strings.Repeat("b", 64) }
+					if mode == "wrong-cursor" {
+						e.HistoryCursorSHA256 = strings.Repeat("b", 64)
+					}
 				})
 			}
 			add("d", state.SSERecoveryEvidenceConnectionAttempted, 1, nil)
@@ -479,13 +483,19 @@ func TestV2StateRecoveryHistoryLink(t *testing.T) {
 				add("d", state.SSERecoveryEvidenceRecoveryVerified, 1, func(e *state.SSERecoveryEvidenceEvent) { e.Outcome, e.BaselineSHA256 = "verified", digest })
 			}
 			add("d", state.SSERecoveryEvidenceFinalized, 1, nil)
-			if err := l.store.Update(func(cp *state.Checkpoint) { cp.SSEResyncRequests = 1; cp.ExpectedSSEClients = 1 }); err != nil { t.Fatal(err) }
+			if err := l.store.Update(func(cp *state.Checkpoint) { cp.SSEResyncRequests = 1; cp.ExpectedSSEClients = 1 }); err != nil {
+				t.Fatal(err)
+			}
 			report, err := l.reconcile()
 			if mode == "wrong-cursor" || mode == "intervening-attempt" {
-				if err == nil { t.Fatal("accepted contradictory history link") }
+				if err == nil {
+					t.Fatal("accepted contradictory history link")
+				}
 				return
 			}
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			if report.ReplayCoverageEstablished || report.UnexplainedMissing != 1 || report.StateRecoveryCandidate != (mode == "valid") {
 				t.Fatalf("incorrect state-only classification: %+v", report)
 			}
