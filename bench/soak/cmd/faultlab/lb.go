@@ -321,6 +321,17 @@ func (s *lbServer) forward(w http.ResponseWriter, r *http.Request, i int, body [
 		if r.URL.Path == "/api/realtime" && r.Method == http.MethodPost {
 			s.logf("bind", map[string]any{"backend": b.name, "err": err.Error(), "ms": time.Since(opened).Milliseconds()})
 		}
+		// A non-dial transport error on a synthetic CRUD mutation is not an
+		// authoritative rejection: the backend may have committed before its
+		// response was lost. Preserve the transport failure, rather than
+		// manufacture a 502 that the ledger treats as a server rejection.
+		// Actual upstream HTTP responses and definite dial failures are unchanged.
+		prefix := "/api/collections/" + collection + "/records"
+		if (r.URL.Path == prefix || strings.HasPrefix(r.URL.Path, prefix+"/")) &&
+			(r.Method == http.MethodPost || r.Method == http.MethodPatch || r.Method == http.MethodDelete) {
+			s.logf("upstream_mutation_interrupted", map[string]any{"backend": b.name})
+			panic(http.ErrAbortHandler)
+		}
 		http.Error(w, "upstream error", http.StatusBadGateway)
 		return nil
 	}
