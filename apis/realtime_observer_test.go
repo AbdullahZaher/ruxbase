@@ -882,6 +882,16 @@ func TestRealtimeObserver_BoundedConnectionsAndFrames(t *testing.T) {
 		c := openObserverSSE(t, f.server.URL, "", f.tokenA, f.tenantA, []string{"obs_items/*"})
 		ids = append(ids, c.clientID)
 		c.close()
+		// Client cancellation only joins the local scanner. The server can
+		// still be finishing its writer/unregister/observer close callbacks.
+		// Exercise eviction of closed connections, not overlapping teardown.
+		c.waitFor(func(_ []observerSSEFrame) bool {
+			obs, ok := o.Observation(c.clientID, false)
+			return ok && obs.Closed
+		})
+		if want := int64(0); i < 2 && o.Dropped() != want {
+			t.Fatalf("unexpected eviction before capacity: %d", o.Dropped())
+		}
 	}
 	if o.Dropped() != 1 {
 		t.Fatalf("expected one evicted connection, got %d", o.Dropped())
@@ -895,8 +905,12 @@ func TestRealtimeObserver_BoundedConnectionsAndFrames(t *testing.T) {
 	}
 	c.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 7 })
 	c.close()
-	obsn, _ := o.Observation(c.clientID, false)
-	if !obsn.Truncated || len(obsn.Frames) > 3 {
+	c.waitFor(func(_ []observerSSEFrame) bool {
+		obs, ok := o.Observation(c.clientID, false)
+		return ok && obs.Closed
+	})
+	obsn, ok := o.Observation(c.clientID, false)
+	if !ok || !obsn.Truncated || len(obsn.Frames) > 3 {
 		t.Fatalf("frame bound not enforced / not flagged: truncated=%v frames=%d", obsn.Truncated, len(obsn.Frames))
 	}
 }
