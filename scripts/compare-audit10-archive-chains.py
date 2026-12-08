@@ -92,7 +92,10 @@ def state_history_handoff(filename, data, items):
             or new.get("archiveSources") != 1 or new.get("applicationReceipts") != 0
             or new.get("controlOnlyMatched") is not True):
         return None
-    return dict(subscriberId=data["subscriber"], principalId=data["principal"],
+    subscriber = data.get("subscriber")
+    if type(subscriber) is not int or not 0 <= subscriber < 100000:
+        return None
+    return dict(subscriberId=f"subscriber-{subscriber}", principalId=data["principal"],
                 tenantId=data["tenant"], predecessor=a["clientConnectionId"],
                 successor=b["clientConnectionId"], generation=b["Generation"],
                 cursorSha256=hashlib.sha256(cursor.encode()).hexdigest())

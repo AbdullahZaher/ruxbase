@@ -175,25 +175,31 @@ class ComparisonTest(unittest.TestCase):
         self.assertFalse(cmp.adjudicate_state_only(self.lifecycle, rec, [handoff])["stateRecoveryAdjudicated"])
 
     def test_state_history_handoff_requires_crash_receipts_controls_and_cursor(self):
-        data = dict(subscriber="subscriber-0", principal="p", tenant="t",
+        data = dict(subscriber=0, principal="p", tenant="t",
                     journalScope="independent_retained_prefix_not_connection_close", connections=[
             dict(clientConnectionId="old", clientReportedId="client-a", Generation=0,
-                 ClientCommittedCursor="123_j.rt.row", PlannedClose=False, Observation={},
+                 clientCommittedCursor="123_j.rt.row", PlannedClose=False, Observation={},
                  Client=[dict(Name="items", SSEID="123_j.rt.row")]),
             dict(clientConnectionId="new", clientReportedId="client-b", Generation=1,
-                 ClientRequestedCursor="123_j.rt.row", Observation={},
+                 clientRequestedCursor="123_j.rt.row", Observation={},
                  Client=[dict(Name="PB_CONNECT"), dict(Name="PB_RESYNC_REQUIRED")])])
         old = dict(archiveSources=1, generation=1, actualCloseObserved=False, bindingMatched=True,
                    applicationReceipts=1, matchedWritten=1, journalAuthorizedMatches=1,
                    matchedIntentOnly=0, unmatchedOrAmbiguous=0, journalUnavailableOrMismatch=0)
         new = dict(archiveSources=1, applicationReceipts=0, controlOnlyMatched=True)
         name = "chain-fixture-crash-resync-successor.json"
-        self.assertIsNotNone(cmp.state_history_handoff(name, data, [old, new]))
+        handoff = cmp.state_history_handoff(name, data, [old, new])
+        self.assertIsNotNone(handoff)
+        self.assertEqual(handoff["subscriberId"], "subscriber-0")
+        for wrong in ("subscriber-0", True, -1):
+            data["subscriber"] = wrong
+            self.assertIsNone(cmp.state_history_handoff(name, data, [old, new]))
+        data["subscriber"] = 0
         for bad in (dict(old, generation=2), dict(old, matchedWritten=0),
                     dict(old, journalAuthorizedMatches=0), dict(old, actualCloseObserved=True)):
             self.assertIsNone(cmp.state_history_handoff(name, data, [bad, new]))
         self.assertIsNone(cmp.state_history_handoff(name, data, [old, dict(new, controlOnlyMatched=False)]))
-        data["connections"][1]["ClientRequestedCursor"] = "123_j.rt.other"
+        data["connections"][1]["clientRequestedCursor"] = "123_j.rt.other"
         self.assertIsNone(cmp.state_history_handoff(name, data, [old, new]))
 
     def test_modified_archive(self):
