@@ -14,8 +14,15 @@ import (
 )
 
 func TestReloadSettings(t *testing.T) {
-	app, _ := tests.NewTestApp()
+	app, setupErr := tests.NewTestApp()
+	if setupErr != nil {
+		t.Fatal(setupErr)
+	}
 	defer app.Cleanup()
+	// This test counts synchronous hooks from explicit reloads. Stop the
+	// background cluster resync before deleting settings and resetting counters.
+	// Concurrent reload behavior is covered separately.
+	app.Cluster().Stop()
 
 	// cleanup all stored settings
 	// ---
@@ -161,8 +168,15 @@ func TestLogRetentionOverrideDuringSettingsReload(t *testing.T) {
 }
 
 func TestReloadSettingsWithEncryption(t *testing.T) {
-	app, _ := tests.NewTestApp()
+	app, setupErr := tests.NewTestApp()
+	if setupErr != nil {
+		t.Fatal(setupErr)
+	}
 	defer app.Cleanup()
+	// This test counts synchronous hooks from explicit reloads. Stop the
+	// background cluster resync before deleting settings and resetting counters.
+	// Concurrent reload behavior is covered separately.
+	app.Cluster().Stop()
 
 	os.Setenv("pb_test_env", strings.Repeat("a", 32))
 
