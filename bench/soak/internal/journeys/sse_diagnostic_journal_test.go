@@ -2,7 +2,10 @@ package journeys
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -110,6 +113,96 @@ func TestDiagnosticCrashSuccessorRejectsNonmatchingHandoff(t *testing.T) {
 			}
 			if pair := st.diagnosticHandoff(other, next, false); pair != nil || st.diagnosticPredecessor != nil {
 				t.Fatal("nonmatching successor retained or accepted")
+			}
+		})
+	}
+}
+
+func TestDiagnosticCrashResyncSuccessorPreserved(t *testing.T) {
+	oldDir := FormalDumpDir
+	FormalDumpDir = t.TempDir()
+	t.Cleanup(func() { FormalDumpDir = oldDir })
+	user := SyntheticUser{UserID: "principal", TenantID: "tenant"}
+	first := recovery.ConnectionBundle{
+		ClientReportedID: "server-a", ClientConnectionID: "attempt-a",
+		ClientCommittedCursor: "123_j.rt.row", Generation: 2,
+	}
+	st := &formalSubscriberState{}
+	st.diagnosticHandoff(user, first, true)
+	src := &diagnosticJournalSource{head: recovery.ObsJournalPosition{ID: "row", Created: "2026-12-07 12:00:00+00", Xid: "123"}}
+	signed := 0
+	pool := &SSEPool{formalSource: src, evidenceRecorder: func(state.SSERecoveryEvidenceEvent) error {
+		signed++
+		return nil
+	}}
+	pool.formalConnectionEnded(0, user, "attempt-b", 3, false, &formalCapture{
+		clientID: "server-b", usedCursor: true, requestedCursor: first.ClientCommittedCursor,
+		resync: true, frames: []recovery.ClientFrame{{Name: "PB_RESYNC_REQUIRED"}},
+	}, st)
+	raw, err := os.ReadFile(filepath.Join(FormalDumpDir, "chain-subscriber-0-attempt-b-crash-resync-successor.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dump struct {
+		Connections  []recovery.ConnectionBundle
+		JournalScope string
+		Report       recovery.ChainReport
+	}
+	if err := json.Unmarshal(raw, &dump); err != nil {
+		t.Fatal(err)
+	}
+	if len(dump.Connections) != 2 || dump.Connections[0].ClientConnectionID != "attempt-a" ||
+		dump.Connections[1].Generation != 3 || dump.Connections[1].Observation.Closed ||
+		dump.Connections[0].Observation.Closed || dump.Connections[1].ClientRequestedCursor != first.ClientCommittedCursor ||
+		dump.JournalScope != "independent_retained_prefix_not_connection_close" ||
+		dump.Report.Verdict != recovery.VerdictAmbiguous || dump.Report.ReplayCredit ||
+		signed != 0 || st.recoveryGen != 3 || st.prev != nil || st.diagnosticPredecessor != nil {
+		t.Fatalf("diagnostic handoff lost or credited interrupted history: %+v", dump)
+	}
+}
+
+func TestDiagnosticCrashResyncSuccessorRejectsAmbiguity(t *testing.T) {
+	user := SyntheticUser{UserID: "principal", TenantID: "tenant"}
+	first := recovery.ConnectionBundle{
+		ClientReportedID: "server-a", ClientConnectionID: "attempt-a",
+		ClientCommittedCursor: "123_j.rt.row", Generation: 2,
+	}
+	for _, name := range []string{"tenant", "principal", "generation", "cursor", "server", "attempt", "missing_control", "repeated_control", "truncated", "committed", "intervening"} {
+		t.Run(name, func(t *testing.T) {
+			st := &formalSubscriberState{}
+			st.diagnosticHandoff(user, first, true)
+			next := recovery.ConnectionBundle{
+				ClientReportedID: "server-b", ClientConnectionID: "attempt-b",
+				ClientRequestedCursor: first.ClientCommittedCursor, Generation: 3,
+				Client: []recovery.ClientFrame{{Name: "PB_RESYNC_REQUIRED"}},
+			}
+			other := user
+			switch name {
+			case "tenant":
+				other.TenantID = "different"
+			case "principal":
+				other.UserID = "different"
+			case "generation":
+				next.Generation++
+			case "cursor":
+				next.ClientRequestedCursor = "123_j.rt.other"
+			case "server":
+				next.ClientReportedID = first.ClientReportedID
+			case "attempt":
+				next.ClientConnectionID = first.ClientConnectionID
+			case "missing_control":
+				next.Client = nil
+			case "repeated_control":
+				next.Client = append(next.Client, next.Client[0])
+			case "truncated":
+				next.Observation.Truncated = true
+			case "committed":
+				next.ClientCommittedCursor = "124_j.rt.row"
+			case "intervening":
+				st.diagnosticPredecessor = nil
+			}
+			if pair := st.diagnosticResyncHandoff(other, next); pair != nil || st.diagnosticPredecessor != nil {
+				t.Fatal("ambiguous resync handoff retained or accepted")
 			}
 		})
 	}

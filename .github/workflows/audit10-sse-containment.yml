@@ -113,7 +113,7 @@ jobs:
       - name: Independent retained journal and receipt diagnostics
         run: |
           set -euo pipefail
-          go test -race -count=1 -timeout 2m -json -run '^(TestDiagnosticJournalUsesIndependentHeadNotMissingClose|TestDiagnosticJournalRejectsMissingHead|TestFaultlabReceiptMismatchClassification|TestDiagnosticCrashSuccessorHandoff|TestDiagnosticCrashSuccessorRejectsNonmatchingHandoff|TestFaultlabAttemptHistoryRetainsFailedConnects|TestFaultlabBaselineRejectsInvalidInventory|TestFaultlabUnbackedMarkerSurvivesLaterReceipt|TestFormalScopeChangeFencesPreviousRecovery|TestSSECaptureFailureMarkerCannotBeOverwritten|TestFormalDrainRequiresStableIndependentHead|TestFormalRecoveryRetainsPendingGenerationAfterFailure|TestSSEPoolBindAndResyncEvidenceOrdering)$' ./bench/soak/internal/journeys ./bench/soak/cmd/faultlab > containment-diagnostic-journal.jsonl
+          go test -race -count=1 -timeout 2m -json -run '^(TestDiagnosticJournalUsesIndependentHeadNotMissingClose|TestDiagnosticJournalRejectsMissingHead|TestFaultlabReceiptMismatchClassification|TestDiagnosticCrashSuccessorHandoff|TestDiagnosticCrashSuccessorRejectsNonmatchingHandoff|TestDiagnosticCrashResyncSuccessorPreserved|TestDiagnosticCrashResyncSuccessorRejectsAmbiguity|TestFaultlabAttemptHistoryRetainsFailedConnects|TestFaultlabBaselineRejectsInvalidInventory|TestFaultlabUnbackedMarkerSurvivesLaterReceipt|TestFormalScopeChangeFencesPreviousRecovery|TestSSECaptureFailureMarkerCannotBeOverwritten|TestFormalDrainRequiresStableIndependentHead|TestFormalRecoveryRetainsPendingGenerationAfterFailure|TestSSEPoolBindAndResyncEvidenceOrdering)$' ./bench/soak/internal/journeys ./bench/soak/cmd/faultlab > containment-diagnostic-journal.jsonl
           jq -es '
             ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
             and ([.[] | select(.Action == "pass" and .Test == "TestDiagnosticJournalUsesIndependentHeadNotMissingClose")] | length) == 1
@@ -121,6 +121,8 @@ jobs:
             and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabReceiptMismatchClassification")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == "TestDiagnosticCrashSuccessorHandoff")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == "TestDiagnosticCrashSuccessorRejectsNonmatchingHandoff")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestDiagnosticCrashResyncSuccessorPreserved")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestDiagnosticCrashResyncSuccessorRejectsAmbiguity")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabAttemptHistoryRetainsFailedConnects")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabBaselineRejectsInvalidInventory")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabUnbackedMarkerSurvivesLaterReceipt")] | length) == 1

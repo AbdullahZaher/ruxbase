@@ -293,14 +293,43 @@ func (s *formalSubscriberState) diagnosticHandoff(user SyntheticUser, current re
 	if observationMissing {
 		s.diagnosticPredecessor = &diagnosticPredecessor{bundle: current, principal: user.UserID, tenant: user.TenantID}
 	}
+	if !matchesDiagnosticHandoff(previous, user, current) || previous.bundle.Generation != current.Generation {
+		return nil
+	}
+	return []recovery.ConnectionBundle{previous.bundle, current}
+}
+
+func matchesDiagnosticHandoff(previous *diagnosticPredecessor, user SyntheticUser, current recovery.ConnectionBundle) bool {
 	if previous == nil || previous.principal != user.UserID || previous.tenant != user.TenantID ||
-		previous.bundle.Generation != current.Generation ||
 		previous.bundle.ClientReportedID == "" || current.ClientReportedID == "" ||
 		previous.bundle.ClientReportedID == current.ClientReportedID ||
 		previous.bundle.ClientConnectionID == "" || current.ClientConnectionID == "" ||
 		previous.bundle.ClientConnectionID == current.ClientConnectionID ||
 		previous.bundle.ClientCommittedCursor == "" ||
 		previous.bundle.ClientCommittedCursor != current.ClientRequestedCursor {
+		return false
+	}
+	return true
+}
+
+// Capture the direct cursor successor that requests a new recovery generation.
+// Unlike a normal replay handoff, this is evidence of an interrupted history,
+// not proof that any post-cursor row was replayed or a crash tail was complete.
+func (s *formalSubscriberState) diagnosticResyncHandoff(user SyntheticUser, current recovery.ConnectionBundle) []recovery.ConnectionBundle {
+	previous := s.diagnosticPredecessor
+	s.diagnosticPredecessor = nil
+	if !matchesDiagnosticHandoff(previous, user, current) ||
+		current.Generation == 0 || previous.bundle.Generation != current.Generation-1 ||
+		current.ClientCommittedCursor != "" || current.Observation.Truncated {
+		return nil
+	}
+	controls := 0
+	for _, f := range current.Client {
+		if f.Name == "PB_RESYNC_REQUIRED" {
+			controls++
+		}
+	}
+	if controls != 1 {
 		return nil
 	}
 	return []recovery.ConnectionBundle{previous.bundle, current}
@@ -351,6 +380,22 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 		return
 	}
 	if fc != nil && fc.resync {
+		// Retain the control-bearing direct successor before clearing the
+		// diagnostic predecessor. Never fabricate its terminal observation
+		// or promote this interrupted history into the signed replay chain.
+		if FormalDumpDir != "" {
+			bundle := recovery.ConnectionBundle{
+				ClientReportedID: fc.clientID, ClientConnectionID: connectionID,
+				ClientRequestedCursor: fc.requestedCursor, ClientCommittedCursor: fc.committedCursor,
+				Client: fc.frames, Generation: generation,
+			}
+			bundle.Observation.Truncated = fc.truncated
+			if pair := st.diagnosticResyncHandoff(user, bundle); len(pair) == 2 {
+				dumpUnavailableObservationChain(src, idx, connectionID+"-crash-resync-successor", recovery.ChainInput{
+					Principal: user.UserID, Tenant: user.TenantID, Connections: pair,
+				}, unavailableReport("predecessor observation; successor required resync"))
+			}
+		}
 		st.diagnosticPredecessor = nil
 		// An expired cursor can receive the resync control before the subscribe POST completes.
 		p.formalFinalize(idx, st)
