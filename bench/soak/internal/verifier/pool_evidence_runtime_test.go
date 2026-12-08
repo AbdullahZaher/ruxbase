@@ -520,6 +520,19 @@ func TestPostgreSQL_SSEPoolEvidenceIsWithheldOrFailsForEveryUncertainInput(t *te
 				if cursor == "" {
 					return o
 				}
+				// Live observations encode journal identity in the SSE cursor;
+				// replay observations can also carry JournalID explicitly.
+				journalID := func(f recovery.ObsFrame) string {
+					if f.JournalID != "" {
+						return f.JournalID
+					}
+					_, suffix, _ := strings.Cut(f.SSEID, "_")
+					id, _ := strings.CutPrefix(suffix, "j.")
+					if strings.HasPrefix(suffix, "j.") && !strings.HasPrefix(id, "missing.") {
+						return id
+					}
+					return ""
+				}
 				var anchor recovery.ObsFrame
 				for _, f := range o.Frames {
 					if f.Written && f.SSEID == cursor {
@@ -527,12 +540,14 @@ func TestPostgreSQL_SSEPoolEvidenceIsWithheldOrFailsForEveryUncertainInput(t *te
 						break
 					}
 				}
-				if anchor.WriteSeq == 0 || anchor.JournalID == "" {
+				anchorID := journalID(anchor)
+				if anchor.WriteSeq == 0 || anchorID == "" {
 					return o
 				}
 				for i, f := range o.Frames {
+					id := journalID(f)
 					if f.Origin != "live" || !f.Enqueued || !f.Written || f.WriteSeq >= anchor.WriteSeq ||
-						f.JournalID == "" || f.JournalID == anchor.JournalID || f.Name != anchor.Name {
+						id == "" || id == anchorID || f.Name != anchor.Name {
 						continue
 					}
 					if !injected.CompareAndSwap(false, true) {
