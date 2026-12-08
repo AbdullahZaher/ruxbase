@@ -795,7 +795,8 @@ func TestPostgreSQL_ConcurrentLedgerConsistencyAndDrainMatrix(t *testing.T) {
 			t.Fatalf("direct SQL delete: %v", err)
 		}
 		rep := RunIntegrityCheck(ctx, baseOpts(dir, "M11"))
-		if rep.Passed || rep.StatusLabel != "FAILED" || rep.ConfirmedMissingRows != 1 {
+		if rep.Passed || rep.StatusLabel != "FAILED" || rep.ConfirmedMissingRows != 1 ||
+			len(rep.ConfirmedMissingEntityIDs) != 1 || rep.ConfirmedMissingEntityIDs[0] != id {
 			t.Fatalf("11 failed: %+v", rep)
 		}
 	})

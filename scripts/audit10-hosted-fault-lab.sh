@@ -82,6 +82,24 @@ finish() {
     for file in final-reconciliation.json SHA256SUMS.txt sse-recovery.jsonl; do
       [[ ! -f "$scenario/$file" ]] || cp "$scenario/$file" "$dest/$file" || rc=1
     done
+    # Export only bounded synthetic mutation metadata for confirmed missing
+    # entities. Never export raw payloads, errors, auth tokens or signing keys.
+    # Preserve the failed check even when a later check passed.
+    if [[ -f "$scenario/integrity.jsonl" && -f "$scenario/ledger.jsonl" ]]; then
+      if [[ $(wc -c <"$scenario/integrity.jsonl") -le 4194304 && $(wc -c <"$scenario/ledger.jsonl") -le 33554432 ]]; then
+        jq -s 'map(select(.confirmedMissingRows > 0) | {timestampUtc,ledgerSnapshotSeq,confirmedMissingRows,confirmedMissingEntityIds:(.confirmedMissingEntityIds // []),directSqlVisibility,statusLabel})' "$scenario/integrity.jsonl" >"$dest/missing-integrity-checks.json" || rc=1
+        jq -s --slurpfile checks "$dest/missing-integrity-checks.json" '
+          ($checks[0] | map(.confirmedMissingEntityIds[]) | unique) as $ids
+          | (map(select(.entityId as $id | $ids | index($id) != null)) | map(.opId) | unique) as $ops
+          | map(select(.opId as $op | $ops | index($op) != null)
+              | {seq,opId,phase,timestampUtc,kind,tenantId,collection,entityId,httpStatus,committed,deleted,errorPresent:((.error // "") != "")})
+          | if length > 4096 then error("targeted mutation evidence exceeds bound") else . end
+        ' "$scenario/ledger.jsonl" >"$dest/missing-mutation-evidence.json" || rc=1
+      else
+        printf '%s\n' 'BOUNDED_EXPORT_UNAVAILABLE' >"$dest/missing-mutation-evidence-status.txt"
+        rc=1
+      fi
+    fi
     # These chains contain typed synthetic record IDs, journal metadata and
     # projected digests, not raw record payloads, auth headers or signing keys.
     # Preserve non-complete chains even when the diagnostic gate fails.

@@ -135,6 +135,7 @@ type IntegrityCheckReport struct {
 	RevalidationAttemptsUsed    int      `json:"revalidationAttemptsUsed,omitempty"`
 	RevalidationBudgetExhausted bool     `json:"revalidationBudgetExhausted,omitempty"`
 	ConfirmedMissingRows        int      `json:"confirmedMissingRows"`
+	ConfirmedMissingEntityIDs   []string `json:"confirmedMissingEntityIds,omitempty"` // bounded diagnostic sample, never used to grant credit
 	ConfirmedResurrected        int      `json:"confirmedResurrectedRows"`
 	CorruptedChecksumRows       int      `json:"corruptedChecksumRows"`
 	HiddenByRLS                 int      `json:"hiddenByRls"`
@@ -782,6 +783,9 @@ func reconcileWithConsistency(
 			failCritical(fmt.Sprintf("committed deleted row %s still exists in PostgreSQL", ent.EntityID))
 		case "missing":
 			rep.ConfirmedMissingRows++
+			if len(rep.ConfirmedMissingEntityIDs) < 32 {
+				rep.ConfirmedMissingEntityIDs = append(rep.ConfirmedMissingEntityIDs, ent.EntityID)
+			}
 		case "same_op_corruption", "op_mismatch":
 			rep.CorruptedChecksumRows++
 			expectedSum := ent.ExpectedHash
