@@ -269,7 +269,7 @@ archive_finish_campaign() {
   else
     python3 -B "$TOOLING/scripts/compare-audit10-archive-chains.py" \
       "$LAB_REPORT/archive-lifecycle.json" "$ARCHIVE_ROOT/retained" "$LAB_REPORT/campaign/sse-nonconforming-chains" \
-      >"$LAB_REPORT/archive-chain-comparison.json" || return 1
+      "$LAB_REPORT/campaign/final-reconciliation.json" >"$LAB_REPORT/archive-chain-comparison.json" || return 1
   fi
 }
 gap_watermark() { psql_ -d "$DB" -c "INSERT INTO public._realtime_replay_gaps (collection_id, gap_at) SELECT id, clock_timestamp() + interval '2 seconds' FROM public._collections WHERE name='soak_items' ON CONFLICT (collection_id) DO UPDATE SET gap_at = greatest(_realtime_replay_gaps.gap_at, EXCLUDED.gap_at)" >/dev/null; }

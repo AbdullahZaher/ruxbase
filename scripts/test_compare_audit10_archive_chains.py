@@ -147,6 +147,55 @@ class ComparisonTest(unittest.TestCase):
         self.write_chain()
         self.assertEqual(self.result()["unmatchedOrAmbiguous"], 1)
 
+    def test_state_only_requires_every_verified_signed_link_and_independent_handoff(self):
+        self.lifecycle["campaign"] = "DEV-ONLY-FAULTLAB-s7-soak-evidence-123"
+        link = dict(subscriberId="subscriber-0", principalId="p", tenantId="t",
+                    predecessor="old", successor="new", generation=1, cursorSha256="a"*64,
+                    recoveryVerified=True)
+        rec = dict(campaignId=self.lifecycle["campaign"], mode="dev", nonQualifyingDevMode=True,
+                   candidateFrozen=True, deployedBinaryVerified=True, integrityViolations=0,
+                   integrityChecksFailed=0, crossTenantLeaks=0, ledgerPersistErrors=0,
+                   disqualifyingInterruptions=0,
+                   sseRecoveryEvidence=dict(campaignId=self.lifecycle["campaign"], schemaVersion=2,
+                       evidenceValid=True, finalized=True, formalRecoveryCompleted=True,
+                       stateRecoveryCandidate=True, replayCoverageEstablished=False,
+                       unexplainedMissing=1, generationCount=1, verifiedGenerations=1,
+                       replayWindows=1, replayFrames=1, historyInvalidations=[link]))
+        handoff = {k: v for k, v in link.items() if k != "recoveryVerified"}
+        passed = cmp.adjudicate_state_only(self.lifecycle, rec, [handoff])
+        self.assertTrue(passed["stateRecoveryAdjudicated"])
+        self.assertFalse(passed["historicalReplayEstablished"])
+        self.assertFalse(passed["qualificationPass"])
+        for bad in ([], [handoff, handoff], [dict(handoff, cursorSha256="b"*64)]):
+            self.assertFalse(cmp.adjudicate_state_only(self.lifecycle, rec, bad)["stateRecoveryAdjudicated"])
+        for field in ("crossTenantLeaks", "integrityViolations", "ledgerPersistErrors", "disqualifyingInterruptions"):
+            self.assertFalse(cmp.adjudicate_state_only(self.lifecycle, dict(rec, **{field: 1}),
+                                                      [handoff])["stateRecoveryAdjudicated"])
+        link["recoveryVerified"] = False
+        self.assertFalse(cmp.adjudicate_state_only(self.lifecycle, rec, [handoff])["stateRecoveryAdjudicated"])
+
+    def test_state_history_handoff_requires_crash_receipts_controls_and_cursor(self):
+        data = dict(subscriber="subscriber-0", principal="p", tenant="t",
+                    journalScope="independent_retained_prefix_not_connection_close", connections=[
+            dict(clientConnectionId="old", clientReportedId="client-a", Generation=0,
+                 ClientCommittedCursor="123_j.rt.row", PlannedClose=False, Observation={},
+                 Client=[dict(Name="items", SSEID="123_j.rt.row")]),
+            dict(clientConnectionId="new", clientReportedId="client-b", Generation=1,
+                 ClientRequestedCursor="123_j.rt.row", Observation={},
+                 Client=[dict(Name="PB_CONNECT"), dict(Name="PB_RESYNC_REQUIRED")])])
+        old = dict(archiveSources=1, generation=1, actualCloseObserved=False, bindingMatched=True,
+                   applicationReceipts=1, matchedWritten=1, journalAuthorizedMatches=1,
+                   matchedIntentOnly=0, unmatchedOrAmbiguous=0, journalUnavailableOrMismatch=0)
+        new = dict(archiveSources=1, applicationReceipts=0, controlOnlyMatched=True)
+        name = "chain-fixture-crash-resync-successor.json"
+        self.assertIsNotNone(cmp.state_history_handoff(name, data, [old, new]))
+        for bad in (dict(old, generation=2), dict(old, matchedWritten=0),
+                    dict(old, journalAuthorizedMatches=0), dict(old, actualCloseObserved=True)):
+            self.assertIsNone(cmp.state_history_handoff(name, data, [bad, new]))
+        self.assertIsNone(cmp.state_history_handoff(name, data, [old, dict(new, controlOnlyMatched=False)]))
+        data["connections"][1]["ClientRequestedCursor"] = "123_j.rt.other"
+        self.assertIsNone(cmp.state_history_handoff(name, data, [old, new]))
+
     def test_modified_archive(self):
         with (self.root / "fl-a-g1.jsonl").open("ab") as stream:
             stream.write(b"bad")
