@@ -174,6 +174,54 @@ class ComparisonTest(unittest.TestCase):
         link["recoveryVerified"] = False
         self.assertFalse(cmp.adjudicate_state_only(self.lifecycle, rec, [handoff])["stateRecoveryAdjudicated"])
 
+    def _state_only_fixture(self, count=2):
+        self.lifecycle["campaign"] = "DEV-ONLY-FAULTLAB-s7-soak-evidence-123"
+        links = [dict(subscriberId=f"subscriber-{i}", principalId="p", tenantId="t",
+                      predecessor=f"old-{i}", successor=f"new-{i}", generation=1,
+                      cursorSha256=str(i) * 64, recoveryVerified=True) for i in range(count)]
+        rec = dict(campaignId=self.lifecycle["campaign"], mode="dev", nonQualifyingDevMode=True,
+                   candidateFrozen=True, deployedBinaryVerified=True, integrityViolations=0,
+                   integrityChecksFailed=0, crossTenantLeaks=0, ledgerPersistErrors=0,
+                   disqualifyingInterruptions=0,
+                   sseRecoveryEvidence=dict(campaignId=self.lifecycle["campaign"], schemaVersion=2,
+                       evidenceValid=True, finalized=True, formalRecoveryCompleted=True,
+                       stateRecoveryCandidate=True, replayCoverageEstablished=False,
+                       unexplainedMissing=count, generationCount=1, verifiedGenerations=1,
+                       replayWindows=1, replayFrames=1, historyInvalidations=links))
+        handoffs = [{k: v for k, v in link.items() if k != "recoveryVerified"} for link in links]
+        return rec, handoffs
+
+    def test_state_only_requires_exact_one_to_one_handoffs(self):
+        rec, handoffs = self._state_only_fixture()
+        exact = cmp.adjudicate_state_only(self.lifecycle, rec, list(reversed(handoffs)))
+        self.assertTrue(exact["stateRecoveryAdjudicated"])
+        self.assertEqual(exact["matchedInvalidations"], 2)
+        self.assertFalse(exact["historicalReplayEstablished"])
+        self.assertFalse(exact["qualificationPass"])
+        surplus = dict(handoffs[0], subscriberId="subscriber-9", predecessor="old-9", successor="new-9")
+        cases = dict(
+            surplus=handoffs + [surplus],
+            missing=handoffs[:1],
+            duplicate=handoffs + [handoffs[1]],
+            mismatched=[handoffs[0], dict(handoffs[1], cursorSha256="f" * 64)],
+            malformed=[handoffs[0], {k: v for k, v in handoffs[1].items() if k != "generation"}],
+            not_a_record=[handoffs[0], "subscriber-1"],
+        )
+        for name, bad in cases.items():
+            with self.subTest(name):
+                out = cmp.adjudicate_state_only(self.lifecycle, rec, bad)
+                self.assertFalse(out["stateRecoveryAdjudicated"])
+                self.assertFalse(out["qualificationPass"])
+                self.assertFalse(out["historicalReplayEstablished"])
+
+    def test_state_only_rejects_unverified_crash_handoff(self):
+        rec, handoffs = self._state_only_fixture()
+        self.assertTrue(cmp.adjudicate_state_only(self.lifecycle, rec, handoffs,
+                                                  unverified_handoffs=0)["stateRecoveryAdjudicated"])
+        out = cmp.adjudicate_state_only(self.lifecycle, rec, handoffs, unverified_handoffs=1)
+        self.assertFalse(out["stateRecoveryAdjudicated"])
+        self.assertFalse(out["qualificationPass"])
+
     def test_state_history_handoff_requires_crash_receipts_controls_and_cursor(self):
         data = dict(subscriber=0, principal="p", tenant="t",
                     journalScope="independent_retained_prefix_not_connection_close", connections=[

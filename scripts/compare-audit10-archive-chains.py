@@ -101,7 +101,7 @@ def state_history_handoff(filename, data, items):
                 cursorSha256=hashlib.sha256(cursor.encode()).hexdigest())
 
 
-def adjudicate_state_only(lifecycle, reconciliation, handoffs):
+def adjudicate_state_only(lifecycle, reconciliation, handoffs, unverified_handoffs=0):
     # Only consume the exact hosted DEV reconciliation after its independent
     # signature validation. The existing strict verdict and replay counters stay unchanged.
     result = dict(classification="DIAGNOSTIC_ONLY", stateRecoveryAdjudicated=False,
@@ -127,12 +127,21 @@ def adjudicate_state_only(lifecycle, reconciliation, handoffs):
         return result
     fields = ("subscriberId", "principalId", "tenantId", "predecessor", "successor", "generation", "cursorSha256")
     expected = [tuple(link[k] for k in fields) for link in links if link.get("recoveryVerified") is True]
-    actual = [tuple(handoff[k] for k in fields) for handoff in handoffs]
     if len(expected) != len(links) or len(set(expected)) != len(expected):
         return result
+    # Every signed invalidation needs exactly one independent handoff, and every
+    # independent handoff needs exactly one signed invalidation. A crash/resync
+    # chain whose handoff failed verification is never silently dropped.
+    if (type(unverified_handoffs) is not int or unverified_handoffs != 0
+            or not isinstance(handoffs, list)
+            or any(not isinstance(h, dict) or any(k not in h for k in fields) for h in handoffs)):
+        return result
+    actual = [tuple(handoff[k] for k in fields) for handoff in handoffs]
     matches = sum(actual.count(key) == 1 for key in expected)
     result["matchedInvalidations"] = matches
-    result["stateRecoveryAdjudicated"] = matches == len(expected)
+    result["stateRecoveryAdjudicated"] = (
+        matches == len(expected) and len(actual) == len(expected)
+        and len(set(actual)) == len(actual) and set(actual) == set(expected))
     return result
 
 
@@ -203,6 +212,7 @@ def compare(lifecycle, archive_dir, chain_dir, reconciliation=None):
 
     output = []
     handoffs = []
+    unverified_handoffs = 0
     for filename, data in chains:
         start = len(output)
         journal = {}
@@ -317,12 +327,15 @@ def compare(lifecycle, archive_dir, chain_dir, reconciliation=None):
         handoff = state_history_handoff(filename, data, output[start:])
         if handoff is not None:
             handoffs.append(handoff)
+        elif filename.endswith("-crash-resync-successor.json"):
+            unverified_handoffs += 1
     result = dict(classification="DIAGNOSTIC_ONLY", campaign=lifecycle["campaign"],
                   head=lifecycle["head"], chainCount=len(chains), comparisons=output,
                   successorReconciliationEstablished=False, recoveryCredit=False,
                   qualificationPass=False)
     if reconciliation is not None:
-        result["stateRecoveryAdjudication"] = adjudicate_state_only(lifecycle, reconciliation, handoffs)
+        result["stateRecoveryAdjudication"] = adjudicate_state_only(lifecycle, reconciliation, handoffs,
+                                                                unverified_handoffs)
     return result
 
 
