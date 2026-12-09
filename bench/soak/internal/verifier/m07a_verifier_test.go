@@ -68,6 +68,16 @@ func (m *mockSoakDB) queryByOpIDs(_ context.Context, opIDs []string) (map[string
 
 func runScopedReconcile(t *testing.T, dir string, db *mockSoakDB, opts CheckOptions) IntegrityCheckReport {
 	t.Helper()
+	return runScopedReconcileWith(t, dir, db, opts, nil)
+}
+
+// queryWrapper lets a test substitute the database read used by reconciliation.
+// It receives the report under construction so that a substitute can classify
+// failures exactly as querySoakItemsBatch does in production.
+type queryWrapper func(rep *IntegrityCheckReport, next func(context.Context, []string) (map[string]soakDBRow, error)) func(context.Context, []string) (map[string]soakDBRow, error)
+
+func runScopedReconcileWith(t *testing.T, dir string, db *mockSoakDB, opts CheckOptions, wrap queryWrapper) IntegrityCheckReport {
+	t.Helper()
 	entries, err := state.ReadLedger(dir)
 	if err != nil {
 		t.Fatalf("ReadLedger: %v", err)
@@ -97,6 +107,9 @@ func runScopedReconcile(t *testing.T, dir string, db *mockSoakDB, opts CheckOpti
 	}
 	opts.EvidenceDir = dir
 	opts.queryByIDsFn = db.queryByIDs
+	if wrap != nil {
+		opts.queryByIDsFn = wrap(&rep, db.queryByIDs)
+	}
 	opts.queryByOpIDsFn = db.queryByOpIDs
 
 	targets := rec.OrderedEntities
