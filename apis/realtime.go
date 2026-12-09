@@ -718,11 +718,11 @@ func realtimeBroadcastRecord(app core.App, action string, record *core.Record, d
 		accessCheckApp = optAccessCheckApp[0]
 	}
 
-	canAccess := func(record *core.Record, requestInfo *core.RequestInfo, rule *string) bool {
-		return realtimeCanAccessRecord(accessCheckApp, record, requestInfo, rule)
+	canAccess := func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
+		return realtimeCheckRecordAccess(accessCheckApp, record, requestInfo, rule)
 	}
 
-	return realtimeBroadcastRecordWithAccessCheck(app, action, record, dryCache, canAccess, cursor)
+	return realtimeBroadcastRecordWithDecision(app, action, record, dryCache, canAccess, cursor)
 }
 
 // realtimeBroadcastRecordWithAccessCheck is similar to realtimeBroadcastRecord
@@ -738,6 +738,17 @@ func realtimeBroadcastRecordWithAccessCheck(
 	record *core.Record,
 	dryCache bool,
 	canAccess func(record *core.Record, requestInfo *core.RequestInfo, rule *string) bool,
+	cursor string,
+) error {
+	return realtimeBroadcastRecordWithDecision(app, action, record, dryCache, realtimeAccessFromBool(canAccess), cursor)
+}
+
+func realtimeBroadcastRecordWithDecision(
+	app core.App,
+	action string,
+	record *core.Record,
+	dryCache bool,
+	canAccess realtimeAccessCheck,
 	cursor string,
 ) error {
 	deliver, err := realtimeRecordDeliverer(app, action, record, dryCache, canAccess, cursor, nil)
@@ -912,7 +923,7 @@ func realtimeRecordDeliverer(
 	action string,
 	record *core.Record,
 	dryCache bool,
-	canAccess func(record *core.Record, requestInfo *core.RequestInfo, rule *string) bool,
+	canAccess realtimeAccessCheck,
 	cursor string,
 	order *realtimeJournalKey,
 ) (realtimeClientDelivery, error) {
@@ -981,7 +992,7 @@ func realtimeRecordDeliverer(
 				if eventId == "" {
 					eventId = realtimeUnbackedCursor()
 				}
-				msg, ok := realtimeBuildRecordMessage(
+				msg, ok, accessErr := realtimeBuildRecordMessage(
 					app,
 					collection,
 					record,
@@ -993,6 +1004,14 @@ func realtimeRecordDeliverer(
 					eventId,
 					canAccess,
 				)
+				if accessErr != nil {
+					// ruxbase: a database failure is not a denial. Withholding the event while the
+					// stream stays open would let the next event carry this client's cursor past it.
+					// Close the stream so the client resumes from its last parsed cursor (R05-C).
+					realtimeAccessFailure(app, record, accessErr)
+					client.Discard()
+					return nil
+				}
 				if !ok {
 					continue
 				}
@@ -1131,8 +1150,8 @@ func realtimeBuildRecordMessage(
 	rule *string,
 	action string,
 	eventId string,
-	canAccess func(record *core.Record, requestInfo *core.RequestInfo, rule *string) bool,
-) (subscriptions.Message, bool) {
+	canAccess realtimeAccessCheck,
+) (subscriptions.Message, bool, error) {
 	requestInfo := &core.RequestInfo{
 		Context: core.RequestInfoContextRealtime,
 		Method:  "GET",
@@ -1141,8 +1160,8 @@ func realtimeBuildRecordMessage(
 		Auth:    clientAuth,
 	}
 
-	if !canAccess(record, requestInfo, rule) {
-		return subscriptions.Message{}, false
+	if allowed, err := canAccess(record, requestInfo, rule); err != nil || !allowed {
+		return subscriptions.Message{}, false, err
 	}
 
 	// create a clean record copy without expand and unknown fields because we don't know yet
@@ -1176,7 +1195,7 @@ func realtimeBuildRecordMessage(
 		// for auth owner, superuser or manager
 		if collection.IsAuth() {
 			if isSameAuth(clientAuth, cleanRecord) ||
-				canAccess(cleanRecord, requestInfo, collection.ManageRule) {
+				realtimeAccessGranted(canAccess, cleanRecord, requestInfo, collection.ManageRule) {
 				cleanRecord.IgnoreEmailVisibility(true)
 			}
 		}
@@ -1191,7 +1210,7 @@ func realtimeBuildRecordMessage(
 			slog.String("sub", sub),
 			slog.Any("error", enrichErr),
 		)
-		return subscriptions.Message{}, false
+		return subscriptions.Message{}, false, nil
 	}
 
 	data := &recordData{
@@ -1225,14 +1244,14 @@ func realtimeBuildRecordMessage(
 			slog.String("collectionName", cleanRecord.Collection().Name),
 			slog.String("error", err.Error()),
 		)
-		return subscriptions.Message{}, false
+		return subscriptions.Message{}, false, nil
 	}
 
 	return subscriptions.Message{
 		Id:   eventId,
 		Name: sub,
 		Data: dataBytes,
-	}, true
+	}, true, nil
 }
 
 // realtimeBroadcastDryCacheKey broadcasts the dry cached key related messages.
@@ -1318,26 +1337,47 @@ func realtimeCanAccessRecord(
 	requestInfo *core.RequestInfo,
 	accessRule *string,
 ) bool {
+	ok, err := realtimeCheckRecordAccess(app, record, requestInfo, accessRule)
+	if err != nil {
+		realtimeAccessFailure(app, record, err)
+	}
+	return ok
+}
+
+// realtimeAccessGranted reports a positive decision only; a failed check grants nothing.
+func realtimeAccessGranted(canAccess realtimeAccessCheck, record *core.Record, requestInfo *core.RequestInfo, rule *string) bool {
+	ok, err := canAccess(record, requestInfo, rule)
+	return err == nil && ok
+}
+
+// realtimeCheckRecordAccess is realtimeCanAccessRecord with the database failure
+// returned to the caller instead of being folded into a denial.
+func realtimeCheckRecordAccess(
+	app core.App,
+	record *core.Record,
+	requestInfo *core.RequestInfo,
+	accessRule *string,
+) (bool, error) {
 	// check the access rule
 	// ---
 	ok, accessErr := app.CanAccessRecord(record, requestInfo, accessRule)
 	if accessErr != nil && !errors.Is(accessErr, sql.ErrNoRows) {
-		realtimeAccessFailure(app, record, accessErr)
+		return false, accessErr
 	}
 	if !ok {
-		return false
+		return false, nil
 	}
 
 	// check the subscription client-side filter (if any)
 	// ---
 	filter := requestInfo.Query[search.FilterQueryParam]
 	if filter == "" {
-		return true // no further checks needed
+		return true, nil // no further checks needed
 	}
 
 	err := checkForSuperuserOnlyRuleFields(requestInfo)
 	if err != nil {
-		return false
+		return false, nil
 	}
 
 	var exists int
@@ -1349,22 +1389,22 @@ func realtimeCanAccessRecord(
 	resolver := core.NewRecordFieldResolver(app, record.Collection(), requestInfo, false)
 	expr, err := search.FilterData(filter).BuildExpr(resolver)
 	if err != nil {
-		return false
+		return false, nil
 	}
 
 	q.AndWhere(expr)
 
 	err = resolver.UpdateQuery(q)
 	if err != nil {
-		return false
+		return false, nil
 	}
 
 	err = q.Limit(1).Row(&exists)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		realtimeAccessFailure(app, record, err)
+		return false, err
 	}
 
-	return err == nil && exists > 0
+	return err == nil && exists > 0, nil
 }
 
 // realtimeAccessFailure keeps a database failure during an access check from looking like a plain
@@ -1776,7 +1816,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 					continue
 				}
 				auth := realtimeSessionStamp(clientAuth)
-				msg, ok := realtimeBuildRecordMessage(
+				msg, ok, _ := realtimeBuildRecordMessage(
 					app,
 					col,
 					rec,
@@ -1786,7 +1826,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 					rule,
 					ev.Op,
 					ev.replayCursor(exact),
-					canAccess,
+					realtimeAccessFromBool(canAccess),
 				)
 				if !ok || !realtimeDeliveryAuthorized(app, client, auth, recordTenant, sub) {
 					continue

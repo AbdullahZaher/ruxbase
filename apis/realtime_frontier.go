@@ -743,8 +743,8 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 				f.app.Logger().Debug("Failed to update clients auth", slog.String("error", err.Error()))
 			}
 		}
-		d, err := realtimeRecordDeliverer(f.app, ev.Op, rec, false, func(r *core.Record, info *core.RequestInfo, rule *string) bool {
-			return realtimeCanAccessRecord(f.app, r, info, rule)
+		d, err := realtimeRecordDeliverer(f.app, ev.Op, rec, false, func(r *core.Record, info *core.RequestInfo, rule *string) (bool, error) {
+			return realtimeCheckRecordAccess(f.app, r, info, rule)
 		}, cursor, orderPtr)
 		if err != nil {
 			f.app.Logger().Debug("Failed to prepare record mutation", slog.String("operation", ev.Op), slog.String("id", rec.Id), slog.String("error", err.Error()))

@@ -86,7 +86,7 @@ func TestRealtimeAuthorizationSingleRowRechecksBeforeAdmission(t *testing.T) {
 			app, record := newRealtimeAuthorizationFixture()
 			client := newRealtimeAuthorizationClient(app, record)
 			d, err := realtimeRecordDeliverer(app, "update", record, false,
-				func(*core.Record, *core.RequestInfo, *string) bool { return true }, "", nil)
+				func(*core.Record, *core.RequestInfo, *string) (bool, error) { return true, nil }, "", nil)
 			if err != nil {
 				t.Fatal(err)
 			}

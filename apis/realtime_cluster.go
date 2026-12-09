@@ -507,7 +507,7 @@ func realtimeDeletedSnapshotDelivery(app core.App, collection *core.Collection, 
 		return realtimeCanAccessRecordSnapshot(app, record, snapshot, requestInfo, rule)
 	}
 
-	return realtimeRecordDeliverer(app, "delete", record, false, canAccess, cursor, order)
+	return realtimeRecordDeliverer(app, "delete", record, false, realtimeAccessFromBool(canAccess), cursor, order)
 }
 
 // realtimeSnapshotCTE returns a "WITH" fragment that defines cteName
