@@ -97,3 +97,48 @@ Implements only the contract approved in A11 design review https://github.com/Ab
 - The hosted comparator adjudicates each signed candidate against the SIGKILL witness, the predecessor handoff from Q, the archive prefix and the cursor binding. It reports `crashReplayReconstructed`, `ambiguousNotReconstructed` and the DEV label `DEV_CRASH_RECONSTRUCTION_ONLY`. That label requires every ambiguous outcome to be reconstructed or state-verified with zero integrity counters, and it always carries `s7Closed=false` and `qualificationPass=false`. Diagnostic eligibility only: not S7 closure, not merge approval, not VPS qualification and not production authorization.
 
 All 15 mandatory negative controls resolve to unresolved, and each guard was shown to be necessary by removal (the test fails without it). The nine approved regression tests show RED under guard removal and GREEN on this tree. Verified replay, reconstructed receipts, verified state recovery and unresolved remain four separate outcomes. No engine, API, workload, threshold or gate change.
+
+## DEV-only state-recovery acceptance (`DEV_STATE_RECOVERY_ACCEPTED`)
+
+This is a diagnostic disposition for a strict S7 FAIL whose only unexplained intervals are covered by independently verified state recovery after `unavailable_observation` or `planned_close_gap`. It is not strict S7 PASS, merge approval, VPS qualification or production authorization. It changes no counter, signed outcome, gate, threshold, workflow exit code or `qualificationPass=false`, and the label never appears beside a strict S7 PASS.
+
+Two stages compute it. Any missing, partial or malformed input gives `label=null`.
+
+**Hosted comparator (A1 to A6).**
+- **A1 evidence:** campaign, schema V2, valid and finalized ledger, DEV mode, frozen candidate and verified binary.
+- **A2 integrity:** every integrity counter is zero. This is necessary but never sufficient: zero links fail A3.
+- **A3 exact one-to-one accounting:** `unexplainedMissing` equals the unavailable links plus the planned links' close gaps. Close-gap totals agree. No unresolved generation, interrupted process or unlinked crash candidate.
+- **A4:** `recoveryVerified` holds on every link.
+- **A5 independent handoff per link,** matched field by field and used at most once.
+  - An `unavailable_observation` link uses the existing crash-resync-successor adjudication.
+  - A `planned_close_gap` link uses the new `-planned-close-resync-successor` diagnostic dump, which adds no signed field. Against the server archive, the comparator checks:
+    - the predecessor's receipts were all matched as written and authorized, and the close was observed;
+    - the written-but-unconfirmed frames equal exactly the gaps marked `Written=true`;
+    - the successor is archive-bound to the same principal and tenant, is control-only, resumes the exact committed cursor and opens the next generation.
+  - Against the dumped journal facts, the comparator checks:
+    - every authorized row in (bind, cursor] was received exactly once, in order;
+    - the claimed gaps equal the authorized rows after the cursor.
+  - It then recomputes the signed gap digest.
+  - The journal facts are fetched by the harness from the database and are **producer-attested, not signed**. They are corroborated by the archive as above, but this is not a cryptographic binding.
+- **A6:** the final integrity check passed, formal recovery completed, and every diagnostic verification was `ok`.
+
+**Post-export finalizer (`scripts/finalize-audit10-state-recovery-acceptance.py`).** It writes `s7-soak-evidence/state-recovery-acceptance.json` and never changes the job's status.
+- **A7:** the exact scenario matrix ran, each scenario once, and every scenario except S7 passed.
+  - S7 failed only for an allowlisted reason: the formal-only duration, isolation, heartbeat, backup or drill items, or the single SSE replay-coverage reason.
+  - SSE coverage passed, the runner exited 0, and verification failed only on the formal reconcile and audit.
+  - Any other reason, such as a memory-budget breach, blocks the label.
+- **A1 head binding:** the head is the same in the identity file, the archive lifecycle and the identity of every signed event.
+- **A6 per outcome:** every signed `recovery_verified` outcome for a covered generation is `verified`, and every `verification_result` is `ok`.
+- **Ledger summary:** the signed `history_invalidated` events equal the reconciliation's links exactly.
+
+**Offline re-adjudication** of an export uses `--verify-checksums`.
+
+**Known limitation (producer invariant).** An unlinked non-complete replay report is excluded through `unexplainedMissing` accounting. That relies on the producer signing `UnexplainedMissing >= 1` on every non-complete outcome.
+
+**Reclassification in commit `6bcb5966`.** A signed crash-reconstruction `candidate` whose crashed predecessor Q has no signed complete replay outcome is now reported as `unresolved/predecessor_report` instead of failing the whole ledger. This covers three cases: Q unknown, Q fresh, or Q with a signed bad report. The signed event itself is unchanged.
+
+This direction is fail-closed for every label. `crashReceiptCandidates` drops, the crashed report keeps `unexplainedMissing >= 1`, and strict S7 cannot flip.
+
+A hard failure is deliberately not restored for the bad-report case. The producer cannot observe Q's outcome, so that shape is reachable, and failing the whole ledger would discard all S7 evidence.
+
+PG17 run 48572868886 cannot receive the label retroactively: it has no planned-close pair dump, and it records a memory-drift failure.

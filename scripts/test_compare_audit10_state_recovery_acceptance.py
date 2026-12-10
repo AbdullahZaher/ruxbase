@@ -51,6 +51,7 @@ class AcceptanceTest(unittest.TestCase):
         self.succ_frames = [frame(1, "cid-b", "PB_CONNECT", "control"),
                             frame(2, "", "PB_RESYNC_REQUIRED", "control")]
         self.closed = True
+        self.successor_principal = "principal"
         self.rec = dict(campaignId=CAMPAIGN, mode="dev", nonQualifyingDevMode=True, candidateFrozen=True,
                         deployedBinaryVerified=True, integrityViolations=0, integrityChecksFailed=0,
                         integrityChecksPassed=3, crossTenantLeaks=0, httpCrossTenantLeaks=0,
@@ -64,7 +65,8 @@ class AcceptanceTest(unittest.TestCase):
                                                  diagnosticVerifications=0, historyInvalidations=[self.link]))
 
     def bind(self, client):
-        return dict(clientId=client, principalId="principal", tenantId="tenant", bound=True,
+        principal = self.successor_principal if client == "server-b" else "principal"
+        return dict(clientId=client, principalId=principal, tenantId="tenant", bound=True,
                     bindCount=1, truncated=False)
 
     def records(self, client, frames, closed):
@@ -224,6 +226,8 @@ class AcceptanceTest(unittest.TestCase):
         # row after the cursor; the archive never wrote the claimed one.
         self.pair["journal"][2]["Row"].update(ID="rt.r3", RecordID="rec-rt.r3")
         self.pred_frames[2]["written"] = False
+        self.pair["report"]["ConnectionCloseGaps"][0]["Written"] = False
+        self.link["gapSha256"] = cmp.close_gap_digest(self.pair["report"])
         self.assertFails("A5_handoff")
 
     def test_close_not_observed_by_archive(self):
@@ -234,7 +238,94 @@ class AcceptanceTest(unittest.TestCase):
         # The producer claims a denied row that the archive never wrote.
         self.pair["journal"][2]["Authz"]["Allowed"] = False
         self.pred_frames[2]["written"] = False
+        self.pair["report"]["ConnectionCloseGaps"][0]["Written"] = False
+        self.link["gapSha256"] = cmp.close_gap_digest(self.pair["report"])
         self.assertFails("A5_handoff")
+
+    # A11 M1: prefix completeness in (bind, cursor].
+    def test_prefix_row_not_received(self):
+        extra = copy.deepcopy(self.pair["journal"][1])
+        extra["Row"].update(ID="rt.r0b", RecordID="rec-rt.r0b", Created="2026-12-09 21:29:40.500000+00", Xid="92700")
+        self.pair["journal"].insert(1, extra)
+        self.assertFails("A5_handoff")
+
+    def test_journal_out_of_order(self):
+        self.pair["journal"][1]["Row"]["Created"], self.pair["journal"][2]["Row"]["Created"] = (
+            self.pair["journal"][2]["Row"]["Created"], self.pair["journal"][1]["Row"]["Created"])
+        self.assertFails("A5_handoff")
+
+    def test_gap_row_authorization_unknown(self):
+        self.pair["journal"][2]["Authz"]["Known"] = False
+        self.pred_frames[2]["written"] = False
+        self.pair["report"]["ConnectionCloseGaps"][0]["Written"] = False
+        self.link["gapSha256"] = cmp.close_gap_digest(self.pair["report"])
+        self.assertFails("A5_handoff")
+
+    def test_journal_not_connection_bounded(self):
+        self.pair["journalScope"] = "independent_retained_prefix"
+        self.assertFails("A5_handoff")
+
+    # A11 M2: Written flags match the archive one-to-one (digest kept consistent).
+    def _rebind_digest(self):
+        self.link["gapSha256"] = cmp.close_gap_digest(self.pair["report"])
+
+    def test_gap_marked_unwritten_but_archive_wrote_it(self):
+        self.pair["report"]["ConnectionCloseGaps"][0]["Written"] = False
+        self._rebind_digest()
+        self.assertFails("A5_handoff")
+
+    def test_gap_marked_written_but_archive_never_wrote_it(self):
+        self.pred_frames[2]["written"] = False
+        self.assertFails("A5_handoff")
+
+    # A11 M4: the successor's scope is archive-verified.
+    def test_successor_bound_to_other_principal(self):
+        self.successor_principal = "intruder"
+        self.assertFails("A5_handoff")
+
+    def test_successor_requested_other_cursor(self):
+        self.pair["connections"][1]["clientRequestedCursor"] = "1796851780000_j.rt.r0"
+        self.assertFails("A5_handoff")
+
+    def test_successor_committed_a_cursor(self):
+        self.pair["connections"][1]["clientCommittedCursor"] = "1796851782000_j.rt.r2"
+        self.assertFails("A5_handoff")
+
+    def test_predecessor_not_planned_close(self):
+        self.pair["connections"][0]["PlannedClose"] = False
+        self.assertFails("A5_handoff")
+
+    def test_subscriber_out_of_range(self):
+        self.pair["subscriber"] = -1
+        self.assertFails("A5_handoff")
+
+    # A11 M5: remaining accounting and evidence guards.
+    def test_close_gaps_state_verified_mismatch(self):
+        ev = self.rec["sseRecoveryEvidence"]
+        ev["invalidatedCloseGapsStateVerified"] = ev["connectionCloseGaps"] = 2
+        self.assertFails("A3_accounting")
+
+    def test_link_without_close_gap(self):
+        self.link["closeGaps"] = 0
+        ev = self.rec["sseRecoveryEvidence"]
+        ev["unexplainedMissing"] = ev["connectionCloseGaps"] = ev["invalidatedCloseGapsStateVerified"] = 0
+        self.assertFails("A3_accounting")
+
+    def test_candidate_not_frozen(self):
+        self.rec["candidateFrozen"] = False
+        self.assertFails("A1_evidence")
+
+    def test_binary_not_verified(self):
+        self.rec["deployedBinaryVerified"] = False
+        self.assertFails("A1_evidence")
+
+    def test_ledger_not_finalized(self):
+        self.rec["sseRecoveryEvidence"]["finalized"] = False
+        self.assertFails("A1_evidence")
+
+    def test_formal_recovery_incomplete(self):
+        self.rec["sseRecoveryEvidence"]["formalRecoveryCompleted"] = False
+        self.assertFails("A6_current_state")
 
     # Control 6: integrity alone is necessary, never sufficient.
     def test_nonzero_integrity_counters(self):
@@ -299,26 +390,61 @@ class AcceptanceTest(unittest.TestCase):
         self.assertFails("A3_accounting")
 
 
+HEAD = "b" * 40
+
+
 class FinalizeTest(unittest.TestCase):
-    """A2 export files and control 8 (A7), applied after the lab."""
+    """A1 head, A2 export files, A6 per outcome, A7 (control 8) and the ledger
+    summary, applied after the lab to a complete synthetic export."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = pathlib.Path(tmp.name)
         (self.root / "s7-soak-evidence").mkdir()
-        self.status = dict(bootstrap=0, s1=0, s2=0, s7=1, s9=0)
+        self.status = {n: 0 for n in cmp.EXPECTED_SCENARIOS}
+        self.status["s7"] = 1
         self.prior = dict(failedPredicate="A7_pending_scenario_status", label=None,
-                          coveredLinks={"unavailable_observation": 4, "planned_close_gap": 1},
-                          unexplainedMissing=5, replayCoverageEstablished=False)
+                          coveredLinks={"unavailable_observation": 0, "planned_close_gap": 1},
+                          unexplainedMissing=1, replayCoverageEstablished=False)
         self.integrity, self.mutation = [], []
+        self.link = dict(subscriberId="subscriber-0", principalId="principal", tenantId="tenant",
+                         predecessor="attempt-a", successor="attempt-b", cursorSha256="c" * 64, generation=1,
+                         recoveryVerified=True, kind="planned_close_gap", gapSha256="d" * 64, closeGaps=1)
+        self.rec = dict(campaignId=CAMPAIGN, sseCoverageChecked=True, sseCoveragePassed=True,
+                        failureReasons=list(cmp.TOLERATED_S7_REASONS[:2]) + [
+                            "mandatory staging host isolation not satisfied (ISOLATION WARNING: x)",
+                            cmp.TOLERATED_S7_REASONS[3]],
+                        missingEvidence=["exact qualifying workload duration 150s (0h) < required 604800s",
+                                         "worker-heartbeat.json (campaign-bound worker heartbeat required)",
+                                         "backups.jsonl (at least 1 verified online backup)",
+                                         "fault drill hour24_worker_kill", "fault drill hour72_pg_disconnect",
+                                         "fault drill hour120_backup_restore"],
+                        sseRecoveryEvidence=dict(historyInvalidations=[self.link]))
+        self.head = HEAD
+        self.lifecycle_head = HEAD
+        self.runner_exit, self.verification_exit = "0\n", "reconcile=1\naudit=1\n"
+        ident = dict(campaignId=CAMPAIGN, appRevision=HEAD, toolRevision=HEAD)
+        base = dict(identity=ident, subscriberId="subscriber-0")
+        self.events = [
+            dict(base, eventType="history_invalidated", connectionId="attempt-b", generation=1,
+                 historyPredecessor="attempt-a", historyCursorSha256="c" * 64, outcome="unresolved"),
+            dict(base, eventType="verification_result", connectionId="attempt-c", generation=1, outcome="ok"),
+            dict(base, eventType="recovery_verified", connectionId="attempt-c", generation=1, outcome="verified"),
+        ]
 
     def run_finalize(self, checksums=False):
+        ev = self.root / "s7-soak-evidence"
         (self.root / "scenario-status.tsv").write_text("".join(f"{k}\t{v}\n" for k, v in self.status.items()))
-        (self.root / "s7-soak-evidence/archive-chain-comparison.json").write_text(
-            json.dumps(dict(stateRecoveryAcceptance=self.prior)))
-        (self.root / "s7-soak-evidence/missing-integrity-checks.json").write_text(json.dumps(self.integrity))
-        (self.root / "s7-soak-evidence/missing-mutation-evidence.json").write_text(json.dumps(self.mutation))
+        (self.root / "identity.txt").write_text(f"head={self.head}\ntree={'e' * 40}\nruxbase version v0\n")
+        (ev / "archive-chain-comparison.json").write_text(json.dumps(dict(stateRecoveryAcceptance=self.prior)))
+        (ev / "missing-integrity-checks.json").write_text(json.dumps(self.integrity))
+        (ev / "missing-mutation-evidence.json").write_text(json.dumps(self.mutation))
+        (ev / "final-reconciliation.json").write_text(json.dumps(self.rec))
+        (ev / "archive-lifecycle.json").write_text(json.dumps(dict(head=self.lifecycle_head, campaign=CAMPAIGN)))
+        (ev / "runner.exit").write_text(self.runner_exit)
+        (ev / "verification.exit").write_text(self.verification_exit)
+        (ev / "sse-recovery.jsonl").write_text("".join(json.dumps(e) + "\n" for e in self.events))
         if checksums:
             lines = []
             for path in sorted(p for p in self.root.rglob("*") if p.is_file()):
@@ -329,39 +455,145 @@ class FinalizeTest(unittest.TestCase):
         self.assertFalse(out["qualificationPass"])
         return out
 
+    def assertNoLabel(self, predicate):
+        out = self.run_finalize()
+        self.assertIsNone(out["label"])
+        self.assertEqual(out["failedPredicate"], predicate)
+
     def test_label_granted_only_when_every_predicate_holds(self):
         out = self.run_finalize(checksums=True)
         self.assertEqual(out["label"], cmp.ACCEPTANCE_LABEL)
+        self.assertIsNone(out["failedPredicate"])
         self.assertEqual(out["strictS7"], "FAIL", "the label never substitutes for strict S7")
-        self.assertEqual(out["unexplainedMissing"], 5)
+        self.assertEqual(out["unexplainedMissing"], 1)
+
+    # H1: the exact scenario matrix, each once.
+    def test_missing_scenario(self):
+        for name in ("s9", "s11", "upgrade", "bootstrap"):
+            with self.subTest(name=name):
+                saved = self.status.pop(name)
+                self.assertNoLabel("A7_other_requirements")
+                self.status[name] = saved
+
+    def test_extra_scenario(self):
+        self.status["s99"] = 0
+        self.assertNoLabel("A7_other_requirements")
+
+    def test_partial_matrix_bootstrap_and_s7_only(self):
+        self.status = dict(bootstrap=0, s7=1)
+        self.assertNoLabel("A7_other_requirements")
 
     def test_other_scenario_failure(self):
         self.status["s9"] = 1
-        out = self.run_finalize()
-        self.assertIsNone(out["label"])
-        self.assertEqual(out["failedPredicate"], "A7_other_requirements")
+        self.assertNoLabel("A7_other_requirements")
 
+    # L2: never next to a strict S7 PASS.
+    def test_strict_s7_pass_gets_no_label(self):
+        self.status["s7"] = 0
+        self.assertNoLabel("strict_s7_passed")
+
+    # A2 export files.
     def test_missing_integrity_evidence_nonempty(self):
         self.integrity = [dict(confirmedMissingRows=1)]
-        out = self.run_finalize()
-        self.assertIsNone(out["label"])
-        self.assertEqual(out["failedPredicate"], "A2_integrity")
+        self.assertNoLabel("A2_integrity")
 
+    def test_missing_mutation_evidence_nonempty(self):
+        self.mutation = [dict(opId="x")]
+        self.assertNoLabel("A2_integrity")
+
+    # H2: S7 failed only for tolerated reasons.
+    def test_untolerated_failure_reason(self):
+        self.rec["failureReasons"].append("sustained memory drift (live_heap_post_gc) 34.97% > 5.0% criterion")
+        self.assertNoLabel("A7_other_requirements")
+
+    def test_tolerated_prefix_is_not_a_wildcard(self):
+        self.rec["failureReasons"].append("SSE replay coverage is not established by independently reconciled evidence; extra")
+        self.assertNoLabel("A7_other_requirements")
+
+    def test_untolerated_missing_evidence(self):
+        self.rec["missingEvidence"].append("ledger-summary.json")
+        self.assertNoLabel("A7_other_requirements")
+
+    def test_sse_coverage_failed(self):
+        self.rec["sseCoveragePassed"] = False
+        self.assertNoLabel("A7_other_requirements")
+
+    def test_sse_coverage_unchecked(self):
+        self.rec["sseCoverageChecked"] = False
+        self.assertNoLabel("A7_other_requirements")
+
+    def test_runner_error(self):
+        self.runner_exit = "1\n"
+        self.assertNoLabel("A7_other_requirements")
+
+    def test_unexpected_verification_exit(self):
+        self.verification_exit = "reconcile=2\naudit=1\n"
+        self.assertNoLabel("A7_other_requirements")
+
+    # L1: head binding.
+    def test_lifecycle_head_mismatch(self):
+        self.lifecycle_head = "f" * 40
+        self.assertNoLabel("A1_evidence")
+
+    def test_signed_event_from_other_revision(self):
+        self.events[1]["identity"] = dict(self.events[1]["identity"], appRevision="f" * 40)
+        self.assertNoLabel("A1_evidence")
+
+    def test_signed_event_from_other_campaign(self):
+        self.events[2]["identity"] = dict(self.events[2]["identity"], campaignId="other")
+        self.assertNoLabel("A1_evidence")
+
+    # M3: per-outcome current state for covered generations.
+    def test_covered_generation_with_failed_recovery_outcome(self):
+        self.events.append(dict(self.events[2], connectionId="attempt-d", outcome="ambiguous"))
+        self.assertNoLabel("A6_current_state")
+
+    def test_covered_generation_with_failed_diagnostic(self):
+        self.events.append(dict(self.events[1], connectionId="attempt-d", outcome="mismatch"))
+        self.assertNoLabel("A6_current_state")
+
+    def test_covered_generation_without_recovery_outcome(self):
+        del self.events[2]
+        self.assertNoLabel("A6_current_state")
+
+    def test_uncovered_generation_outcome_is_ignored(self):
+        self.events.append(dict(self.events[2], generation=7, outcome="unresolved"))
+        self.assertEqual(self.run_finalize()["label"], cmp.ACCEPTANCE_LABEL)
+
+    # Ledger summary agrees with the reconciliation.
+    def test_ledger_link_missing(self):
+        del self.events[0]
+        self.assertNoLabel("A7_ledger_summary")
+
+    def test_ledger_surplus_link(self):
+        self.events.append(dict(self.events[0], connectionId="attempt-z"))
+        self.assertNoLabel("A7_ledger_summary")
+
+    def test_ledger_link_field_mismatch(self):
+        self.events[0]["historyCursorSha256"] = "0" * 64
+        self.assertNoLabel("A7_ledger_summary")
+
+    # Prior predicate and integrity of the export.
     def test_prior_failure_is_preserved(self):
         self.prior["failedPredicate"] = "A5_handoff"
-        out = self.run_finalize()
-        self.assertIsNone(out["label"])
-        self.assertEqual(out["failedPredicate"], "A5_handoff")
+        self.assertNoLabel("A5_handoff")
 
     def test_checksum_mismatch_fails_closed(self):
         self.run_finalize(checksums=True)
-        (self.root / "scenario-status.tsv").write_text("s7\t0\ns1\t0\n")
-        out = cmp.finalize_acceptance(self.root, True)
-        self.assertIsNone(out["label"])
+        # Still a valid value after the checksum was taken: only the digest rejects it.
+        (self.root / "s7-soak-evidence/runner.exit").write_text("0 \n")
+        self.assertIsNone(cmp.finalize_acceptance(self.root, True)["label"])
 
     def test_missing_comparison_fails_closed(self):
         self.run_finalize()
         (self.root / "s7-soak-evidence/archive-chain-comparison.json").unlink()
+        out = cmp.finalize_acceptance(self.root)
+        self.assertIsNone(out["label"])
+        self.assertEqual(out["failedPredicate"], "malformed")
+
+    def test_missing_ledger_fails_closed(self):
+        self.run_finalize()
+        (self.root / "s7-soak-evidence/sse-recovery.jsonl").unlink()
         self.assertIsNone(cmp.finalize_acceptance(self.root)["label"])
 
 

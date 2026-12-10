@@ -330,31 +330,50 @@ def planned_close_handoff(filename, data, items):
             or old.get("applicationReceipts") != len(prior) or old.get("matchedWritten") != len(prior)
             or old.get("journalAuthorizedMatches") != len(prior)
             or any(old.get(k) != 0 for k in ("matchedIntentOnly", "unmatchedOrAmbiguous", "journalUnavailableOrMismatch"))
-            or new.get("archiveSources") != 1 or new.get("applicationReceipts") != 0 or new.get("controlOnlyMatched") is not True):
+            or new.get("archiveSources") != 1 or new.get("bindingMatched") is not True
+            or new.get("applicationReceipts") != 0 or new.get("controlOnlyMatched") is not True):
         return None
-    # Independent gap set: authorized rows of the independent journal facts
-    # (connection bounds) ordered strictly after the committed cursor's row.
-    # Every receipt is archive-matched above; the archive's own written-but-
-    # unconfirmed frames must fall inside this set, and the producer's claimed
-    # close gaps must equal it exactly.
+    # Gap set from the dumped journal facts (connection bounds). These facts are
+    # fetched by the harness from the database and are producer-attested: they
+    # are not signed. They are corroborated against the archive below.
     if data.get("journalScope") != "connection_bounds":
         return None
     facts = data.get("journal") or []
-    ids = [((f.get("Row") or {}).get("ID")) for f in facts]
-    order = [((f.get("Row") or {}).get("Created") or "", (f.get("Row") or {}).get("ID") or "") for f in facts]
+    rows = [f.get("Row") or {} for f in facts]
+    ids = [r.get("ID") for r in rows]
+    order = [(r.get("Created") or "", int(r["Xid"]) if str(r.get("Xid") or "").isdigit() else -1) for r in rows]
     cursor_id = cursor.split("_j.", 1)[1]
-    if len(set(ids)) != len(ids) or ids.count(cursor_id) != 1 or order != sorted(order, key=lambda o: o[0]):
+    bind_id = (ao.get("bindJournal") or {}).get("id")
+    if (len(set(ids)) != len(ids) or ids.count(cursor_id) != 1 or ids.count(bind_id) != 1
+            or order != sorted(order) or ids.index(bind_id) >= ids.index(cursor_id)):
         return None
-    derived = set()
-    for fact in facts[ids.index(cursor_id) + 1:]:
-        row, authz = fact.get("Row") or {}, fact.get("Authz") or {}
-        if authz.get("Known") is not True:
+    receipt_ids = []
+    for f in prior:
+        m = re.fullmatch(r"[0-9]+_j\.(rt\.[a-z0-9]+)", f.get("SSEID") or "")
+        if not m:
             return None
-        if authz.get("Allowed") is True:
-            derived.add(row.get("ID"))
+        receipt_ids.append(m.group(1))
+    prefix, derived = [], set()
+    for k, fact in enumerate(facts):
+        if k <= ids.index(bind_id):
+            continue
+        if (fact.get("Authz") or {}).get("Known") is not True:
+            return None
+        if (fact.get("Authz") or {}).get("Allowed") is not True:
+            continue
+        (prefix.append(ids[k]) if k <= ids.index(cursor_id) else derived.add(ids[k]))
+    # Prefix completeness: every authorized row in (bind, cursor] was received
+    # exactly once, in order, and nothing else was.
+    if receipt_ids != prefix:
+        return None
+    # Archive corroboration: the written-but-unconfirmed frames the archive shows
+    # are exactly the gaps the producer marked Written=true.
     unconfirmed = old.get("archiveUnconfirmedWritten")
+    report_gaps = (data.get("report") or {}).get("ConnectionCloseGaps") or []
     if (not derived or not isinstance(unconfirmed, list)
-            or any(g.get("authorized") is not True or g.get("journalId") not in derived for g in unconfirmed)):
+            or any(g.get("authorized") is not True or g.get("journalId") not in derived for g in unconfirmed)
+            or len({g.get("journalId") for g in unconfirmed}) != len(unconfirmed)
+            or {g.get("journalId") for g in unconfirmed} != {g.get("JournalID") for g in report_gaps if g.get("Written") is True}):
         return None
     claimed = [g.get("JournalID") for g in ((data.get("report") or {}).get("ConnectionCloseGaps") or [])]
     if len(claimed) != len(set(claimed)) or set(claimed) != derived:
@@ -394,7 +413,7 @@ def close_gap_digest(report):
 
 
 def adjudicate_state_recovery_acceptance(lifecycle, reconciliation, handoffs, unverified_handoffs,
-                                         planned_handoffs, unverified_planned, scenario_status=None):
+                                         planned_handoffs, unverified_planned):
     """DEV_STATE_RECOVERY_ACCEPTED (A11 design APPROVED_WITH_CONDITIONS). Separate from
     strict S7; never changes a counter, outcome, gate or qualificationPass. Fails closed."""
     report = reconciliation.get("sseRecoveryEvidence") if isinstance(reconciliation, dict) else None
@@ -405,7 +424,7 @@ def adjudicate_state_recovery_acceptance(lifecycle, reconciliation, handoffs, un
                   replayCoverageEstablished=report.get("replayCoverageEstablished"), qualificationPass=False)
     try:
         failed = _acceptance_failure(lifecycle, reconciliation, report, handoffs, unverified_handoffs,
-                                     planned_handoffs, unverified_planned, scenario_status, result)
+                                     planned_handoffs, unverified_planned, result)
     except (ValueError, TypeError, KeyError, AttributeError):
         failed = "malformed"
     result["failedPredicate"] = failed
@@ -415,7 +434,7 @@ def adjudicate_state_recovery_acceptance(lifecycle, reconciliation, handoffs, un
 
 
 def _acceptance_failure(lifecycle, rec, report, handoffs, unverified_handoffs, planned_handoffs, unverified_planned,
-                        scenario_status, result):
+                        result):
     campaign = lifecycle["campaign"]
     # A1 evidence
     if (not re.fullmatch(r"DEV-ONLY-FAULTLAB-s7-soak-evidence-[0-9]+", campaign or "")
@@ -468,14 +487,9 @@ def _acceptance_failure(lifecycle, rec, report, handoffs, unverified_handoffs, p
             or report.get("formalRecoveryCompleted") is not True
             or (report.get("verificationAttempts") or 0) != (report.get("diagnosticVerifications") or 0)):
         return "A6_current_state"
-    # A7 all other DEV requirements: every other scenario on this major passed
-    if scenario_status is None:
-        return "A7_pending_scenario_status"
-    if not isinstance(scenario_status, dict) or "s7" not in scenario_status or len(scenario_status) < 2:
-        return "A7_other_requirements"
-    if any(code != 0 for name, code in scenario_status.items() if name != "s7"):
-        return "A7_other_requirements"
-    return None
+    # A7 (all other DEV requirements) needs the exported scenario statuses and
+    # S7 artifacts; only finalize_acceptance can decide it.
+    return "A7_pending_scenario_status"
 
 
 def parse_scenario_status(text):
@@ -489,13 +503,68 @@ def parse_scenario_status(text):
     return status
 
 
+EXPECTED_SCENARIOS = ("bootstrap", "s1", "s2", "s3", "s4", "s5", "s6", "s8", "s10", "n1", "s7", "s9", "s11", "upgrade")
+TOLERATED_S7_REASONS = (
+    "shortened/development duration cannot earn formal pilot or W11-05 certification",
+    "development-duration campaign status cannot qualify for formal certification",
+    "mandatory staging host isolation not satisfied (",
+    "SSE replay coverage is not established by independently reconciled evidence",
+)
+TOLERATED_S7_MISSING = ("exact qualifying workload duration ", "worker-heartbeat.json (", "backups.jsonl (",
+                        "fault drill hour24_worker_kill", "fault drill hour72_pg_disconnect",
+                        "fault drill hour120_backup_restore")
+MAX_LEDGER_BYTES = 64 << 20
+
+
+def _tolerated(items, allowed):
+    """Formal-only items and the single replay-coverage reason. A prefix entry
+    ending in '(' or ' ' matches by prefix; every other entry must be exact."""
+    return isinstance(items, list) and all(
+        isinstance(x, str) and any(x == a or (a[-1] in "( " and x.startswith(a)) for a in allowed) for x in items)
+
+
+def _ledger_failure(rec, ledger_lines, head):
+    """A1 head binding, A6 per-outcome state and ledger/reconciliation agreement,
+    from the exported signed ledger (already validated by the verifier)."""
+    report = rec["sseRecoveryEvidence"]
+    links = report["historyInvalidations"]
+    covered = {(l["subscriberId"], l["generation"]) for l in links}
+    signed_links = set()
+    outcomes = {k: [] for k in covered}
+    checks = {k: [] for k in covered}
+    for line in ledger_lines:
+        if not line.strip():
+            continue
+        e = json.loads(line)
+        ident = e["identity"]
+        if (ident.get("campaignId") != rec["campaignId"] or ident.get("appRevision") != head
+                or ident.get("toolRevision") != head):
+            return "A1_evidence"
+        key = (e.get("subscriberId"), e.get("generation"))
+        if e["eventType"] == "history_invalidated":
+            signed_links.add((e.get("subscriberId"), e.get("historyPredecessor"), e.get("connectionId"),
+                              e.get("generation"), e.get("historyCursorSha256")))
+        elif e["eventType"] == "recovery_verified" and key in outcomes:
+            outcomes[key].append(e.get("outcome"))
+        elif e["eventType"] == "verification_result" and key in checks:
+            checks[key].append(e.get("outcome"))
+    want = {(l["subscriberId"], l["predecessor"], l["successor"], l["generation"], l["cursorSha256"]) for l in links}
+    if signed_links != want or len(want) != len(links):
+        return "A7_ledger_summary"
+    for key in covered:
+        if not outcomes[key] or any(o != "verified" for o in outcomes[key]) or any(c != "ok" for c in checks[key]):
+            return "A6_current_state"
+    return None
+
+
 def finalize_acceptance(export_dir, verify_checksums=False):
-    """A2 export files and A7, applied after the lab to the hosted comparator's
-    A1-A6 result. Fails closed: any missing or malformed input yields label null.
-    Never changes a counter, outcome, gate, exit code or qualificationPass."""
+    """A1 head, A2 export files, A6 per outcome and A7, applied after the lab to
+    the hosted comparator's A1-A6 result. Fails closed: any missing, partial or
+    malformed input yields label null. Never changes a counter, outcome, gate,
+    exit code or qualificationPass."""
     root = pathlib.Path(export_dir)
     out = dict(classification="DIAGNOSTIC_ONLY", statement=ACCEPTANCE_STATEMENT, label=None,
-               failedPredicate="missing_acceptance", strictS7="FAIL", qualificationPass=False)
+               failedPredicate="malformed", strictS7="FAIL", qualificationPass=False)
     try:
         sums = None
         if verify_checksums:
@@ -504,36 +573,57 @@ def finalize_acceptance(export_dir, verify_checksums=False):
                 digest, name = line.split(None, 1)
                 sums[name.lstrip("*").removeprefix("./")] = digest
 
-        def read(rel):
+        def read(rel, limit=MAX_CHAIN_BYTES):
             path = root / rel
-            require(path.is_file() and not path.is_symlink(), f"missing {rel}")
+            require(path.is_file() and not path.is_symlink() and path.stat().st_size <= limit, f"missing {rel}")
             raw = path.read_bytes()
             require(sums is None or sums.get(rel) == hashlib.sha256(raw).hexdigest(), f"export checksum {rel}")
             return raw
-        status = parse_scenario_status(read("scenario-status.tsv").decode())
-        out["scenarioStatus"] = status
-        out["strictS7"] = "PASS" if status.get("s7") == 0 else "FAIL"
-        prior = json.loads(read("s7-soak-evidence/archive-chain-comparison.json")).get("stateRecoveryAcceptance")
-        if not isinstance(prior, dict):
-            return out
-        out.update(coveredLinks=prior.get("coveredLinks"), unexplainedMissing=prior.get("unexplainedMissing"),
-                   replayCoverageEstablished=prior.get("replayCoverageEstablished"))
-        if prior.get("failedPredicate") != "A7_pending_scenario_status":
-            out["failedPredicate"] = prior.get("failedPredicate") or "missing_acceptance"
-            return out
-        for name in ("missing-integrity-checks.json", "missing-mutation-evidence.json"):
-            if json.loads(read(f"s7-soak-evidence/{name}") or b"null") != []:
-                out["failedPredicate"] = "A2_integrity"
-                return out
-        if "s7" not in status or len(status) < 2 or any(c != 0 for n, c in status.items() if n != "s7"):
-            out["failedPredicate"] = "A7_other_requirements"
-            return out
-        out["failedPredicate"], out["label"] = None, ACCEPTANCE_LABEL
-    except (ValueError, TypeError, KeyError, AttributeError, OSError, UnicodeDecodeError):
-        out["label"], out["failedPredicate"] = None, out.get("failedPredicate") or "malformed"
-        if out["failedPredicate"] == "missing_acceptance":
-            out["failedPredicate"] = "malformed"
+        out["failedPredicate"] = _finalize_failure(read, out)
+        if out["failedPredicate"] is None:
+            out["label"] = ACCEPTANCE_LABEL
+    except (ValueError, TypeError, KeyError, AttributeError, OSError, UnicodeDecodeError, IndexError):
+        out["label"], out["failedPredicate"] = None, "malformed"
     return out
+
+
+def _finalize_failure(read, out):
+    status = parse_scenario_status(read("scenario-status.tsv").decode())
+    out["scenarioStatus"] = status
+    out["strictS7"] = "PASS" if status.get("s7") == 0 else "FAIL"
+    prior = json.loads(read("s7-soak-evidence/archive-chain-comparison.json")).get("stateRecoveryAcceptance")
+    if not isinstance(prior, dict):
+        return "missing_acceptance"
+    out.update(coveredLinks=prior.get("coveredLinks"), unexplainedMissing=prior.get("unexplainedMissing"),
+               replayCoverageEstablished=prior.get("replayCoverageEstablished"))
+    if prior.get("failedPredicate") != "A7_pending_scenario_status":
+        return prior.get("failedPredicate") or "missing_acceptance"
+    # A7: the exact scenario matrix ran, each once; every scenario but S7 passed.
+    if sorted(status) != sorted(EXPECTED_SCENARIOS) or any(c != 0 for n, c in status.items() if n != "s7"):
+        return "A7_other_requirements"
+    # The label exists only for a strict S7 failure; it never accompanies a PASS.
+    if status["s7"] == 0:
+        return "strict_s7_passed"
+    for name in ("missing-integrity-checks.json", "missing-mutation-evidence.json"):
+        if json.loads(read(f"s7-soak-evidence/{name}")) != []:
+            return "A2_integrity"
+    rec = json.loads(read("s7-soak-evidence/final-reconciliation.json"))
+    # A7: S7 failed only for formal-only reasons and the replay-coverage reason.
+    if (not _tolerated(rec.get("failureReasons"), TOLERATED_S7_REASONS)
+            or not _tolerated(rec.get("missingEvidence"), TOLERATED_S7_MISSING)
+            or rec.get("sseCoverageChecked") is not True or rec.get("sseCoveragePassed") is not True
+            or read("s7-soak-evidence/runner.exit").decode().strip() != "0"
+            or read("s7-soak-evidence/verification.exit").decode().split() != ["reconcile=1", "audit=1"]):
+        return "A7_other_requirements"
+    # A1 head binding across identity, archive lifecycle and every signed event.
+    identity = dict(line.split("=", 1) for line in read("identity.txt").decode().splitlines()
+                    if "=" in line and " " not in line.split("=", 1)[0])
+    head = identity.get("head")
+    lifecycle = json.loads(read("s7-soak-evidence/archive-lifecycle.json"))
+    if not head or not re.fullmatch(r"[0-9a-f]{40}", head) or lifecycle.get("head") != head \
+            or lifecycle.get("campaign") != rec.get("campaignId"):
+        return "A1_evidence"
+    return _ledger_failure(rec, read("s7-soak-evidence/sse-recovery.jsonl", MAX_LEDGER_BYTES).decode().splitlines(), head)
 
 
 def compare(lifecycle, archive_dir, chain_dir, reconciliation=None, witness_dir=None):
