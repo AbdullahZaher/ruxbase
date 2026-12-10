@@ -272,6 +272,270 @@ def adjudicate_crash_receipts(lifecycle, reconciliation, chains, items, handoffs
     return result
 
 
+PLANNED_SUFFIX = "-planned-close-resync-successor.json"
+ACCEPTANCE_LABEL = "DEV_STATE_RECOVERY_ACCEPTED"
+ACCEPTANCE_STATEMENT = ("DEV state-recovery acceptance only: historical replay remains unverified; not strict S7 PASS, "
+                        "not merge approval, not VPS qualification and not production authorization.")
+COVERED_KINDS = ("unavailable_observation", "planned_close_gap")
+
+
+def archive_unconfirmed(item, receipts, writes, journal):
+    """Frames the independent archive shows as written to this client but never
+    received by it. Derived from the archive and journal facts only."""
+    if item.get("archiveSources") != 1 or item.get("bindingMatched") is not True:
+        return dict(archiveUnconfirmedWritten=None, lastReceiptWriteSeq=None)
+    taken = {receipt(x) for x in receipts}
+    last = 0
+    for k in taken:
+        for w in writes.get(k, []):
+            if type(w.get("seq")) is int:
+                last = max(last, w["seq"])
+    out = []
+    for k, frames in writes.items():
+        if k in taken:
+            continue
+        for w in frames:
+            if w.get("origin") not in ("live", "replay"):
+                continue
+            jid = journal_identity(w)
+            fact = journal.get(jid) if jid else None
+            authorized = bool(fact and fact["Authz"].get("Known") is True and fact["Authz"].get("Allowed") is True
+                              and (fact["Row"]["CollectionID"], fact["Row"]["RecordID"], fact["Row"]["Op"])
+                              == (w.get("collectionId"), w.get("recordId"), w.get("op")))
+            out.append(dict(journalId=jid, sseId=w.get("sseId"), seq=w.get("seq"), authorized=authorized))
+    out.sort(key=lambda d: (str(d["seq"]), str(d["sseId"])))
+    return dict(archiveUnconfirmedWritten=out, lastReceiptWriteSeq=last)
+
+
+def planned_close_handoff(filename, data, items):
+    """Independent evidence of a planned close whose written-but-unconfirmed tail
+    was invalidated by a control-only successor. State handoff only."""
+    if not filename.endswith(PLANNED_SUFFIX) or len(items) != 2 or len(data.get("connections") or []) != 2:
+        return None
+    a, b = data["connections"]
+    old, new = items
+    cursor = a.get("clientCommittedCursor")
+    ao = a.get("Observation") or {}
+    prior = [f for f in a.get("Client") or [] if not f.get("Name", "").startswith("PB_")]
+    if (a.get("PlannedClose") is not True or ao.get("bound") is not True or ao.get("bindCount") != 1
+            or ao.get("closed") is not True or ao.get("truncated") or (b.get("Observation") or {}).get("truncated")
+            or not isinstance(cursor, str) or not CURSOR.fullmatch(cursor) or not prior or prior[-1].get("SSEID") != cursor
+            or b.get("clientRequestedCursor") != cursor or b.get("clientCommittedCursor")
+            or type(a.get("Generation")) is not int or type(b.get("Generation")) is not int or b["Generation"] != a["Generation"] + 1
+            or not a.get("clientConnectionId") or not b.get("clientConnectionId") or a["clientConnectionId"] == b["clientConnectionId"]
+            or not a.get("clientReportedId") or a.get("clientReportedId") == b.get("clientReportedId")
+            or [f.get("Name") for f in b.get("Client") or []] != ["PB_CONNECT", "PB_RESYNC_REQUIRED"]):
+        return None
+    if (old.get("archiveSources") != 1 or old.get("bindingMatched") is not True or old.get("actualCloseObserved") is not True
+            or old.get("applicationReceipts") != len(prior) or old.get("matchedWritten") != len(prior)
+            or old.get("journalAuthorizedMatches") != len(prior)
+            or any(old.get(k) != 0 for k in ("matchedIntentOnly", "unmatchedOrAmbiguous", "journalUnavailableOrMismatch"))
+            or new.get("archiveSources") != 1 or new.get("applicationReceipts") != 0 or new.get("controlOnlyMatched") is not True):
+        return None
+    # Independent gap set: authorized rows of the independent journal facts
+    # (connection bounds) ordered strictly after the committed cursor's row.
+    # Every receipt is archive-matched above; the archive's own written-but-
+    # unconfirmed frames must fall inside this set, and the producer's claimed
+    # close gaps must equal it exactly.
+    if data.get("journalScope") != "connection_bounds":
+        return None
+    facts = data.get("journal") or []
+    ids = [((f.get("Row") or {}).get("ID")) for f in facts]
+    order = [((f.get("Row") or {}).get("Created") or "", (f.get("Row") or {}).get("ID") or "") for f in facts]
+    cursor_id = cursor.split("_j.", 1)[1]
+    if len(set(ids)) != len(ids) or ids.count(cursor_id) != 1 or order != sorted(order, key=lambda o: o[0]):
+        return None
+    derived = set()
+    for fact in facts[ids.index(cursor_id) + 1:]:
+        row, authz = fact.get("Row") or {}, fact.get("Authz") or {}
+        if authz.get("Known") is not True:
+            return None
+        if authz.get("Allowed") is True:
+            derived.add(row.get("ID"))
+    unconfirmed = old.get("archiveUnconfirmedWritten")
+    if (not derived or not isinstance(unconfirmed, list)
+            or any(g.get("authorized") is not True or g.get("journalId") not in derived for g in unconfirmed)):
+        return None
+    claimed = [g.get("JournalID") for g in ((data.get("report") or {}).get("ConnectionCloseGaps") or [])]
+    if len(claimed) != len(set(claimed)) or set(claimed) != derived:
+        return None
+    gaps = sorted(derived)
+    digest = close_gap_digest(data.get("report") or {})
+    if digest is None:
+        return None
+    subscriber = data.get("subscriber")
+    if type(subscriber) is not int or not 0 <= subscriber < 100000:
+        return None
+    return dict(subscriberId=f"subscriber-{subscriber}", principalId=data["principal"], tenantId=data["tenant"],
+                predecessor=a["clientConnectionId"], successor=b["clientConnectionId"], generation=b["Generation"],
+                cursorSha256=hashlib.sha256(cursor.encode()).hexdigest(), closeGaps=len(gaps),
+                gapSha256=digest)
+
+
+def close_gap_digest(report):
+    """Recompute the signed gap digest from the dumped report (same format as the
+    producer's closeGapSetDigest), binding the dump to the signed link."""
+    inv, rows, gaps = report.get("InventorySHA256"), report.get("MissingRows") or [], report.get("ConnectionCloseGaps") or []
+    if not isinstance(inv, str) or not inv or not gaps or len(rows) != len(gaps):
+        return None
+    by_id = {g.get("JournalID"): g for g in gaps}
+    if len(by_id) != len(gaps):
+        return None
+    parts = []
+    for m in rows:
+        g = by_id.get(m.get("ID"))
+        if g is None or (g.get("CollectionID"), g.get("RecordID"), g.get("Op")) != (m.get("CollectionID"), m.get("RecordID"), m.get("Op")) \
+                or type(g.get("Written")) is not bool:
+            return None
+        parts.append("|".join([m["ID"], m["CollectionID"], m["RecordID"], m["Op"], g.get("SSEID") or "",
+                               "true" if g["Written"] else "false"]))
+    parts.sort()
+    return hashlib.sha256((inv + "\n" + "\n".join(parts)).encode()).hexdigest()
+
+
+def adjudicate_state_recovery_acceptance(lifecycle, reconciliation, handoffs, unverified_handoffs,
+                                         planned_handoffs, unverified_planned, scenario_status=None):
+    """DEV_STATE_RECOVERY_ACCEPTED (A11 design APPROVED_WITH_CONDITIONS). Separate from
+    strict S7; never changes a counter, outcome, gate or qualificationPass. Fails closed."""
+    report = reconciliation.get("sseRecoveryEvidence") if isinstance(reconciliation, dict) else None
+    report = report if isinstance(report, dict) else {}
+    result = dict(classification="DIAGNOSTIC_ONLY", statement=ACCEPTANCE_STATEMENT, label=None, failedPredicate=None,
+                  coveredLinks={k: 0 for k in COVERED_KINDS}, strictS7="FAIL",
+                  unexplainedMissing=report.get("unexplainedMissing"),
+                  replayCoverageEstablished=report.get("replayCoverageEstablished"), qualificationPass=False)
+    try:
+        failed = _acceptance_failure(lifecycle, reconciliation, report, handoffs, unverified_handoffs,
+                                     planned_handoffs, unverified_planned, scenario_status, result)
+    except (ValueError, TypeError, KeyError, AttributeError):
+        failed = "malformed"
+    result["failedPredicate"] = failed
+    if failed is None:
+        result["label"] = ACCEPTANCE_LABEL
+    return result
+
+
+def _acceptance_failure(lifecycle, rec, report, handoffs, unverified_handoffs, planned_handoffs, unverified_planned,
+                        scenario_status, result):
+    campaign = lifecycle["campaign"]
+    # A1 evidence
+    if (not re.fullmatch(r"DEV-ONLY-FAULTLAB-s7-soak-evidence-[0-9]+", campaign or "")
+            or rec.get("campaignId") != campaign or report.get("campaignId") != campaign
+            or report.get("schemaVersion") != 2 or report.get("evidenceValid") is not True or report.get("finalized") is not True
+            or rec.get("mode") != "dev" or rec.get("nonQualifyingDevMode") is not True
+            or rec.get("candidateFrozen") is not True or rec.get("deployedBinaryVerified") is not True):
+        return "A1_evidence"
+    # A2 integrity: necessary, never sufficient
+    if (any(rec.get(k) != 0 for k in ("integrityViolations", "integrityChecksFailed", "crossTenantLeaks",
+                                       "ledgerPersistErrors", "disqualifyingInterruptions"))
+            or any(rec.get(k, 0) != 0 for k in ("httpCrossTenantLeaks", "sseCrossTenantLeaks"))):
+        return "A2_integrity"
+    links = report.get("historyInvalidations") or []
+    if not isinstance(links, list) or not links or any(not isinstance(l, dict) for l in links):
+        return "A3_accounting"
+    if any(l.get("kind") not in COVERED_KINDS for l in links):
+        return "A3_accounting"
+    unavailable = [l for l in links if l["kind"] == "unavailable_observation"]
+    planned = [l for l in links if l["kind"] == "planned_close_gap"]
+    gaps = 0
+    for l in planned:
+        if type(l.get("closeGaps")) is not int or l["closeGaps"] < 1:
+            return "A3_accounting"
+        gaps += l["closeGaps"]
+    resolved = report.get("connectionCloseGapsResolved") or 0
+    # A3 exact one-to-one interval accounting
+    if (type(report.get("unexplainedMissing")) is not int or report["unexplainedMissing"] != len(unavailable) + gaps
+            or (report.get("connectionCloseGaps") or 0) != resolved + (report.get("invalidatedCloseGapsStateVerified") or 0)
+            or (report.get("invalidatedCloseGapsStateVerified") or 0) != gaps
+            or report.get("unresolvedGenerations") or report.get("interruptedProcesses")
+            or report.get("verifiedGenerations") != report.get("generationCount")
+            or (report.get("crashReceiptCandidates") or 0) != 0):
+        return "A3_accounting"
+    # A4 verified state per link
+    if any(l.get("recoveryVerified") is not True for l in links):
+        return "A4_verified_state"
+    # A5 independent handoff per link, one-to-one, field by field
+    if unverified_handoffs != 0 or unverified_planned != 0:
+        return "A5_handoff"
+    fields = ("subscriberId", "principalId", "tenantId", "predecessor", "successor", "generation", "cursorSha256")
+    for kind_links, kind_handoffs, extra in ((unavailable, handoffs, ()), (planned, planned_handoffs, ("closeGaps", "gapSha256"))):
+        want = sorted(tuple(l.get(k) for k in fields + extra) for l in kind_links)
+        have = sorted(tuple(h.get(k) for k in fields + extra) for h in kind_handoffs)
+        if want != have or len(set(have)) != len(have):
+            return "A5_handoff"
+    result["coveredLinks"] = {"unavailable_observation": len(unavailable), "planned_close_gap": len(planned)}
+    # A6 current state: complete verified baselines and a passing final integrity reconciliation
+    if (type(rec.get("integrityChecksPassed")) is not int or rec["integrityChecksPassed"] < 1
+            or report.get("formalRecoveryCompleted") is not True
+            or (report.get("verificationAttempts") or 0) != (report.get("diagnosticVerifications") or 0)):
+        return "A6_current_state"
+    # A7 all other DEV requirements: every other scenario on this major passed
+    if scenario_status is None:
+        return "A7_pending_scenario_status"
+    if not isinstance(scenario_status, dict) or "s7" not in scenario_status or len(scenario_status) < 2:
+        return "A7_other_requirements"
+    if any(code != 0 for name, code in scenario_status.items() if name != "s7"):
+        return "A7_other_requirements"
+    return None
+
+
+def parse_scenario_status(text):
+    status = {}
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        name, code = line.split("\t")
+        require(re.fullmatch(r"[a-z0-9]{1,16}", name) is not None and name not in status, "scenario status")
+        status[name] = int(code)
+    return status
+
+
+def finalize_acceptance(export_dir, verify_checksums=False):
+    """A2 export files and A7, applied after the lab to the hosted comparator's
+    A1-A6 result. Fails closed: any missing or malformed input yields label null.
+    Never changes a counter, outcome, gate, exit code or qualificationPass."""
+    root = pathlib.Path(export_dir)
+    out = dict(classification="DIAGNOSTIC_ONLY", statement=ACCEPTANCE_STATEMENT, label=None,
+               failedPredicate="missing_acceptance", strictS7="FAIL", qualificationPass=False)
+    try:
+        sums = None
+        if verify_checksums:
+            sums = {}
+            for line in (root / "EXPORT-SHA256SUMS.txt").read_text().splitlines():
+                digest, name = line.split(None, 1)
+                sums[name.lstrip("*").removeprefix("./")] = digest
+
+        def read(rel):
+            path = root / rel
+            require(path.is_file() and not path.is_symlink(), f"missing {rel}")
+            raw = path.read_bytes()
+            require(sums is None or sums.get(rel) == hashlib.sha256(raw).hexdigest(), f"export checksum {rel}")
+            return raw
+        status = parse_scenario_status(read("scenario-status.tsv").decode())
+        out["scenarioStatus"] = status
+        out["strictS7"] = "PASS" if status.get("s7") == 0 else "FAIL"
+        prior = json.loads(read("s7-soak-evidence/archive-chain-comparison.json")).get("stateRecoveryAcceptance")
+        if not isinstance(prior, dict):
+            return out
+        out.update(coveredLinks=prior.get("coveredLinks"), unexplainedMissing=prior.get("unexplainedMissing"),
+                   replayCoverageEstablished=prior.get("replayCoverageEstablished"))
+        if prior.get("failedPredicate") != "A7_pending_scenario_status":
+            out["failedPredicate"] = prior.get("failedPredicate") or "missing_acceptance"
+            return out
+        for name in ("missing-integrity-checks.json", "missing-mutation-evidence.json"):
+            if json.loads(read(f"s7-soak-evidence/{name}") or b"null") != []:
+                out["failedPredicate"] = "A2_integrity"
+                return out
+        if "s7" not in status or len(status) < 2 or any(c != 0 for n, c in status.items() if n != "s7"):
+            out["failedPredicate"] = "A7_other_requirements"
+            return out
+        out["failedPredicate"], out["label"] = None, ACCEPTANCE_LABEL
+    except (ValueError, TypeError, KeyError, AttributeError, OSError, UnicodeDecodeError):
+        out["label"], out["failedPredicate"] = None, out.get("failedPredicate") or "malformed"
+        if out["failedPredicate"] == "missing_acceptance":
+            out["failedPredicate"] = "malformed"
+    return out
+
+
 def compare(lifecycle, archive_dir, chain_dir, reconciliation=None, witness_dir=None):
     require(lifecycle.get("processInventoryVerified") is True and
             lifecycle.get("recoveryCredit") is False and
@@ -340,6 +604,8 @@ def compare(lifecycle, archive_dir, chain_dir, reconciliation=None, witness_dir=
     output = []
     handoffs = []
     unverified_handoffs = 0
+    planned_handoffs = []
+    unverified_planned = 0
     for filename, data in chains:
         start = len(output)
         journal = {}
@@ -450,12 +716,19 @@ def compare(lifecycle, archive_dir, chain_dir, reconciliation=None, witness_dir=
                     kinds[reason] = kinds.get(reason, 0) + 1
                 else:
                     item["journalAuthorizedMatches"] += 1
+            item.update(archive_unconfirmed(item, receipts, writes, journal))
             output.append(item)
         handoff = state_history_handoff(filename, data, output[start:])
         if handoff is not None:
             handoffs.append(handoff)
         elif filename.endswith("-crash-resync-successor.json"):
             unverified_handoffs += 1
+        if filename.endswith(PLANNED_SUFFIX):
+            planned = planned_close_handoff(filename, data, output[start:])
+            if planned is not None:
+                planned_handoffs.append(planned)
+            else:
+                unverified_planned += 1
     result = dict(classification="DIAGNOSTIC_ONLY", campaign=lifecycle["campaign"],
                   head=lifecycle["head"], chainCount=len(chains), comparisons=output,
                   successorReconciliationEstablished=False, recoveryCredit=False,
@@ -468,6 +741,8 @@ def compare(lifecycle, archive_dir, chain_dir, reconciliation=None, witness_dir=
             by_chain[item["chain"]].append(item)
         result["crashReceiptAdjudication"] = adjudicate_crash_receipts(
             lifecycle, reconciliation, dict(chains), by_chain, handoffs, witness_dir)
+        result["stateRecoveryAcceptance"] = adjudicate_state_recovery_acceptance(
+            lifecycle, reconciliation, handoffs, unverified_handoffs, planned_handoffs, unverified_planned)
     return result
 
 

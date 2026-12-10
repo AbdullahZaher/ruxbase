@@ -652,7 +652,14 @@ func (p *SSEPool) settleDeferred(idx int, st *formalSubscriberState, inv *closeG
 	link := p.formalBaseEvent(idx, inv.user, inv.successor, inv.generation)
 	link.EventType, link.Outcome = state.SSERecoveryEvidenceHistoryInvalidated, "unresolved"
 	link.HistoryPredecessor, link.HistoryCursorSHA256, link.HistoryGapSHA256 = prev.ClientConnectionID, inv.cursorSHA256, gapDigest
-	p.recordFormal(link)
+	if p.recordFormal(link) {
+		// Diagnostic only: retain the exact pair so the hosted comparator can
+		// adjudicate the handoff against the independent archive. No signed field.
+		dumpFormalChain(idx, inv.successor+"-planned-close-resync-successor", recovery.ChainInput{
+			Principal: in.Principal, Tenant: in.Tenant, Connections: []recovery.ConnectionBundle{prev, inv.bundle},
+			Journal: in.Journal, Authorize: in.Authorize,
+		}, report)
+	}
 }
 
 // closeGapInvalidation is the exact control-only successor of a planned close.
@@ -661,6 +668,7 @@ type closeGapInvalidation struct {
 	successor    string
 	generation   uint64
 	cursorSHA256 string
+	bundle       recovery.ConnectionBundle // the successor's own capture, for the diagnostic dump only
 }
 
 // plannedCloseInvalidation accepts only the direct same-scope cursor successor
@@ -685,7 +693,9 @@ func plannedCloseInvalidation(st *formalSubscriberState, user SyntheticUser, con
 	if digest == "" {
 		return nil
 	}
-	return &closeGapInvalidation{user: user, successor: connectionID, generation: generation, cursorSHA256: digest}
+	successor := recovery.ConnectionBundle{ClientReportedID: fc.clientID, ClientConnectionID: connectionID,
+		ClientRequestedCursor: fc.requestedCursor, Client: fc.frames, Generation: generation}
+	return &closeGapInvalidation{user: user, successor: connectionID, generation: generation, cursorSHA256: digest, bundle: successor}
 }
 
 // closeGapSetDigest binds a terminal report whose only loss is unresolved

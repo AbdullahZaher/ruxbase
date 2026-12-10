@@ -2,7 +2,10 @@ package journeys
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -284,5 +287,59 @@ func TestPlannedCloseResyncWithoutDeferredPredecessorHasNoLink(t *testing.T) {
 	pool.formalConnectionEnded(0, user, "attempt-b", 1, true, f.successor(pred), st)
 	if len(events) != 0 {
 		t.Fatalf("a settled predecessor must not be re-reported or linked: %+v", events)
+	}
+}
+
+// The signed link is accompanied by a diagnostic dump of the exact pair so
+// the hosted comparator can verify the handoff against the independent
+// archive instead of accepting the producer's own claim.
+func TestPlannedCloseResyncDumpsPairForIndependentAdjudication(t *testing.T) {
+	old := FormalDumpDir
+	FormalDumpDir = t.TempDir()
+	t.Cleanup(func() { FormalDumpDir = old })
+	run := runPlannedCloseResync(t, nil)
+	if len(run.byType(state.SSERecoveryEvidenceHistoryInvalidated)) != 1 {
+		t.Fatal("fixture must sign one planned-close link")
+	}
+	raw, err := os.ReadFile(filepath.Join(FormalDumpDir, "chain-subscriber-0-attempt-b-planned-close-resync-successor.json"))
+	if err != nil {
+		t.Fatalf("planned-close pair was not dumped: %v", err)
+	}
+	var dump struct {
+		Connections []recovery.ConnectionBundle `json:"connections"`
+		Journal     []json.RawMessage           `json:"journal"`
+	}
+	if err := json.Unmarshal(raw, &dump); err != nil {
+		t.Fatal(err)
+	}
+	if len(dump.Connections) != 2 || len(dump.Journal) == 0 {
+		t.Fatalf("dump must hold the pair and the independent journal facts: %s", raw)
+	}
+	if out := os.Getenv("R03_PLANNED_CLOSE_OUT"); out != "" {
+		link, _ := json.Marshal(run.byType(state.SSERecoveryEvidenceHistoryInvalidated)[0])
+		if os.WriteFile(filepath.Join(out, "chain-subscriber-0-attempt-b-planned-close-resync-successor.json"), raw, 0o600) != nil ||
+			os.WriteFile(filepath.Join(out, "signed-link.json"), link, 0o600) != nil {
+			t.Fatal("cannot write controlled fixture")
+		}
+	}
+	p, s := dump.Connections[0], dump.Connections[1]
+	if p.ClientConnectionID != "attempt-a" || !p.PlannedClose || s.ClientConnectionID != "attempt-b" || s.ClientReportedID != "server-b" ||
+		s.Generation != 1 || s.ClientRequestedCursor != p.ClientCommittedCursor || len(s.Client) != 2 || s.Client[1].Name != "PB_RESYNC_REQUIRED" {
+		t.Fatalf("dumped pair does not match the signed handoff: %+v / %+v", p, s)
+	}
+}
+
+// No link, no dump: a terminal gap without a control-only successor is not
+// presented for state-recovery adjudication.
+func TestPlannedCloseWithoutLinkDumpsNoPair(t *testing.T) {
+	old := FormalDumpDir
+	FormalDumpDir = t.TempDir()
+	t.Cleanup(func() { FormalDumpDir = old })
+	runPlannedCloseResync(t, func(_ *pcFixture, _ *recovery.ConnectionBundle, fc *formalCapture, _ *SyntheticUser, _ *pcSource, _ *uint64) {
+		fc.frames = append(fc.frames, recovery.ClientFrame{SSEID: "x", Name: "col/*"})
+	})
+	matches, _ := filepath.Glob(filepath.Join(FormalDumpDir, "*planned-close-resync-successor.json"))
+	if len(matches) != 0 {
+		t.Fatalf("unlinked planned close was dumped as a handoff: %v", matches)
 	}
 }

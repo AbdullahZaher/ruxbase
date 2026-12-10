@@ -115,6 +115,11 @@ finish() {
     fi
   done
   [[ ! -f "$OUT/scenario-status.tsv" ]] || cp "$OUT/scenario-status.tsv" "$OUT/export/" || rc=1
+  # DEV state-recovery acceptance (diagnostic only): never changes rc or a gate.
+  if [[ -d "$OUT/export/s7-soak-evidence" && -n "${root:-}" ]]; then
+    python3 -B "$root/scripts/finalize-audit10-state-recovery-acceptance.py" "$OUT/export" \
+      >"$OUT/export/s7-soak-evidence/state-recovery-acceptance.json" 2>/dev/null || true
+  fi
   for archive_dir in "$scratch"/s7-archive.????????; do
     [[ -d "$archive_dir" && ! -L "$archive_dir" ]] || continue
     sudo -n rm -rf -- "$archive_dir" || rc=1
