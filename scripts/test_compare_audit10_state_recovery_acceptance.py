@@ -346,6 +346,11 @@ class AcceptanceTest(unittest.TestCase):
         self.archive_close = dict(created="2026-12-09 21:29:43.000000+00", id="rt.r3", xid="92703")
         self.assertFails("A5_handoff")
 
+    # A11 7d50921 LOW-1 (Q3): an authorized row queued after the cursor, unclaimed.
+    def test_bind_row_queued_again_after_cursor_unclaimed(self):
+        self.pred_frames.append(frame(4, "1796851779000_j.rt.r0", "col/*", "live", "rec-rt.r0", "create", written=False))
+        self.assertFails("A5_handoff")
+
     def test_producer_close_position_differs_from_archive(self):
         self.pair["connections"][0]["Observation"]["journalAtClose"] = dict(
             created="2026-12-09 21:29:43.000000+00", id="rt.r3", xid="92703")
