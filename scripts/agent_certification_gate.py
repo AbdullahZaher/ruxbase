@@ -26,6 +26,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from fnmatch import fnmatch
 from urllib.parse import quote
 
@@ -44,7 +45,7 @@ GITHUB_FILE_LIST_CAP = 300  # compare/commit file lists silently truncate here
 SESSION_RE = re.compile(r"^\S{3,200}$")
 VERDICT_LINE_RE = re.compile(r"^[#>*\s_-]*verdict[*_\s]*[:\-\u2014]?[*_\s`]*(PASS|REQUEST_CHANGES|HOLD)\b", re.IGNORECASE | re.MULTILINE)
 NEGATING_RE = re.compile(r"\b(NOT\s+(A\s+)?PASS|REQUEST_CHANGES|HOLD|FAIL(ED|S)?|INSUFFICIENT_EVIDENCE)\b")
-NEGATING_PROSE_RE = re.compile(r"\b(not\s+(a\s+)?pass|conditional(ly)?|provisional(ly)?|fail(ed|s)?|pending|unless)\b", re.IGNORECASE)
+NEGATING_PROSE_RE = re.compile(r"\b(not\s+(a\s+)?pass|conditional(ly)?|provisional(ly)?|fail(ed|s|ure)?|pending|unless|hold|block(ed|er|s)?|but|except|until|provided)\b", re.IGNORECASE)
 REPORT_SECTIONS = ("findings", "limitations", "verdict", "tests")
 # Changes to these paths are critical security/integrity scope and need a second
 # independent agent assessment (policy: "critical security, data integrity, migration
@@ -74,7 +75,11 @@ def nonempty_str(value):
     return isinstance(value, str) and value.strip() != ""
 
 
-def validate_record(record, *, pr_number, candidate, tree, base, changed_files, head_files):
+def parse_utc(value):
+    return datetime.strptime(re.sub(r"\.\d+Z$", "Z", value), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def validate_record(record, *, pr_number, candidate, tree, base, changed_files, head_files, candidate_time=None, now=None):
     """Validate one A11 JSON record. Returns the record's role and agent session."""
     require(isinstance(record, dict), "record is not a JSON object")
     require(record.get("schema_version") == SCHEMA_VERSION, "unsupported schema_version")
@@ -93,6 +98,10 @@ def validate_record(record, *, pr_number, candidate, tree, base, changed_files, 
             "agent provenance (name, model, session_id, invoked_at) incomplete")
     require(SESSION_RE.fullmatch(agent["session_id"]), "agent session_id must be a single token without whitespace")
     require(re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z", agent["invoked_at"]), "invoked_at must be an ISO 8601 UTC timestamp")
+    if candidate_time is not None:
+        invoked = parse_utc(agent["invoked_at"])
+        require(candidate_time <= invoked <= (now or datetime.now(timezone.utc)) + timedelta(minutes=5),
+                "invoked_at must fall between the candidate commit time and now")
     require(agent["name"] == "A11", "certifying agent must be A11")
     indep = record.get("independence")
     require(isinstance(indep, dict), "independence block missing")
@@ -239,7 +248,8 @@ def evaluate(api, pr_number, expected_head=None):
             require(f["status"] == "added", "evidence must be newly added by this PR")
     reviewable = names
     critical_paths = sorted(n for n in names if is_critical_path(n))
-    tree = api(f"git/commits/{candidate}")["tree"]["sha"]
+    cand_commit = api(f"git/commits/{candidate}")
+    tree, candidate_time = cand_commit["tree"]["sha"], parse_utc(cand_commit["committer"]["date"])
     require_only_evidence_differs(api, tree, api(f"git/commits/{head}")["tree"]["sha"], pr_number)
 
     head_files = {}
@@ -258,7 +268,8 @@ def evaluate(api, pr_number, expected_head=None):
             raise GateError(f"{path}: invalid JSON ({exc})") from exc
         try:
             role, session, critical, report_sha = validate_record(record, pr_number=pr_number, candidate=candidate, tree=tree, base=base,
-                                                      changed_files=reviewable, head_files=head_files)
+                                                      changed_files=reviewable, head_files=head_files,
+                                                                  candidate_time=candidate_time)
         except GateError as exc:
             raise GateError(f"{path}: {exc}") from exc
         require(role not in roles, f"duplicate {role} A11 record")
@@ -267,6 +278,12 @@ def evaluate(api, pr_number, expected_head=None):
         reports.add(report_sha)
         roles[role], critical_declared = path, critical_declared or critical
         sessions.add(session.casefold())
+    referenced = set(records)
+    for path in records:
+        rec = json.loads(head_files[path])
+        referenced |= {rec["report"]["path"]} | {e["ref"] for e in rec["evidence"]}
+    stray = sorted(set(head_files) - referenced)
+    require(not stray, f"evidence files not referenced by any A11 record: {stray[:5]}")
     require("primary" in roles, "primary A11 record missing")
     critical = critical_declared or bool(critical_paths)
     if critical_paths:

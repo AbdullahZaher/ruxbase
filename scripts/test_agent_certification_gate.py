@@ -79,7 +79,7 @@ class FakeGitHub:
             files += [{"filename": f, "status": "added"} for f in self.evidence]
             return files if page == 1 else []
         if path == f"git/commits/{CANDIDATE}":
-            return {"tree": {"sha": TREE}}
+            return {"tree": {"sha": TREE}, "committer": {"date": "2026-12-10T16:00:00Z"}}
         if path == f"git/commits/{HEAD}":
             return {"tree": {"sha": HEAD_TREE}}
         if path.startswith("git/trees/"):
@@ -266,6 +266,25 @@ class AgentCertificationGateTests(unittest.TestCase):
 
     def test_qualified_pass_in_prose_rejected(self):
         text = report_text().replace(b"## Verdict\n\nPASS", b"## Verdict\n\nPASS, conditional on fixing the open items")
+        digest = hashlib.sha256(text).hexdigest()
+        self.gh.put("primary", record(report={"path": f"{EVIDENCE}A11-primary.md", "sha256": digest},
+                                      evidence=[{"ref": f"{EVIDENCE}A11-primary.md", "sha256": digest}]), report=text)
+        self.fails("unqualified PASS")
+
+    def test_invoked_at_must_follow_candidate_and_not_be_future(self):
+        for when in ("2001-01-01T00:00:00Z", "2099-01-01T00:00:00Z", "2026-12-10"):
+            rec = record()
+            rec["agent"]["invoked_at"] = when
+            self.gh.put("primary", rec)
+            with self.subTest(when=when), self.assertRaises(GateError):
+                evaluate(self.gh, PR)
+
+    def test_unreferenced_evidence_file_rejected(self):
+        self.gh.evidence[f"{EVIDENCE}notes.md"] = b"unreviewed"
+        self.fails("not referenced")
+
+    def test_lowercase_hold_qualifier_rejected(self):
+        text = report_text().replace(b"## Verdict\n\nPASS", b"## Verdict\n\nPASS. Owner should hold the merge.")
         digest = hashlib.sha256(text).hexdigest()
         self.gh.put("primary", record(report={"path": f"{EVIDENCE}A11-primary.md", "sha256": digest},
                                       evidence=[{"ref": f"{EVIDENCE}A11-primary.md", "sha256": digest}]), report=text)
