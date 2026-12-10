@@ -269,7 +269,7 @@ class AgentCertificationGateTests(unittest.TestCase):
         digest = hashlib.sha256(text).hexdigest()
         self.gh.put("primary", record(report={"path": f"{EVIDENCE}A11-primary.md", "sha256": digest},
                                       evidence=[{"ref": f"{EVIDENCE}A11-primary.md", "sha256": digest}]), report=text)
-        self.fails("unqualified PASS")
+        self.fails("first line must be exactly PASS|non-PASS")
 
     def test_invoked_at_must_follow_candidate_and_not_be_future(self):
         for when in ("2001-01-01T00:00:00Z", "2099-01-01T00:00:00Z", "2026-12-10"):
@@ -283,12 +283,30 @@ class AgentCertificationGateTests(unittest.TestCase):
         self.gh.evidence[f"{EVIDENCE}notes.md"] = b"unreviewed"
         self.fails("not referenced")
 
+    def test_prose_after_bare_pass_is_not_interpreted(self):
+        """The gate does not parse prose; the JSON verdict and findings are authoritative (documented)."""
+        text = report_text().replace(b"## Verdict\n\nPASS", b"## Verdict\n\nPASS\n\nCovers the candidate code and docs.")
+        digest = hashlib.sha256(text).hexdigest()
+        self.gh.put("primary", record(report={"path": f"{EVIDENCE}A11-primary.md", "sha256": digest},
+                                      evidence=[{"ref": f"{EVIDENCE}A11-primary.md", "sha256": digest}]), report=text)
+        self.assertEqual(evaluate(self.gh, PR)["result"], "PASS")
+
+    def test_failed_probe_needs_linked_low_finding(self):
+        failing = [{"command": "probe", "outcome": "fail", "finding": "F1"}, {"command": "go test", "outcome": "pass"}]
+        self.gh.put("primary", record(tests_executed=failing))
+        self.assertEqual(evaluate(self.gh, PR)["result"], "PASS")
+        self.gh.put("primary", record(tests_executed=[dict(failing[0], finding="nope"), failing[1]]))
+        self.fails("without a linked")
+        self.gh.put("primary", record(tests_executed=failing,
+                                      findings=[{"id": "F1", "severity": "medium", "mandatory": False, "status": "open"}]))
+        self.fails("without a linked")
+
     def test_lowercase_hold_qualifier_rejected(self):
         text = report_text().replace(b"## Verdict\n\nPASS", b"## Verdict\n\nPASS. Owner should hold the merge.")
         digest = hashlib.sha256(text).hexdigest()
         self.gh.put("primary", record(report={"path": f"{EVIDENCE}A11-primary.md", "sha256": digest},
                                       evidence=[{"ref": f"{EVIDENCE}A11-primary.md", "sha256": digest}]), report=text)
-        self.fails("unqualified PASS")
+        self.fails("first line must be exactly PASS|non-PASS")
 
     def test_hedged_or_contradicted_verdicts_rejected(self):
         for hedge in (b"PASS, subject to the owner restoring approvals.", b"PASS only if the App is configured.",

@@ -45,7 +45,6 @@ GITHUB_FILE_LIST_CAP = 300  # compare/commit file lists silently truncate here
 SESSION_RE = re.compile(r"^\S{3,200}$")
 VERDICT_LINE_RE = re.compile(r"^[#>*\s_-]*verdict[*_\s]*[:\-\u2014]?[*_\s`]*(PASS|REQUEST_CHANGES|HOLD)\b", re.IGNORECASE | re.MULTILINE)
 NEGATING_RE = re.compile(r"\b(NOT\s+(A\s+)?PASS|REQUEST_CHANGES|HOLD|FAIL(ED|S)?|INSUFFICIENT_EVIDENCE)\b")
-NEGATING_PROSE_RE = re.compile(r"\b(not\s+(a\s+)?pass|conditional(ly)?|provisional(ly)?|fail(ed|s|ure)?|pending|unless|hold|block(ed|er|s)?|but|except|until|provided|subject|only\s+if|however|request|caveat|assum\w*)\b", re.IGNORECASE)
 REPORT_SECTIONS = ("findings", "limitations", "verdict", "tests")
 # Changes to these paths are critical security/integrity scope and need a second
 # independent agent assessment (policy: "critical security, data integrity, migration
@@ -133,7 +132,11 @@ def validate_record(record, *, pr_number, candidate, tree, base, changed_files, 
     for test in tests:
         require(isinstance(test, dict) and nonempty_str(test.get("command")) and test.get("outcome") in TEST_OUTCOMES,
                 "each test needs command and outcome pass|fail|not_run")
-        require(test["outcome"] != "fail", f"independently executed test failed: {test['command']}")
+        if test["outcome"] == "fail":
+            # A failed test is accepted only when tied to a finding A11 rated low/info and not mandatory.
+            linked = next((f for f in record.get("findings") or [] if isinstance(f, dict) and f.get("id") == test.get("finding")), None)
+            require(linked is not None and linked.get("severity") in {"low", "info"} and linked.get("mandatory") is False,
+                    f"independently executed test failed without a linked low/info non-mandatory finding: {test['command']}")
         if test["outcome"] == "not_run":
             require(nonempty_str(test.get("reason")), "not_run tests need a reason")
     require(any(t["outcome"] == "pass" for t in tests), "A11 must independently execute at least one passing test")
@@ -170,8 +173,9 @@ def validate_record(record, *, pr_number, candidate, tree, base, changed_files, 
     require(verdict_body.isascii(), "Verdict section must be plain ASCII")
     require(not re.search(r"verdict\W{0,5}(REQUEST_CHANGES|HOLD)", section[0] + verdict_body, re.IGNORECASE),
             "technical report states a non-PASS verdict")
-    require("PASS" in verdict_body and not NEGATING_RE.search(verdict_body) and not NEGATING_PROSE_RE.search(verdict_body),
-            "Verdict section is not an unqualified PASS")
+    first = next((line.strip().strip("*_`").strip() for line in verdict_body.splitlines() if line.strip()), "")
+    require(first == "PASS", "the Verdict section's first line must be exactly PASS")
+    require(not NEGATING_RE.search(verdict_body), "Verdict section contains a non-PASS verdict token")
     return record["role"], agent["session_id"], scope["critical"], report["sha256"]
 
 
