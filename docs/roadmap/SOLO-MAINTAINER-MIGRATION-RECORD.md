@@ -27,6 +27,8 @@ Main carried only the PR rule and mandatory CI between 18:59 and 20:07, as the b
 | --- | --- | --- |
 | 2026-12-10 20:08:29 | [Run 48636412775](https://github.com/AbdullahZaher/ruxbase/actions/runs/48636412775), `pull_request_target` on this PR's first head `c924646b` | `startup_failure`: GitHub blocks `pull_request_target` in public repositories unless an Actions event policy allows it (annotation read by the owner). No job started and no status was posted, so the required `agent-certification` check stayed unmet and the PR stayed blocked (fail closed). Preserved unchanged as historical evidence. |
 | 2026-12-10 ~20:29 | Owner configured the targeted Actions policy for `.github/workflows/agent-certification.yml` | Policy change only; the ruleset was not touched (snapshot hash compared before and after). |
+| 2026-12-10 20:29 | [Run 48640552053](https://github.com/AbdullahZaher/ruxbase/actions/runs/48640552053), `pull_request_target` on head `879a906f` | The workflow started (policy works) but step "Mint statuses-only App token" failed with `HTTPError`; later steps skipped and no status was posted (fail closed, PR stayed blocked). Preserved as evidence. |
+| 2026-12-10 ~21:00 | Owner ran the local read-only diagnostic (`governance/pr86/diagnose-app-token.py`) | App authentication HTTP 200, repository installation HTTP 200 (installation 191379953), statuses:write token HTTP 201. The owner then re-saved the verified key as the `agent-certification` environment secret and confirmed `AGENT_CERT_APP_ID`. No key, JWT or token was shared or printed. |
 
 Further runs (failure without evidence, then success with A11 evidence, both posted by the App) are appended by later commits on this PR.
 
