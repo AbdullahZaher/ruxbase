@@ -5,6 +5,7 @@ Diagnostic only: no synthetic close, no reconstruction of missing authorization,
 and no change to the signed V2 ledger or its verdict.
 """
 import collections
+import datetime
 import importlib.util
 import hashlib
 import json
@@ -279,32 +280,32 @@ ACCEPTANCE_STATEMENT = ("DEV state-recovery acceptance only: historical replay r
 COVERED_KINDS = ("unavailable_observation", "planned_close_gap")
 
 
-def archive_unconfirmed(item, receipts, writes, journal):
-    """Frames the independent archive shows as written to this client but never
-    received by it. Derived from the archive and journal facts only."""
+def archive_admissions(item, attempts, queue_order, writes, failed, journal):
+    """Every application frame the server archive shows it queued to this client,
+    in queue order, with whether the archive shows it written. Server-retained
+    evidence, independent of the harness's journal fetch."""
     if item.get("archiveSources") != 1 or item.get("bindingMatched") is not True:
-        return dict(archiveUnconfirmedWritten=None, lastReceiptWriteSeq=None)
-    taken = {receipt(x) for x in receipts}
-    last = 0
-    for k in taken:
-        for w in writes.get(k, []):
-            if type(w.get("seq")) is int:
-                last = max(last, w["seq"])
+        return None
     out = []
-    for k, frames in writes.items():
-        if k in taken:
+    for k, frames in attempts.items():
+        if not frames or frames[0].get("origin") not in ("live", "replay"):
             continue
-        for w in frames:
-            if w.get("origin") not in ("live", "replay"):
-                continue
-            jid = journal_identity(w)
-            fact = journal.get(jid) if jid else None
-            authorized = bool(fact and fact["Authz"].get("Known") is True and fact["Authz"].get("Allowed") is True
-                              and (fact["Row"]["CollectionID"], fact["Row"]["RecordID"], fact["Row"]["Op"])
-                              == (w.get("collectionId"), w.get("recordId"), w.get("op")))
-            out.append(dict(journalId=jid, sseId=w.get("sseId"), seq=w.get("seq"), authorized=authorized))
-    out.sort(key=lambda d: (str(d["seq"]), str(d["sseId"])))
-    return dict(archiveUnconfirmedWritten=out, lastReceiptWriteSeq=last)
+        if len(frames) != 1 or len(writes.get(k, [])) > 1:
+            return None
+        jid = journal_identity(frames[0])
+        if jid is None:
+            return None
+        fact = journal.get(jid)
+        # The queued frame must be the journal row it names, authorized.
+        authorized = bool(fact and fact["Authz"].get("Known") is True and fact["Authz"].get("Allowed") is True
+                          and (fact["Row"]["CollectionID"], fact["Row"]["RecordID"], fact["Row"]["Op"])
+                          == (frames[0].get("collectionId"), frames[0].get("recordId"), frames[0].get("op")))
+        out.append(dict(journalId=jid, sseId=frames[0].get("sseId"), order=queue_order[k],
+                        written=bool(writes.get(k)) and k not in failed, authorized=authorized))
+    out.sort(key=lambda d: d["order"])
+    if len({d["journalId"] for d in out}) != len(out):
+        return None
+    return out
 
 
 def planned_close_handoff(filename, data, items):
@@ -341,7 +342,9 @@ def planned_close_handoff(filename, data, items):
     facts = data.get("journal") or []
     rows = [f.get("Row") or {} for f in facts]
     ids = [r.get("ID") for r in rows]
-    order = [(r.get("Created") or "", int(r["Xid"]) if str(r.get("Xid") or "").isdigit() else -1) for r in rows]
+    order = [journal_position(r) for r in rows]
+    if any(o is None for o in order):
+        return None
     cursor_id = cursor.split("_j.", 1)[1]
     bind_id = (ao.get("bindJournal") or {}).get("id")
     # The bind position is the server archive's, not the producer's dump.
@@ -369,19 +372,31 @@ def planned_close_handoff(filename, data, items):
     # exactly once, in order, and nothing else was.
     if receipt_ids != prefix:
         return None
-    # Archive corroboration: the written-but-unconfirmed frames the archive shows
-    # are exactly the gaps the producer marked Written=true.
-    unconfirmed = old.get("archiveUnconfirmedWritten")
     report_gaps = (data.get("report") or {}).get("ConnectionCloseGaps") or []
-    if (not derived or not isinstance(unconfirmed, list)
-            or any(g.get("authorized") is not True or g.get("journalId") not in derived for g in unconfirmed)
-            or len({g.get("journalId") for g in unconfirmed}) != len(unconfirmed)
-            or {g.get("journalId") for g in unconfirmed} != {g.get("JournalID") for g in report_gaps if g.get("Written") is True}):
+    if not derived:
         return None
     claimed = [g.get("JournalID") for g in ((data.get("report") or {}).get("ConnectionCloseGaps") or [])]
     if len(claimed) != len(set(claimed)) or set(claimed) != derived:
         return None
-    gaps = sorted(derived)
+    # Interval accounting from the server archive (independent of the journal
+    # fetch): the frames queued to this client up to and including the cursor
+    # are exactly the receipts, in order; the frames queued after it are exactly
+    # the claimed gaps, each with the archive's own written/unwritten state.
+    admissions = old.get("archiveAdmissions")
+    if not isinstance(admissions, list):
+        return None
+    admitted = [d["journalId"] for d in admissions]
+    if admitted.count(cursor_id) != 1:
+        return None
+    cut = admitted.index(cursor_id) + 1
+    if admitted[:cut] != receipt_ids or [d["sseId"] for d in admissions[:cut]] != [f.get("SSEID") for f in prior]:
+        return None
+    tail = admissions[cut:]
+    if any(d.get("authorized") is not True for d in tail):
+        return None
+    # Same journal rows and the same written/unwritten state as the claimed gaps.
+    if {d["journalId"]: d["written"] for d in tail} != {g.get("JournalID"): g.get("Written") for g in report_gaps}:
+        return None
     digest = close_gap_digest(data.get("report") or {})
     if digest is None:
         return None
@@ -390,8 +405,24 @@ def planned_close_handoff(filename, data, items):
         return None
     return dict(subscriberId=f"subscriber-{subscriber}", principalId=data["principal"], tenantId=data["tenant"],
                 predecessor=a["clientConnectionId"], successor=b["clientConnectionId"], generation=b["Generation"],
-                cursorSha256=hashlib.sha256(cursor.encode()).hexdigest(), closeGaps=len(gaps),
+                cursorSha256=hashlib.sha256(cursor.encode()).hexdigest(), closeGaps=len(claimed),
                 gapSha256=digest)
+
+
+def journal_position(row):
+    """The canonical journal order of recovery/delivery.go position.after:
+    commit fence (xid, empty = 0), then created time, then row id."""
+    xid, created, rid = str(row.get("Xid") or ""), row.get("Created"), row.get("ID")
+    if (xid and not xid.isdigit()) or not isinstance(created, str) or not isinstance(rid, str):
+        return None
+    m = re.fullmatch(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)(?:\.(\d{1,9}))?([+-]\d\d)(?::?(\d\d))?", created)
+    if not m:
+        return None
+    base = datetime.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S")
+    offset = int(m.group(3)) * 3600 + (int(m.group(4) or 0) * 60 * (1 if int(m.group(3)) >= 0 else -1))
+    nanos = int((m.group(2) or "0").ljust(9, "0"))
+    epoch = int((base - datetime.datetime(1970, 1, 1)).total_seconds()) - offset
+    return (int(xid or 0), epoch * 1_000_000_000 + nanos, rid)
 
 
 def close_gap_digest(report):
@@ -822,7 +853,7 @@ def compare(lifecycle, archive_dir, chain_dir, reconciliation=None, witness_dir=
                     kinds[reason] = kinds.get(reason, 0) + 1
                 else:
                     item["journalAuthorizedMatches"] += 1
-            item.update(archive_unconfirmed(item, receipts, writes, journal))
+            item["archiveAdmissions"] = archive_admissions(item, attempts, queue_order, writes, failed, journal)
             output.append(item)
         handoff = state_history_handoff(filename, data, output[start:])
         if handoff is not None:

@@ -111,15 +111,12 @@ Two stages compute it. Any missing, partial or malformed input gives `label=null
 - **A4:** `recoveryVerified` holds on every link.
 - **A5 independent handoff per link,** matched field by field and used at most once.
   - An `unavailable_observation` link uses the existing crash-resync-successor adjudication.
-  - A `planned_close_gap` link uses the new `-planned-close-resync-successor` diagnostic dump, which adds no signed field. Against the server archive, the comparator checks:
-    - the predecessor's receipts were all matched as written and authorized, and the close was observed;
-    - the written-but-unconfirmed frames equal exactly the gaps marked `Written=true`;
-    - the successor is archive-bound to the same principal and tenant, is control-only, resumes the exact committed cursor and opens the next generation.
-  - Against the dumped journal facts, the comparator checks:
-    - every authorized row in (bind, cursor] was received exactly once, in order, where the bind position must equal the server archive's own bind record;
-    - the claimed gaps equal the authorized rows after the cursor.
-  - It then recomputes the signed gap digest.
-  - The journal facts are fetched by the harness from the database and are **producer-attested, not signed**. They are corroborated by the archive as above, but this is not a cryptographic binding.
+  - A `planned_close_gap` link uses the new `-planned-close-resync-successor` diagnostic dump, which adds no signed field. **The interval accounting comes from the server's own archive, independent of the harness:**
+    - the frames the archive shows queued to the predecessor up to and including the committed cursor are exactly its receipts, in order, with the same SSE ids;
+    - the frames queued after the cursor are exactly the claimed close gaps, with the archive's own written or unwritten state for each, and each one is the authorized journal row it names;
+    - the archive observed the close, bound the predecessor at the same journal position as the dump, and bound the successor to the same principal and tenant. The successor is control-only, resumes the exact committed cursor and opens the next generation.
+  - The dumped journal facts are fetched by the harness from the database and are **producer-attested, not signed**. They are used only to **narrow** acceptance, never to establish it. Every authorized row in (bind, cursor] must have been received. Every authorized row after the cursor must be claimed. Authorization must be known for every row, compared in the canonical journal order (commit fence, then time, then id, as `recovery/delivery.go` `position.after`). Any disagreement with the archive gives `label=null`.
+  - The signed gap digest is recomputed from the dumped report.
 - **A6:** the final integrity check passed, formal recovery completed, and every diagnostic verification was `ok`.
 
 **Post-export finalizer (`scripts/finalize-audit10-state-recovery-acceptance.py`).** It writes `s7-soak-evidence/state-recovery-acceptance.json` and never changes the job's status.

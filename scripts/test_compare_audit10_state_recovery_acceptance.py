@@ -221,7 +221,7 @@ class AcceptanceTest(unittest.TestCase):
 
     def test_unclaimed_journal_row_after_cursor(self):
         extra = copy.deepcopy(self.pair["journal"][2])
-        extra["Row"].update(ID="rt.r3", RecordID="rec-rt.r3", Created="2026-12-09 21:29:43.000000+00")
+        extra["Row"].update(ID="rt.r3", RecordID="rec-rt.r3", Created="2026-12-09 21:29:43.000000+00", Xid="92703")
         self.pair["journal"].append(extra)
         self.assertFails("A5_handoff")
 
@@ -283,8 +283,36 @@ class AcceptanceTest(unittest.TestCase):
         self.assertFails("A5_handoff")
 
     def test_journal_out_of_order(self):
-        self.pair["journal"][1]["Row"]["Created"], self.pair["journal"][2]["Row"]["Created"] = (
-            self.pair["journal"][2]["Row"]["Created"], self.pair["journal"][1]["Row"]["Created"])
+        # Canonical order (recovery/delivery.go position.after): xid first.
+        self.pair["journal"][1]["Row"]["Xid"], self.pair["journal"][2]["Row"]["Xid"] = (
+            self.pair["journal"][2]["Row"]["Xid"], self.pair["journal"][1]["Row"]["Xid"])
+        self.assertFails("A5_handoff")
+
+    def test_canonical_order_uses_commit_fence_before_time(self):
+        # Same xid order, timestamps out of text order: canonical order holds.
+        self.pair["journal"][1]["Row"]["Created"] = "2026-12-09 21:29:39.000000+00"
+        self.assertEqual(self.acceptance()["failedPredicate"], "A7_pending_scenario_status")
+
+    def test_canonical_position_parsing(self):
+        p = cmp.journal_position
+        self.assertLess(p(dict(Xid="1", Created="2026-12-09 21:29:40.5+00", ID="b")),
+                        p(dict(Xid="1", Created="2026-12-09 21:29:40.500001+00", ID="a")))
+        self.assertLess(p(dict(Xid="1", Created="2026-12-09 22:00:00+01", ID="a")),
+                        p(dict(Xid="1", Created="2026-12-09 21:00:00.000001+00", ID="a")))
+        self.assertIsNone(p(dict(Xid="x", Created="2026-12-09 21:00:00+00", ID="a")))
+        self.assertIsNone(p(dict(Xid="1", Created="yesterday", ID="a")))
+
+    # WP02: interval accounting from the server archive, independent of the journal fetch.
+    def test_archive_queued_unclaimed_frame_after_cursor(self):
+        self.pred_frames.append(frame(4, "1796851783000_j.rt.r3", "col/*", "live", "rec-rt.r3", "create", written=False))
+        self.assertFails("A5_handoff")
+
+    def test_claimed_gap_never_queued_by_archive(self):
+        self.pred_frames = self.pred_frames[:2]
+        self.assertFails("A5_handoff")
+
+    def test_archive_queued_frame_before_cursor_not_received(self):
+        self.pred_frames.insert(1, frame(5, "1796851780500_j.rt.r0c", "col/*", "live", "rec-rt.r0c", "create"))
         self.assertFails("A5_handoff")
 
     def test_gap_row_authorization_unknown(self):
@@ -292,6 +320,20 @@ class AcceptanceTest(unittest.TestCase):
         self.pred_frames[2]["written"] = False
         self.pair["report"]["ConnectionCloseGaps"][0]["Written"] = False
         self.link["gapSha256"] = cmp.close_gap_digest(self.pair["report"])
+        self.assertFails("A5_handoff")
+
+    def test_unauthorized_journal_row_after_cursor_is_not_a_gap(self):
+        extra = copy.deepcopy(self.pair["journal"][2])
+        extra["Row"].update(ID="rt.r3", RecordID="rec-rt.r3", Created="2026-12-09 21:29:43.000000+00", Xid="92703")
+        extra["Authz"]["Allowed"] = False
+        self.pair["journal"].append(extra)
+        self.assertEqual(self.acceptance()["failedPredicate"], "A7_pending_scenario_status")
+
+    def test_journal_row_after_cursor_with_unknown_authorization(self):
+        extra = copy.deepcopy(self.pair["journal"][2])
+        extra["Row"].update(ID="rt.r3", RecordID="rec-rt.r3", Created="2026-12-09 21:29:43.000000+00", Xid="92703")
+        extra["Authz"].update(Known=False, Allowed=False)
+        self.pair["journal"].append(extra)
         self.assertFails("A5_handoff")
 
     def test_journal_not_connection_bounded(self):
