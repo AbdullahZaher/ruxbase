@@ -286,6 +286,9 @@ def archive_admissions(item, attempts, queue_order, writes, failed, journal):
     evidence, independent of the harness's journal fetch."""
     if item.get("archiveSources") != 1 or item.get("bindingMatched") is not True:
         return None
+    for k, frames in writes.items():
+        if any(w.get("origin") in ("live", "replay") for w in frames) and not attempts.get(k):
+            return None  # an application write the archive never shows queued
     out = []
     for k, frames in attempts.items():
         if not frames or frames[0].get("origin") not in ("live", "replay"):
@@ -344,6 +347,13 @@ def planned_close_handoff(filename, data, items):
     ids = [r.get("ID") for r in rows]
     order = [journal_position(r) for r in rows]
     if any(o is None for o in order):
+        return None
+    # The dump must end exactly at the server archive's own close position.
+    close = old.get("archiveClosePosition")
+    at_close = ao.get("journalAtClose") or {}
+    if (not isinstance(close, dict) or close.get("empty") or not rows
+            or any(close.get(f) != at_close.get(f) for f in ("id", "created", "xid"))
+            or journal_position(dict(Xid=close.get("xid"), Created=close.get("created"), ID=close.get("id"))) != max(order)):
         return None
     cursor_id = cursor.split("_j.", 1)[1]
     bind_id = (ao.get("bindJournal") or {}).get("id")
@@ -413,13 +423,16 @@ def journal_position(row):
     """The canonical journal order of recovery/delivery.go position.after:
     commit fence (xid, empty = 0), then created time, then row id."""
     xid, created, rid = str(row.get("Xid") or ""), row.get("Created"), row.get("ID")
-    if (xid and not xid.isdigit()) or not isinstance(created, str) or not isinstance(rid, str):
+    if (xid and not re.fullmatch(r"[0-9]+", xid)) or not isinstance(created, str) or not isinstance(rid, str):
         return None
-    m = re.fullmatch(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)(?:\.(\d{1,9}))?([+-]\d\d)(?::?(\d\d))?", created)
+    # Go layouts "...Z07" and "...Z07:00": +hh or +hh:mm (colon required), or Z.
+    m = re.fullmatch(r"([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2})(?:\.([0-9]{1,9}))?"
+                     r"(?:(Z)|([+-])([0-9]{2})(?::([0-9]{2}))?)", created)
     if not m:
         return None
     base = datetime.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S")
-    offset = int(m.group(3)) * 3600 + (int(m.group(4) or 0) * 60 * (1 if int(m.group(3)) >= 0 else -1))
+    sign = -1 if m.group(4) == "-" else 1
+    offset = 0 if m.group(3) else sign * (int(m.group(5)) * 3600 + int(m.group(6) or 0) * 60)
     nanos = int((m.group(2) or "0").ljust(9, "0"))
     epoch = int((base - datetime.datetime(1970, 1, 1)).total_seconds()) - offset
     return (int(xid or 0), epoch * 1_000_000_000 + nanos, rid)
@@ -773,6 +786,8 @@ def compare(lifecycle, archive_dir, chain_dir, reconciliation=None, witness_dir=
                 and b.get("tenantId") == data["tenant"] and b.get("bound") is True
                 and b.get("truncated") is False for b in bindings)
             item["actualCloseObserved"] = any(x["kind"] == "closed" for x in records)
+            closes = [x["data"] for x in records if x["kind"] == "closed"]
+            item["archiveClosePosition"] = closes[0] if len(closes) == 1 and isinstance(closes[0], dict) else None
             item["archiveBindJournal"] = ((bindings[0].get("bindJournal") or {}).get("id")
                                           if len(bindings) == 1 and isinstance(bindings[0], dict) else None)
             incomplete = any(x["kind"] in ("evict", "truncated") for x in records) or bundle["Observation"].get("truncated")

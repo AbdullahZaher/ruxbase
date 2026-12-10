@@ -53,6 +53,8 @@ class AcceptanceTest(unittest.TestCase):
         self.closed = True
         self.successor_principal = "principal"
         self.archive_bind_id = "rt.r0"
+        self.archive_close = dict(created="2026-12-09 21:29:42.000000+00", id="rt.r2", xid="92702")
+        self.extra_pred_rows = []
         self.rec = dict(campaignId=CAMPAIGN, mode="dev", nonQualifyingDevMode=True, candidateFrozen=True,
                         deployedBinaryVerified=True, integrityViolations=0, integrityChecksFailed=0,
                         integrityChecksPassed=3, crossTenantLeaks=0, httpCrossTenantLeaks=0,
@@ -79,8 +81,10 @@ class AcceptanceTest(unittest.TestCase):
             rows.append(("queue_intent", client, f))
             if f["written"]:
                 rows += [("write_intent", client, f["seq"]), ("write_result", client, f)]
+        if client == "server-a":
+            rows += self.extra_pred_rows
         if closed:
-            rows.append(("closed", client, {}))
+            rows.append(("closed", client, self.archive_close if client == "server-a" else {}))
         return rows
 
     def write(self):
@@ -107,6 +111,12 @@ class AcceptanceTest(unittest.TestCase):
         (self.chains / PAIR).write_text(json.dumps(self.pair))
         self.lifecycle = dict(processInventoryVerified=True, recoveryCredit=False, qualificationPass=False,
                               campaign=CAMPAIGN, head="a" * 40, processes=processes)
+
+    def close_at_r3(self):
+        """Move the close position (archive and dump) to an appended row rt.r3."""
+        later = dict(created="2026-12-09 21:29:43.000000+00", id="rt.r3", xid="92703")
+        self.archive_close = later
+        self.pair["connections"][0]["Observation"]["journalAtClose"] = dict(later)
 
     def acceptance(self):
         self.write()
@@ -223,12 +233,15 @@ class AcceptanceTest(unittest.TestCase):
         extra = copy.deepcopy(self.pair["journal"][2])
         extra["Row"].update(ID="rt.r3", RecordID="rec-rt.r3", Created="2026-12-09 21:29:43.000000+00", Xid="92703")
         self.pair["journal"].append(extra)
+        self.close_at_r3()
         self.assertFails("A5_handoff")
 
     def test_claimed_gap_differs_from_independent_set(self):
         # Same count and digest, but the independent journal shows a different
         # row after the cursor; the archive never wrote the claimed one.
         self.pair["journal"][2]["Row"].update(ID="rt.r3", RecordID="rec-rt.r3")
+        self.archive_close = dict(self.archive_close, id="rt.r3")
+        self.pair["connections"][0]["Observation"]["journalAtClose"]["id"] = "rt.r3"
         self.pred_frames[2]["written"] = False
         self.pair["report"]["ConnectionCloseGaps"][0]["Written"] = False
         self.link["gapSha256"] = cmp.close_gap_digest(self.pair["report"])
@@ -322,11 +335,58 @@ class AcceptanceTest(unittest.TestCase):
         self.link["gapSha256"] = cmp.close_gap_digest(self.pair["report"])
         self.assertFails("A5_handoff")
 
+    # A11 4ef785d MEDIUM-1 (Q4): a successful application write never queued.
+    def test_archive_write_without_queue_record(self):
+        w = frame(9, "1796851783000_j.rt.r9", "col/*", "live", "rec-rt.r9", "create")
+        self.extra_pred_rows = [("write_intent", "server-a", 9), ("write_result", "server-a", w)]
+        self.assertFails("A5_handoff")
+
+    # A11 4ef785d MEDIUM-2: the dump must end at the archive's close position.
+    def test_archive_close_position_later_than_dump(self):
+        self.archive_close = dict(created="2026-12-09 21:29:43.000000+00", id="rt.r3", xid="92703")
+        self.assertFails("A5_handoff")
+
+    def test_producer_close_position_differs_from_archive(self):
+        self.pair["connections"][0]["Observation"]["journalAtClose"] = dict(
+            created="2026-12-09 21:29:43.000000+00", id="rt.r3", xid="92703")
+        self.assertFails("A5_handoff")
+
+    def test_journal_listed_out_of_canonical_order(self):
+        # The gap row actually committed before the cursor row (lower commit fence),
+        # but the dump lists it after the cursor. The archive queued it after the
+        # cursor, so only the canonical-order requirement exposes that it lies in
+        # (bind, cursor] and was never received.
+        self.pair["journal"][2]["Row"].update(Xid="92700", Created="2026-12-09 21:29:40.500000+00")
+        r1 = dict(created="2026-12-09 21:29:41.000000+00", id="rt.r1", xid="92701")
+        self.archive_close = r1
+        self.pair["connections"][0]["Observation"]["journalAtClose"] = dict(r1)
+        self.assertFails("A5_handoff")
+
+    def test_dump_truncated_before_close_position(self):
+        later = dict(created="2026-12-09 21:29:43.000000+00", id="rt.r3", xid="92703")
+        self.archive_close = later
+        self.pair["connections"][0]["Observation"]["journalAtClose"] = dict(later)
+        self.assertFails("A5_handoff")
+
+    def test_archive_close_position_missing(self):
+        self.archive_close = {}
+        self.assertFails("A5_handoff")
+
+    def test_canonical_position_edge_offsets(self):
+        p = cmp.journal_position
+        self.assertEqual(p(dict(Xid="1", Created="2026-12-09 21:00:00-00:30", ID="a")),
+                         p(dict(Xid="1", Created="2026-12-09 21:30:00+00", ID="a")))
+        self.assertEqual(p(dict(Xid="1", Created="2026-12-09 21:00:00Z", ID="a")),
+                         p(dict(Xid="1", Created="2026-12-09 21:00:00+00:00", ID="a")))
+        self.assertIsNone(p(dict(Xid="1", Created="2026-12-09 21:00:00+0030", ID="a")))
+        self.assertIsNone(p(dict(Xid="\u0661", Created="2026-12-09 21:00:00+00", ID="a")))
+
     def test_unauthorized_journal_row_after_cursor_is_not_a_gap(self):
         extra = copy.deepcopy(self.pair["journal"][2])
         extra["Row"].update(ID="rt.r3", RecordID="rec-rt.r3", Created="2026-12-09 21:29:43.000000+00", Xid="92703")
         extra["Authz"]["Allowed"] = False
         self.pair["journal"].append(extra)
+        self.close_at_r3()
         self.assertEqual(self.acceptance()["failedPredicate"], "A7_pending_scenario_status")
 
     def test_journal_row_after_cursor_with_unknown_authorization(self):
@@ -334,6 +394,7 @@ class AcceptanceTest(unittest.TestCase):
         extra["Row"].update(ID="rt.r3", RecordID="rec-rt.r3", Created="2026-12-09 21:29:43.000000+00", Xid="92703")
         extra["Authz"].update(Known=False, Allowed=False)
         self.pair["journal"].append(extra)
+        self.close_at_r3()
         self.assertFails("A5_handoff")
 
     def test_journal_not_connection_bounded(self):
