@@ -145,7 +145,134 @@ def adjudicate_state_only(lifecycle, reconciliation, handoffs, unverified_handof
     return result
 
 
-def compare(lifecycle, archive_dir, chain_dir, reconciliation=None):
+CRASH_STATEMENT = ("Diagnostic eligibility only: not S7 closure, not merge approval, "
+                   "not VPS qualification and not production authorization.")
+CURSOR = re.compile(r"[0-9]+_j\.rt\.[a-z0-9]+")
+
+
+def stamp(value):
+    import datetime
+    match = re.fullmatch(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?Z", value or "")
+    require(match is not None, "timestamp")
+    base = datetime.datetime.strptime(match.group(1), "%Y-%m-%dT%H:%M:%S").replace(tzinfo=datetime.timezone.utc)
+    return base.timestamp() + int((match.group(2) or "0").ljust(9, "0")) / 1e9
+
+
+def app_frames(bundle):
+    return [f for f in bundle.get("Client") or [] if not f.get("Name", "").startswith("PB_")]
+
+
+def crash_candidate_failure(entry, lifecycle, chains, items, witness_dir):
+    """Return None when C1-C9 hold for one signed candidate, else the failed predicate."""
+    sub = re.fullmatch(r"subscriber-([0-9]{1,5})", entry.get("subscriberId") or "")
+    if entry.get("outcome") != "candidate" or entry.get("historyLinked") is not False or sub is None:
+        return "signed_outcome"
+    crashed, successor, before = entry.get("crashed"), entry.get("successor"), entry.get("crashedPredecessor")
+    pair_name = f"chain-subscriber-{sub.group(1)}-{successor}-crash-successor.json"
+    own_name = f"chain-subscriber-{sub.group(1)}-{crashed}.json"
+    pair, own = chains.get(pair_name), chains.get(own_name)
+    if pair is None or own is None:
+        return "missing_chain"
+    for data in (pair, own):
+        if data.get("principal") != entry.get("principalId") or data.get("tenant") != entry.get("tenantId"):
+            return "scope"
+    if len(pair["connections"]) != 2 or len(own["connections"]) != 2:
+        return "handoff"
+    p, s = pair["connections"]
+    q, p_own = own["connections"]
+    if (p.get("clientConnectionId") != crashed or s.get("clientConnectionId") != successor
+            or p_own.get("clientConnectionId") != crashed or q.get("clientConnectionId") != before
+            or p_own.get("clientRequestedCursor") != p.get("clientRequestedCursor")
+            or p_own.get("clientCommittedCursor") != p.get("clientCommittedCursor")):
+        return "handoff"
+    committed = p.get("clientCommittedCursor")
+    frames = app_frames(p)
+    if (not isinstance(committed, str) or not CURSOR.fullmatch(committed) or not frames
+            or frames[-1].get("SSEID") != committed or s.get("clientRequestedCursor") != committed
+            or hashlib.sha256(committed.encode()).hexdigest() != entry.get("cursorSha256")):
+        return "cursor"
+    qo = q["Observation"]
+    if (not CURSOR.fullmatch(p.get("clientRequestedCursor") or "") or q.get("clientCommittedCursor") != p.get("clientRequestedCursor")
+            or qo.get("bound") is not True or qo.get("closed") is not True or qo.get("truncated")):
+        return "predecessor_handoff"
+    compared = items.get(pair_name, [])
+    if len(compared) != 2:
+        return "archive"
+    a = compared[0]  # comparisons follow the pair order: crashed connection first
+    if (a.get("applicationReceipts") != len(frames) or a.get("archiveSources") != 1 or a.get("bindingMatched") is not True or a.get("actualCloseObserved") is not False
+            or a.get("matchedWritten") != len(frames) or a.get("journalAuthorizedMatches") != len(frames)
+            or any(a.get(k) != 0 for k in ("matchedIntentOnly", "unmatchedOrAmbiguous", "journalUnavailableOrMismatch"))):
+        return "archive"
+    node, generation = a.get("node"), a.get("generation")
+    if not isinstance(node, str) or not re.fullmatch(r"fl-[ab](?:-[0-9]+)?", node) or type(generation) is not int:
+        return "witness"
+    path = witness_dir / f"archive-{node}-g{generation}-witness.json" if witness_dir is not None else None
+    if path is None or not path.is_file() or path.is_symlink():
+        return "witness"
+    witness = read_object(path, 65536)
+    if (witness.get("terminationMode") != "SIGKILL" or witness.get("observedTermination") is not True
+            or witness.get("exitCode") != 137 or witness.get("node") != node or witness.get("generation") != generation
+            or witness.get("campaign") != lifecycle["campaign"] or witness.get("head") != lifecycle["head"]):
+        return "witness"
+    at = stamp(entry.get("crashedDisconnectedAtUtc"))
+    if not stamp(witness["startedAt"]) <= at <= stamp(witness["finishedAt"]) + 1.0:
+        return "witness"
+    return None
+
+
+def matched_state_links(reconciliation, handoffs):
+    fields = ("subscriberId", "principalId", "tenantId", "predecessor", "successor", "generation", "cursorSha256")
+    links = (reconciliation.get("sseRecoveryEvidence") or {}).get("historyInvalidations") or []
+    actual = [tuple(h[k] for k in fields) for h in handoffs]
+    return sum(1 for link in links if link.get("recoveryVerified") is True
+               and link.get("kind") == "unavailable_observation"
+               and actual.count(tuple(link.get(k) for k in fields)) == 1)
+
+
+def adjudicate_crash_receipts(lifecycle, reconciliation, chains, items, handoffs, witness_dir):
+    """DEV-only crash_receipt_reconstruction adjudication. Separate from replay
+    credit and state recovery; never changes the strict verdict or any gate."""
+    result = dict(classification="DIAGNOSTIC_ONLY", statement=CRASH_STATEMENT, crashReplayReconstructed=0,
+                  ambiguousNotReconstructed=0, failures={}, devLabel=None, s7Closed=False,
+                  historicalReplayEstablished=False, qualificationPass=False)
+    report = reconciliation.get("sseRecoveryEvidence") or {}
+    entries = report.get("crashReceiptReconstructions") or []
+    if (reconciliation.get("campaignId") != lifecycle["campaign"] or report.get("campaignId") != lifecycle["campaign"]
+            or report.get("evidenceValid") is not True or report.get("finalized") is not True
+            or report.get("schemaVersion") != 2 or not isinstance(entries, list) or len(entries) > MAX_CHAINS):
+        result["failures"] = {"evidence": 1}
+        return result
+    failures = collections.Counter()
+    for entry in entries:
+        try:
+            reason = crash_candidate_failure(entry, lifecycle, chains, items, witness_dir) if isinstance(entry, dict) else "entry"
+        except (ValueError, TypeError, KeyError, AttributeError):
+            reason = "malformed"
+        if reason is None:
+            result["crashReplayReconstructed"] += 1
+        else:
+            producer = isinstance(entry, dict) and entry.get("outcome") == "unresolved"
+            failures["producer:" + str(entry.get("reason")) if producer else reason] += 1
+    ambiguous = report.get("unexplainedMissing")
+    result["ambiguousNotReconstructed"] = (ambiguous if type(ambiguous) is int else 0) - result["crashReplayReconstructed"]
+    result["failures"] = dict(sorted(failures.items()))
+    state_links = matched_state_links(reconciliation, handoffs)
+    result["stateRecoveryVerifiedLinks"] = state_links
+    if (reconciliation.get("mode") == "dev" and reconciliation.get("nonQualifyingDevMode") is True
+            and reconciliation.get("candidateFrozen") is True and reconciliation.get("deployedBinaryVerified") is True
+            and all(reconciliation.get(k) == 0 for k in ("integrityViolations", "integrityChecksFailed", "crossTenantLeaks",
+                                                       "ledgerPersistErrors", "disqualifyingInterruptions"))
+            and type(ambiguous) is int and ambiguous > 0
+            and ambiguous == result["crashReplayReconstructed"] + state_links
+            and not report.get("unresolvedGenerations") and not report.get("interruptedProcesses")
+            and report.get("verifiedGenerations") == report.get("generationCount")
+            and report.get("connectionCloseGaps", 0) == report.get("connectionCloseGapsResolved", 0)
+            and report.get("replayCoverageEstablished") is False):
+        result["devLabel"] = "DEV_CRASH_RECONSTRUCTION_ONLY"
+    return result
+
+
+def compare(lifecycle, archive_dir, chain_dir, reconciliation=None, witness_dir=None):
     require(lifecycle.get("processInventoryVerified") is True and
             lifecycle.get("recoveryCredit") is False and
             lifecycle.get("qualificationPass") is False, "unverified inventory")
@@ -336,6 +463,11 @@ def compare(lifecycle, archive_dir, chain_dir, reconciliation=None):
     if reconciliation is not None:
         result["stateRecoveryAdjudication"] = adjudicate_state_only(lifecycle, reconciliation, handoffs,
                                                                 unverified_handoffs)
+        by_chain = collections.defaultdict(list)
+        for item in output:
+            by_chain[item["chain"]].append(item)
+        result["crashReceiptAdjudication"] = adjudicate_crash_receipts(
+            lifecycle, reconciliation, dict(chains), by_chain, handoffs, witness_dir)
     return result
 
 
@@ -343,8 +475,10 @@ def main():
     try:
         require(len(sys.argv) in (4, 5), "usage")
         reconciliation = read_object(pathlib.Path(sys.argv[4]), MAX_CHAIN_BYTES) if len(sys.argv) == 5 else None
-        result = compare(read_object(pathlib.Path(sys.argv[1]), 65536),
-                         pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3]), reconciliation)
+        lifecycle_path = pathlib.Path(sys.argv[1])
+        result = compare(read_object(lifecycle_path, 65536),
+                         pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3]), reconciliation,
+                         lifecycle_path.parent)
     except (ValueError, TypeError, KeyError, OSError, RecursionError):
         print("archive chain comparison rejected", file=sys.stderr)
         return 1

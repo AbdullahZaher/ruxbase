@@ -75,6 +75,11 @@ type SSERecoveryEvidenceEvent struct {
 	// Binds the exact unresolved connection-close gap set of a planned close to
 	// its invalidation link. It never resolves or credits the gap itself.
 	HistoryGapSHA256 string `json:"historyGapSha256,omitempty"`
+	// crash_receipt_reconstructed (DEV-only diagnostic): the number of required
+	// journal rows covered by client receipts, or the first failed predicate.
+	// Never replay credit.
+	ReconstructedRows    int    `json:"reconstructedRows,omitempty"`
+	ReconstructionReason string `json:"reconstructionReason,omitempty"`
 
 	PreviousHash string `json:"previousHash,omitempty"`
 	Hash         string `json:"hash"`
@@ -101,6 +106,8 @@ const (
 	SSERecoveryEvidenceRecoveryVerified   = "recovery_verified"
 	SSERecoveryEvidenceHistoryInvalidated = "history_invalidated"
 	SSERecoveryEvidenceProcessStarted     = "process_started"
+	// DEV-only diagnostic classification of a crashed connection's receipts.
+	SSERecoveryEvidenceCrashReceiptReconstructed = "crash_receipt_reconstructed"
 
 	// SSERecoveryEvidenceSchemaV2 is required by the formal qualification profile.
 	SSERecoveryEvidenceSchemaV2 = 2
@@ -416,7 +423,8 @@ func validateSSERecoveryEvent(event SSERecoveryEvidenceEvent, expected SSERecove
 		SSERecoveryEvidenceTimedOut,
 		SSERecoveryEvidenceUnresolved,
 		SSERecoveryEvidenceFinalized:
-	case SSERecoveryEvidenceReplayReconciled, SSERecoveryEvidenceRecoveryVerified, SSERecoveryEvidenceProcessStarted, SSERecoveryEvidenceHistoryInvalidated:
+	case SSERecoveryEvidenceReplayReconciled, SSERecoveryEvidenceRecoveryVerified, SSERecoveryEvidenceProcessStarted, SSERecoveryEvidenceHistoryInvalidated,
+		SSERecoveryEvidenceCrashReceiptReconstructed:
 		if event.Identity.SchemaVersion != SSERecoveryEvidenceSchemaV2 {
 			return fmt.Errorf("event %q requires evidence schema V2", event.EventType)
 		}
@@ -442,7 +450,8 @@ func validateSSERecoveryEvent(event SSERecoveryEvidenceEvent, expected SSERecove
 	switch event.Outcome {
 	case "", "ok", "failed", "canceled", "timeout", "unresolved",
 		// V2 outcomes
-		"complete", "gap", "ambiguous", "violation", "verified", "continuity_verified", "continuity_unverified":
+		"complete", "gap", "ambiguous", "violation", "verified", "continuity_verified", "continuity_unverified",
+		"candidate":
 	default:
 		return errors.New("invalid SSE recovery evidence outcome")
 	}
@@ -469,10 +478,14 @@ func validateSSERecoveryEvent(event SSERecoveryEvidenceEvent, expected SSERecove
 		event.ConnectionCloseGaps < 0 || event.ConnectionCloseGapsResolved < 0 || event.ConnectionCloseGapsResolved > event.ConnectionCloseGaps {
 		return errors.New("invalid SSE recovery V2 counter")
 	}
-	if event.HistoryPredecessor != "" && event.EventType != SSERecoveryEvidenceHistoryInvalidated {
+	crash := event.EventType == SSERecoveryEvidenceCrashReceiptReconstructed
+	if (event.ReconstructedRows != 0 || event.ReconstructionReason != "" || event.Outcome == "candidate") && !crash {
+		return errors.New("crash reconstruction fields are only valid on a crash reconstruction")
+	}
+	if event.HistoryPredecessor != "" && event.EventType != SSERecoveryEvidenceHistoryInvalidated && !crash {
 		return errors.New("history predecessor is only valid on an invalidation")
 	}
-	if event.HistoryCursorSHA256 != "" && event.EventType != SSERecoveryEvidenceReplayReconciled && event.EventType != SSERecoveryEvidenceHistoryInvalidated {
+	if event.HistoryCursorSHA256 != "" && event.EventType != SSERecoveryEvidenceReplayReconciled && event.EventType != SSERecoveryEvidenceHistoryInvalidated && !crash {
 		return errors.New("history cursor digest is not valid for this event")
 	}
 	if event.HistoryGapSHA256 != "" && (event.HistoryCursorSHA256 == "" ||
@@ -495,6 +508,10 @@ func validateSSERecoveryEvent(event SSERecoveryEvidenceEvent, expected SSERecove
 	case SSERecoveryEvidenceHistoryInvalidated:
 		if event.Generation == 0 || event.Outcome != "unresolved" || event.HistoryPredecessor == "" || len(event.HistoryPredecessor) > 256 || strings.ContainsAny(event.HistoryPredecessor, "\r\n\x00") || event.HistoryPredecessor == event.ConnectionID || event.HistoryCursorSHA256 == "" || event.InventorySHA256 != "" || event.BaselineSHA256 != "" || event.ReplayWindows != 0 || event.ReplayFrames != 0 || event.UnexplainedMissing != 0 || event.ConnectionCloseGaps != 0 {
 			return errors.New("invalid history invalidation link")
+		}
+	case SSERecoveryEvidenceCrashReceiptReconstructed:
+		if err := validateCrashReconstruction(event); err != nil {
+			return err
 		}
 	case SSERecoveryEvidenceRecoveryVerified:
 		if event.Generation == 0 || (event.Outcome != "verified" && event.Outcome != "unresolved" && event.Outcome != "ambiguous") ||
@@ -545,4 +562,35 @@ func sseRecoveryEvidenceSigningBytes(event SSERecoveryEvidenceEvent) ([]byte, er
 	event.Hash = ""
 	event.Signature = ""
 	return json.Marshal(event)
+}
+
+var crashReconstructionReasons = map[string]bool{
+	"independent_inputs": true, "predecessor_report": true, "scope": true, "cursor": true, "successor": true,
+	"bounds": true, "receipts": true, "coverage": true, "no_obligation": true,
+}
+
+// A crash reconstruction names a different predecessor and carries no replay,
+// recovery or gap counters. A candidate binds the signed cursor digest, the
+// coverage inventory and a positive row count; an unresolved outcome names
+// its first failed predicate and nothing else.
+func validateCrashReconstruction(event SSERecoveryEvidenceEvent) error {
+	if event.HistoryPredecessor == "" || len(event.HistoryPredecessor) > 256 || strings.ContainsAny(event.HistoryPredecessor, "\r\n\x00") ||
+		event.HistoryPredecessor == event.ConnectionID || event.BaselineSHA256 != "" || event.HistoryGapSHA256 != "" ||
+		event.ReplayWindows != 0 || event.ReplayFrames != 0 || event.UnexplainedMissing != 0 ||
+		event.ConnectionCloseGaps != 0 || event.ConnectionCloseGapsResolved != 0 || event.ReconstructedRows < 0 {
+		return errors.New("invalid crash receipt reconstruction")
+	}
+	switch event.Outcome {
+	case "candidate":
+		if event.HistoryCursorSHA256 == "" || event.InventorySHA256 == "" || event.ReconstructedRows < 1 || event.ReconstructionReason != "" {
+			return errors.New("crash reconstruction candidate requires cursor and inventory digests and covered rows")
+		}
+	case "unresolved":
+		if !crashReconstructionReasons[event.ReconstructionReason] || event.ReconstructedRows != 0 || event.InventorySHA256 != "" {
+			return errors.New("unresolved crash reconstruction requires exactly one known reason")
+		}
+	default:
+		return errors.New("crash reconstruction outcome must be candidate or unresolved")
+	}
+	return nil
 }

@@ -61,6 +61,33 @@ type SSERecoveryEvidenceReport struct {
 	// invalidated and whose generation later reached a verified state boundary.
 	// Diagnostic classification only: never replay credit, never a candidate.
 	InvalidatedCloseGapsStateVerified int `json:"invalidatedCloseGapsStateVerified,omitempty"`
+	// DEV-only crash receipt reconstruction diagnostics. Separate counters:
+	// never replay credit, never a state-recovery candidate, never a gate input.
+	// The hosted comparator still adjudicates witness, archive and handoff.
+	CrashReceiptCandidates      int                      `json:"crashReceiptCandidates,omitempty"`
+	CrashReceiptUnresolved      int                      `json:"crashReceiptUnresolved,omitempty"`
+	CrashReceiptReconstructions []SSECrashReconstruction `json:"crashReceiptReconstructions,omitempty"`
+}
+
+// SSECrashReconstruction is one signed crash_receipt_reconstructed outcome
+// bound to its exact crashed connection, observed successor and the crashed
+// connection's own verified predecessor.
+type SSECrashReconstruction struct {
+	ProcessInstance          string `json:"processInstance"`
+	SubscriberID             string `json:"subscriberId"`
+	PrincipalID              string `json:"principalId"`
+	TenantID                 string `json:"tenantId"`
+	CrashedPredecessor       string `json:"crashedPredecessor"`
+	Crashed                  string `json:"crashed"`
+	Successor                string `json:"successor"`
+	Generation               uint64 `json:"generation"`
+	CursorSHA256             string `json:"cursorSha256,omitempty"`
+	InventorySHA256          string `json:"inventorySha256,omitempty"`
+	RequiredRows             int    `json:"requiredRows,omitempty"`
+	Outcome                  string `json:"outcome"`
+	Reason                   string `json:"reason,omitempty"`
+	CrashedDisconnectedAtUTC string `json:"crashedDisconnectedAtUtc"`
+	HistoryLinked            bool   `json:"historyLinked"`
 }
 
 // History invalidation kinds. They remain distinct outcomes.
@@ -95,6 +122,10 @@ type sseEvidenceConnection struct {
 	badReplayReports    int
 	historyLinked       bool
 	resyncGeneration    uint64
+	replayed            bool
+	unavailableReport   bool
+	crashReconstructed  bool
+	disconnectedAt      string
 
 	principal           string
 	tenant              string
@@ -331,11 +362,13 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 				return fail("SSE recovery evidence has an invalid disconnect transition")
 			}
 			connection.disconnected = true
+			connection.disconnectedAt = event.AtUTC
 		case state.SSERecoveryEvidenceReplayReconciled:
 			if !v2 || !connection.disconnected {
 				return fail("replay_reconciled requires schema V2 and a closed connection")
 			}
 			replayEvents++
+			connection.replayed = true
 			report.ReplayWindows += event.ReplayWindows
 			report.ReplayFrames += event.ReplayFrames
 			report.UnexplainedMissing += event.UnexplainedMissing
@@ -350,6 +383,7 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 					event.ReplayWindows == 0 && event.ReplayFrames == 0 && event.ConnectionCloseGaps == 0 && event.HistoryGapSHA256 == "" {
 					connection.historyCursorSHA256 = event.HistoryCursorSHA256
 					connection.historyGeneration = event.Generation
+					connection.unavailableReport = true
 				} else if event.Outcome == "gap" && event.HistoryGapSHA256 != "" && event.HistoryCursorSHA256 != "" &&
 					event.ConnectionCloseGaps > 0 && event.ConnectionCloseGapsResolved == 0 && event.UnexplainedMissing == event.ConnectionCloseGaps {
 					// The negative report stays counted above; this only makes it linkable.
@@ -379,6 +413,21 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 				CursorSHA256: event.HistoryCursorSHA256, Generation: event.Generation,
 				Kind: kind, GapSHA256: event.HistoryGapSHA256, CloseGaps: prior.historyCloseGaps,
 			})
+		case state.SSERecoveryEvidenceCrashReceiptReconstructed:
+			if !v2 {
+				return fail("crash_receipt_reconstructed requires schema V2")
+			}
+			entry, reason := crashReconstructionEntry(event, subscriber, connection)
+			if reason != "" {
+				return fail(reason)
+			}
+			subscriber.connections[event.HistoryPredecessor].crashReconstructed = true
+			if entry.Outcome == "candidate" {
+				report.CrashReceiptCandidates++
+			} else {
+				report.CrashReceiptUnresolved++
+			}
+			report.CrashReceiptReconstructions = append(report.CrashReceiptReconstructions, entry)
 		case state.SSERecoveryEvidenceRecoveryVerified:
 			generation := subscriber.generations[event.Generation]
 			if !v2 || generation == nil || !connection.connected {
@@ -520,6 +569,16 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 				}
 			}
 		}
+		// A crash reconstruction candidate may never also be a resync-linked
+		// (state-only) history: the two classes stay exclusive.
+		for i := range report.CrashReceiptReconstructions {
+			entry := &report.CrashReceiptReconstructions[i]
+			entry.HistoryLinked = processes[entry.ProcessInstance][entry.SubscriberID].connections[entry.Crashed].historyLinked
+			if entry.HistoryLinked && entry.Outcome == "candidate" {
+				report.EvidenceValid, report.Finalized = false, false
+				return fail("crash reconstruction candidate is also linked to a history invalidation")
+			}
+		}
 		// This candidate is NOT historical replay coverage or a qualification pass.
 		// The hosted S7 archive check and independent review must still adjudicate it.
 		// A planned-close gap link is a separately reported outcome; it is not
@@ -530,4 +589,37 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 			report.UnexplainedMissing == verifiedLinks && report.ConnectionCloseGaps == report.ConnectionCloseGapsResolved
 	}
 	return report, nil
+}
+
+// crashReconstructionEntry validates the exact adjacency of a crash
+// reconstruction: the successor is the current, closed direct successor of an
+// unavailable-observation report in the same scope and generation, each
+// crashed connection is classified at most once, and a candidate additionally
+// needs the successor's complete replay, the signed cursor digest and a
+// complete replay outcome on the crashed connection's own predecessor.
+func crashReconstructionEntry(event state.SSERecoveryEvidenceEvent, subscriber *sseEvidenceSubscriber, connection *sseEvidenceConnection) (SSECrashReconstruction, string) {
+	prior := subscriber.connections[event.HistoryPredecessor]
+	if !connection.disconnected || subscriber.lastConnection != event.ConnectionID || connection.previousConnection != event.HistoryPredecessor ||
+		prior == nil || !prior.disconnected || !prior.subscribed || prior.principal != event.PrincipalID || prior.tenant != event.TenantID ||
+		!prior.unavailableReport || prior.badReplayReports != 1 || prior.historyGeneration != event.Generation || prior.crashReconstructed ||
+		!connection.replayed {
+		return SSECrashReconstruction{}, "crash reconstruction lacks an exact unavailable predecessor and closed successor"
+	}
+	entry := SSECrashReconstruction{
+		ProcessInstance: event.ProcessInstance, SubscriberID: event.SubscriberID, PrincipalID: event.PrincipalID, TenantID: event.TenantID,
+		CrashedPredecessor: prior.previousConnection, Crashed: event.HistoryPredecessor, Successor: event.ConnectionID,
+		Generation: event.Generation, Outcome: event.Outcome, Reason: event.ReconstructionReason,
+		CrashedDisconnectedAtUTC: prior.disconnectedAt,
+	}
+	if event.Outcome != "candidate" {
+		return entry, ""
+	}
+	before := subscriber.connections[prior.previousConnection]
+	if connection.badReplayReports != 0 || prior.historyCursorSHA256 == "" ||
+		prior.historyCursorSHA256 != event.HistoryCursorSHA256 || prior.historyLinked ||
+		before == nil || !before.replayed || before.badReplayReports != 0 {
+		return SSECrashReconstruction{}, "crash reconstruction candidate lacks a complete successor, the signed cursor or a complete crashed predecessor"
+	}
+	entry.CursorSHA256, entry.InventorySHA256, entry.RequiredRows = event.HistoryCursorSHA256, event.InventorySHA256, event.ReconstructedRows
+	return entry, ""
 }

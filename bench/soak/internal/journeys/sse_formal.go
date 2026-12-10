@@ -286,7 +286,8 @@ type formalSubscriberState struct {
 type diagnosticPredecessor struct {
 	bundle              recovery.ConnectionBundle
 	principal, tenant   string
-	historyCursorSHA256 string // set only after the negative report is signed
+	historyCursorSHA256 string   // set only after the negative report is signed
+	reasons             []string // the signed negative report's reasons
 }
 
 func (s *formalSubscriberState) diagnosticHandoff(user SyntheticUser, current recovery.ConnectionBundle, observationMissing bool) []recovery.ConnectionBundle {
@@ -380,6 +381,7 @@ func (p *SSEPool) recordUnavailableHistory(report recovery.ChainReport, event st
 	}
 	if p.recordFormal(e) && pred != nil && pred.bundle.ClientConnectionID == bundle.ClientConnectionID {
 		pred.historyCursorSHA256 = e.HistoryCursorSHA256
+		pred.reasons = append([]string(nil), report.Reasons...)
 	}
 }
 
@@ -504,8 +506,11 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 	// Capture the immediate same-scope cursor successor even if that successor
 	// has a complete normal replay report. This is diagnostic only; retain
 	// the original signed negative verdict and normal chain behavior below.
+	var crashPred *diagnosticPredecessor
 	if FormalDumpDir != "" {
+		pred := st.diagnosticPredecessor
 		if pair := st.diagnosticHandoff(user, bundle, obsErr != nil); len(pair) == 2 {
+			crashPred = pred
 			dumpUnavailableObservationChain(src, idx, connectionID+"-crash-successor", recovery.ChainInput{
 				Principal: user.UserID, Tenant: user.TenantID, Connections: pair,
 			}, unavailableReport("predecessor observation"))
@@ -569,6 +574,7 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 		p.recordUnavailableHistory(report, baseEvent, st, bundle)
 	} else {
 		p.recordFormal(report.ReplayEvent(baseEvent))
+		p.recordCrashReconstruction(ctx, src, crashPred, bundle, report, baseEvent)
 	}
 }
 
