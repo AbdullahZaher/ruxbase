@@ -278,6 +278,13 @@ ACCEPTANCE_LABEL = "DEV_STATE_RECOVERY_ACCEPTED"
 ACCEPTANCE_STATEMENT = ("DEV state-recovery acceptance only: historical replay remains unverified; not strict S7 PASS, "
                         "not merge approval, not VPS qualification and not production authorization.")
 COVERED_KINDS = ("unavailable_observation", "planned_close_gap")
+# The planned-close interval accounting rests on the server archive, except one
+# residual: an authorized row the server never queued is detected only through the
+# harness's journal read (FINAL-RECOVERY-CONTRACT-CLOSURE.md). Under the owner's
+# instruction to leave an outcome unresolved when the required evidence cannot be
+# established, planned-close links stay unresolved until the owner explicitly
+# accepts that residual. Only an owner-authorized change may set this to True.
+PLANNED_CLOSE_JOURNAL_RESIDUAL_ACCEPTED = False
 
 
 def archive_admissions(item, attempts, queue_order, writes, failed, journal):
@@ -529,6 +536,8 @@ def _acceptance_failure(lifecycle, rec, report, handoffs, unverified_handoffs, p
         if want != have or len(set(have)) != len(have):
             return "A5_handoff"
     result["coveredLinks"] = {"unavailable_observation": len(unavailable), "planned_close_gap": len(planned)}
+    if planned and not PLANNED_CLOSE_JOURNAL_RESIDUAL_ACCEPTED:
+        return "A5_planned_close_unresolved"
     # A6 current state: complete verified baselines and a passing final integrity reconciliation
     if (type(rec.get("integrityChecksPassed")) is not int or rec["integrityChecksPassed"] < 1
             or report.get("formalRecoveryCompleted") is not True

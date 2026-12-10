@@ -29,8 +29,24 @@ def frame(seq, sse, name, origin, record="", op="", written=True):
     return f
 
 
-class AcceptanceTest(unittest.TestCase):
+PLANNED_DEFAULT = cmp.PLANNED_CLOSE_JOURNAL_RESIDUAL_ACCEPTED
+
+
+class ResidualAccepted:
+    """Exercise the planned-close adjudication as if the owner had accepted the
+    disclosed journal residual. The shipped default is False (see
+    test_planned_close_unresolved_by_default)."""
+
     def setUp(self):
+        saved = cmp.PLANNED_CLOSE_JOURNAL_RESIDUAL_ACCEPTED
+        cmp.PLANNED_CLOSE_JOURNAL_RESIDUAL_ACCEPTED = True
+        self.addCleanup(setattr, cmp, "PLANNED_CLOSE_JOURNAL_RESIDUAL_ACCEPTED", saved)
+        super().setUp()
+
+
+class AcceptanceTest(ResidualAccepted, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = pathlib.Path(tmp.name)
@@ -141,6 +157,11 @@ class AcceptanceTest(unittest.TestCase):
         acc = self.acceptance()
         self.assertEqual(acc["failedPredicate"], "A7_pending_scenario_status")
         self.assertEqual(acc["coveredLinks"], {"unavailable_observation": 0, "planned_close_gap": 1})
+
+    def test_planned_close_unresolved_by_default(self):
+        self.assertFalse(PLANNED_DEFAULT)
+        cmp.PLANNED_CLOSE_JOURNAL_RESIDUAL_ACCEPTED = False
+        self.assertFails("A5_planned_close_unresolved")
 
     # Control 1
     def test_unverified_link(self):
@@ -534,11 +555,12 @@ class AcceptanceTest(unittest.TestCase):
 HEAD = "b" * 40
 
 
-class FinalizeTest(unittest.TestCase):
+class FinalizeTest(ResidualAccepted, unittest.TestCase):
     """A1 head, A2 export files, A6 per outcome, A7 (control 8) and the ledger
     summary, applied after the lab to a complete synthetic export."""
 
     def setUp(self):
+        super().setUp()
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = pathlib.Path(tmp.name)
