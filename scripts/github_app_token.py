@@ -31,8 +31,12 @@ def signing_input(app_id: str, now: int) -> bytes:
 
 
 def app_jwt(app_id: str, private_key: str, now: int | None = None) -> str:
-    if not app_id.isdigit() or "PRIVATE KEY" not in private_key:
-        raise ValueError("agent-certification App ID or private key is not configured")
+    # Secret stores sometimes hold the PEM on one line with literal backslash-n sequences.
+    private_key = private_key.replace("\\n", "\n").strip() + "\n" if private_key else private_key
+    lines = private_key.splitlines()
+    if not app_id.isdigit() or len(lines) < 3 or not lines[0].startswith("-----BEGIN ") or "PRIVATE KEY-----" not in lines[0] \
+            or not lines[-1].startswith("-----END "):
+        raise ValueError("agent-certification App ID or private key is not configured as a multi-line PEM")
     unsigned = signing_input(app_id, int(time.time()) if now is None else now)
     with tempfile.NamedTemporaryFile("w", delete=True) as key:
         os.chmod(key.name, 0o600)
@@ -44,8 +48,10 @@ def app_jwt(app_id: str, private_key: str, now: int | None = None) -> str:
 
 
 def request(method, url, token, body=None):
-    req = urllib.request.Request(url, method=method, data=None if body is None else json.dumps(body).encode(), headers={
-        "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"  # urllib would otherwise label the JSON as form data
+    req = urllib.request.Request(url, method=method, data=None if body is None else json.dumps(body).encode(), headers=headers)
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.loads(resp.read() or b"{}")
 
@@ -56,10 +62,16 @@ def main():
     installation = request("GET", f"{API}/repos/{repo}/installation", jwt)
     token = request("POST", f"{API}/app/installations/{installation['id']}/access_tokens", jwt, {
         "repositories": [repo.split("/", 1)[1]], "permissions": {"statuses": "write"}})
-    perms = token.get("permissions") or {}
-    if perms.get("statuses") != "write" or any(v != "read" for k, v in perms.items() if k != "statuses") or not token.get("token"):
-        raise ValueError("App token is missing or broader than statuses:write")
+    check_token(token)
     print(token["token"])
+
+
+def check_token(token):
+    perms = token.get("permissions") or {}
+    # GitHub always adds metadata:read to installation tokens; anything else must be absent.
+    if not token.get("token") or {k: v for k, v in perms.items() if k != "metadata"} != {"statuses": "write"} \
+            or perms.get("metadata", "read") != "read":
+        raise ValueError("App token is missing or broader than statuses:write")
 
 
 if __name__ == "__main__":

@@ -135,8 +135,22 @@ class PublicationGateTests(unittest.TestCase):
         rules[1]["integration_id"] = 15368  # GitHub Actions: spoofable by any PR workflow
         with self.assertRaisesRegex(VersionAlignmentError, "require the agent-certification"):
             self.check()
+
+    def test_main_without_pull_request_rule_rejected(self):
         self.replies["rules/branches/main"].pop(2)
         with self.assertRaisesRegex(VersionAlignmentError, "pull request, ref and required CI"):
+            self.check()
+
+    def test_rules_from_several_rulesets_are_combined(self):
+        rules = self.replies["rules/branches/main"]
+        pinned = rules.pop(3)
+        # A second ruleset's unrelated status-check rule must not hide the App-pinned requirement.
+        rules.insert(3, {"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "lint"}]}})
+        rules.append(pinned)
+        self.assertEqual(self.check()["tag_object"], TAG_SHA)
+        # ...and the requirement still cannot be satisfied by an unpinned entry in any ruleset.
+        pinned["parameters"]["required_status_checks"][1]["integration_id"] = None
+        with self.assertRaisesRegex(VersionAlignmentError, "require the agent-certification"):
             self.check()
 
     def test_gated_head_tree_must_be_release_tree(self):
@@ -148,7 +162,7 @@ class PublicationGateTests(unittest.TestCase):
         self.set_comment(11, report_sha256="6" * 64)
         with self.assertRaisesRegex(VersionAlignmentError, "does not match the certification record checksum"):
             self.check()
-        self.set_comment(11, report_path="docs/elsewhere.md")
+        self.set_comment(11, report_sha256=hashlib.sha256(REPORT).hexdigest(), report_path="docs/elsewhere.md")
         with self.assertRaisesRegex(VersionAlignmentError, "committed A11 report"):
             self.check()
 

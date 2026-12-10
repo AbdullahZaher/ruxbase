@@ -200,7 +200,7 @@ def require_only_evidence_differs(api, candidate_tree, head_tree, pr_number):
     require(own in cert_head and cert_head[own][0] == "tree", "evidence directory missing at head")
 
 
-def evaluate(api, pr_number, expected_head=None):
+def evaluate(api, pr_number, expected_head=None, now=None):
     """Return a result dict for PR ``pr_number``; raise GateError on any failure."""
     pr = api(f"pulls/{pr_number}")
     require(pr.get("state") == "open", "pull request is not open")
@@ -276,7 +276,7 @@ def evaluate(api, pr_number, expected_head=None):
         try:
             role, session, critical, report_sha = validate_record(record, pr_number=pr_number, candidate=candidate, tree=tree, base=base,
                                                       changed_files=reviewable, head_files=head_files,
-                                                                  candidate_time=candidate_time)
+                                                                  candidate_time=candidate_time, now=now)
         except GateError as exc:
             raise GateError(f"{path}: {exc}") from exc
         require(role not in roles, f"duplicate {role} A11 record")

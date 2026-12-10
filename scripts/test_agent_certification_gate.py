@@ -6,7 +6,12 @@ import hashlib
 import json
 import unittest
 
+from datetime import datetime, timezone
+
+import agent_certification_gate
 from agent_certification_gate import REPO, GateError, evaluate, main
+
+FIXED_NOW = datetime(2026, 12, 11, tzinfo=timezone.utc)  # fixed test clock: no dependence on the real date
 
 PR = 90
 BASE_TIP, MERGE_BASE = "a" * 40, "b" * 40
@@ -98,10 +103,10 @@ class AgentCertificationGateTests(unittest.TestCase):
 
     def fails(self, pattern):
         with self.assertRaisesRegex(GateError, pattern):
-            evaluate(self.gh, PR)
+            evaluate(self.gh, PR, now=FIXED_NOW)
 
     def test_exact_candidate_with_complete_record_passes(self):
-        result = evaluate(self.gh, PR)
+        result = evaluate(self.gh, PR, now=FIXED_NOW)
         self.assertEqual((result["candidate"], result["tree"], result["result"]), (CANDIDATE, TREE, "PASS"))
         self.assertFalse(result["critical"])
 
@@ -121,7 +126,7 @@ class AgentCertificationGateTests(unittest.TestCase):
         for verdict in ("HOLD", "REQUEST_CHANGES", "INSUFFICIENT_EVIDENCE", None):
             self.gh.put("primary", record(verdict=verdict))
             with self.subTest(verdict=verdict), self.assertRaises(GateError):
-                evaluate(self.gh, PR)
+                evaluate(self.gh, PR, now=FIXED_NOW)
 
     def test_open_mandatory_finding_blocks(self):
         self.gh.put("primary", record(findings=[{"id": "F9", "severity": "medium", "mandatory": True, "status": "open"}]))
@@ -181,7 +186,7 @@ class AgentCertificationGateTests(unittest.TestCase):
         self.fails("secondary")
         self.gh.put("secondary", copy.deepcopy(record(role="secondary", session="a11-session-2",
                                                       inspected_files=rec["inspected_files"], scope={"critical": True})))
-        self.assertTrue(evaluate(self.gh, PR)["critical"])
+        self.assertTrue(evaluate(self.gh, PR, now=FIXED_NOW)["critical"])
 
     def test_critical_paths_must_be_classified_critical(self):
         self.gh.changed.append("scripts/release_publication_gate.py")
@@ -204,7 +209,7 @@ class AgentCertificationGateTests(unittest.TestCase):
                 reply["head"]["repo"] = {"full_name": "someone/fork"}
             return reply
         with self.assertRaisesRegex(GateError, "same-repository"):
-            evaluate(fork, PR)
+            evaluate(fork, PR, now=FIXED_NOW)
 
     def test_hidden_change_after_candidate_detected_by_tree(self):
         # A11-S-1: file lists can truncate; the exact tree comparison cannot.
@@ -218,7 +223,7 @@ class AgentCertificationGateTests(unittest.TestCase):
     def test_truncated_evidence_file_list_rejected(self):
         for i in range(300):
             self.gh.evidence[f"{EVIDENCE}pad{i}.txt"] = b"x"
-        self.fails("too many evidence files|may only add|no evidence commits")
+        self.fails("^no evidence commits")
 
     def test_rename_source_counts_for_scope_and_coverage(self):
         # A11-S-2: renaming the gate away from a critical path is still critical scope.
@@ -232,8 +237,8 @@ class AgentCertificationGateTests(unittest.TestCase):
     def test_head_moved_since_run_started(self):
         # A11-S-3
         with self.assertRaisesRegex(GateError, "head moved"):
-            evaluate(self.gh, PR, expected_head="0" * 40)
-        self.assertEqual(evaluate(self.gh, PR, expected_head=HEAD)["head"], HEAD)
+            evaluate(self.gh, PR, expected_head="0" * 40, now=FIXED_NOW)
+        self.assertEqual(evaluate(self.gh, PR, expected_head=HEAD, now=FIXED_NOW)["head"], HEAD)
 
     def test_keyword_stuffed_report_rejected(self):
         # A11-S-4
@@ -241,7 +246,7 @@ class AgentCertificationGateTests(unittest.TestCase):
         digest = hashlib.sha256(stuffed).hexdigest()
         self.gh.put("primary", record(report={"path": f"{EVIDENCE}A11-primary.md", "sha256": digest},
                                       evidence=[{"ref": f"{EVIDENCE}A11-primary.md", "sha256": digest}]), report=stuffed)
-        self.fails("PASS")
+        self.fails("unambiguous PASS verdict line")
 
     def test_nonexistent_evidence_ref_rejected(self):
         rec = record()
@@ -262,7 +267,7 @@ class AgentCertificationGateTests(unittest.TestCase):
         for session in ("impl-1 ", "impl-1\n", "IMPL-1"):
             self.gh.put("primary", record(session=session))
             with self.subTest(session=session), self.assertRaises(GateError):
-                evaluate(self.gh, PR)
+                evaluate(self.gh, PR, now=FIXED_NOW)
 
     def test_qualified_pass_in_prose_rejected(self):
         text = report_text().replace(b"## Verdict\n\nPASS", b"## Verdict\n\nPASS, conditional on fixing the open items")
@@ -277,7 +282,7 @@ class AgentCertificationGateTests(unittest.TestCase):
             rec["agent"]["invoked_at"] = when
             self.gh.put("primary", rec)
             with self.subTest(when=when), self.assertRaises(GateError):
-                evaluate(self.gh, PR)
+                evaluate(self.gh, PR, now=FIXED_NOW)
 
     def test_unreferenced_evidence_file_rejected(self):
         self.gh.evidence[f"{EVIDENCE}notes.md"] = b"unreviewed"
@@ -289,12 +294,12 @@ class AgentCertificationGateTests(unittest.TestCase):
         digest = hashlib.sha256(text).hexdigest()
         self.gh.put("primary", record(report={"path": f"{EVIDENCE}A11-primary.md", "sha256": digest},
                                       evidence=[{"ref": f"{EVIDENCE}A11-primary.md", "sha256": digest}]), report=text)
-        self.assertEqual(evaluate(self.gh, PR)["result"], "PASS")
+        self.assertEqual(evaluate(self.gh, PR, now=FIXED_NOW)["result"], "PASS")
 
     def test_failed_probe_needs_linked_low_finding(self):
         failing = [{"command": "probe", "outcome": "fail", "finding": "F1"}, {"command": "go test", "outcome": "pass"}]
         self.gh.put("primary", record(tests_executed=failing))
-        self.assertEqual(evaluate(self.gh, PR)["result"], "PASS")
+        self.assertEqual(evaluate(self.gh, PR, now=FIXED_NOW)["result"], "PASS")
         self.gh.put("primary", record(tests_executed=[dict(failing[0], finding="nope"), failing[1]]))
         self.fails("without a linked")
         self.gh.put("primary", record(tests_executed=failing,
@@ -316,7 +321,7 @@ class AgentCertificationGateTests(unittest.TestCase):
             self.gh.put("primary", record(report={"path": f"{EVIDENCE}A11-primary.md", "sha256": digest},
                                           evidence=[{"ref": f"{EVIDENCE}A11-primary.md", "sha256": digest}]), report=text)
             with self.subTest(hedge=hedge), self.assertRaises(GateError):
-                evaluate(self.gh, PR)
+                evaluate(self.gh, PR, now=FIXED_NOW)
 
     def test_head_moving_during_evaluation_rejected(self):
         original, calls = self.gh.__call__, []
@@ -329,7 +334,7 @@ class AgentCertificationGateTests(unittest.TestCase):
                     reply["head"]["sha"] = "0" * 40
             return reply
         with self.assertRaisesRegex(GateError, "moved during evaluation"):
-            evaluate(moving, PR)
+            evaluate(moving, PR, now=FIXED_NOW)
 
     def test_cli_reports_fail_closed_on_api_error(self):
         import agent_certification_gate as gate

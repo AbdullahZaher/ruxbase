@@ -109,13 +109,17 @@ def verify_publication(api, manifest, tag, sha, tree, certification, authorizati
     require(run["conclusion"] == "success" and run["status"] == "completed", "latest exact-candidate CI run did not pass")
     pages = api(f"actions/runs/{run['id']}/jobs?filter=latest&per_page=100", paginate=True)
     jobs = [job for page in pages for job in page["jobs"]]
-    protection = {rule["type"]: rule for rule in api("rules/branches/main")}
+    # Several rulesets can apply to main; their rules combine, so examine every rule of each type.
+    protection = {}
+    for rule in api("rules/branches/main"):
+        protection.setdefault(rule["type"], []).append(rule)
     require({"pull_request", "deletion", "non_fast_forward", "required_status_checks"} <= protection.keys(),
             "main must have active pull request, ref and required CI protections")
-    rules = protection["required_status_checks"]["parameters"]["required_status_checks"]
+    status_rules = protection["required_status_checks"]
+    rules = [check for rule in status_rules for check in rule["parameters"]["required_status_checks"]]
     require(any(rule["context"] == AGENT_CERTIFICATION_CONTEXT and rule.get("integration_id") == agent_app_id for rule in rules),
             "main must require the agent-certification status from the certification App")
-    require(protection["required_status_checks"]["parameters"].get("strict_required_status_checks_policy") is True,
+    require(any(rule["parameters"].get("strict_required_status_checks_policy") is True for rule in status_rules),
             "main must require branches to be up to date so the gated head tree is the merged tree")
     job_names = {job["name"] for job in jobs}
     contexts = {rule["context"] for rule in rules} - {AGENT_CERTIFICATION_CONTEXT}
