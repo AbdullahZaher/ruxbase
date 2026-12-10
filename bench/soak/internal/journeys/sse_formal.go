@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -340,7 +341,16 @@ func (s *formalSubscriberState) diagnosticResyncHandoff(user SyntheticUser, curr
 // its direct control-only successor. The cursor is hashed, not exposed in the ledger.
 // Neither the link nor a later baseline manufactures a historical receipt.
 func historyCursorDigest(b recovery.ConnectionBundle) string {
-	if b.PlannedClose || b.Observation.Truncated || b.ClientCommittedCursor == "" {
+	if b.PlannedClose {
+		return ""
+	}
+	return committedCursorDigest(b)
+}
+
+// committedCursorDigest hashes a committed journal cursor only when it is the
+// last application frame the client actually parsed on that connection.
+func committedCursorDigest(b recovery.ConnectionBundle) string {
+	if b.Observation.Truncated || b.ClientCommittedCursor == "" {
 		return ""
 	}
 	cursor := b.ClientCommittedCursor
@@ -443,7 +453,8 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 		}
 		st.diagnosticPredecessor = nil
 		// An expired cursor can receive the resync control before the subscribe POST completes.
-		p.formalFinalize(idx, st)
+		// A planned close whose deferred tail is invalidated by this successor is bound to it.
+		p.settleDeferred(idx, st, plannedCloseInvalidation(st, user, connectionID, generation, fc))
 		st.recoveryGen = generation
 		return
 	}
@@ -575,6 +586,14 @@ func logFormalOutcome(idx int, connectionID, kind, verdict string, reasons []str
 
 // formalFinalize settles deferred gaps when there is no usable immediate successor.
 func (p *SSEPool) formalFinalize(idx int, st *formalSubscriberState) {
+	p.settleDeferred(idx, st, nil)
+}
+
+// settleDeferred reconciles a deferred predecessor alone. When inv names its
+// exact control-only resync successor, an unresolved trailing close gap is
+// additionally bound to that explicit invalidation; the gap report itself is
+// signed unchanged and never becomes replay credit.
+func (p *SSEPool) settleDeferred(idx int, st *formalSubscriberState, inv *closeGapInvalidation) {
 	p.evidenceMu.Lock()
 	src := p.formalSource
 	p.evidenceMu.Unlock()
@@ -613,7 +632,91 @@ func (p *SSEPool) formalFinalize(idx int, st *formalSubscriberState) {
 	}
 	dumpFormalChain(idx, event.ConnectionID+"-terminal", in, report)
 	logFormalOutcome(idx, event.ConnectionID, "final replay", report.Verdict, report.Reasons)
-	p.recordFormal(report.ReplayEvent(event))
+	replay := report.ReplayEvent(event)
+	gapDigest := ""
+	if inv != nil {
+		gapDigest = closeGapSetDigest(report)
+	}
+	if gapDigest != "" {
+		replay.HistoryCursorSHA256, replay.HistoryGapSHA256 = inv.cursorSHA256, gapDigest
+	}
+	if !p.recordFormal(replay) || gapDigest == "" {
+		return
+	}
+	link := p.formalBaseEvent(idx, inv.user, inv.successor, inv.generation)
+	link.EventType, link.Outcome = state.SSERecoveryEvidenceHistoryInvalidated, "unresolved"
+	link.HistoryPredecessor, link.HistoryCursorSHA256, link.HistoryGapSHA256 = prev.ClientConnectionID, inv.cursorSHA256, gapDigest
+	p.recordFormal(link)
+}
+
+// closeGapInvalidation is the exact control-only successor of a planned close.
+type closeGapInvalidation struct {
+	user         SyntheticUser
+	successor    string
+	generation   uint64
+	cursorSHA256 string
+}
+
+// plannedCloseInvalidation accepts only the direct same-scope cursor successor
+// of a deferred planned close that received nothing but PB_CONNECT and one
+// PB_RESYNC_REQUIRED opening the next generation. It grants nothing by itself.
+func plannedCloseInvalidation(st *formalSubscriberState, user SyntheticUser, connectionID string, generation uint64, fc *formalCapture) *closeGapInvalidation {
+	if st.prev == nil || !st.deferred || st.recoveryGen != 0 || fc == nil {
+		return nil
+	}
+	prev := st.prev
+	o := prev.Observation
+	if !prev.PlannedClose || !o.Closed || o.Truncated || !o.Bound || o.BindCount != 1 ||
+		o.PrincipalID != user.UserID || o.TenantID != user.TenantID || generation == 0 || prev.Generation+1 != generation ||
+		prev.ClientConnectionID == "" || connectionID == "" || prev.ClientConnectionID == connectionID ||
+		fc.clientID == "" || prev.ClientReportedID == "" || fc.clientID == prev.ClientReportedID || fc.clientID == o.ClientID ||
+		!fc.usedCursor || prev.ClientCommittedCursor == "" || fc.requestedCursor != prev.ClientCommittedCursor ||
+		fc.committedCursor != "" || fc.truncated || len(fc.frames) != 2 ||
+		fc.frames[0].Name != "PB_CONNECT" || fc.frames[1].Name != "PB_RESYNC_REQUIRED" {
+		return nil
+	}
+	digest := committedCursorDigest(*prev)
+	if digest == "" {
+		return nil
+	}
+	return &closeGapInvalidation{user: user, successor: connectionID, generation: generation, cursorSHA256: digest}
+}
+
+// closeGapSetDigest binds a terminal report whose only loss is unresolved
+// trailing close gaps of a planned close: each matched, authorized journal row
+// was admitted after the committed cursor and never confirmed by the client.
+// Any other missing row, ambiguity or violation returns "" (no link).
+func closeGapSetDigest(r recovery.ChainReport) string {
+	if r.Verdict != recovery.VerdictGap || r.ReplayCredit || len(r.ConnectionCloseGaps) == 0 ||
+		r.ExplainedMissing != 0 || r.UnexplainedMissing != len(r.ConnectionCloseGaps) || len(r.MissingRows) != len(r.ConnectionCloseGaps) {
+		return ""
+	}
+	gaps := make(map[string]recovery.ConnectionCloseGap, len(r.ConnectionCloseGaps))
+	for _, g := range r.ConnectionCloseGaps {
+		if g.Connection != 0 || g.JournalID == "" || g.Disposition != recovery.DispositionUnresolved ||
+			g.Reason != "there is no successor to replay the event" || g.ResolvedBy != -1 {
+			return ""
+		}
+		if _, dup := gaps[g.JournalID]; dup {
+			return ""
+		}
+		gaps[g.JournalID] = g
+	}
+	parts := make([]string, 0, len(r.MissingRows))
+	for _, m := range r.MissingRows {
+		g, ok := gaps[m.ID]
+		if !ok || g.CollectionID != m.CollectionID || g.RecordID != m.RecordID || g.Op != m.Op {
+			return ""
+		}
+		delete(gaps, m.ID)
+		parts = append(parts, fmt.Sprintf("%s|%s|%s|%s|%s|%t", m.ID, m.CollectionID, m.RecordID, m.Op, g.SSEID, g.Written))
+	}
+	if len(gaps) != 0 {
+		return ""
+	}
+	sort.Strings(parts)
+	sum := sha256.Sum256([]byte(r.InventorySHA256 + "\n" + strings.Join(parts, "\n")))
+	return hex.EncodeToString(sum[:])
 }
 
 // formalRecover verifies one baseline-to-stream recovery on the fresh connection that followed a

@@ -72,6 +72,9 @@ type SSERecoveryEvidenceEvent struct {
 	// History links preserve an invalidated interval; they are never replay credit.
 	HistoryPredecessor  string `json:"historyPredecessor,omitempty"`
 	HistoryCursorSHA256 string `json:"historyCursorSha256,omitempty"`
+	// Binds the exact unresolved connection-close gap set of a planned close to
+	// its invalidation link. It never resolves or credits the gap itself.
+	HistoryGapSHA256 string `json:"historyGapSha256,omitempty"`
 
 	PreviousHash string `json:"previousHash,omitempty"`
 	Hash         string `json:"hash"`
@@ -457,7 +460,7 @@ func validateSSERecoveryEvent(event SSERecoveryEvidenceEvent, expected SSERecove
 	if event.BaselineSHA256 != "" && !isHexDigest(event.BaselineSHA256, 32) {
 		return errors.New("invalid SSE recovery baseline digest")
 	}
-	for _, d := range []string{event.InventorySHA256, event.PredecessorHash, event.RestoredStateSHA256, event.HistoryCursorSHA256} {
+	for _, d := range []string{event.InventorySHA256, event.PredecessorHash, event.RestoredStateSHA256, event.HistoryCursorSHA256, event.HistoryGapSHA256} {
 		if d != "" && !isHexDigest(d, 32) {
 			return errors.New("invalid SSE recovery V2 digest")
 		}
@@ -472,9 +475,18 @@ func validateSSERecoveryEvent(event SSERecoveryEvidenceEvent, expected SSERecove
 	if event.HistoryCursorSHA256 != "" && event.EventType != SSERecoveryEvidenceReplayReconciled && event.EventType != SSERecoveryEvidenceHistoryInvalidated {
 		return errors.New("history cursor digest is not valid for this event")
 	}
+	if event.HistoryGapSHA256 != "" && (event.HistoryCursorSHA256 == "" ||
+		(event.EventType != SSERecoveryEvidenceReplayReconciled && event.EventType != SSERecoveryEvidenceHistoryInvalidated)) {
+		return errors.New("history gap digest is not valid for this event")
+	}
 	switch event.EventType {
 	case SSERecoveryEvidenceReplayReconciled:
-		if event.HistoryCursorSHA256 != "" && (event.Outcome != "ambiguous" || event.UnexplainedMissing != 1 || event.ReplayWindows != 0 || event.ReplayFrames != 0 || event.ConnectionCloseGaps != 0) {
+		if event.HistoryGapSHA256 != "" {
+			// A planned-close report whose only loss is its unresolved trailing close gaps.
+			if event.Outcome != "gap" || event.ConnectionCloseGaps < 1 || event.ConnectionCloseGapsResolved != 0 || event.UnexplainedMissing != event.ConnectionCloseGaps {
+				return errors.New("history gap digest may mark only an unresolved planned-close gap report")
+			}
+		} else if event.HistoryCursorSHA256 != "" && (event.Outcome != "ambiguous" || event.UnexplainedMissing != 1 || event.ReplayWindows != 0 || event.ReplayFrames != 0 || event.ConnectionCloseGaps != 0) {
 			return errors.New("history cursor may mark only an unavailable-observation report")
 		}
 		if event.InventorySHA256 == "" || (event.Outcome != "complete" && event.Outcome != "gap" && event.Outcome != "ambiguous" && event.Outcome != "violation") {

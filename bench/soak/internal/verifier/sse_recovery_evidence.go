@@ -57,7 +57,17 @@ type SSERecoveryEvidenceReport struct {
 
 	StateRecoveryCandidate bool                     `json:"stateRecoveryCandidate"`
 	HistoryInvalidations   []SSEHistoryInvalidation `json:"historyInvalidations,omitempty"`
+	// Unresolved planned-close gaps whose interval the server explicitly
+	// invalidated and whose generation later reached a verified state boundary.
+	// Diagnostic classification only: never replay credit, never a candidate.
+	InvalidatedCloseGapsStateVerified int `json:"invalidatedCloseGapsStateVerified,omitempty"`
 }
+
+// History invalidation kinds. They remain distinct outcomes.
+const (
+	SSEHistoryUnavailableObservation = "unavailable_observation"
+	SSEHistoryPlannedCloseGap        = "planned_close_gap"
+)
 
 // SSEHistoryInvalidation binds a preserved negative replay report to a resync
 // generation. A verified later boundary establishes state only, not historical delivery.
@@ -71,11 +81,16 @@ type SSEHistoryInvalidation struct {
 	CursorSHA256     string `json:"cursorSha256"`
 	Generation       uint64 `json:"generation"`
 	RecoveryVerified bool   `json:"recoveryVerified"`
+	Kind             string `json:"kind"`
+	GapSHA256        string `json:"gapSha256,omitempty"`
+	CloseGaps        int    `json:"closeGaps,omitempty"`
 }
 
 type sseEvidenceConnection struct {
 	previousConnection  string
 	historyCursorSHA256 string
+	historyGapSHA256    string
+	historyCloseGaps    int
 	historyGeneration   uint64
 	badReplayReports    int
 	historyLinked       bool
@@ -90,6 +105,7 @@ type sseEvidenceConnection struct {
 	subscribed          bool
 	verificationStarted map[uint64]bool
 	verificationResult  map[uint64]bool
+	recoveryOutcome     map[uint64]bool
 }
 
 type sseEvidenceGeneration struct {
@@ -220,6 +236,7 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 				attempted:           true,
 				verificationStarted: make(map[uint64]bool),
 				verificationResult:  make(map[uint64]bool),
+				recoveryOutcome:     make(map[uint64]bool),
 			}
 			subscriber.connections[event.ConnectionID] = connection
 			subscriber.lastConnection = event.ConnectionID
@@ -330,9 +347,14 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 				badReplayReports++
 				connection.badReplayReports++
 				if event.Outcome == "ambiguous" && event.InventorySHA256 == observationHash && event.UnexplainedMissing == 1 &&
-					event.ReplayWindows == 0 && event.ReplayFrames == 0 && event.ConnectionCloseGaps == 0 {
+					event.ReplayWindows == 0 && event.ReplayFrames == 0 && event.ConnectionCloseGaps == 0 && event.HistoryGapSHA256 == "" {
 					connection.historyCursorSHA256 = event.HistoryCursorSHA256
 					connection.historyGeneration = event.Generation
+				} else if event.Outcome == "gap" && event.HistoryGapSHA256 != "" && event.HistoryCursorSHA256 != "" &&
+					event.ConnectionCloseGaps > 0 && event.ConnectionCloseGapsResolved == 0 && event.UnexplainedMissing == event.ConnectionCloseGaps {
+					// The negative report stays counted above; this only makes it linkable.
+					connection.historyCursorSHA256, connection.historyGapSHA256 = event.HistoryCursorSHA256, event.HistoryGapSHA256
+					connection.historyCloseGaps, connection.historyGeneration = event.ConnectionCloseGaps, event.Generation
 				}
 			}
 		case state.SSERecoveryEvidenceHistoryInvalidated:
@@ -342,20 +364,31 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 				prior.principal != event.PrincipalID || prior.tenant != event.TenantID ||
 				prior.badReplayReports != 1 || prior.historyLinked || prior.historyCursorSHA256 == "" ||
 				prior.historyGeneration != event.Generation-1 || subscriber.highestGeneration != event.Generation ||
-				prior.historyCursorSHA256 != event.HistoryCursorSHA256 || !prior.subscribed {
+				prior.historyCursorSHA256 != event.HistoryCursorSHA256 || !prior.subscribed ||
+				prior.historyGapSHA256 != event.HistoryGapSHA256 {
 				return fail("history invalidation lacks an exact direct predecessor and resync")
 			}
 			prior.historyLinked = true
+			kind := SSEHistoryUnavailableObservation
+			if prior.historyGapSHA256 != "" {
+				kind = SSEHistoryPlannedCloseGap
+			}
 			report.HistoryInvalidations = append(report.HistoryInvalidations, SSEHistoryInvalidation{
 				ProcessInstance: event.ProcessInstance, SubscriberID: event.SubscriberID, PrincipalID: event.PrincipalID,
 				TenantID: event.TenantID, Predecessor: event.HistoryPredecessor, Successor: event.ConnectionID,
 				CursorSHA256: event.HistoryCursorSHA256, Generation: event.Generation,
+				Kind: kind, GapSHA256: event.HistoryGapSHA256, CloseGaps: prior.historyCloseGaps,
 			})
 		case state.SSERecoveryEvidenceRecoveryVerified:
 			generation := subscriber.generations[event.Generation]
 			if !v2 || generation == nil || !connection.connected {
 				return fail("recovery_verified requires schema V2 and a known generation")
 			}
+			// One connection verifies one boundary at most once per generation.
+			if connection.recoveryOutcome[event.Generation] {
+				return fail("recovery_verified is duplicated for one connection and generation")
+			}
+			connection.recoveryOutcome[event.Generation] = true
 			if event.Outcome == "verified" {
 				generation.formalVerified = true
 				// The state-only contract requires a separate subscribed connection
@@ -470,7 +503,7 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 		// incomplete or with unexplained loss. Recovery: every generation verified, none unresolved.
 		report.ReplayCoverageEstablished = replayEvents > 0 && !replayBad && report.ReplayFrames > 0 && report.UnexplainedMissing == 0
 		report.FormalRecoveryCompleted = len(report.UnresolvedGenerations) == 0 && report.GenerationCount == report.VerifiedGenerations
-		verifiedLinks := 0
+		verifiedLinks, closeGapLinks := 0, 0
 		for i := range report.HistoryInvalidations {
 			link := &report.HistoryInvalidations[i]
 			sub := processes[link.ProcessInstance][link.SubscriberID]
@@ -480,10 +513,18 @@ func ReconcileSSERecoveryEvidence(opts SSERecoveryEvidenceReconcileOptions) (*SS
 			if link.RecoveryVerified {
 				verifiedLinks++
 			}
+			if link.Kind == SSEHistoryPlannedCloseGap {
+				closeGapLinks++
+				if link.RecoveryVerified {
+					report.InvalidatedCloseGapsStateVerified += link.CloseGaps
+				}
+			}
 		}
 		// This candidate is NOT historical replay coverage or a qualification pass.
 		// The hosted S7 archive check and independent review must still adjudicate it.
-		report.StateRecoveryCandidate = report.FormalRecoveryCompleted && report.GenerationCount > 0 &&
+		// A planned-close gap link is a separately reported outcome; it is not
+		// covered by the owner-approved state-only candidate contract.
+		report.StateRecoveryCandidate = closeGapLinks == 0 && report.FormalRecoveryCompleted && report.GenerationCount > 0 &&
 			len(report.InterruptedProcesses) == 0 && report.ReplayWindows > 0 && report.ReplayFrames > 0 &&
 			verifiedLinks == badReplayReports && verifiedLinks == len(report.HistoryInvalidations) &&
 			report.UnexplainedMissing == verifiedLinks && report.ConnectionCloseGaps == report.ConnectionCloseGapsResolved

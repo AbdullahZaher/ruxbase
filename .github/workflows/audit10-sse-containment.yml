@@ -134,6 +134,25 @@ jobs:
             and ([.[] | select(.Action == "pass" and .Test == "TestSSEPoolBindAndResyncEvidenceOrdering")] | length) == 1
             and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 2
           ' containment-diagnostic-journal.jsonl
+      - name: Planned-close connection gap invalidation regressions
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -timeout 3m -json -run '^(TestPlannedCloseResyncBindsCloseGapToInvalidation|TestPlannedCloseResyncLinkRejectsNonmatchingHandoff|TestPlannedCloseResyncCompleteDeliveryHasNoGapOrLink|TestPlannedCloseTerminalGapWithoutSuccessorIsNotInvalidated|TestPlannedCloseResyncWithoutDeferredPredecessorHasNoLink|TestV2PlannedCloseGapInvalidatedWithVerifiedStateRecovery|TestV2PlannedCloseGapOutcomesStayDistinct|TestV2PlannedCloseGapLinkRejectsContradictions|TestV2HistoryGapDigestIsRejectedOutsideAnUnresolvedPlannedCloseReport|TestV2DuplicateRecoveryOutcomeOnOneConnectionIsRejected|TestV2StateRecoveryHistoryLink)$' ./bench/soak/internal/journeys ./bench/soak/internal/verifier > containment-planned-close-gap.jsonl
+          jq -es '
+            ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Action == "pass" and .Test == "TestPlannedCloseResyncBindsCloseGapToInvalidation")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestPlannedCloseResyncLinkRejectsNonmatchingHandoff")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestPlannedCloseResyncCompleteDeliveryHasNoGapOrLink")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestPlannedCloseTerminalGapWithoutSuccessorIsNotInvalidated")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestPlannedCloseResyncWithoutDeferredPredecessorHasNoLink")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestV2PlannedCloseGapInvalidatedWithVerifiedStateRecovery")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestV2PlannedCloseGapOutcomesStayDistinct")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestV2PlannedCloseGapLinkRejectsContradictions")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestV2HistoryGapDigestIsRejectedOutsideAnUnresolvedPlannedCloseReport")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestV2DuplicateRecoveryOutcomeOnOneConnectionIsRejected")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestV2StateRecoveryHistoryLink")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 2
+          ' containment-planned-close-gap.jsonl
       - name: Independent archive prefix verifier regressions
         run: |
           set -euo pipefail
