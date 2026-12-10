@@ -98,6 +98,10 @@ Every new stable PocketBase release executes this controlled pipeline:
 
 ---
 
+### Solo-maintainer governance transition
+
+The owner has selected [agent-based certification](../roadmap/SOLO-MAINTAINER-CERTIFICATION.md). The legacy auditor account and human review requirements above describe the still-binding executable release process until a separately tested migration replaces them. Do not substitute an owner ID for the auditor, bypass the preflight, or publish during an incomplete migration. Historical evidence remains unchanged.
+
 ## 4. Independent Maintenance & Hotfix Workflow (`vX.Y.Z-rN`)
 
 Ruxbase MUST ship urgent fixes immediately without waiting for PocketBase when addressing:
