@@ -1,0 +1,29 @@
+# Solo-maintainer governance migration record
+
+Owner decision 2026-12-10. This records what was done and observed when the [Solo Maintainer & Agent-Based Certification Policy](SOLO-MAINTAINER-CERTIFICATION.md) went live. It does not authorize any merge, qualification, release or deployment.
+
+## Sequence
+
+| Time (UTC) | Event |
+| --- | --- |
+| 2026-12-10 18:41 | Owner restored ruleset #27761929 to 1 required approval after an unplanned drop to 0 at 17:14. |
+| 2026-12-10 18:59 | Owner set required approvals to 0 and enabled up-to-date branches (bootstrap step 3, first half). |
+| 2026-12-10 19:36 | Owner removed the `dev (macos-latest)` required check because GitHub's macOS runner queue stalled the job; the job still runs in CI. |
+| 2026-12-10 20:05 | PR #84 merged (merge commit `3f2dbc62`) with A11 primary and secondary PASS records for candidate `84ecb861`. |
+| 2026-12-10 20:07 | Owner added `agent-certification`, pinned to the certification GitHub App (integration ID 6154532). |
+
+Main carried only the PR rule and mandatory CI between 18:59 and 20:07, as the bootstrap risk window described in the policy. Only #84 merged in that period.
+
+## Verified live ruleset (read-only API, 2026-12-10 20:07 UTC)
+
+- Ruleset #27761929, active, `bypass_actors: []`, applies to `main` and `wave/*`.
+- Required status checks (strict up-to-date on): `build`, `dev (ubuntu-latest)`, `dev (windows-latest)`, `lint`, `release-snapshot`, `sdk`, `test (17)`, `test (18)`, `ui`, and `agent-certification` pinned to integration 6154532.
+- Pull request rule: 0 required approvals, review-thread resolution required.
+- Deletion and non-fast-forward rules unchanged.
+
+## Known deviations and follow-ups
+
+- `dev (macos-latest)` is not a required check. Restore it once macOS runners are reliable. The release preflight still requires every CI job, including macOS, on the exact post-merge run.
+- Live gate verification (a failure without evidence, then a pass with evidence, both posted by the App) is recorded by the PR that adds this file.
+- Open low findings from the A11 rounds: report heuristics are structural, the release comment is tied to the A11 report by checksum only, the verdict regex is quadratic on pathological input and the gate job has no `timeout-minutes`, and `core/` and `ui/` are not on the critical-path list.
+- The first live run on a `wave/*` base is unobserved: the key environment is restricted to `main`.
