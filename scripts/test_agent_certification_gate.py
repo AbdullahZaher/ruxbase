@@ -259,8 +259,17 @@ class AgentCertificationGateTests(unittest.TestCase):
         self.fails("its own technical report")
 
     def test_whitespace_session_id_rejected(self):
-        self.gh.put("primary", record(session="impl-1 "))
-        self.fails("single token")
+        for session in ("impl-1 ", "impl-1\n", "IMPL-1"):
+            self.gh.put("primary", record(session=session))
+            with self.subTest(session=session), self.assertRaises(GateError):
+                evaluate(self.gh, PR)
+
+    def test_qualified_pass_in_prose_rejected(self):
+        text = report_text().replace(b"## Verdict\n\nPASS", b"## Verdict\n\nPASS, conditional on fixing the open items")
+        digest = hashlib.sha256(text).hexdigest()
+        self.gh.put("primary", record(report={"path": f"{EVIDENCE}A11-primary.md", "sha256": digest},
+                                      evidence=[{"ref": f"{EVIDENCE}A11-primary.md", "sha256": digest}]), report=text)
+        self.fails("unqualified PASS")
 
     def test_cli_reports_fail_closed_on_api_error(self):
         import agent_certification_gate as gate

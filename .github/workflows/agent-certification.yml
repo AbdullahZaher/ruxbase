@@ -2,8 +2,9 @@ name: agent-certification
 
 # Fail-closed Agent Certification evidence gate (docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md).
 #
-# pull_request_target runs this workflow and its scripts from the protected base branch, so a
-# candidate cannot change the checker that judges it. The job only reads GitHub API data; it
+# pull_request_target runs this workflow from the default branch, and the job checks out its
+# scripts from the default branch too (never the PR base or head, so a wave/* base branch cannot
+# supply the code that receives the App key). A candidate cannot change the checker that judges it. The job only reads GitHub API data; it
 # never checks out or executes pull request code. The result is published as commit status
 # `agent-certification` on the exact PR head by the dedicated agent-certification GitHub App,
 # whose key lives in the `agent-certification` environment (deployment branch: main only).
@@ -12,7 +13,7 @@ name: agent-certification
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review, edited]
-    branches: [main, 'wave/**']
+    branches: [main, 'wave/*']  # exactly the refs ruleset #27761929 protects
 
 permissions: {}
 
@@ -33,10 +34,10 @@ jobs:
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      - name: Check out the gate from the protected base branch
+      - name: Check out the gate from the protected default branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
           sparse-checkout: scripts
 

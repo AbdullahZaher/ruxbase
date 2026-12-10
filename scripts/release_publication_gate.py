@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+from urllib.parse import quote
 import hashlib
 import json
 import os
@@ -76,7 +77,7 @@ def verify_publication(api, manifest, tag, sha, tree, certification, authorizati
                     "owner authorization must explicitly approve publication and reference staging evidence")
             if manifest["ruxbase_maintenance_revision"]:
                 require(body.get("maintenance_adr_approved") is True, "owner must expressly approve ADR-0002 for maintenance publication")
-    require(approval["created_at"] >= cert["created_at"], "publication authorization must follow independent certification")
+    require(approval["created_at"] > cert["created_at"], "publication authorization must follow independent certification")
     prefix = f"https://api.github.com/repos/{REPO}/issues/"
     issue = cert["issue_url"]
     require(issue == approval["issue_url"] and issue.startswith(prefix) and issue[len(prefix):].isdigit(),
@@ -92,7 +93,7 @@ def verify_publication(api, manifest, tag, sha, tree, certification, authorizati
     report_path = cert_body["report_path"]
     require(isinstance(report_path, str) and report_path.startswith(f"certification/pr-{number}/") and ".." not in report_path,
             "agent certification must reference the release PR's committed A11 report")
-    blob = api(f"contents/{report_path}?ref={sha}")
+    blob = api(f"contents/{quote(report_path, safe='/')}?ref={sha}")
     require(blob["encoding"] == "base64" and hashlib.sha256(base64.b64decode(blob["content"])).hexdigest() == cert_body["report_sha256"],
             "committed A11 report does not match the certification record checksum")
     statuses = api(f"commits/{pr['head']['sha']}/statuses?per_page=100", paginate=True)

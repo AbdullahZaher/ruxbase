@@ -48,6 +48,7 @@ class PublicationGateTests(unittest.TestCase):
                                               "participated_in_implementation": False, "read_only": True,
                                               "report_path": REPORT_PATH, "report_sha256": hashlib.sha256(REPORT).hexdigest()}),
             "issues/comments/12": comment(1, {"kind": "PUBLICATION_AUTHORIZATION", "decision": "GO", "staging_evidence": "staging report"}),
+            # owner authorization strictly after the certification record
             f"git/commits/{SHA}": {"tree": {"sha": TREE}},
             f"git/commits/{PR_HEAD}": {"tree": {"sha": TREE}},
             f"contents/{REPORT_PATH}?ref={SHA}": {"encoding": "base64", "content": base64.b64encode(REPORT).decode()},
@@ -66,6 +67,8 @@ class PublicationGateTests(unittest.TestCase):
         }
 
     def check(self, **kwargs):
+        self.replies["issues/comments/12"]["created_at"] = self.replies["issues/comments/12"].get("_at", "2026-11-30T00:05:00Z")
+        self.replies["issues/comments/12"]["updated_at"] = self.replies["issues/comments/12"]["created_at"]
         return verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 11, 12, "ruxbase-agent-cert", **kwargs)
 
     def set_comment(self, comment_id, **changes):
@@ -113,8 +116,7 @@ class PublicationGateTests(unittest.TestCase):
             self.check()
 
     def test_authorization_must_follow_certification(self):
-        self.replies["issues/comments/12"]["created_at"] = "2026-11-29T00:00:00Z"
-        self.replies["issues/comments/12"]["updated_at"] = "2026-11-29T00:00:00Z"
+        self.replies["issues/comments/12"]["_at"] = NOW  # same instant is not "after"
         with self.assertRaisesRegex(VersionAlignmentError, "must follow"):
             self.check()
 

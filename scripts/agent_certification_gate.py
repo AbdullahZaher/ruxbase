@@ -4,7 +4,7 @@
 Read-only: inspects GitHub API data for one pull request and decides whether its
 committed A11 agent certification evidence certifies the exact candidate. It never
 checks out or executes pull request code. The canonical workflow runs this file from
-the protected base branch (``pull_request_target``) and publishes the
+the default branch (``pull_request_target``) and publishes the
 ``agent-certification`` commit status; see
 docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md.
 
@@ -43,7 +43,8 @@ MIN_REPORT_CHARS = 1500
 GITHUB_FILE_LIST_CAP = 300  # compare/commit file lists silently truncate here
 SESSION_RE = re.compile(r"^\S{3,200}$")
 VERDICT_LINE_RE = re.compile(r"^[#>*\s_-]*verdict[*_\s]*[:\-\u2014]?[*_\s`]*(PASS|REQUEST_CHANGES|HOLD)\b", re.IGNORECASE | re.MULTILINE)
-NEGATING_RE = re.compile(r"\b(NOT\s+PASS|REQUEST_CHANGES|HOLD|FAIL(ED)?|INSUFFICIENT_EVIDENCE)\b")
+NEGATING_RE = re.compile(r"\b(NOT\s+(A\s+)?PASS|REQUEST_CHANGES|HOLD|FAIL(ED|S)?|INSUFFICIENT_EVIDENCE)\b")
+NEGATING_PROSE_RE = re.compile(r"\b(not\s+(a\s+)?pass|conditional(ly)?|provisional(ly)?|fail(ed|s)?|pending|unless)\b", re.IGNORECASE)
 REPORT_SECTIONS = ("findings", "limitations", "verdict", "tests")
 # Changes to these paths are critical security/integrity scope and need a second
 # independent agent assessment (policy: "critical security, data integrity, migration
@@ -90,7 +91,7 @@ def validate_record(record, *, pr_number, candidate, tree, base, changed_files, 
     agent = record.get("agent")
     require(isinstance(agent, dict) and all(nonempty_str(agent.get(k)) for k in ("name", "model", "session_id", "invoked_at")),
             "agent provenance (name, model, session_id, invoked_at) incomplete")
-    require(SESSION_RE.match(agent["session_id"]), "agent session_id must be a single token without whitespace")
+    require(SESSION_RE.fullmatch(agent["session_id"]), "agent session_id must be a single token without whitespace")
     require(re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z", agent["invoked_at"]), "invoked_at must be an ISO 8601 UTC timestamp")
     require(agent["name"] == "A11", "certifying agent must be A11")
     indep = record.get("independence")
@@ -157,7 +158,8 @@ def validate_record(record, *, pr_number, candidate, tree, base, changed_files, 
     section = re.split(r"^#+\s*verdict\b.*$", text, flags=re.IGNORECASE | re.MULTILINE)
     require(len(section) == 2, "technical report needs exactly one Verdict heading")
     verdict_body = re.split(r"^#+\s", section[1], maxsplit=1, flags=re.MULTILINE)[0]
-    require("PASS" in verdict_body and not NEGATING_RE.search(verdict_body), "Verdict section is not an unqualified PASS")
+    require("PASS" in verdict_body and not NEGATING_RE.search(verdict_body) and not NEGATING_PROSE_RE.search(verdict_body),
+            "Verdict section is not an unqualified PASS")
     return record["role"], agent["session_id"], scope["critical"], report["sha256"]
 
 
@@ -288,7 +290,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         result = evaluate(gh_api, args.pr, expected_head=args.head_sha)
-    except (GateError, KeyError, TypeError, IndexError, ValueError, OSError, subprocess.SubprocessError) as exc:
+    except Exception as exc:  # fail closed on anything unexpected
         print(json.dumps({"pr": args.pr, "result": "FAIL", "reason": f"{type(exc).__name__}: {exc}"}))
         return 1
     print(json.dumps(result, indent=2))
