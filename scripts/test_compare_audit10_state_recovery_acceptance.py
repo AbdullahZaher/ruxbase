@@ -584,7 +584,11 @@ class FinalizeTest(unittest.TestCase):
 
     # A11 N1: reconciliation and ledger are bound to the campaign manifest.
     def test_ledger_not_in_campaign_manifest(self):
-        self.manifest_override = "0" * 64 + "  sse-recovery.jsonl\n"
+        # The reconciliation entry is correct; only the ledger digest differs.
+        self.run_finalize()
+        ev = self.root / "s7-soak-evidence"
+        rec_digest = hashlib.sha256((ev / "final-reconciliation.json").read_bytes()).hexdigest()
+        self.manifest_override = f"{rec_digest}  final-reconciliation.json\n{'0' * 64}  sse-recovery.jsonl\n"
         self.assertNoLabel("A1_evidence")
 
     def test_reconciliation_differs_from_campaign_manifest(self):
