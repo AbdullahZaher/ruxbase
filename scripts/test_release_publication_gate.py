@@ -1,5 +1,7 @@
 """Verify publication rules without writing tags, comments or GitHub releases."""
 
+import base64
+import hashlib
 import json
 import unittest
 
@@ -10,6 +12,8 @@ TAG, SHA, TREE = "v0.42.3", "1" * 40, "2" * 40
 UPSTREAM, UPSTREAM_TREE = "3" * 40, "4" * 40
 TAG_SHA = "5" * 40
 PR_HEAD = "7" * 40
+REPORT = b"A11 technical report"
+REPORT_PATH = "certification/pr-70/A11-primary.md"
 NOW = "2026-11-30T00:00:00Z"
 
 
@@ -35,14 +39,18 @@ class PublicationGateTests(unittest.TestCase):
             "rules/branches/main": [
                 {"type": "deletion"}, {"type": "non_fast_forward"},
                 {"type": "pull_request", "parameters": {"required_approving_review_count": 1}},
-                {"type": "required_status_checks", "parameters": {"required_status_checks": [
+                {"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": True, "required_status_checks": [
                     {"context": "build"}, {"context": "agent-certification", "integration_id": 15368}]}},
             ],
             "issues/comments/11": comment(1, {"kind": "A11_AGENT_CERTIFICATION", "result": "PASS", "unresolved_mandatory_findings": [],
                                               "evidence": "report", "agent": {"name": "A11", "model": "m", "session_id": "s"},
-                                              "participated_in_implementation": False, "read_only": True, "report_sha256": "6" * 64}),
+                                              "participated_in_implementation": False, "read_only": True,
+                                              "report_path": REPORT_PATH, "report_sha256": hashlib.sha256(REPORT).hexdigest()}),
             "issues/comments/12": comment(1, {"kind": "PUBLICATION_AUTHORIZATION", "decision": "GO", "staging_evidence": "staging report"}),
-            "pulls/70": {"merged": True, "merged_at": NOW, "base": {"ref": "main"}, "user": {"id": 1}, "merge_commit_sha": SHA,
+            f"git/commits/{SHA}": {"tree": {"sha": TREE}},
+            f"git/commits/{PR_HEAD}": {"tree": {"sha": TREE}},
+            f"contents/{REPORT_PATH}?ref={SHA}": {"encoding": "base64", "content": base64.b64encode(REPORT).decode()},
+            "pulls/70": {"number": 70, "merged": True, "merged_at": NOW, "base": {"ref": "main"}, "user": {"id": 1}, "merge_commit_sha": SHA,
                          "head": {"sha": PR_HEAD}},
             f"commits/{PR_HEAD}/statuses?per_page=100": [[
                 {"id": 1, "context": "agent-certification", "state": "pending", "created_at": NOW, "creator": {"login": "github-actions[bot]"}},
@@ -127,6 +135,24 @@ class PublicationGateTests(unittest.TestCase):
             self.check()
         self.replies["rules/branches/main"].pop(2)
         with self.assertRaisesRegex(VersionAlignmentError, "pull request, ref and required CI"):
+            self.check()
+
+    def test_gated_head_tree_must_be_release_tree(self):
+        self.replies[f"git/commits/{PR_HEAD}"]["tree"]["sha"] = "f" * 40
+        with self.assertRaisesRegex(VersionAlignmentError, "gated release-preparation PR head tree"):
+            self.check()
+
+    def test_report_checksum_tied_to_committed_report(self):
+        self.set_comment(11, report_sha256="6" * 64)
+        with self.assertRaisesRegex(VersionAlignmentError, "does not match the certification record checksum"):
+            self.check()
+        self.set_comment(11, report_path="docs/elsewhere.md")
+        with self.assertRaisesRegex(VersionAlignmentError, "committed A11 report"):
+            self.check()
+
+    def test_strict_up_to_date_policy_required(self):
+        self.replies["rules/branches/main"][3]["parameters"]["strict_required_status_checks_policy"] = False
+        with self.assertRaisesRegex(VersionAlignmentError, "up to date"):
             self.check()
 
     def test_zero_human_approvals_is_accepted_with_agent_gate(self):

@@ -27,6 +27,7 @@ import re
 import subprocess
 import sys
 from fnmatch import fnmatch
+from urllib.parse import quote
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "AbdullahZaher/ruxbase")
 STATUS_CONTEXT = "agent-certification"
@@ -39,6 +40,10 @@ FINDING_STATUS = {"open", "resolved"}
 TEST_OUTCOMES = {"pass", "fail", "not_run"}
 ROLES = {"primary", "secondary"}
 MIN_REPORT_CHARS = 1500
+GITHUB_FILE_LIST_CAP = 300  # compare/commit file lists silently truncate here
+SESSION_RE = re.compile(r"^\S{3,200}$")
+VERDICT_LINE_RE = re.compile(r"^[#>*\s_-]*verdict[*_\s]*[:\-\u2014]?[*_\s`]*(PASS|REQUEST_CHANGES|HOLD)\b", re.IGNORECASE | re.MULTILINE)
+NEGATING_RE = re.compile(r"\b(NOT\s+PASS|REQUEST_CHANGES|HOLD|FAIL(ED)?|INSUFFICIENT_EVIDENCE)\b")
 REPORT_SECTIONS = ("findings", "limitations", "verdict", "tests")
 # Changes to these paths are critical security/integrity scope and need a second
 # independent agent assessment (policy: "critical security, data integrity, migration
@@ -46,7 +51,8 @@ REPORT_SECTIONS = ("findings", "limitations", "verdict", "tests")
 CRITICAL_PATTERNS = (
     ".github/*", "scripts/*", "migrations/*", "AGENTS.md", "docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md",
     "docs/releases/*", "*auth*", "*security*", "*crypto*", "*permission*", "*migration*",
-    "UPSTREAM.lock.json", "go.mod", "go.sum",
+    "UPSTREAM.lock.json", "go.mod", "go.sum", "Dockerfile*", "Makefile", "*.goreleaser*", "*compose*.y*ml",
+    "ui/package.json", "ui/package-lock.json", "certification/*",
 )
 
 
@@ -84,6 +90,7 @@ def validate_record(record, *, pr_number, candidate, tree, base, changed_files, 
     agent = record.get("agent")
     require(isinstance(agent, dict) and all(nonempty_str(agent.get(k)) for k in ("name", "model", "session_id", "invoked_at")),
             "agent provenance (name, model, session_id, invoked_at) incomplete")
+    require(SESSION_RE.match(agent["session_id"]), "agent session_id must be a single token without whitespace")
     require(agent["name"] == "A11", "certifying agent must be A11")
     indep = record.get("independence")
     require(isinstance(indep, dict), "independence block missing")
@@ -92,7 +99,7 @@ def validate_record(record, *, pr_number, candidate, tree, base, changed_files, 
     implementers = indep.get("implementer_session_ids")
     require(isinstance(implementers, list) and implementers and all(nonempty_str(s) for s in implementers),
             "implementer_session_ids must list the implementing sessions")
-    require(agent["session_id"] not in implementers, "A11 session is also an implementer session")
+    require(agent["session_id"].casefold() not in {i.strip().casefold() for i in implementers}, "A11 session is also an implementer session")
 
     scope = record.get("scope")
     require(isinstance(scope, dict) and isinstance(scope.get("critical"), bool), "scope.critical must be a boolean")
@@ -106,7 +113,8 @@ def validate_record(record, *, pr_number, candidate, tree, base, changed_files, 
     for item in evidence:
         require(isinstance(item, dict) and nonempty_str(item.get("ref")) and SHA256_RE.match(str(item.get("sha256", ""))),
                 "each evidence item needs ref and sha256")
-        if item["ref"] in head_files:
+        if item["ref"].startswith("certification/"):
+            require(item["ref"] in head_files, f"evidence file not in this PR's evidence directory: {item['ref']}")
             require(hashlib.sha256(head_files[item["ref"]]).hexdigest() == item["sha256"], f"evidence checksum mismatch: {item['ref']}")
 
     tests = record.get("tests_executed")
@@ -143,15 +151,42 @@ def validate_record(record, *, pr_number, candidate, tree, base, changed_files, 
     require(candidate in text and tree in text, "technical report does not name the exact commit and tree")
     lower = text.lower()
     require(all(section in lower for section in REPORT_SECTIONS), "technical report lacks findings/limitations/verdict/tests sections")
-    require("PASS" in text, "technical report does not state the PASS verdict")
-    return record["role"], agent["session_id"], scope["critical"]
+    verdicts = VERDICT_LINE_RE.findall(text)
+    require(verdicts and all(v.upper() == "PASS" for v in verdicts), "technical report does not state an unambiguous PASS verdict line")
+    section = re.split(r"^#+\s*verdict\b.*$", text, flags=re.IGNORECASE | re.MULTILINE)
+    require(len(section) == 2, "technical report needs exactly one Verdict heading")
+    verdict_body = re.split(r"^#+\s", section[1], maxsplit=1, flags=re.MULTILINE)[0]
+    require("PASS" in verdict_body and not NEGATING_RE.search(verdict_body), "Verdict section is not an unqualified PASS")
+    return record["role"], agent["session_id"], scope["critical"], report["sha256"]
 
 
-def evaluate(api, pr_number):
+def tree_entries(api, sha):
+    tree = api(f"git/trees/{sha}")
+    require(tree.get("truncated") is False, "tree listing truncated")
+    return {e["path"]: (e["type"], e["sha"]) for e in tree["tree"]}
+
+
+def require_only_evidence_differs(api, candidate_tree, head_tree, pr_number):
+    """Exact tree check: head == candidate except for certification/pr-<N>/ (independent of file-list caps)."""
+    cand, head = tree_entries(api, candidate_tree), tree_entries(api, head_tree)
+    require({k: v for k, v in cand.items() if k != "certification"} == {k: v for k, v in head.items() if k != "certification"},
+            "head tree differs from the candidate outside certification/")
+    require("certification" in head and head["certification"][0] == "tree", "head has no certification directory")
+    cert_head = tree_entries(api, head["certification"][1])
+    cert_cand = tree_entries(api, cand["certification"][1]) if "certification" in cand else {}
+    own = f"pr-{pr_number}"
+    require(own not in cert_cand, "candidate already contains this PR's evidence directory")
+    require({k: v for k, v in cert_cand.items() if k != own} == {k: v for k, v in cert_head.items() if k != own},
+            "head changes certification evidence of other pull requests")
+    require(own in cert_head and cert_head[own][0] == "tree", "evidence directory missing at head")
+
+
+def evaluate(api, pr_number, expected_head=None):
     """Return a result dict for PR ``pr_number``; raise GateError on any failure."""
     pr = api(f"pulls/{pr_number}")
     require(pr.get("state") == "open", "pull request is not open")
     head = pr["head"]["sha"]
+    require(expected_head is None or head == expected_head, "PR head moved since this run started; re-run on the new head")
     require(pr["head"]["repo"] and pr["head"]["repo"]["full_name"] == REPO, "evidence must come from a same-repository branch")
     evidence_dir = f"certification/pr-{pr_number}/"
 
@@ -168,8 +203,9 @@ def evaluate(api, pr_number):
     # Candidate = newest commit whose own changes are not limited to this PR's evidence directory.
     candidate = None
     for item in reversed(commits):
-        files = [f["filename"] for f in api(f"commits/{item['sha']}").get("files", [])]
-        if files and all(f.startswith(evidence_dir) for f in files):
+        files = api(f"commits/{item['sha']}").get("files", [])
+        paths = [f["filename"] for f in files] + [f["previous_filename"] for f in files if f.get("previous_filename")]
+        if files and len(files) < GITHUB_FILE_LIST_CAP and all(p.startswith(evidence_dir) for p in paths):
             continue
         candidate = item["sha"]
         break
@@ -178,7 +214,8 @@ def evaluate(api, pr_number):
     after = api(f"compare/{candidate}...{head}")
     require(after["status"] == "ahead", "head is not a descendant of the candidate")
     after_files = after.get("files", [])
-    require(after_files and all(f["filename"].startswith(evidence_dir) and f["status"] in {"added", "modified"} for f in after_files),
+    require(len(after_files) < GITHUB_FILE_LIST_CAP, "too many evidence files to verify")
+    require(after_files and all(f["filename"].startswith(evidence_dir) and f["status"] == "added" for f in after_files),
             "commits after the candidate may only add evidence for this PR")
 
     base = api(f"compare/{pr['base']['sha']}...{candidate}")["merge_base_commit"]["sha"]
@@ -190,7 +227,7 @@ def evaluate(api, pr_number):
             break
         page += 1
     require(len(changed) < 3000, "candidate diff too large for verifiable inspection coverage")
-    names = sorted({f["filename"] for f in changed if not f["filename"].startswith(evidence_dir)})
+    names = sorted({p for f in changed for p in (f["filename"], f.get("previous_filename")) if p and not p.startswith(evidence_dir)})
     require(names, "candidate has no changes relative to its base")
     require(not any(n.startswith("certification/") for n in names),
             "the candidate must not modify certification evidence (its own or historic)")
@@ -200,30 +237,33 @@ def evaluate(api, pr_number):
     reviewable = names
     critical_paths = sorted(n for n in names if is_critical_path(n))
     tree = api(f"git/commits/{candidate}")["tree"]["sha"]
+    require_only_evidence_differs(api, tree, api(f"git/commits/{head}")["tree"]["sha"], pr_number)
 
     head_files = {}
     for f in after_files:
-        blob = api(f"contents/{f['filename']}?ref={head}")
+        blob = api(f"contents/{quote(f['filename'], safe='/')}?ref={head}")
         require(blob.get("encoding") == "base64", f"cannot read evidence file {f['filename']}")
         head_files[f["filename"]] = base64.b64decode(blob["content"])
 
     records = [p for p in head_files if p.endswith(".json")]
     require(records, "no A11 JSON record in the evidence directory")
-    roles, sessions, critical_declared = {}, set(), False
+    roles, sessions, reports, critical_declared = {}, set(), set(), False
     for path in sorted(records):
         try:
             record = json.loads(head_files[path].decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise GateError(f"{path}: invalid JSON ({exc})") from exc
         try:
-            role, session, critical = validate_record(record, pr_number=pr_number, candidate=candidate, tree=tree, base=base,
+            role, session, critical, report_sha = validate_record(record, pr_number=pr_number, candidate=candidate, tree=tree, base=base,
                                                       changed_files=reviewable, head_files=head_files)
         except GateError as exc:
             raise GateError(f"{path}: {exc}") from exc
         require(role not in roles, f"duplicate {role} A11 record")
-        require(session not in sessions, "A11 assessments must come from separate agent sessions")
+        require(session.casefold() not in sessions, "A11 assessments must come from separate agent sessions")
+        require(report_sha not in reports, "each A11 assessment needs its own technical report")
+        reports.add(report_sha)
         roles[role], critical_declared = path, critical_declared or critical
-        sessions.add(session)
+        sessions.add(session.casefold())
     require("primary" in roles, "primary A11 record missing")
     critical = critical_declared or bool(critical_paths)
     if critical_paths:
@@ -243,9 +283,10 @@ def gh_api(path):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--pr", type=int, required=True)
+    parser.add_argument("--head-sha", help="exact head SHA the status will be published on")
     args = parser.parse_args(argv)
     try:
-        result = evaluate(gh_api, args.pr)
+        result = evaluate(gh_api, args.pr, expected_head=args.head_sha)
     except (GateError, KeyError, TypeError, IndexError, ValueError, OSError, subprocess.SubprocessError) as exc:
         print(json.dumps({"pr": args.pr, "result": "FAIL", "reason": f"{type(exc).__name__}: {exc}"}))
         return 1

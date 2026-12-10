@@ -76,7 +76,7 @@ Every new stable PocketBase release executes this controlled pipeline:
 
    | Record | Required fields |
    | --- | --- |
-   | A11 agent certification (posted by the owner account, authored by the agent) | `"kind": "A11_AGENT_CERTIFICATION"`, `"result": "PASS"`, `"unresolved_mandatory_findings": []`, `"evidence": "<agent technical report permalink>"`, `"agent": {"name": "A11", "model": "…", "session_id": "…"}`, `"participated_in_implementation": false`, `"read_only": true`, `"report_sha256": "<64 hex>"` |
+   | A11 agent certification (posted by the owner account, authored by the agent) | `"kind": "A11_AGENT_CERTIFICATION"`, `"result": "PASS"`, `"unresolved_mandatory_findings": []`, `"evidence": "<agent technical report permalink>"`, `"agent": {"name": "A11", "model": "…", "session_id": "…"}`, `"participated_in_implementation": false`, `"read_only": true`, `"report_path": "certification/pr-<N>/<name>.md"` (the A11 report committed in the release-preparation PR), `"report_sha256": "<its SHA-256>"` |
    | Repository owner | `"kind": "PUBLICATION_AUTHORIZATION"`, `"decision": "GO"`, `"staging_evidence": "<approved staging report permalink>"`; for maintenance only: `"maintenance_adr_approved": true` |
 
    The comments are posted by the only account, so the preflight cannot prove agent authorship from the comment itself; agent independence is enforced by the `agent-certification` gate on the release-preparation PR and by the checksum-pinned report. Never write or edit an agent's verdict. A11 verifies the security, upgrade/recovery, performance, distribution metadata and parity evidence, not just CI status. The owner validates staging and records the separate publication decision. Do not edit published evidence records; any changed commit requires new records and new exact-head CI.
@@ -100,7 +100,7 @@ Every new stable PocketBase release executes this controlled pipeline:
 
 ### Solo-maintainer governance transition
 
-The owner has selected [agent-based certification](../roadmap/SOLO-MAINTAINER-CERTIFICATION.md). The preflight (`scripts/release_publication_gate.py`) no longer requires a separate auditor GitHub account; it requires an A11 agent certification record, a separate later owner authorization, a passing GitHub Actions `agent-certification` status on the release-preparation PR head, and a `main` ruleset that requires that status. Historical releases and their human-review evidence remain unchanged.
+The owner has selected [agent-based certification](../roadmap/SOLO-MAINTAINER-CERTIFICATION.md). The preflight (`scripts/release_publication_gate.py`) no longer requires a separate auditor GitHub account; it requires an A11 agent certification record, a separate later owner authorization, a passing GitHub Actions `agent-certification` status on the release-preparation PR head whose tree equals the release tree, a committed A11 report matching the record's checksum, and a `main` ruleset that requires that status with up-to-date branches. Historical releases and their human-review evidence remain unchanged.
 
 ## 4. Independent Maintenance & Hotfix Workflow (`vX.Y.Z-rN`)
 

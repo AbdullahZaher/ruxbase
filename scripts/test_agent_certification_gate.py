@@ -11,12 +11,13 @@ from agent_certification_gate import REPO, GateError, evaluate, main
 PR = 90
 BASE_TIP, MERGE_BASE = "a" * 40, "b" * 40
 CANDIDATE, TREE, HEAD = "c" * 40, "d" * 40, "e" * 40
+HEAD_TREE, CERT_TREE = "9" * 40, "8" * 40
 EVIDENCE = f"certification/pr-{PR}/"
 CHANGED = ["docs/guide.md", "core/feature.go"]
 
 
-def report_text(verdict="PASS"):
-    body = (f"# A11 technical report\n\nCandidate commit {CANDIDATE}, tree {TREE}, base {MERGE_BASE}.\n\n"
+def report_text(verdict="PASS", role="primary"):
+    body = (f"# A11 {role} technical report\n\nCandidate commit {CANDIDATE}, tree {TREE}, base {MERGE_BASE}.\n\n"
             "## Inspected source\n\n- docs/guide.md\n- core/feature.go\n\n## Tests independently executed\n\n"
             "go test ./core/... : pass\n\n## Findings\n\nNone open.\n\n## Limitations\n\nSame model family.\n\n"
             f"## Verdict\n\n{verdict}\n")
@@ -31,12 +32,12 @@ def record(role="primary", session="a11-session-1", **overrides):
         "independence": {"participated_in_implementation": False, "read_only": True, "implementer_session_ids": ["impl-1"]},
         "scope": {"critical": False, "categories": ["docs"]},
         "inspected_files": list(CHANGED),
-        "evidence": [{"ref": f"{EVIDENCE}A11-{role}.md", "sha256": hashlib.sha256(report_text()).hexdigest()}],
+        "evidence": [{"ref": f"{EVIDENCE}A11-{role}.md", "sha256": hashlib.sha256(report_text(role=role)).hexdigest()}],
         "tests_executed": [{"command": "go test ./core/...", "outcome": "pass"}],
         "findings": [{"id": "F1", "severity": "low", "mandatory": False, "status": "open"}],
         "limitations": ["Same underlying model family as the implementer."],
         "verdict": "PASS",
-        "report": {"path": f"{EVIDENCE}A11-{role}.md", "sha256": hashlib.sha256(report_text()).hexdigest()},
+        "report": {"path": f"{EVIDENCE}A11-{role}.md", "sha256": hashlib.sha256(report_text(role=role)).hexdigest()},
     }
     rec.update(overrides)
     return rec
@@ -49,10 +50,14 @@ class FakeGitHub:
         self.put("primary", record())
         self.commits = [CANDIDATE, HEAD]
         self.after_status = "ahead"
+        self.cand_tree = {"core": ("tree", "1" * 40), "docs": ("tree", "2" * 40)}
+        self.head_tree = dict(self.cand_tree, certification=("tree", CERT_TREE))
+        self.cert_tree = {f"pr-{PR}": ("tree", "3" * 40)}
+        self.renames = {}
 
     def put(self, role, rec, report=None):
         self.evidence[f"{EVIDENCE}A11-{role}.json"] = json.dumps(rec).encode()
-        self.evidence[f"{EVIDENCE}A11-{role}.md"] = report if report is not None else report_text()
+        self.evidence[f"{EVIDENCE}A11-{role}.md"] = report if report is not None else report_text(role=role)
 
     def __call__(self, path):
         if path == f"pulls/{PR}":
@@ -69,11 +74,18 @@ class FakeGitHub:
             return {"merge_base_commit": {"sha": MERGE_BASE}}
         if path.startswith(f"pulls/{PR}/files"):
             page = int(path.rsplit("page=", 1)[1])
-            files = [{"filename": f, "status": "modified"} for f in self.changed]
+            files = [dict({"filename": f, "status": "modified"}, **({"status": "renamed", "previous_filename": self.renames[f]} if f in self.renames else {}))
+                     for f in self.changed]
             files += [{"filename": f, "status": "added"} for f in self.evidence]
             return files if page == 1 else []
         if path == f"git/commits/{CANDIDATE}":
             return {"tree": {"sha": TREE}}
+        if path == f"git/commits/{HEAD}":
+            return {"tree": {"sha": HEAD_TREE}}
+        if path.startswith("git/trees/"):
+            sha = path.rsplit("/", 1)[1]
+            entries = {TREE: self.cand_tree, HEAD_TREE: self.head_tree, CERT_TREE: self.cert_tree}[sha]
+            return {"truncated": False, "tree": [{"path": k, "type": t, "sha": h} for k, (t, h) in entries.items()]}
         if path.startswith("contents/"):
             name = path[len("contents/"):].split("?", 1)[0]
             return {"encoding": "base64", "content": base64.b64encode(self.evidence[name]).decode()}
@@ -193,6 +205,62 @@ class AgentCertificationGateTests(unittest.TestCase):
             return reply
         with self.assertRaisesRegex(GateError, "same-repository"):
             evaluate(fork, PR)
+
+    def test_hidden_change_after_candidate_detected_by_tree(self):
+        # A11-S-1: file lists can truncate; the exact tree comparison cannot.
+        self.gh.head_tree["core"] = ("tree", "f" * 40)
+        self.fails("head tree differs")
+
+    def test_head_editing_other_prs_evidence_rejected(self):
+        self.gh.cert_tree["pr-84"] = ("tree", "4" * 40)
+        self.fails("evidence of other pull requests")
+
+    def test_truncated_evidence_file_list_rejected(self):
+        for i in range(300):
+            self.gh.evidence[f"{EVIDENCE}pad{i}.txt"] = b"x"
+        self.fails("too many evidence files|may only add|no evidence commits")
+
+    def test_rename_source_counts_for_scope_and_coverage(self):
+        # A11-S-2: renaming the gate away from a critical path is still critical scope.
+        self.gh.changed = ["docs/old-gate.txt"]
+        self.gh.renames = {"docs/old-gate.txt": "scripts/agent_certification_gate.py"}
+        self.gh.put("primary", record(inspected_files=["docs/old-gate.txt"]))
+        self.fails("not inspected")
+        self.gh.put("primary", record(inspected_files=["docs/old-gate.txt", "scripts/agent_certification_gate.py"]))
+        self.fails("did not classify")
+
+    def test_head_moved_since_run_started(self):
+        # A11-S-3
+        with self.assertRaisesRegex(GateError, "head moved"):
+            evaluate(self.gh, PR, expected_head="0" * 40)
+        self.assertEqual(evaluate(self.gh, PR, expected_head=HEAD)["head"], HEAD)
+
+    def test_keyword_stuffed_report_rejected(self):
+        # A11-S-4
+        stuffed = report_text().replace(b"## Verdict\n\nPASS", b"## Verdict\n\nNOT PASS (keywords: PASS)")
+        digest = hashlib.sha256(stuffed).hexdigest()
+        self.gh.put("primary", record(report={"path": f"{EVIDENCE}A11-primary.md", "sha256": digest},
+                                      evidence=[{"ref": f"{EVIDENCE}A11-primary.md", "sha256": digest}]), report=stuffed)
+        self.fails("PASS")
+
+    def test_nonexistent_evidence_ref_rejected(self):
+        rec = record()
+        rec["evidence"].append({"ref": f"{EVIDENCE}missing.log", "sha256": "0" * 64})
+        self.gh.put("primary", rec)
+        self.fails("not in this PR's evidence directory")
+
+    def test_secondary_cannot_reuse_primary_report(self):
+        self.gh.put("primary", record(scope={"critical": True}))
+        sec = record(role="secondary", session="a11-session-2", scope={"critical": True})
+        primary_sha = hashlib.sha256(report_text(role="primary")).hexdigest()
+        sec["report"] = {"path": f"{EVIDENCE}A11-primary.md", "sha256": primary_sha}
+        sec["evidence"] = [{"ref": f"{EVIDENCE}A11-primary.md", "sha256": primary_sha}]
+        self.gh.put("secondary", sec)
+        self.fails("its own technical report")
+
+    def test_whitespace_session_id_rejected(self):
+        self.gh.put("primary", record(session="impl-1 "))
+        self.fails("single token")
 
     def test_cli_reports_fail_closed_on_api_error(self):
         import agent_certification_gate as gate

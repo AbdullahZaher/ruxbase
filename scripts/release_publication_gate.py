@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import os
 import subprocess
@@ -80,6 +82,16 @@ def verify_publication(api, manifest, tag, sha, tree, certification, authorizati
     require(pr["merged"] and pr["base"]["ref"] == "main" and pr["merge_commit_sha"] == sha,
             "candidate must be the exact protected merge of the release preparation PR")
     require(cert["created_at"] >= pr["merged_at"], "A11 must certify the exact merged candidate after merge")
+    number = pr["number"]
+    require(api(f"git/commits/{sha}")["tree"]["sha"] == api(f"git/commits/{pr['head']['sha']}")["tree"]["sha"] == tree,
+            "release tree must equal the gated release-preparation PR head tree")
+    cert_body = json.loads(cert["body"])
+    report_path = cert_body["report_path"]
+    require(isinstance(report_path, str) and report_path.startswith(f"certification/pr-{number}/") and ".." not in report_path,
+            "agent certification must reference the release PR's committed A11 report")
+    blob = api(f"contents/{report_path}?ref={sha}")
+    require(blob["encoding"] == "base64" and hashlib.sha256(base64.b64decode(blob["content"])).hexdigest() == cert_body["report_sha256"],
+            "committed A11 report does not match the certification record checksum")
     statuses = api(f"commits/{pr['head']['sha']}/statuses?per_page=100", paginate=True)
     gate = [st for page in statuses for st in page if st["context"] == AGENT_CERTIFICATION_CONTEXT]
     latest = max(gate, key=lambda st: (st["created_at"], st["id"]), default=None)
@@ -100,6 +112,8 @@ def verify_publication(api, manifest, tag, sha, tree, certification, authorizati
     rules = protection["required_status_checks"]["parameters"]["required_status_checks"]
     require(any(rule["context"] == AGENT_CERTIFICATION_CONTEXT and rule.get("integration_id") == GITHUB_ACTIONS_APP_ID for rule in rules),
             "main must require the agent-certification status from GitHub Actions")
+    require(protection["required_status_checks"]["parameters"].get("strict_required_status_checks_policy") is True,
+            "main must require branches to be up to date so the gated head tree is the merged tree")
     job_names = {job["name"] for job in jobs}
     contexts = {rule["context"] for rule in rules} - {AGENT_CERTIFICATION_CONTEXT}
     require((CI_JOBS | contexts) <= job_names

@@ -56,7 +56,7 @@ jobs:
         id: gate
         run: |
           set +e
-          python3 -I scripts/agent_certification_gate.py --pr "$PR" | tee gate-result.json
+          python3 -I scripts/agent_certification_gate.py --pr "$PR" --head-sha "$HEAD_SHA" | tee gate-result.json
           code=${PIPESTATUS[0]}
           echo "code=$code" >> "$GITHUB_OUTPUT"
           exit "$code"
