@@ -240,7 +240,7 @@ Proposed future role model; **role labels do not grant GitHub or human authority
 | A10 | AI / MCP / plugin ecosystem |
 | A11 | Independent engineering certification (no implementation of reviewed candidate) |
 
-Historical reports naming an independent **Agent 06** retain their original identities; do not retroactively rename an auditor. Record who actually implemented, independently reviewed and owner-approved each release. AI assessments do not replace required human GitHub approval.
+Historical reports naming an independent **Agent 06** retain their original identities; do not retroactively rename an auditor. Record who actually implemented, independently reviewed and owner-approved each release. The owner-selected [Solo Maintainer & Agent-Based Certification Policy](docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md) makes another human reviewer optional prospectively; independently invoked A11 agent certification and owner authorization remain distinct. Existing executable GitHub approvals remain binding until their tested replacement is active.
 
 ## 9. Shared delivery and release gates
 
