@@ -116,7 +116,7 @@ Two stages compute it. Any missing, partial or malformed input gives `label=null
     - the written-but-unconfirmed frames equal exactly the gaps marked `Written=true`;
     - the successor is archive-bound to the same principal and tenant, is control-only, resumes the exact committed cursor and opens the next generation.
   - Against the dumped journal facts, the comparator checks:
-    - every authorized row in (bind, cursor] was received exactly once, in order;
+    - every authorized row in (bind, cursor] was received exactly once, in order, where the bind position must equal the server archive's own bind record;
     - the claimed gaps equal the authorized rows after the cursor.
   - It then recomputes the signed gap digest.
   - The journal facts are fetched by the harness from the database and are **producer-attested, not signed**. They are corroborated by the archive as above, but this is not a cryptographic binding.
@@ -130,6 +130,7 @@ Two stages compute it. Any missing, partial or malformed input gives `label=null
 - **A1 head binding:** the head is the same in the identity file, the archive lifecycle and the identity of every signed event.
 - **A6 per outcome:** every signed `recovery_verified` outcome for a covered generation is `verified`, and every `verification_result` is `ok`.
 - **Ledger summary:** the signed `history_invalidated` events equal the reconciliation's links exactly.
+- **Evidence binding:** `final-reconciliation.json` and the signed `sse-recovery.jsonl` must match the campaign `SHA256SUMS.txt` written by the verifier. S7 exports no `audit.json` when its evidence gate fails.
 
 **Offline re-adjudication** of an export uses `--verify-checksums`.
 

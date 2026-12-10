@@ -52,6 +52,7 @@ class AcceptanceTest(unittest.TestCase):
                             frame(2, "", "PB_RESYNC_REQUIRED", "control")]
         self.closed = True
         self.successor_principal = "principal"
+        self.archive_bind_id = "rt.r0"
         self.rec = dict(campaignId=CAMPAIGN, mode="dev", nonQualifyingDevMode=True, candidateFrozen=True,
                         deployedBinaryVerified=True, integrityViolations=0, integrityChecksFailed=0,
                         integrityChecksPassed=3, crossTenantLeaks=0, httpCrossTenantLeaks=0,
@@ -66,8 +67,11 @@ class AcceptanceTest(unittest.TestCase):
 
     def bind(self, client):
         principal = self.successor_principal if client == "server-b" else "principal"
-        return dict(clientId=client, principalId=principal, tenantId="tenant", bound=True,
-                    bindCount=1, truncated=False)
+        b = dict(clientId=client, principalId=principal, tenantId="tenant", bound=True,
+                 bindCount=1, truncated=False)
+        if client == "server-a":
+            b["bindJournal"] = dict(id=self.archive_bind_id)
+        return b
 
     def records(self, client, frames, closed):
         rows = [("bind", client, self.bind(client))]
@@ -249,6 +253,35 @@ class AcceptanceTest(unittest.TestCase):
         self.pair["journal"].insert(1, extra)
         self.assertFails("A5_handoff")
 
+    # A11 R1 (probe P8): the bind position comes from the server archive.
+    def test_producer_bind_position_moved_past_unreceived_row(self):
+        extra = copy.deepcopy(self.pair["journal"][1])
+        extra["Row"].update(ID="rt.r0b", RecordID="rec-rt.r0b", Created="2026-12-09 21:29:40.500000+00", Xid="92700")
+        self.pair["journal"].insert(1, extra)
+        self.pair["connections"][0]["Observation"]["bindJournal"]["id"] = "rt.r0b"
+        self.assertFails("A5_handoff")
+
+    def test_archive_bind_position_missing(self):
+        self.archive_bind_id = None
+        self.assertFails("A5_handoff")
+
+    # A11 R2 (probe E1): the committed cursor is the last receipt's exact SSE id.
+    def test_cursor_differs_from_last_receipt_sse_id(self):
+        cursor = "1796851781999_j.rt.r1"
+        self.pair["connections"][0]["clientCommittedCursor"] = cursor
+        self.pair["connections"][1]["clientRequestedCursor"] = cursor
+        self.link["cursorSha256"] = hashlib.sha256(cursor.encode()).hexdigest()
+        self.assertFails("A5_handoff")
+
+    # A11 R2 (probe E2): an archive gap frame must match its journal row.
+    def test_archive_gap_frame_record_differs_from_journal(self):
+        self.pred_frames[2]["recordId"] = "rec-other"
+        self.assertFails("A5_handoff")
+
+    def test_archive_gap_frame_written_twice(self):
+        self.pred_frames.append(frame(4, "1796851782001_j.rt.r2", "col/*", "live", "rec-rt.r2", "create"))
+        self.assertFails("A5_handoff")
+
     def test_journal_out_of_order(self):
         self.pair["journal"][1]["Row"]["Created"], self.pair["journal"][2]["Row"]["Created"] = (
             self.pair["journal"][2]["Row"]["Created"], self.pair["journal"][1]["Row"]["Created"])
@@ -424,6 +457,7 @@ class FinalizeTest(unittest.TestCase):
         self.head = HEAD
         self.lifecycle_head = HEAD
         self.runner_exit, self.verification_exit = "0\n", "reconcile=1\naudit=1\n"
+        self.manifest_override = None
         ident = dict(campaignId=CAMPAIGN, appRevision=HEAD, toolRevision=HEAD)
         base = dict(identity=ident, subscriberId="subscriber-0")
         self.events = [
@@ -445,6 +479,11 @@ class FinalizeTest(unittest.TestCase):
         (ev / "runner.exit").write_text(self.runner_exit)
         (ev / "verification.exit").write_text(self.verification_exit)
         (ev / "sse-recovery.jsonl").write_text("".join(json.dumps(e) + "\n" for e in self.events))
+        manifest = []
+        for name in ("final-reconciliation.json", "sse-recovery.jsonl"):
+            digest = hashlib.sha256((ev / name).read_bytes()).hexdigest()
+            manifest.append(f"{digest}  {name}")
+        (ev / "SHA256SUMS.txt").write_text(self.manifest_override or "\n".join(manifest) + "\n")
         if checksums:
             lines = []
             for path in sorted(p for p in self.root.rglob("*") if p.is_file()):
@@ -538,6 +577,25 @@ class FinalizeTest(unittest.TestCase):
     def test_signed_event_from_other_revision(self):
         self.events[1]["identity"] = dict(self.events[1]["identity"], appRevision="f" * 40)
         self.assertNoLabel("A1_evidence")
+
+    def test_signed_event_from_other_tool_revision(self):
+        self.events[1]["identity"] = dict(self.events[1]["identity"], toolRevision="f" * 40)
+        self.assertNoLabel("A1_evidence")
+
+    # A11 N1: reconciliation and ledger are bound to the campaign manifest.
+    def test_ledger_not_in_campaign_manifest(self):
+        self.manifest_override = "0" * 64 + "  sse-recovery.jsonl\n"
+        self.assertNoLabel("A1_evidence")
+
+    def test_reconciliation_differs_from_campaign_manifest(self):
+        self.run_finalize()
+        ev = self.root / "s7-soak-evidence"
+        lines = (ev / "SHA256SUMS.txt").read_text().splitlines()
+        lines[0] = "0" * 64 + "  final-reconciliation.json"
+        (ev / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n")
+        out = cmp.finalize_acceptance(self.root)
+        self.assertIsNone(out["label"])
+        self.assertEqual(out["failedPredicate"], "A1_evidence")
 
     def test_signed_event_from_other_campaign(self):
         self.events[2]["identity"] = dict(self.events[2]["identity"], campaignId="other")

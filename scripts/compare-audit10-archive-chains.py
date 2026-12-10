@@ -344,6 +344,9 @@ def planned_close_handoff(filename, data, items):
     order = [(r.get("Created") or "", int(r["Xid"]) if str(r.get("Xid") or "").isdigit() else -1) for r in rows]
     cursor_id = cursor.split("_j.", 1)[1]
     bind_id = (ao.get("bindJournal") or {}).get("id")
+    # The bind position is the server archive's, not the producer's dump.
+    if not bind_id or bind_id != old.get("archiveBindJournal"):
+        return None
     if (len(set(ids)) != len(ids) or ids.count(cursor_id) != 1 or ids.count(bind_id) != 1
             or order != sorted(order) or ids.index(bind_id) >= ids.index(cursor_id)):
         return None
@@ -607,7 +610,18 @@ def _finalize_failure(read, out):
     for name in ("missing-integrity-checks.json", "missing-mutation-evidence.json"):
         if json.loads(read(f"s7-soak-evidence/{name}")) != []:
             return "A2_integrity"
-    rec = json.loads(read("s7-soak-evidence/final-reconciliation.json"))
+    # Bind the reconciliation and the signed ledger to the campaign manifest the
+    # verifier produced (S7 exports no audit.json when its evidence gate fails).
+    manifest = {}
+    for line in read("s7-soak-evidence/SHA256SUMS.txt").decode().splitlines():
+        digest, name = line.split(None, 1)
+        manifest[name.lstrip("*").removeprefix("./")] = digest
+    rec_raw = read("s7-soak-evidence/final-reconciliation.json")
+    ledger_raw = read("s7-soak-evidence/sse-recovery.jsonl", MAX_LEDGER_BYTES)
+    if (manifest.get("final-reconciliation.json") != hashlib.sha256(rec_raw).hexdigest()
+            or manifest.get("sse-recovery.jsonl") != hashlib.sha256(ledger_raw).hexdigest()):
+        return "A1_evidence"
+    rec = json.loads(rec_raw)
     # A7: S7 failed only for formal-only reasons and the replay-coverage reason.
     if (not _tolerated(rec.get("failureReasons"), TOLERATED_S7_REASONS)
             or not _tolerated(rec.get("missingEvidence"), TOLERATED_S7_MISSING)
@@ -623,7 +637,7 @@ def _finalize_failure(read, out):
     if not head or not re.fullmatch(r"[0-9a-f]{40}", head) or lifecycle.get("head") != head \
             or lifecycle.get("campaign") != rec.get("campaignId"):
         return "A1_evidence"
-    return _ledger_failure(rec, read("s7-soak-evidence/sse-recovery.jsonl", MAX_LEDGER_BYTES).decode().splitlines(), head)
+    return _ledger_failure(rec, ledger_raw.decode().splitlines(), head)
 
 
 def compare(lifecycle, archive_dir, chain_dir, reconciliation=None, witness_dir=None):
@@ -728,6 +742,8 @@ def compare(lifecycle, archive_dir, chain_dir, reconciliation=None, witness_dir=
                 and b.get("tenantId") == data["tenant"] and b.get("bound") is True
                 and b.get("truncated") is False for b in bindings)
             item["actualCloseObserved"] = any(x["kind"] == "closed" for x in records)
+            item["archiveBindJournal"] = ((bindings[0].get("bindJournal") or {}).get("id")
+                                          if len(bindings) == 1 and isinstance(bindings[0], dict) else None)
             incomplete = any(x["kind"] in ("evict", "truncated") for x in records) or bundle["Observation"].get("truncated")
             if incomplete:
                 item["bindingMatched"] = False
