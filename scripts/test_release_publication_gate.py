@@ -34,13 +34,14 @@ class PublicationGateTests(unittest.TestCase):
         self.ci_path = f"actions/workflows/ci.yml/runs?head_sha={SHA}&branch=main&event=push&per_page=100"
         self.replies = {
             "": {"owner": {"id": 1}},
+            "/apps/ruxbase-agent-cert": {"slug": "ruxbase-agent-cert", "id": 4242, "owner": {"id": 1}},
             "git/ref/heads/main": {"object": {"sha": SHA}},
             "immutable-releases": {"enabled": True},
             "rules/branches/main": [
                 {"type": "deletion"}, {"type": "non_fast_forward"},
                 {"type": "pull_request", "parameters": {"required_approving_review_count": 1}},
                 {"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": True, "required_status_checks": [
-                    {"context": "build"}, {"context": "agent-certification", "integration_id": 15368}]}},
+                    {"context": "build"}, {"context": "agent-certification", "integration_id": 4242}]}},
             ],
             "issues/comments/11": comment(1, {"kind": "A11_AGENT_CERTIFICATION", "result": "PASS", "unresolved_mandatory_findings": [],
                                               "evidence": "report", "agent": {"name": "A11", "model": "m", "session_id": "s"},
@@ -53,8 +54,8 @@ class PublicationGateTests(unittest.TestCase):
             "pulls/70": {"number": 70, "merged": True, "merged_at": NOW, "base": {"ref": "main"}, "user": {"id": 1}, "merge_commit_sha": SHA,
                          "head": {"sha": PR_HEAD}},
             f"commits/{PR_HEAD}/statuses?per_page=100": [[
-                {"id": 1, "context": "agent-certification", "state": "pending", "created_at": NOW, "creator": {"login": "github-actions[bot]"}},
-                {"id": 2, "context": "agent-certification", "state": "success", "created_at": NOW, "creator": {"login": "github-actions[bot]"}},
+                {"id": 1, "context": "agent-certification", "state": "pending", "created_at": NOW, "creator": {"login": "ruxbase-agent-cert[bot]"}},
+                {"id": 2, "context": "agent-certification", "state": "success", "created_at": NOW, "creator": {"login": "ruxbase-agent-cert[bot]"}},
             ]],
             self.ci_path: [{"workflow_runs": [{"head_sha": SHA, "head_branch": "main", "event": "push", "status": "completed",
                                                "conclusion": "success", "id": 77, "html_url": "run"}]}],
@@ -65,7 +66,7 @@ class PublicationGateTests(unittest.TestCase):
         }
 
     def check(self, **kwargs):
-        return verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 11, 12, **kwargs)
+        return verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 11, 12, "ruxbase-agent-cert", **kwargs)
 
     def set_comment(self, comment_id, **changes):
         comment = self.replies[f"issues/comments/{comment_id}"]
@@ -96,7 +97,7 @@ class PublicationGateTests(unittest.TestCase):
 
     def test_certification_and_authorization_are_separate_records(self):
         with self.assertRaisesRegex(VersionAlignmentError, "separate records"):
-            verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 12, 12)
+            verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 12, 12, "ruxbase-agent-cert")
 
     def test_legacy_human_auditor_record_is_not_agent_certification(self):
         self.set_comment(11, kind="A11_CERTIFICATION")
@@ -119,18 +120,18 @@ class PublicationGateTests(unittest.TestCase):
 
     def test_release_pr_needs_passing_agent_gate_from_actions(self):
         statuses = self.replies[f"commits/{PR_HEAD}/statuses?per_page=100"][0]
-        statuses[1]["creator"]["login"] = "AbdullahZaher"
+        statuses[1]["creator"]["login"] = "github-actions[bot]"
         with self.assertRaisesRegex(VersionAlignmentError, "agent-certification gate"):
             self.check()
-        statuses[1]["creator"]["login"] = "github-actions[bot]"
+        statuses[1]["creator"]["login"] = "ruxbase-agent-cert[bot]"
         statuses.append({"id": 3, "context": "agent-certification", "state": "failure", "created_at": NOW,
-                         "creator": {"login": "github-actions[bot]"}})
+                         "creator": {"login": "ruxbase-agent-cert[bot]"}})
         with self.assertRaisesRegex(VersionAlignmentError, "agent-certification gate"):
             self.check()
 
     def test_main_must_require_agent_gate_from_actions(self):
         rules = self.replies["rules/branches/main"][3]["parameters"]["required_status_checks"]
-        rules[1]["integration_id"] = None
+        rules[1]["integration_id"] = 15368  # GitHub Actions: spoofable by any PR workflow
         with self.assertRaisesRegex(VersionAlignmentError, "require the agent-certification"):
             self.check()
         self.replies["rules/branches/main"].pop(2)
@@ -153,6 +154,13 @@ class PublicationGateTests(unittest.TestCase):
     def test_strict_up_to_date_policy_required(self):
         self.replies["rules/branches/main"][3]["parameters"]["strict_required_status_checks_policy"] = False
         with self.assertRaisesRegex(VersionAlignmentError, "up to date"):
+            self.check()
+
+    def test_app_must_be_configured_and_owner_owned(self):
+        with self.assertRaisesRegex(VersionAlignmentError, "App slug"):
+            verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 11, 12, "")
+        self.replies["/apps/ruxbase-agent-cert"]["owner"]["id"] = 99
+        with self.assertRaisesRegex(VersionAlignmentError, "owned by the repository owner"):
             self.check()
 
     def test_zero_human_approvals_is_accepted_with_agent_gate(self):

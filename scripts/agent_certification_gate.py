@@ -91,6 +91,7 @@ def validate_record(record, *, pr_number, candidate, tree, base, changed_files, 
     require(isinstance(agent, dict) and all(nonempty_str(agent.get(k)) for k in ("name", "model", "session_id", "invoked_at")),
             "agent provenance (name, model, session_id, invoked_at) incomplete")
     require(SESSION_RE.match(agent["session_id"]), "agent session_id must be a single token without whitespace")
+    require(re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z", agent["invoked_at"]), "invoked_at must be an ISO 8601 UTC timestamp")
     require(agent["name"] == "A11", "certifying agent must be A11")
     indep = record.get("independence")
     require(isinstance(indep, dict), "independence block missing")

@@ -34,7 +34,7 @@ import helper is not an integration branch.
 6. Integrate main changes into active waves through reviewed PRs; re-run gates.
 7. Keep official PocketBase as sole upstream. No automatic upstream merges.
 8. Do not publish a version tag or deploy production without release approval.
-9. Follow the [Solo Maintainer & Agent-Based Certification Policy](roadmap/SOLO-MAINTAINER-CERTIFICATION.md). Ruleset `#27761929` (main and wave/*) requires protected PRs, all mandatory CI checks, the `agent-certification` status from GitHub Actions and resolved review threads, and blocks force pushes and deletion with no bypass actors. A second human approval is optional.
+9. Follow the [Solo Maintainer & Agent-Based Certification Policy](roadmap/SOLO-MAINTAINER-CERTIFICATION.md). Ruleset `#27761929` (main and wave/*) requires protected PRs, all mandatory CI checks, the `agent-certification` status pinned to the owner's certification App and resolved review threads, and blocks force pushes and deletion with no bypass actors. A second human approval is optional.
 
 ## First application
 
