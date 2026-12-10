@@ -1,0 +1,137 @@
+{
+  "nodes": [
+    {
+      "id": "ruxbase_changelog_search_field_type",
+      "label": "Search field type",
+      "file_type": "concept",
+      "source_file": "CHANGELOG.md",
+      "source_location": "26-31",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_generated_tsvector_gin_index",
+      "label": "Generated tsvector column with GIN index",
+      "file_type": "concept",
+      "source_file": "CHANGELOG.md",
+      "source_location": "26-28",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_search_filter_and_relevance_sort",
+      "label": "Search filter and relevance sorting",
+      "file_type": "concept",
+      "source_file": "CHANGELOG.md",
+      "source_location": "28-30",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_collection_change_query_retry",
+      "label": "Query retry after collection field change",
+      "file_type": "concept",
+      "source_file": "CHANGELOG.md",
+      "source_location": "32-34",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_signed_cluster_messages",
+      "label": "Signed cluster messages",
+      "file_type": "concept",
+      "source_file": "CHANGELOG.md",
+      "source_location": "38-42",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_cluster_cache_reconciliation",
+      "label": "Cluster cached collection and settings reconciliation",
+      "file_type": "concept",
+      "source_file": "CHANGELOG.md",
+      "source_location": "43-45",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_short_lived_rls_tokens",
+      "label": "Short-lived RLS tokens",
+      "file_type": "concept",
+      "source_file": "CHANGELOG.md",
+      "source_location": "67-72",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "ruxbase_changelog_readiness_check",
+      "label": "Readiness check",
+      "file_type": "concept",
+      "source_file": "CHANGELOG.md",
+      "source_location": "80-82",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "ruxbase_changelog_search_field_type",
+      "target": "ruxbase_changelog_generated_tsvector_gin_index",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "CHANGELOG.md",
+      "source_location": "26-28",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_changelog_search_field_type",
+      "target": "ruxbase_changelog_search_filter_and_relevance_sort",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "CHANGELOG.md",
+      "source_location": "26-30",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_changelog_signed_cluster_messages",
+      "target": "ruxbase_changelog_cluster_cache_reconciliation",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "CHANGELOG.md",
+      "source_location": "38-45",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_changelog_short_lived_rls_tokens",
+      "target": "ruxbase_changelog_readiness_check",
+      "relation": "conceptually_related_to",
+      "confidence": "AMBIGUOUS",
+      "confidence_score": 0.1,
+      "source_file": "CHANGELOG.md",
+      "source_location": "67-82",
+      "weight": 0.1
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

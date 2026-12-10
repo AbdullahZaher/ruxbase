@@ -1,0 +1,147 @@
+{
+  "nodes": [
+    {
+      "id": "readme_ruxbase_platform",
+      "label": "Ruxbase",
+      "file_type": "concept",
+      "source_file": "README.md",
+      "source_location": "56-60",
+      "source_url": "https://github.com/AbdullahZaher/ruxbase",
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_postgresql_backend",
+      "label": "PostgreSQL backend",
+      "file_type": "concept",
+      "source_file": "README.md",
+      "source_location": "58-60",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_pocketbase_upstream",
+      "label": "PocketBase v0.40.6",
+      "file_type": "concept",
+      "source_file": "README.md",
+      "source_location": "56-57",
+      "source_url": "https://github.com/pocketbase/pocketbase/tree/v0.40.6",
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_collection_based_rest_api",
+      "label": "Collection-based REST API",
+      "file_type": "concept",
+      "source_file": "README.md",
+      "source_location": "87-90",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_postgresql_rls_compilation",
+      "label": "PostgreSQL RLS policy compilation",
+      "file_type": "concept",
+      "source_file": "README.md",
+      "source_location": "93-95",
+      "source_url": "docs/RLS.md",
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_sse_realtime",
+      "label": "SSE realtime",
+      "file_type": "concept",
+      "source_file": "README.md",
+      "source_location": "95",
+      "source_url": "docs/REALTIME.md",
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_embedded_postgresql_development",
+      "label": "Embedded PostgreSQL for local development",
+      "file_type": "concept",
+      "source_file": "README.md",
+      "source_location": "99-100",
+      "source_url": "docs/DEV.md",
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_production_certification_constraint",
+      "label": "Local development stack is not production-certified",
+      "file_type": "concept",
+      "source_file": "README.md",
+      "source_location": "31",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "readme_ruxbase_platform",
+      "target": "readme_pocketbase_upstream",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "README.md",
+      "source_location": "56-57",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_ruxbase_platform",
+      "target": "readme_postgresql_backend",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "README.md",
+      "source_location": "58-60",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_collection_based_rest_api",
+      "target": "readme_postgresql_rls_compilation",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "README.md",
+      "source_location": "93-95",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_sse_realtime",
+      "target": "readme_postgresql_backend",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "README.md",
+      "source_location": "95",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_embedded_postgresql_development",
+      "target": "readme_postgresql_backend",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "README.md",
+      "source_location": "99-100",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 1930,
+  "output_tokens": 683
+}

@@ -1,0 +1,77 @@
+{
+  "nodes": [
+    {
+      "id": "bench_matched_http_w00_08_matched_http_read_and_create_workload",
+      "label": "W00-08 matched HTTP read and create workload",
+      "file_type": "concept",
+      "source_file": "bench/MATCHED-HTTP.md",
+      "source_location": "1-17"
+    },
+    {
+      "id": "bench_matched_http_ruxbase",
+      "label": "Ruxbase",
+      "file_type": "concept",
+      "source_file": "bench/MATCHED-HTTP.md",
+      "source_location": "3-8"
+    },
+    {
+      "id": "bench_matched_http_supabase",
+      "label": "Supabase Self-Hosted stack",
+      "file_type": "concept",
+      "source_file": "bench/MATCHED-HTTP.md",
+      "source_location": "3-8"
+    },
+    {
+      "id": "bench_matched_http_postgresql",
+      "label": "PostgreSQL",
+      "file_type": "concept",
+      "source_file": "bench/MATCHED-HTTP.md",
+      "source_location": "27-28"
+    }
+  ],
+  "edges": [
+    {
+      "source": "bench_matched_http_w00_08_matched_http_read_and_create_workload",
+      "target": "bench_matched_http_ruxbase",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/MATCHED-HTTP.md",
+      "source_location": "3-8",
+      "weight": 1.0
+    },
+    {
+      "source": "bench_matched_http_w00_08_matched_http_read_and_create_workload",
+      "target": "bench_matched_http_supabase",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/MATCHED-HTTP.md",
+      "source_location": "3-8",
+      "weight": 1.0
+    },
+    {
+      "source": "bench_matched_http_ruxbase",
+      "target": "bench_matched_http_supabase",
+      "relation": "shares_data_with",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/MATCHED-HTTP.md",
+      "source_location": "10-17",
+      "weight": 1.0
+    },
+    {
+      "source": "bench_matched_http_ruxbase",
+      "target": "bench_matched_http_postgresql",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/MATCHED-HTTP.md",
+      "source_location": "27-28",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 493,
+  "output_tokens": 377
+}

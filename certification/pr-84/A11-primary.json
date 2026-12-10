@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 84,
+  "role": "primary",
+  "candidate": {
+    "commit": "84ecb8614c68cc3c0e9f8d33bc3ed611cabe1614",
+    "tree": "a8dd5d70f77c12c0170657ea77dff92b9abbc91a",
+    "base": "c2175456b20f6fccfaada456947544f5f802b3d8"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-5",
+    "session_id": "claude-code-subagent/A11-primary/pr84/84ecb86",
+    "invoked_at": "2026-12-10T19:54:53Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "session_01U3tTEyMyANzoSsaAzpoUpf",
+      "owner-authored-commits-d16c8787-d561e33e"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "categories": [
+      "governance",
+      "ci-workflow",
+      "release-preflight",
+      "security-controls",
+      "documentation",
+      "tests"
+    ]
+  },
+  "inspected_files": [
+    ".github/pull_request_template.md",
+    ".github/workflows/agent-certification.yml",
+    ".github/workflows/release.yaml",
+    "AGENTS.md",
+    "MASTER-CHECKLIST.md",
+    "MASTER-ROADMAP.md",
+    "docs/BRANCH-STRATEGY.md",
+    "docs/operations/UPSTREAM-MAINTAINER-RUNBOOK.md",
+    "docs/releases/RELEASE-PROCESS.md",
+    "docs/roadmap/AI-EXECUTION-PROTOCOL.md",
+    "docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md",
+    "scripts/agent_certification_gate.py",
+    "scripts/github_app_token.py",
+    "scripts/release_publication_gate.py",
+    "scripts/test_agent_certification_gate.py",
+    "scripts/test_github_app_token.py",
+    "scripts/test_release_publication_gate.py"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-84/A11-primary.md",
+      "sha256": "014fed85235c1233aeb971e5334e9334a982bd9cdd0a3daa4e304231075aeeaf"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_*.py'",
+      "outcome": "pass",
+      "detail": "fresh clone at the candidate: 111 tests OK; one SyntaxWarning (A11-P8-4)"
+    },
+    {
+      "command": "python3 -X dev -W error::ResourceWarning -m unittest test_github_app_token test_agent_certification_gate test_release_publication_gate",
+      "outcome": "pass",
+      "detail": "67 tests OK; no unclosed-file warnings after the bot-comment fix"
+    },
+    {
+      "command": "python3 -I /tmp/a11-p8-probes/probe_history.py and probe_history2.py (fake GitHub API backed by a real scratch git history of the candidate plus synthetic evidence commits)",
+      "outcome": "pass",
+      "detail": "18 probes A..P: honest evidence passes; stale or withdrawn records, own evidence in candidate tree (B, M), evidence deleted at head, code or other-PR evidence edited, wrong base, predated invoked_at, missing secondary, shared session, incomplete inspected_files and merge of main all fail closed; next-PR flow on a main holding #84 evidence passes"
+    },
+    {
+      "command": "python3 -I /tmp/a11-p8-probes/tok/probe_token.py (local fake GitHub server, openssl signature verification)",
+      "outcome": "pass",
+      "detail": "21 probes T1..T9e: RS256 JWT verifies, JSON Content-Type on POST only, repository and statuses:write request body, exact-permission check rejects any extra or weaker scope, PKCS8, PKCS1, one-line, CRLF and padded PEMs work, bad config fails closed without key material"
+    },
+    {
+      "command": "python3 -I /tmp/a11-p8-probes/probe_release.py (release preflight with fake replies)",
+      "outcome": "pass",
+      "detail": "10 probes R1..R10: multi-ruleset union, strict from any rule, App-pinned integration id, human-posted newest status rejected, macOS required by the hard-coded CI list, report path and checksum tie behave as documented"
+    },
+    {
+      "command": "python3 -I /tmp/a11-p8-probes/probe_live_replay.py and probe_live_replay2.py (real GitHub API, GET only)",
+      "outcome": "pass",
+      "detail": "gate replayed at historical head a9ab6a07 gives PASS for candidate d30f5784; at 077a92bf and 84ecb861 it fails closed with the documented reasons"
+    },
+    {
+      "command": "python3 -I scripts/agent_certification_gate.py --pr 84 --head-sha 84ecb8614c68cc3c0e9f8d33bc3ed611cabe1614 (live, GET only)",
+      "outcome": "pass",
+      "detail": "fails closed with 'no evidence commits ... on top of the candidate', the documented result before evidence exists"
+    },
+    {
+      "command": "mutation checks of 9 key controls on a scratch copy of scripts/",
+      "outcome": "pass",
+      "detail": "executed as designed; 7 mutants were caught, 2 survived (A11-P8-1, A11-P8-2), which are test-suite gaps and not candidate misbehaviour"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-P8-1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "No unit test pins the rejection 'candidate already contains this PR's evidence directory'; removing that check leaves all 111 tests green. Behaviour is correct on real history (probes B and M)."
+    },
+    {
+      "id": "A11-P8-2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "test_rules_from_several_rulesets_are_combined puts the App-pinned rule last, so the original keep-last-per-type code also passes it; the requested test that fails without the fix is not achieved. The production fix is correct (probes R1, R2)."
+    },
+    {
+      "id": "A11-P8-3",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Carried, not a regression: the verdict-line regex backtracks quadratically on long blank-line runs (16,000 blank lines take 1.2 s, x4 per doubling) and the workflow has no timeout-minutes; a same-repository pusher can stall one gate run. Fails closed; per-PR concurrency cancels on the next push."
+    },
+    {
+      "id": "A11-P8-4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "test_agent_certification_gate.py line 318 has a backslash-u escape in a bytes literal (SyntaxWarning now, SyntaxError under -W error); unused top-level import in the same file."
+    },
+    {
+      "id": "A11-P8-5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "release_publication_gate.github() still accepts absolute API paths although no caller remains after the App lookup was removed."
+    },
+    {
+      "id": "A11-P8-6",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Dependabot (github-actions and docker updates, security updates) PRs are same-repository branches whose pull_request_target runs normally get no Actions secrets, so they would fail closed with no status; the policy does not mention it. Not verified live."
+    },
+    {
+      "id": "A11-P8-7",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "A few dated historical documents (for example W11-08-PRODUCTION-GO-NOGO.md step 1, the checked W00-07 item) still describe the old human-approval path; they are historical records and the checklist banner row was reconciled."
+    },
+    {
+      "id": "A11-P8-8",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Disclosed residuals remain accurate: owner-committed records cannot prove agent authorship; the release comment is tied to the report by path prefix and checksum only (probe R10); critical-path patterns omit core/ and ui/; statuses are commit-scoped."
+    },
+    {
+      "id": "A11-P8-9",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Re-verified: the ten bot review comments are addressed in code, the withdrawn-evidence history is sound with the gate's candidate detection and tree comparison, and the archived d30f578 records are byte-identical to the git blobs."
+    },
+    {
+      "id": "A11-P8-L1",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "LIVE setting, not a candidate defect and not bearing on the candidate assessment: ruleset 27761929 has 0 approvals, strict true, no macOS required check, no agent-certification requirement yet, bypass_actors empty, thread resolution required; the documented bootstrap risk window is already open since 19:36Z; ten bot threads are unresolved."
+    }
+  ],
+  "limitations": [
+    "The GitHub App (ID 6154532), the agent-certification environment and its branch policy, the repository variables and the Actions event policy are not readable with this agent's access (403 or refused); unverified, and live token minting, environment evaluation, status creator login and installation-token permissions were not exercised.",
+    "The workflow has never run live; logic was exercised against fake data, a scratch git history and a read-only real-API replay.",
+    "Whether GitHub combines the strict up-to-date setting across several rulesets as the release preflight assumes is not verified live.",
+    "Live ruleset settings (0 approvals, no macOS required check, no App-pinned requirement yet, unresolved bot threads) are reported separately and are not judged as candidate defects.",
+    "Independence is role-based; the same model family as the implementing session cannot be excluded.",
+    "CI results were observed from the API, not re-run; the macOS and Graphify checks had not all finished at 19:54Z.",
+    "Probes use fake or replayed API data; real API edge cases may differ."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-84/A11-primary.md",
+    "sha256": "014fed85235c1233aeb971e5334e9334a982bd9cdd0a3daa4e304231075aeeaf"
+  }
+}

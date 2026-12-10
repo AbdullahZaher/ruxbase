@@ -1,0 +1,128 @@
+{
+  "nodes": [
+    {
+      "id": "docker_compose_cluster_ruxbase_cluster",
+      "label": "Ruxbase cluster",
+      "file_type": "code",
+      "source_file": "docker-compose.cluster.yml",
+      "source_location": "1-2,17"
+    },
+    {
+      "id": "docker_compose_cluster_node1",
+      "label": "node1",
+      "file_type": "code",
+      "source_file": "docker-compose.cluster.yml",
+      "source_location": "12,29-30"
+    },
+    {
+      "id": "docker_compose_cluster_node2",
+      "label": "node2",
+      "file_type": "code",
+      "source_file": "docker-compose.cluster.yml",
+      "source_location": "29-31"
+    },
+    {
+      "id": "docker_compose_cluster_node3",
+      "label": "node3",
+      "file_type": "code",
+      "source_file": "docker-compose.cluster.yml",
+      "source_location": "29-32"
+    },
+    {
+      "id": "docker_compose_cluster_nginx",
+      "label": "nginx",
+      "file_type": "code",
+      "source_file": "docker-compose.cluster.yml",
+      "source_location": "1,34-44"
+    },
+    {
+      "id": "docker_compose_cluster_postgres",
+      "label": "External Postgres database",
+      "file_type": "concept",
+      "source_file": "docker-compose.cluster.yml",
+      "source_location": "2,4,24"
+    },
+    {
+      "id": "docker_compose_cluster_s3_file_storage",
+      "label": "S3 file storage",
+      "file_type": "concept",
+      "source_file": "docker-compose.cluster.yml",
+      "source_location": "9-10,14"
+    }
+  ],
+  "edges": [
+    {
+      "source": "docker_compose_cluster_nginx",
+      "target": "docker_compose_cluster_node1",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.cluster.yml",
+      "source_location": "1,41-44",
+      "weight": 1.0
+    },
+    {
+      "source": "docker_compose_cluster_nginx",
+      "target": "docker_compose_cluster_node2",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.cluster.yml",
+      "source_location": "1,41-44",
+      "weight": 1.0
+    },
+    {
+      "source": "docker_compose_cluster_nginx",
+      "target": "docker_compose_cluster_node3",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.cluster.yml",
+      "source_location": "1,41-44",
+      "weight": 1.0
+    },
+    {
+      "source": "docker_compose_cluster_node1",
+      "target": "docker_compose_cluster_postgres",
+      "relation": "shares_data_with",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.cluster.yml",
+      "source_location": "2,24",
+      "weight": 1.0
+    },
+    {
+      "source": "docker_compose_cluster_node2",
+      "target": "docker_compose_cluster_postgres",
+      "relation": "shares_data_with",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.cluster.yml",
+      "source_location": "2,24",
+      "weight": 1.0
+    },
+    {
+      "source": "docker_compose_cluster_node3",
+      "target": "docker_compose_cluster_postgres",
+      "relation": "shares_data_with",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.cluster.yml",
+      "source_location": "2,24",
+      "weight": 1.0
+    },
+    {
+      "source": "docker_compose_cluster_ruxbase_cluster",
+      "target": "docker_compose_cluster_s3_file_storage",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.cluster.yml",
+      "source_location": "9-10",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 222,
+  "output_tokens": 461
+}

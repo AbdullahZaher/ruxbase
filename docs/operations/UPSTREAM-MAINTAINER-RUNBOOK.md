@@ -53,8 +53,8 @@ Run on disposable PostgreSQL 17 **and** PostgreSQL 18 instances initialized with
 
 ## 5. Independent Certification, PR & Release Publication
 
-1. Freeze the exact candidate SHA/tree and hand over evidence to independent auditor **A11** (read-only verification, zero implementation involvement).
+1. Freeze the exact candidate SHA/tree and hand over evidence to a separately invoked **A11** certification agent (read-only verification, zero implementation involvement), plus a second independent agent for this critical scope.
 2. Remediate any findings on branch, re-run verification, and obtain A11 recertification.
-3. Push `upstream/pocketbase-vX.Y.Z-sync` and open a PR into `main` targeting all required CI checks (`version_alignment_gate.py` included) and human reviewer approval under ruleset `#27761929`.
+3. Push `upstream/pocketbase-vX.Y.Z-sync` and open a PR into `main` targeting all required CI checks (`version_alignment_gate.py` included) and the `agent-certification` evidence gate under ruleset `#27761929` (commit the A11 records under `certification/pr-<N>/`).
 4. After protected merge and post-merge verification, record `last_merged_upstream_version` via a reviewed release-preparation PR. The monitor may open a tracking issue for a newer queued target; it never starts a competing branch or changes the manifest.
 5. Follow the [publication runbook](../releases/RELEASE-PROCESS.md#publication-preflight-and-immutable-delivery) for the exact release-preparation merge SHA. An active synchronization PR, approval on another SHA, or a tag push alone cannot publish.

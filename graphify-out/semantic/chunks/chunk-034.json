@@ -1,0 +1,332 @@
+{
+  "nodes": [
+    {
+      "id": "audits_pocketbase_v0_42_3_integration_report_postgresql_runtime_invariant",
+      "label": "PostgreSQL runtime invariant",
+      "file_type": "concept",
+      "source_file": "docs/audits/POCKETBASE-V0.42.3-INTEGRATION-REPORT.md",
+      "source_location": "21-22",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "audits_pocketbase_v0_42_3_integration_report_sqlite_importer_isolation",
+      "label": "SQLite importer isolation",
+      "file_type": "concept",
+      "source_file": "docs/audits/POCKETBASE-V0.42.3-INTEGRATION-REPORT.md",
+      "source_location": "21",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "audits_pocketbase_v0_42_3_integration_report_postgresql_rls_and_service_account_enforcement",
+      "label": "PostgreSQL RLS and Service Account enforcement",
+      "file_type": "concept",
+      "source_file": "docs/audits/POCKETBASE-V0.42.3-INTEGRATION-REPORT.md",
+      "source_location": "22",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "audits_pocketbase_v0_42_3_integration_report_v0_42_3_golden_parity_baseline",
+      "label": "PocketBase v0.42.3 golden parity baseline",
+      "file_type": "concept",
+      "source_file": "docs/audits/POCKETBASE-V0.42.3-INTEGRATION-REPORT.md",
+      "source_location": "23",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "audits_pocketbase_v0_42_3_integration_report_separate_release_gates",
+      "label": "Separate release and certification gates",
+      "file_type": "concept",
+      "source_file": "docs/audits/POCKETBASE-V0.42.3-INTEGRATION-REPORT.md",
+      "source_location": "26,136,146",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "operations_upstream_maintainer_runbook_immutable_tag_identity_guard",
+      "label": "Immutable tag identity guard",
+      "file_type": "concept",
+      "source_file": "docs/operations/UPSTREAM-MAINTAINER-RUNBOOK.md",
+      "source_location": "7-11",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "operations_upstream_maintainer_runbook_selective_porting_workflow",
+      "label": "Selective upstream porting workflow",
+      "file_type": "concept",
+      "source_file": "docs/operations/UPSTREAM-MAINTAINER-RUNBOOK.md",
+      "source_location": "29-37",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "operations_upstream_maintainer_runbook_mandatory_verification_gate",
+      "label": "Mandatory pre-PR verification gate",
+      "file_type": "concept",
+      "source_file": "docs/operations/UPSTREAM-MAINTAINER-RUNBOOK.md",
+      "source_location": "39-52",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_authentication_superuser_token_restriction",
+      "label": "Superuser token restriction for frontends",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/authentication.md",
+      "source_location": "8-9",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_authentication_current_request_validation",
+      "label": "Validate the current authenticated request",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/authentication.md",
+      "source_location": "16",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_authentication_mfa_challenge_completion",
+      "label": "MFA challenge is not completed login",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/authentication.md",
+      "source_location": "29",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_collections_supported_collection_types",
+      "label": "Base, auth, and view collection types",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/collections.md",
+      "source_location": "8-15",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_collections_view_query_and_authorization_constraints",
+      "label": "View query and authorization constraints",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/collections.md",
+      "source_location": "15-17",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_collections_reviewed_schema_mutations",
+      "label": "Reviewed schema mutations for live data",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/collections.md",
+      "source_location": "22",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_fields_logical_record_values",
+      "label": "Logical API field values",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/fields.md",
+      "source_location": "8-23",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_fields_postgresql_storage_mapping",
+      "label": "PostgreSQL field storage mapping",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/fields.md",
+      "source_location": "25",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_files_protected_file_token_contract",
+      "label": "Protected file token contract",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/files.md",
+      "source_location": "11",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_files_shared_storage_for_multi_instance",
+      "label": "Shared storage for multi-instance deployments",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/files.md",
+      "source_location": "13-14",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_records_collection_scoped_authorization",
+      "label": "Collection-scoped record authorization",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/records.md",
+      "source_location": "8-9",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_records_deletion_empty_success_body",
+      "label": "Deletion returns an empty success body",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/records.md",
+      "source_location": "19",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_records_explicit_sort_for_stable_ordering",
+      "label": "Explicit sorting for stable ordering",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/records.md",
+      "source_location": "28",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_relations_relation_cardinality",
+      "label": "Relation cardinality and stored IDs",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/relations.md",
+      "source_location": "8-9",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "concepts_relations_expanded_record_visibility",
+      "label": "Expanded records follow their own view rules",
+      "file_type": "concept",
+      "source_file": "docs/public/concepts/relations.md",
+      "source_location": "19",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "audits_pocketbase_v0_42_3_integration_report_postgresql_runtime_invariant",
+      "target": "audits_pocketbase_v0_42_3_integration_report_sqlite_importer_isolation",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/audits/POCKETBASE-V0.42.3-INTEGRATION-REPORT.md",
+      "source_location": "21",
+      "weight": 1.0
+    },
+    {
+      "source": "audits_pocketbase_v0_42_3_integration_report_postgresql_runtime_invariant",
+      "target": "audits_pocketbase_v0_42_3_integration_report_postgresql_rls_and_service_account_enforcement",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/audits/POCKETBASE-V0.42.3-INTEGRATION-REPORT.md",
+      "source_location": "22",
+      "weight": 1.0
+    },
+    {
+      "source": "operations_upstream_maintainer_runbook_selective_porting_workflow",
+      "target": "operations_upstream_maintainer_runbook_mandatory_verification_gate",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/operations/UPSTREAM-MAINTAINER-RUNBOOK.md",
+      "source_location": "29-52",
+      "weight": 1.0
+    },
+    {
+      "source": "concepts_collections_supported_collection_types",
+      "target": "concepts_collections_view_query_and_authorization_constraints",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/concepts/collections.md",
+      "source_location": "15-17",
+      "weight": 1.0
+    },
+    {
+      "source": "concepts_collections_supported_collection_types",
+      "target": "concepts_collections_reviewed_schema_mutations",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/concepts/collections.md",
+      "source_location": "20-22",
+      "weight": 1.0
+    },
+    {
+      "source": "concepts_relations_expanded_record_visibility",
+      "target": "concepts_collections_view_query_and_authorization_constraints",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/concepts/relations.md",
+      "source_location": "19",
+      "weight": 1.0
+    },
+    {
+      "source": "concepts_records_collection_scoped_authorization",
+      "target": "concepts_collections_supported_collection_types",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/concepts/records.md",
+      "source_location": "8-9",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 5000,
+  "output_tokens": 2760
+}

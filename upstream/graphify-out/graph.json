@@ -1,0 +1,2048 @@
+{
+  "directed": false,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "label": "version.go",
+      "file_type": "code",
+      "source_file": "upstream/version.go",
+      "source_location": "L1",
+      "id": "version_go",
+      "community": 6,
+      "norm_label": "version.go"
+    },
+    {
+      "label": "Manifest()",
+      "file_type": "code",
+      "source_file": "upstream/version.go",
+      "source_location": "L19",
+      "id": "upstream_version_manifest",
+      "community": 6,
+      "norm_label": "manifest()"
+    },
+    {
+      "label": "pocketbase.json",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L1",
+      "id": "pocketbase_json",
+      "community": 0,
+      "norm_label": "pocketbase.json"
+    },
+    {
+      "label": "schema_version",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L2",
+      "id": "upstream_pocketbase_schema_version",
+      "community": 0,
+      "norm_label": "schema_version"
+    },
+    {
+      "label": "project",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L3",
+      "id": "upstream_pocketbase_project",
+      "community": 0,
+      "norm_label": "project"
+    },
+    {
+      "label": "version_policy",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L4",
+      "id": "upstream_pocketbase_version_policy",
+      "community": 0,
+      "norm_label": "version_policy"
+    },
+    {
+      "label": "ruxbase_base_version",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L5",
+      "id": "upstream_pocketbase_ruxbase_base_version",
+      "community": 0,
+      "norm_label": "ruxbase_base_version"
+    },
+    {
+      "label": "ruxbase_maintenance_revision",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L6",
+      "id": "upstream_pocketbase_ruxbase_maintenance_revision",
+      "community": 0,
+      "norm_label": "ruxbase_maintenance_revision"
+    },
+    {
+      "label": "ruxbase_display_version",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L7",
+      "id": "upstream_pocketbase_ruxbase_display_version",
+      "community": 0,
+      "norm_label": "ruxbase_display_version"
+    },
+    {
+      "label": "published_ruxbase_version",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L8",
+      "id": "upstream_pocketbase_published_ruxbase_version",
+      "community": 0,
+      "norm_label": "published_ruxbase_version"
+    },
+    {
+      "label": "published_upstream_baseline",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L9",
+      "id": "upstream_pocketbase_published_upstream_baseline",
+      "community": 0,
+      "norm_label": "published_upstream_baseline"
+    },
+    {
+      "label": "historical_pre_policy_tags",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L10",
+      "id": "upstream_pocketbase_historical_pre_policy_tags",
+      "community": 0,
+      "norm_label": "historical_pre_policy_tags"
+    },
+    {
+      "label": "upstream_module",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L14",
+      "id": "upstream_pocketbase_upstream_module",
+      "community": 0,
+      "norm_label": "upstream_module"
+    },
+    {
+      "label": "repository_url",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L15",
+      "id": "upstream_pocketbase_repository_url",
+      "community": 0,
+      "norm_label": "repository_url"
+    },
+    {
+      "label": "git_url",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L16",
+      "id": "upstream_pocketbase_git_url",
+      "community": 0,
+      "norm_label": "git_url"
+    },
+    {
+      "label": "legacy_repository_url",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L17",
+      "id": "upstream_pocketbase_legacy_repository_url",
+      "community": 0,
+      "norm_label": "legacy_repository_url"
+    },
+    {
+      "label": "release_api_url",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L18",
+      "id": "upstream_pocketbase_release_api_url",
+      "community": 0,
+      "norm_label": "release_api_url"
+    },
+    {
+      "label": "release_atom_url",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L19",
+      "id": "upstream_pocketbase_release_atom_url",
+      "community": 0,
+      "norm_label": "release_atom_url"
+    },
+    {
+      "label": "release_channel",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L20",
+      "id": "upstream_pocketbase_release_channel",
+      "community": 0,
+      "norm_label": "release_channel"
+    },
+    {
+      "label": "expected_channel_id",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L21",
+      "id": "upstream_pocketbase_expected_channel_id",
+      "community": 0,
+      "norm_label": "expected_channel_id"
+    },
+    {
+      "label": "integrated_version",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L22",
+      "id": "upstream_pocketbase_integrated_version",
+      "community": 0,
+      "norm_label": "integrated_version"
+    },
+    {
+      "label": "integrated_commit",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L23",
+      "id": "upstream_pocketbase_integrated_commit",
+      "community": 0,
+      "norm_label": "integrated_commit"
+    },
+    {
+      "label": "integrated_tree",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L24",
+      "id": "upstream_pocketbase_integrated_tree",
+      "community": 0,
+      "norm_label": "integrated_tree"
+    },
+    {
+      "label": "ancestry_baseline_version",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L25",
+      "id": "upstream_pocketbase_ancestry_baseline_version",
+      "community": 0,
+      "norm_label": "ancestry_baseline_version"
+    },
+    {
+      "label": "ancestry_baseline_commit",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L26",
+      "id": "upstream_pocketbase_ancestry_baseline_commit",
+      "community": 0,
+      "norm_label": "ancestry_baseline_commit"
+    },
+    {
+      "label": "latest_discovered_upstream_version",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L27",
+      "id": "upstream_pocketbase_latest_discovered_upstream_version",
+      "community": 0,
+      "norm_label": "latest_discovered_upstream_version"
+    },
+    {
+      "label": "upstream_under_evaluation",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L28",
+      "id": "upstream_pocketbase_upstream_under_evaluation",
+      "community": 0,
+      "norm_label": "upstream_under_evaluation"
+    },
+    {
+      "label": "integration_status",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L29",
+      "id": "upstream_pocketbase_integration_status",
+      "community": 0,
+      "norm_label": "integration_status"
+    },
+    {
+      "label": "in_progress_target",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L30",
+      "id": "upstream_pocketbase_in_progress_target",
+      "community": 0,
+      "norm_label": "in_progress_target"
+    },
+    {
+      "label": "current_synchronization_target",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L31",
+      "id": "upstream_pocketbase_current_synchronization_target",
+      "community": 0,
+      "norm_label": "current_synchronization_target"
+    },
+    {
+      "label": "last_reviewed_upstream_version",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L32",
+      "id": "upstream_pocketbase_last_reviewed_upstream_version",
+      "community": 0,
+      "norm_label": "last_reviewed_upstream_version"
+    },
+    {
+      "label": "last_certified_upstream_version",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L33",
+      "id": "upstream_pocketbase_last_certified_upstream_version",
+      "community": 0,
+      "norm_label": "last_certified_upstream_version"
+    },
+    {
+      "label": "last_merged_upstream_version",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L34",
+      "id": "upstream_pocketbase_last_merged_upstream_version",
+      "community": 0,
+      "norm_label": "last_merged_upstream_version"
+    },
+    {
+      "label": "release_qualification_status",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L35",
+      "id": "upstream_pocketbase_release_qualification_status",
+      "community": 0,
+      "norm_label": "release_qualification_status"
+    },
+    {
+      "label": "maintenance_convention",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L36",
+      "id": "upstream_pocketbase_maintenance_convention",
+      "community": 5,
+      "norm_label": "maintenance_convention"
+    },
+    {
+      "label": "adr",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L37",
+      "id": "upstream_pocketbase_maintenance_convention_adr",
+      "community": 5,
+      "norm_label": "adr"
+    },
+    {
+      "label": "adr_status",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L38",
+      "id": "upstream_pocketbase_maintenance_convention_adr_status",
+      "community": 5,
+      "norm_label": "adr_status"
+    },
+    {
+      "label": "format",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L39",
+      "id": "upstream_pocketbase_maintenance_convention_format",
+      "community": 5,
+      "norm_label": "format"
+    },
+    {
+      "label": "revision_prefix",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L40",
+      "id": "upstream_pocketbase_maintenance_convention_revision_prefix",
+      "community": 5,
+      "norm_label": "revision_prefix"
+    },
+    {
+      "label": "revision_start",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L41",
+      "id": "upstream_pocketbase_maintenance_convention_revision_start",
+      "community": 5,
+      "norm_label": "revision_start"
+    },
+    {
+      "label": "machine_fields",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L42",
+      "id": "upstream_pocketbase_maintenance_convention_machine_fields",
+      "community": 5,
+      "norm_label": "machine_fields"
+    },
+    {
+      "label": "semver_prerelease_caveat",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L47",
+      "id": "upstream_pocketbase_maintenance_convention_semver_prerelease_caveat",
+      "community": 5,
+      "norm_label": "semver_prerelease_caveat"
+    },
+    {
+      "label": "ledger_path",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L49",
+      "id": "upstream_pocketbase_ledger_path",
+      "community": 0,
+      "norm_label": "ledger_path"
+    },
+    {
+      "label": "known_tags",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L50",
+      "id": "upstream_pocketbase_known_tags",
+      "community": 3,
+      "norm_label": "known_tags"
+    },
+    {
+      "label": "v0.40.6",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L51",
+      "id": "upstream_pocketbase_known_tags_v0_40_6",
+      "community": 3,
+      "norm_label": "v0.40.6"
+    },
+    {
+      "label": "commit",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L52",
+      "id": "upstream_pocketbase_v0_40_6_commit",
+      "community": 3,
+      "norm_label": "commit"
+    },
+    {
+      "label": "tree",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L53",
+      "id": "upstream_pocketbase_v0_40_6_tree",
+      "community": 3,
+      "norm_label": "tree"
+    },
+    {
+      "label": "v0.41.0",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L55",
+      "id": "upstream_pocketbase_known_tags_v0_41_0",
+      "community": 3,
+      "norm_label": "v0.41.0"
+    },
+    {
+      "label": "commit",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L56",
+      "id": "upstream_pocketbase_v0_41_0_commit",
+      "community": 3,
+      "norm_label": "commit"
+    },
+    {
+      "label": "tree",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L57",
+      "id": "upstream_pocketbase_v0_41_0_tree",
+      "community": 3,
+      "norm_label": "tree"
+    },
+    {
+      "label": "v0.41.1",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L59",
+      "id": "upstream_pocketbase_known_tags_v0_41_1",
+      "community": 3,
+      "norm_label": "v0.41.1"
+    },
+    {
+      "label": "commit",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L60",
+      "id": "upstream_pocketbase_v0_41_1_commit",
+      "community": 3,
+      "norm_label": "commit"
+    },
+    {
+      "label": "tree",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L61",
+      "id": "upstream_pocketbase_v0_41_1_tree",
+      "community": 3,
+      "norm_label": "tree"
+    },
+    {
+      "label": "v0.42.0",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L63",
+      "id": "upstream_pocketbase_known_tags_v0_42_0",
+      "community": 3,
+      "norm_label": "v0.42.0"
+    },
+    {
+      "label": "commit",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L64",
+      "id": "upstream_pocketbase_v0_42_0_commit",
+      "community": 3,
+      "norm_label": "commit"
+    },
+    {
+      "label": "tree",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L65",
+      "id": "upstream_pocketbase_v0_42_0_tree",
+      "community": 3,
+      "norm_label": "tree"
+    },
+    {
+      "label": "v0.42.1",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L67",
+      "id": "upstream_pocketbase_known_tags_v0_42_1",
+      "community": 3,
+      "norm_label": "v0.42.1"
+    },
+    {
+      "label": "commit",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L68",
+      "id": "upstream_pocketbase_v0_42_1_commit",
+      "community": 3,
+      "norm_label": "commit"
+    },
+    {
+      "label": "tree",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L69",
+      "id": "upstream_pocketbase_v0_42_1_tree",
+      "community": 3,
+      "norm_label": "tree"
+    },
+    {
+      "label": "v0.42.2",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L71",
+      "id": "upstream_pocketbase_known_tags_v0_42_2",
+      "community": 3,
+      "norm_label": "v0.42.2"
+    },
+    {
+      "label": "commit",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L72",
+      "id": "upstream_pocketbase_v0_42_2_commit",
+      "community": 3,
+      "norm_label": "commit"
+    },
+    {
+      "label": "tree",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L73",
+      "id": "upstream_pocketbase_v0_42_2_tree",
+      "community": 3,
+      "norm_label": "tree"
+    },
+    {
+      "label": "v0.42.3",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L75",
+      "id": "upstream_pocketbase_known_tags_v0_42_3",
+      "community": 3,
+      "norm_label": "v0.42.3"
+    },
+    {
+      "label": "commit",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L76",
+      "id": "upstream_pocketbase_v0_42_3_commit",
+      "community": 3,
+      "norm_label": "commit"
+    },
+    {
+      "label": "tree",
+      "file_type": "code",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L77",
+      "id": "upstream_pocketbase_v0_42_3_tree",
+      "community": 3,
+      "norm_label": "tree"
+    },
+    {
+      "label": "requirements-v0.42.3.json",
+      "file_type": "code",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L1",
+      "id": "requirements_v0_42_3_json",
+      "community": 2,
+      "norm_label": "requirements-v0.42.3.json"
+    },
+    {
+      "label": "schema_version",
+      "file_type": "code",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L2",
+      "id": "upstream_requirements_v0_42_3_schema_version",
+      "community": 2,
+      "norm_label": "schema_version"
+    },
+    {
+      "label": "target",
+      "file_type": "code",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L3",
+      "id": "upstream_requirements_v0_42_3_target",
+      "community": 2,
+      "norm_label": "target"
+    },
+    {
+      "label": "pr",
+      "file_type": "code",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L4",
+      "id": "upstream_requirements_v0_42_3_pr",
+      "community": 2,
+      "norm_label": "pr"
+    },
+    {
+      "label": "status_scope",
+      "file_type": "code",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L5",
+      "id": "upstream_requirements_v0_42_3_status_scope",
+      "community": 2,
+      "norm_label": "status_scope"
+    },
+    {
+      "label": "historical_candidate",
+      "file_type": "code",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L6",
+      "id": "upstream_requirements_v0_42_3_historical_candidate",
+      "community": 2,
+      "norm_label": "historical_candidate"
+    },
+    {
+      "label": "commit",
+      "file_type": "code",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L7",
+      "id": "upstream_requirements_v0_42_3_historical_candidate_commit",
+      "community": 2,
+      "norm_label": "commit"
+    },
+    {
+      "label": "tree",
+      "file_type": "code",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L8",
+      "id": "upstream_requirements_v0_42_3_historical_candidate_tree",
+      "community": 2,
+      "norm_label": "tree"
+    },
+    {
+      "label": "separate_gates",
+      "file_type": "code",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L10",
+      "id": "upstream_requirements_v0_42_3_separate_gates",
+      "community": 2,
+      "norm_label": "separate_gates"
+    },
+    {
+      "label": "staging_soak",
+      "file_type": "code",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L11",
+      "id": "upstream_requirements_v0_42_3_separate_gates_staging_soak",
+      "community": 2,
+      "norm_label": "staging_soak"
+    },
+    {
+      "label": "maintainer_release_authorization",
+      "file_type": "code",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L12",
+      "id": "upstream_requirements_v0_42_3_separate_gates_maintainer_release_authorization",
+      "community": 2,
+      "norm_label": "maintainer_release_authorization"
+    },
+    {
+      "label": "production",
+      "file_type": "code",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L13",
+      "id": "upstream_requirements_v0_42_3_separate_gates_production",
+      "community": 2,
+      "norm_label": "production"
+    },
+    {
+      "label": "requirements",
+      "file_type": "code",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L15",
+      "id": "upstream_requirements_v0_42_3_requirements",
+      "community": 2,
+      "norm_label": "requirements"
+    },
+    {
+      "label": "v0.40.6-to-v0.42.3.json",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L1",
+      "id": "ledger_v0_40_6_to_v0_42_3_json",
+      "community": 1,
+      "norm_label": "v0.40.6-to-v0.42.3.json"
+    },
+    {
+      "label": "schema_version",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L2",
+      "id": "ledger_v0_40_6_to_v0_42_3_schema_version",
+      "community": 1,
+      "norm_label": "schema_version"
+    },
+    {
+      "label": "project",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L3",
+      "id": "ledger_v0_40_6_to_v0_42_3_project",
+      "community": 1,
+      "norm_label": "project"
+    },
+    {
+      "label": "upstream_module",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L4",
+      "id": "ledger_v0_40_6_to_v0_42_3_upstream_module",
+      "community": 1,
+      "norm_label": "upstream_module"
+    },
+    {
+      "label": "upstream_repository_web",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L5",
+      "id": "ledger_v0_40_6_to_v0_42_3_upstream_repository_web",
+      "community": 1,
+      "norm_label": "upstream_repository_web"
+    },
+    {
+      "label": "upstream_git_url",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L6",
+      "id": "ledger_v0_40_6_to_v0_42_3_upstream_git_url",
+      "community": 1,
+      "norm_label": "upstream_git_url"
+    },
+    {
+      "label": "upstream_legacy_repository",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L7",
+      "id": "ledger_v0_40_6_to_v0_42_3_upstream_legacy_repository",
+      "community": 1,
+      "norm_label": "upstream_legacy_repository"
+    },
+    {
+      "label": "baseline_release",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L8",
+      "id": "ledger_v0_40_6_to_v0_42_3_baseline_release",
+      "community": 1,
+      "norm_label": "baseline_release"
+    },
+    {
+      "label": "baseline_commit",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L9",
+      "id": "ledger_v0_40_6_to_v0_42_3_baseline_commit",
+      "community": 1,
+      "norm_label": "baseline_commit"
+    },
+    {
+      "label": "target_release",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L10",
+      "id": "ledger_v0_40_6_to_v0_42_3_target_release",
+      "community": 1,
+      "norm_label": "target_release"
+    },
+    {
+      "label": "target_commit",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L11",
+      "id": "ledger_v0_40_6_to_v0_42_3_target_commit",
+      "community": 1,
+      "norm_label": "target_commit"
+    },
+    {
+      "label": "ruxbase_base_commit",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L12",
+      "id": "ledger_v0_40_6_to_v0_42_3_ruxbase_base_commit",
+      "community": 1,
+      "norm_label": "ruxbase_base_commit"
+    },
+    {
+      "label": "ruxbase_base_tree",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L13",
+      "id": "ledger_v0_40_6_to_v0_42_3_ruxbase_base_tree",
+      "community": 1,
+      "norm_label": "ruxbase_base_tree"
+    },
+    {
+      "label": "total_upstream_commits",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L14",
+      "id": "ledger_v0_40_6_to_v0_42_3_total_upstream_commits",
+      "community": 1,
+      "norm_label": "total_upstream_commits"
+    },
+    {
+      "label": "classification_summary",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L15",
+      "id": "ledger_v0_40_6_to_v0_42_3_classification_summary",
+      "community": 4,
+      "norm_label": "classification_summary"
+    },
+    {
+      "label": "DIRECT_IMPORT",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L16",
+      "id": "ledger_v0_40_6_to_v0_42_3_classification_summary_direct_import",
+      "community": 4,
+      "norm_label": "direct_import"
+    },
+    {
+      "label": "ADAPTED_IMPORT",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L17",
+      "id": "ledger_v0_40_6_to_v0_42_3_classification_summary_adapted_import",
+      "community": 4,
+      "norm_label": "adapted_import"
+    },
+    {
+      "label": "NOT_APPLICABLE",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L18",
+      "id": "ledger_v0_40_6_to_v0_42_3_classification_summary_not_applicable",
+      "community": 4,
+      "norm_label": "not_applicable"
+    },
+    {
+      "label": "DEPENDENCY_UPDATE",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L19",
+      "id": "ledger_v0_40_6_to_v0_42_3_classification_summary_dependency_update",
+      "community": 4,
+      "norm_label": "dependency_update"
+    },
+    {
+      "label": "ARCHITECTURALLY_INCOMPATIBLE",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L20",
+      "id": "ledger_v0_40_6_to_v0_42_3_classification_summary_architecturally_incompatible",
+      "community": 4,
+      "norm_label": "architecturally_incompatible"
+    },
+    {
+      "label": "SUPERSEDED",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L21",
+      "id": "ledger_v0_40_6_to_v0_42_3_classification_summary_superseded",
+      "community": 4,
+      "norm_label": "superseded"
+    },
+    {
+      "label": "SQLITE_SPECIFIC",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L22",
+      "id": "ledger_v0_40_6_to_v0_42_3_classification_summary_sqlite_specific",
+      "community": 4,
+      "norm_label": "sqlite_specific"
+    },
+    {
+      "label": "releases_covered",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L24",
+      "id": "ledger_v0_40_6_to_v0_42_3_releases_covered",
+      "community": 1,
+      "norm_label": "releases_covered"
+    },
+    {
+      "label": "dependency_migrations",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L66",
+      "id": "ledger_v0_40_6_to_v0_42_3_dependency_migrations",
+      "community": 1,
+      "norm_label": "dependency_migrations"
+    },
+    {
+      "label": "commits",
+      "file_type": "code",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L110",
+      "id": "ledger_v0_40_6_to_v0_42_3_commits",
+      "community": 1,
+      "norm_label": "commits"
+    }
+  ],
+  "links": [
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/version.go",
+      "source_location": "L19",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "version_go",
+      "target": "upstream_version_manifest"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L2",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_schema_version"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L3",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_project"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L4",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_version_policy"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L5",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_ruxbase_base_version"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L6",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_ruxbase_maintenance_revision"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L7",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_ruxbase_display_version"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L8",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_published_ruxbase_version"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L9",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_published_upstream_baseline"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L10",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_historical_pre_policy_tags"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L14",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_upstream_module"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L15",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_repository_url"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L16",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_git_url"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L17",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_legacy_repository_url"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L18",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_release_api_url"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L19",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_release_atom_url"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L20",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_release_channel"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L21",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_expected_channel_id"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L22",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_integrated_version"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L23",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_integrated_commit"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L24",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_integrated_tree"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L25",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_ancestry_baseline_version"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L26",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_ancestry_baseline_commit"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L27",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_latest_discovered_upstream_version"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L28",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_upstream_under_evaluation"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L29",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_integration_status"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L30",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_in_progress_target"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L31",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_current_synchronization_target"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L32",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_last_reviewed_upstream_version"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L33",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_last_certified_upstream_version"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L34",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_last_merged_upstream_version"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L35",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_release_qualification_status"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L36",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_maintenance_convention"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L49",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_ledger_path"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L50",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "pocketbase_json",
+      "target": "upstream_pocketbase_known_tags"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L37",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_maintenance_convention",
+      "target": "upstream_pocketbase_maintenance_convention_adr"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L38",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_maintenance_convention",
+      "target": "upstream_pocketbase_maintenance_convention_adr_status"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L39",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_maintenance_convention",
+      "target": "upstream_pocketbase_maintenance_convention_format"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L40",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_maintenance_convention",
+      "target": "upstream_pocketbase_maintenance_convention_revision_prefix"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L41",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_maintenance_convention",
+      "target": "upstream_pocketbase_maintenance_convention_revision_start"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L42",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_maintenance_convention",
+      "target": "upstream_pocketbase_maintenance_convention_machine_fields"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L47",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_maintenance_convention",
+      "target": "upstream_pocketbase_maintenance_convention_semver_prerelease_caveat"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L51",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags",
+      "target": "upstream_pocketbase_known_tags_v0_40_6"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L55",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags",
+      "target": "upstream_pocketbase_known_tags_v0_41_0"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L59",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags",
+      "target": "upstream_pocketbase_known_tags_v0_41_1"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L63",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags",
+      "target": "upstream_pocketbase_known_tags_v0_42_0"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L67",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags",
+      "target": "upstream_pocketbase_known_tags_v0_42_1"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L71",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags",
+      "target": "upstream_pocketbase_known_tags_v0_42_2"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L75",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags",
+      "target": "upstream_pocketbase_known_tags_v0_42_3"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L52",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_40_6",
+      "target": "upstream_pocketbase_v0_40_6_commit"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L53",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_40_6",
+      "target": "upstream_pocketbase_v0_40_6_tree"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L56",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_41_0",
+      "target": "upstream_pocketbase_v0_40_6_commit"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L60",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_41_1",
+      "target": "upstream_pocketbase_v0_40_6_commit"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L64",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_0",
+      "target": "upstream_pocketbase_v0_40_6_commit"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L68",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_1",
+      "target": "upstream_pocketbase_v0_40_6_commit"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L72",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_2",
+      "target": "upstream_pocketbase_v0_40_6_commit"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L76",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_3",
+      "target": "upstream_pocketbase_v0_40_6_commit"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L57",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_41_0",
+      "target": "upstream_pocketbase_v0_40_6_tree"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L61",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_41_1",
+      "target": "upstream_pocketbase_v0_40_6_tree"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L65",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_0",
+      "target": "upstream_pocketbase_v0_40_6_tree"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L69",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_1",
+      "target": "upstream_pocketbase_v0_40_6_tree"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L73",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_2",
+      "target": "upstream_pocketbase_v0_40_6_tree"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L77",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_3",
+      "target": "upstream_pocketbase_v0_40_6_tree"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L56",
+      "weight": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_41_0",
+      "target": "upstream_pocketbase_v0_41_0_commit",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L57",
+      "weight": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_41_0",
+      "target": "upstream_pocketbase_v0_41_0_tree",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L60",
+      "weight": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_41_1",
+      "target": "upstream_pocketbase_v0_41_1_commit",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L61",
+      "weight": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_41_1",
+      "target": "upstream_pocketbase_v0_41_1_tree",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L64",
+      "weight": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_0",
+      "target": "upstream_pocketbase_v0_42_0_commit",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L65",
+      "weight": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_0",
+      "target": "upstream_pocketbase_v0_42_0_tree",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L68",
+      "weight": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_1",
+      "target": "upstream_pocketbase_v0_42_1_commit",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L69",
+      "weight": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_1",
+      "target": "upstream_pocketbase_v0_42_1_tree",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L72",
+      "weight": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_2",
+      "target": "upstream_pocketbase_v0_42_2_commit",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L73",
+      "weight": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_2",
+      "target": "upstream_pocketbase_v0_42_2_tree",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L76",
+      "weight": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_3",
+      "target": "upstream_pocketbase_v0_42_3_commit",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/pocketbase.json",
+      "source_location": "L77",
+      "weight": 1.0,
+      "source": "upstream_pocketbase_known_tags_v0_42_3",
+      "target": "upstream_pocketbase_v0_42_3_tree",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L2",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "requirements_v0_42_3_json",
+      "target": "upstream_requirements_v0_42_3_schema_version"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L3",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "requirements_v0_42_3_json",
+      "target": "upstream_requirements_v0_42_3_target"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L4",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "requirements_v0_42_3_json",
+      "target": "upstream_requirements_v0_42_3_pr"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L5",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "requirements_v0_42_3_json",
+      "target": "upstream_requirements_v0_42_3_status_scope"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L6",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "requirements_v0_42_3_json",
+      "target": "upstream_requirements_v0_42_3_historical_candidate"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L10",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "requirements_v0_42_3_json",
+      "target": "upstream_requirements_v0_42_3_separate_gates"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L15",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "requirements_v0_42_3_json",
+      "target": "upstream_requirements_v0_42_3_requirements"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L7",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_requirements_v0_42_3_historical_candidate",
+      "target": "upstream_requirements_v0_42_3_historical_candidate_commit"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L8",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_requirements_v0_42_3_historical_candidate",
+      "target": "upstream_requirements_v0_42_3_historical_candidate_tree"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L11",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_requirements_v0_42_3_separate_gates",
+      "target": "upstream_requirements_v0_42_3_separate_gates_staging_soak"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L12",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_requirements_v0_42_3_separate_gates",
+      "target": "upstream_requirements_v0_42_3_separate_gates_maintainer_release_authorization"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/requirements-v0.42.3.json",
+      "source_location": "L13",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "upstream_requirements_v0_42_3_separate_gates",
+      "target": "upstream_requirements_v0_42_3_separate_gates_production"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L2",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_schema_version"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L3",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_project"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L4",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_upstream_module"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L5",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_upstream_repository_web"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L6",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_upstream_git_url"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L7",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_upstream_legacy_repository"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L8",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_baseline_release"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L9",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_baseline_commit"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L10",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_target_release"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L11",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_target_commit"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L12",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_ruxbase_base_commit"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L13",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_ruxbase_base_tree"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L14",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_total_upstream_commits"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L15",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_classification_summary"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L24",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_releases_covered"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L66",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_dependency_migrations"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L110",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_json",
+      "target": "ledger_v0_40_6_to_v0_42_3_commits"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L16",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_classification_summary",
+      "target": "ledger_v0_40_6_to_v0_42_3_classification_summary_direct_import"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L17",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_classification_summary",
+      "target": "ledger_v0_40_6_to_v0_42_3_classification_summary_adapted_import"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L18",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_classification_summary",
+      "target": "ledger_v0_40_6_to_v0_42_3_classification_summary_not_applicable"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L19",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_classification_summary",
+      "target": "ledger_v0_40_6_to_v0_42_3_classification_summary_dependency_update"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L20",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_classification_summary",
+      "target": "ledger_v0_40_6_to_v0_42_3_classification_summary_architecturally_incompatible"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L21",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_classification_summary",
+      "target": "ledger_v0_40_6_to_v0_42_3_classification_summary_superseded"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "upstream/ledger/v0.40.6-to-v0.42.3.json",
+      "source_location": "L22",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "ledger_v0_40_6_to_v0_42_3_classification_summary",
+      "target": "ledger_v0_40_6_to_v0_42_3_classification_summary_sqlite_specific"
+    }
+  ],
+  "hyperedges": [],
+  "built_at_commit": "4ad12ecd0d1382ac07224a6f724a586efa41ffea"
+}

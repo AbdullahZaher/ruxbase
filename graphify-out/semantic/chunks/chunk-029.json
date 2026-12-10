@@ -1,0 +1,444 @@
+{
+  "nodes": [
+    {
+      "id": "architecture_wave05_offline_sync_contract_local_cache_model",
+      "label": "Offline Local Cache Model",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-OFFLINE-SYNC-CONTRACT.md",
+      "source_location": "13-34",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_offline_sync_contract_delta_pull_sync",
+      "label": "Delta Pull Sync",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-OFFLINE-SYNC-CONTRACT.md",
+      "source_location": "39-72",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_offline_sync_contract_batch_push_sync",
+      "label": "Batch Push Sync",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-OFFLINE-SYNC-CONTRACT.md",
+      "source_location": "76-121",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_offline_sync_contract_deterministic_lww",
+      "label": "Deterministic Last-Write-Wins Conflict Policy",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-OFFLINE-SYNC-CONTRACT.md",
+      "source_location": "125-148",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_offline_sync_contract_resumable_device_sync_boundaries",
+      "label": "Resumable Device Sync Boundaries",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-OFFLINE-SYNC-CONTRACT.md",
+      "source_location": "151-154",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_reconnect_and_resync_last_event_id_cursor_protocol",
+      "label": "Last-Event-ID Cursor Protocol",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-RECONNECT-AND-RESYNC.md",
+      "source_location": "9-12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_reconnect_and_resync_bounded_replay_window",
+      "label": "Bounded Replay Window",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-RECONNECT-AND-RESYNC.md",
+      "source_location": "11-12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_reconnect_and_resync_resync_required_signal",
+      "label": "PB_RESYNC_REQUIRED Signal",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-RECONNECT-AND-RESYNC.md",
+      "source_location": "12,63-69",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_reconnect_and_resync_backpressure_protection",
+      "label": "Bounded Buffering and Backpressure Protection",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-RECONNECT-AND-RESYNC.md",
+      "source_location": "13,71-75",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_subscription_authorization_revocation_cluster_push_revocation",
+      "label": "Multi-Node Push Revocation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-SUBSCRIPTION-AUTHORIZATION-REVOCATION.md",
+      "source_location": "7-9,37-41",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_subscription_authorization_revocation_delivery_time_verification",
+      "label": "Authoritative Delivery-Time Verification",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-SUBSCRIPTION-AUTHORIZATION-REVOCATION.md",
+      "source_location": "9,43-62",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_subscription_authorization_revocation_tenant_realtime_isolation",
+      "label": "Multi-Tenant Realtime Isolation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-SUBSCRIPTION-AUTHORIZATION-REVOCATION.md",
+      "source_location": "10,66-82",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_subscription_authorization_revocation_dynamic_rule_and_negative_predicate_enforcement",
+      "label": "Dynamic Rule and Negative Predicate Enforcement",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-SUBSCRIPTION-AUTHORIZATION-REVOCATION.md",
+      "source_location": "11,58-62",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_websocket_broadcast_presence_dual_transport_architecture",
+      "label": "Native Dual-Transport Broadcast and Presence Architecture",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-WEBSOCKET-BROADCAST-PRESENCE.md",
+      "source_location": "11-21",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_websocket_broadcast_presence_ephemeral_cluster_distribution",
+      "label": "Ephemeral PostgreSQL NOTIFY Cluster Distribution",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-WEBSOCKET-BROADCAST-PRESENCE.md",
+      "source_location": "22-25",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave05_websocket_broadcast_presence_presence_lifecycle",
+      "label": "Presence Lifecycle and Automatic Garbage Collection",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE05-WEBSOCKET-BROADCAST-PRESENCE.md",
+      "source_location": "26-28",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave06_audit_certified_scope_a_restricted",
+      "label": "Wave 06 Audit Disposition: CERTIFIED_SCOPE_A_RESTRICTED",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE06-AUDIT.md",
+      "source_location": "12-25",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave06_audit_production_no_go",
+      "label": "Production NO-GO Until Wave 11 Production Hardening",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE06-AUDIT.md",
+      "source_location": "24-25",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave06_durable_jobs_and_transient_separation_transient_vs_durable_classification",
+      "label": "Transient-versus-Durable Work Classification",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE06-DURABLE-JOBS-AND-TRANSIENT-SEPARATION.md",
+      "source_location": "7-25",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave06_durable_jobs_and_transient_separation_durable_jobs_engine",
+      "label": "PostgreSQL-Native Durable Jobs Engine",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE06-DURABLE-JOBS-AND-TRANSIENT-SEPARATION.md",
+      "source_location": "11,29-62",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave06_durable_jobs_and_transient_separation_transactional_enqueue_guarantees",
+      "label": "Transactional Enqueue Guarantees",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE06-DURABLE-JOBS-AND-TRANSIENT-SEPARATION.md",
+      "source_location": "66-71",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave06_workflows_and_scheduling_postgresql_native_workflow_model",
+      "label": "PostgreSQL-Native Workflow Model",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE06-WORKFLOWS-AND-SCHEDULING.md",
+      "source_location": "5-7,11-31",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave06_workflows_and_scheduling_step_lifecycle_and_branching",
+      "label": "Workflow Step Lifecycle and Branching Semantics",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE06-WORKFLOWS-AND-SCHEDULING.md",
+      "source_location": "34-51",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave06_workflows_and_scheduling_deferred_and_recurring_scheduling",
+      "label": "Deferred and Recurring Workflow Scheduling",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE06-WORKFLOWS-AND-SCHEDULING.md",
+      "source_location": "55-59",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_wave06_workflows_and_scheduling_crash_recovery_checkpoints",
+      "label": "Transactional Step Checkpoints for Crash Recovery",
+      "file_type": "concept",
+      "source_file": "docs/architecture/WAVE06-WORKFLOWS-AND-SCHEDULING.md",
+      "source_location": "63-66",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "architecture_wave05_offline_sync_contract_local_cache_model",
+      "target": "architecture_wave05_offline_sync_contract_delta_pull_sync",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "docs/architecture/WAVE05-OFFLINE-SYNC-CONTRACT.md",
+      "source_location": "31-34,39-42,68-72",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave05_offline_sync_contract_local_cache_model",
+      "target": "architecture_wave05_offline_sync_contract_batch_push_sync",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "docs/architecture/WAVE05-OFFLINE-SYNC-CONTRACT.md",
+      "source_location": "22-29,76-79",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave05_offline_sync_contract_batch_push_sync",
+      "target": "architecture_wave05_offline_sync_contract_deterministic_lww",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE05-OFFLINE-SYNC-CONTRACT.md",
+      "source_location": "76-78,125-148",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave05_offline_sync_contract_delta_pull_sync",
+      "target": "architecture_wave05_offline_sync_contract_resumable_device_sync_boundaries",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "docs/architecture/WAVE05-OFFLINE-SYNC-CONTRACT.md",
+      "source_location": "39-42,68-72,151-154",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave05_reconnect_and_resync_last_event_id_cursor_protocol",
+      "target": "architecture_wave05_reconnect_and_resync_bounded_replay_window",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE05-RECONNECT-AND-RESYNC.md",
+      "source_location": "9-12",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave05_reconnect_and_resync_bounded_replay_window",
+      "target": "architecture_wave05_reconnect_and_resync_resync_required_signal",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE05-RECONNECT-AND-RESYNC.md",
+      "source_location": "11-12",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave05_subscription_authorization_revocation_cluster_push_revocation",
+      "target": "architecture_wave05_subscription_authorization_revocation_delivery_time_verification",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE05-SUBSCRIPTION-AUTHORIZATION-REVOCATION.md",
+      "source_location": "7-9,43-62",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave05_subscription_authorization_revocation_delivery_time_verification",
+      "target": "architecture_wave05_subscription_authorization_revocation_dynamic_rule_and_negative_predicate_enforcement",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE05-SUBSCRIPTION-AUTHORIZATION-REVOCATION.md",
+      "source_location": "9,43-62",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave05_websocket_broadcast_presence_dual_transport_architecture",
+      "target": "architecture_wave05_websocket_broadcast_presence_ephemeral_cluster_distribution",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE05-WEBSOCKET-BROADCAST-PRESENCE.md",
+      "source_location": "16-25",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave05_websocket_broadcast_presence_dual_transport_architecture",
+      "target": "architecture_wave05_websocket_broadcast_presence_presence_lifecycle",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE05-WEBSOCKET-BROADCAST-PRESENCE.md",
+      "source_location": "16-28",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave06_audit_certified_scope_a_restricted",
+      "target": "architecture_wave06_audit_production_no_go",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE06-AUDIT.md",
+      "source_location": "16-25",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave06_durable_jobs_and_transient_separation_transient_vs_durable_classification",
+      "target": "architecture_wave06_durable_jobs_and_transient_separation_durable_jobs_engine",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE06-DURABLE-JOBS-AND-TRANSIENT-SEPARATION.md",
+      "source_location": "15-25,29-62",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave06_durable_jobs_and_transient_separation_durable_jobs_engine",
+      "target": "architecture_wave06_durable_jobs_and_transient_separation_transactional_enqueue_guarantees",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE06-DURABLE-JOBS-AND-TRANSIENT-SEPARATION.md",
+      "source_location": "29-62,66-71",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave06_workflows_and_scheduling_postgresql_native_workflow_model",
+      "target": "architecture_wave06_workflows_and_scheduling_step_lifecycle_and_branching",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE06-WORKFLOWS-AND-SCHEDULING.md",
+      "source_location": "11-31,34-51",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave06_workflows_and_scheduling_postgresql_native_workflow_model",
+      "target": "architecture_wave06_workflows_and_scheduling_deferred_and_recurring_scheduling",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE06-WORKFLOWS-AND-SCHEDULING.md",
+      "source_location": "11-31,55-59",
+      "weight": 1
+    },
+    {
+      "source": "architecture_wave06_workflows_and_scheduling_postgresql_native_workflow_model",
+      "target": "architecture_wave06_workflows_and_scheduling_crash_recovery_checkpoints",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/WAVE06-WORKFLOWS-AND-SCHEDULING.md",
+      "source_location": "11-31,63-66",
+      "weight": 1
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 3430,
+  "output_tokens": 2650
+}

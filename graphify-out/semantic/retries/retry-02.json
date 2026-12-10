@@ -1,0 +1,145 @@
+{
+  "nodes": [
+    {
+      "id": "notice_md_ruxbase",
+      "label": "ruxbase",
+      "file_type": "concept",
+      "source_file": "NOTICE.md",
+      "source_location": "3-11"
+    },
+    {
+      "id": "notice_md_pocketbase",
+      "label": "PocketBase",
+      "file_type": "concept",
+      "source_file": "NOTICE.md",
+      "source_location": "3-11"
+    },
+    {
+      "id": "notice_md_postgresql",
+      "label": "PostgreSQL",
+      "file_type": "concept",
+      "source_file": "NOTICE.md",
+      "source_location": "15-17"
+    },
+    {
+      "id": "notice_md_sqlite",
+      "label": "SQLite",
+      "file_type": "concept",
+      "source_file": "NOTICE.md",
+      "source_location": "15-17"
+    },
+    {
+      "id": "notice_md_rest_api",
+      "label": "REST API",
+      "file_type": "concept",
+      "source_file": "NOTICE.md",
+      "source_location": "26"
+    },
+    {
+      "id": "notice_md_remix_icon",
+      "label": "Remix Icon",
+      "file_type": "concept",
+      "source_file": "NOTICE.md",
+      "source_location": "37-39"
+    },
+    {
+      "id": "notice_md_tinymce",
+      "label": "TinyMCE",
+      "file_type": "concept",
+      "source_file": "NOTICE.md",
+      "source_location": "40-43"
+    },
+    {
+      "id": "notice_md_modernc_sqlite",
+      "label": "modernc.org/sqlite",
+      "file_type": "concept",
+      "source_file": "NOTICE.md",
+      "source_location": "44-47"
+    }
+  ],
+  "edges": [
+    {
+      "source": "notice_md_ruxbase",
+      "target": "notice_md_pocketbase",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "NOTICE.md",
+      "source_location": "3-7",
+      "weight": 1.0
+    },
+    {
+      "source": "notice_md_ruxbase",
+      "target": "notice_md_postgresql",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "NOTICE.md",
+      "source_location": "15-17",
+      "weight": 1.0
+    },
+    {
+      "source": "notice_md_ruxbase",
+      "target": "notice_md_sqlite",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "NOTICE.md",
+      "source_location": "15-17",
+      "weight": 1.0
+    },
+    {
+      "source": "notice_md_ruxbase",
+      "target": "notice_md_rest_api",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "NOTICE.md",
+      "source_location": "26",
+      "weight": 1.0
+    },
+    {
+      "source": "notice_md_ruxbase",
+      "target": "notice_md_remix_icon",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "NOTICE.md",
+      "source_location": "37-39",
+      "weight": 1.0
+    },
+    {
+      "source": "notice_md_ruxbase",
+      "target": "notice_md_tinymce",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "NOTICE.md",
+      "source_location": "40-43",
+      "weight": 1.0
+    },
+    {
+      "source": "notice_md_ruxbase",
+      "target": "notice_md_modernc_sqlite",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "NOTICE.md",
+      "source_location": "44-47",
+      "weight": 1.0
+    },
+    {
+      "source": "notice_md_modernc_sqlite",
+      "target": "notice_md_sqlite",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "NOTICE.md",
+      "source_location": "44-47",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 670,
+  "output_tokens": 1164
+}

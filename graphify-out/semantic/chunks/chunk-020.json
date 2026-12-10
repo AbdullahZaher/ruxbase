@@ -1,0 +1,195 @@
+{
+  "nodes": [
+    {
+      "id": "architecture_final_integrated_engineering_verification_connection_exhaustion",
+      "label": "Concurrent multi-node E2E connection exhaustion",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-INTEGRATED-ENGINEERING-VERIFICATION.md",
+      "source_location": "15-17",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_integrated_engineering_verification_e2e_parallelism_remediation",
+      "label": "Database-backed E2E parallelism remediation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-INTEGRATED-ENGINEERING-VERIFICATION.md",
+      "source_location": "18-19",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_integrated_engineering_verification_e2e_suite_verification",
+      "label": "E2E suite verification after remediation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-INTEGRATED-ENGINEERING-VERIFICATION.md",
+      "source_location": "19",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_release_requirements_matrix_w11_05_staging_soak_gate",
+      "label": "W11-05 staging soak gate",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-RELEASE-REQUIREMENTS-MATRIX.md",
+      "source_location": "16-20,47",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null,
+      "rationale": "The matrix states that the 168-hour continuous staging soak cannot be compressed or simulated."
+    },
+    {
+      "id": "architecture_final_release_requirements_matrix_w11_08_owner_authorization_gate",
+      "label": "W11-08 owner authorization gate",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-RELEASE-REQUIREMENTS-MATRIX.md",
+      "source_location": "16-20,48",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null,
+      "rationale": "The matrix states that release authorization requires human owner signoff and cannot be self-issued by an AI agent."
+    },
+    {
+      "id": "architecture_final_release_requirements_matrix_verified_wave_00_11_requirements",
+      "label": "Wave 00–11 and mandatory journey verification status",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-RELEASE-REQUIREMENTS-MATRIX.md",
+      "source_location": "13-16",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_security_and_reliability_assessment_postgresql_role_separation",
+      "label": "PostgreSQL role separation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-SECURITY-AND-RELIABILITY-ASSESSMENT.md",
+      "source_location": "12-14",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_security_and_reliability_assessment_scoped_transaction_principal_tenant_scope",
+      "label": "Transaction-local principal and tenant scope",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-SECURITY-AND-RELIABILITY-ASSESSMENT.md",
+      "source_location": "15",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_security_and_reliability_assessment_deny_by_default_rls_boundary",
+      "label": "Deny-by-default authorization and PostgreSQL RLS boundary",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-SECURITY-AND-RELIABILITY-ASSESSMENT.md",
+      "source_location": "17-19",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_security_and_reliability_assessment_cluster_revocation_token_freshness",
+      "label": "Cluster revocation and token freshness",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-SECURITY-AND-RELIABILITY-ASSESSMENT.md",
+      "source_location": "20",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_security_and_reliability_assessment_isolated_js_compute_sandbox",
+      "label": "Isolated JavaScript compute sandbox",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-SECURITY-AND-RELIABILITY-ASSESSMENT.md",
+      "source_location": "22-25",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_security_and_reliability_assessment_transactional_outbox_leased_workers",
+      "label": "Transactional outbox and leased durable workers",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-SECURITY-AND-RELIABILITY-ASSESSMENT.md",
+      "source_location": "31-34",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_security_and_reliability_assessment_release_blocker_integrity_checks",
+      "label": "Release blocker and storage integrity checks",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-SECURITY-AND-RELIABILITY-ASSESSMENT.md",
+      "source_location": "36-37",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_final_security_and_reliability_assessment_168_hour_drift_risk",
+      "label": "Long-horizon memory and pool drift risk",
+      "file_type": "concept",
+      "source_file": "docs/architecture/FINAL-SECURITY-AND-RELIABILITY-ASSESSMENT.md",
+      "source_location": "43-45",
+      "source_url": null,
+      "captured_at": "2026-11-22",
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "architecture_final_integrated_engineering_verification_connection_exhaustion",
+      "target": "architecture_final_integrated_engineering_verification_e2e_parallelism_remediation",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/FINAL-INTEGRATED-ENGINEERING-VERIFICATION.md",
+      "source_location": "17-18",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_final_integrated_engineering_verification_e2e_parallelism_remediation",
+      "target": "architecture_final_integrated_engineering_verification_e2e_suite_verification",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/FINAL-INTEGRATED-ENGINEERING-VERIFICATION.md",
+      "source_location": "18-19",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_final_security_and_reliability_assessment_168_hour_drift_risk",
+      "target": "architecture_final_release_requirements_matrix_w11_05_staging_soak_gate",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/FINAL-SECURITY-AND-RELIABILITY-ASSESSMENT.md",
+      "source_location": "45",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 3350,
+  "output_tokens": 1470
+}

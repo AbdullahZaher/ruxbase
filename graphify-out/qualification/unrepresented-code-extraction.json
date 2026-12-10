@@ -1,0 +1,5156 @@
+{
+  "nodes": [
+    {
+      "id": "upstream_lock_json",
+      "label": "UPSTREAM.lock.json",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L1"
+    },
+    {
+      "id": "ruxbase_upstream_lock_schema_version",
+      "label": "schema_version",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L2"
+    },
+    {
+      "id": "ruxbase_upstream_lock_project",
+      "label": "project",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L3"
+    },
+    {
+      "id": "ruxbase_upstream_lock_upstream",
+      "label": "upstream",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L4"
+    },
+    {
+      "id": "ruxbase_upstream_lock_upstream_repository",
+      "label": "repository",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L5"
+    },
+    {
+      "id": "ruxbase_upstream_lock_upstream_git_url",
+      "label": "git_url",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L6"
+    },
+    {
+      "id": "ruxbase_upstream_lock_upstream_legacy_repository",
+      "label": "legacy_repository",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L7"
+    },
+    {
+      "id": "ruxbase_upstream_lock_upstream_module_path",
+      "label": "module_path",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L8"
+    },
+    {
+      "id": "ruxbase_upstream_lock_upstream_reference_version",
+      "label": "reference_version",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L9"
+    },
+    {
+      "id": "ruxbase_upstream_lock_upstream_reference_commit",
+      "label": "reference_commit",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L10"
+    },
+    {
+      "id": "ruxbase_upstream_lock_upstream_reference_tree",
+      "label": "reference_tree",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L11"
+    },
+    {
+      "id": "ruxbase_upstream_lock_upstream_ancestry_verified",
+      "label": "ancestry_verified",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L12"
+    },
+    {
+      "id": "ruxbase_upstream_lock_upstream_ancestry_baseline_version",
+      "label": "ancestry_baseline_version",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L13"
+    },
+    {
+      "id": "ruxbase_upstream_lock_upstream_ancestry_baseline_commit",
+      "label": "ancestry_baseline_commit",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L14"
+    },
+    {
+      "id": "ruxbase_upstream_lock_upstream_last_integrated_commit",
+      "label": "last_integrated_commit",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L15"
+    },
+    {
+      "id": "ruxbase_upstream_lock_upstream_integration_mode",
+      "label": "integration_mode",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L16"
+    },
+    {
+      "id": "ruxbase_upstream_lock_upstream_sole_upstream",
+      "label": "sole_upstream",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L17"
+    },
+    {
+      "id": "ruxbase_upstream_lock_policy",
+      "label": "policy",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L19"
+    },
+    {
+      "id": "ruxbase_upstream_lock_policy_automatic_merge",
+      "label": "automatic_merge",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L20"
+    },
+    {
+      "id": "ruxbase_upstream_lock_policy_third_party_fork_sync",
+      "label": "third_party_fork_sync",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L21"
+    },
+    {
+      "id": "ruxbase_upstream_lock_policy_compatibility_tests_required",
+      "label": "compatibility_tests_required",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L22"
+    },
+    {
+      "id": "ruxbase_upstream_lock_policy_postgresql_integration_tests_required",
+      "label": "postgresql_integration_tests_required",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L23"
+    },
+    {
+      "id": "ruxbase_upstream_lock_policy_maintainer_review_required",
+      "label": "maintainer_review_required",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L24"
+    },
+    {
+      "id": "ruxbase_upstream_lock_policy_preserve_module_path",
+      "label": "preserve_module_path",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L25"
+    },
+    {
+      "id": "assets_brand_documentation_brand_json",
+      "label": "documentation-brand.json",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L1"
+    },
+    {
+      "id": "brand_documentation_brand_schemaversion",
+      "label": "schemaVersion",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L2"
+    },
+    {
+      "id": "brand_documentation_brand_status",
+      "label": "status",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L3"
+    },
+    {
+      "id": "brand_documentation_brand_sourcecommit",
+      "label": "sourceCommit",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L4"
+    },
+    {
+      "id": "brand_documentation_brand_guidelineversion",
+      "label": "guidelineVersion",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L5"
+    },
+    {
+      "id": "brand_documentation_brand_authority",
+      "label": "authority",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L6"
+    },
+    {
+      "id": "brand_documentation_brand_assets",
+      "label": "assets",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L7"
+    },
+    {
+      "id": "brand_documentation_brand_assets_ruxbase_horizontal_black_svg",
+      "label": "ruxbase-horizontal-black.svg",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L8"
+    },
+    {
+      "id": "brand_documentation_brand_assets_ruxbase_horizontal_white_svg",
+      "label": "ruxbase-horizontal-white.svg",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L9"
+    },
+    {
+      "id": "brand_documentation_brand_assets_ruxbase_symbol_black_svg",
+      "label": "ruxbase-symbol-black.svg",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L10"
+    },
+    {
+      "id": "brand_documentation_brand_assets_ruxbase_symbol_white_svg",
+      "label": "ruxbase-symbol-white.svg",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L11"
+    },
+    {
+      "id": "brand_documentation_brand_assets_ruxbase_icon_black_svg",
+      "label": "ruxbase-icon-black.svg",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L12"
+    },
+    {
+      "id": "brand_documentation_brand_assets_ruxbase_icon_white_svg",
+      "label": "ruxbase-icon-white.svg",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L13"
+    },
+    {
+      "id": "brand_documentation_brand_assets_ruxbase_stacked_black_svg",
+      "label": "ruxbase-stacked-black.svg",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L14"
+    },
+    {
+      "id": "brand_documentation_brand_assets_ruxbase_stacked_white_svg",
+      "label": "ruxbase-stacked-white.svg",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L15"
+    },
+    {
+      "id": "brand_documentation_brand_assets_favicon_16_png",
+      "label": "favicon-16.png",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L16"
+    },
+    {
+      "id": "brand_documentation_brand_assets_favicon_24_png",
+      "label": "favicon-24.png",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L17"
+    },
+    {
+      "id": "brand_documentation_brand_assets_favicon_32_png",
+      "label": "favicon-32.png",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L18"
+    },
+    {
+      "id": "brand_documentation_brand_assets_favicon_48_png",
+      "label": "favicon-48.png",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L19"
+    },
+    {
+      "id": "brand_documentation_brand_assets_brand_guidelines_html",
+      "label": "brand-guidelines.html",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L20"
+    },
+    {
+      "id": "brand_documentation_brand_assets_brand_guidelines_md",
+      "label": "brand-guidelines.md",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L21"
+    },
+    {
+      "id": "brand_documentation_brand_assets_brand_tokens_json",
+      "label": "brand-tokens.json",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L22"
+    },
+    {
+      "id": "brand_documentation_brand_header",
+      "label": "header",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L24"
+    },
+    {
+      "id": "brand_documentation_brand_header_light",
+      "label": "light",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L25"
+    },
+    {
+      "id": "brand_documentation_brand_header_dark",
+      "label": "dark",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L26"
+    },
+    {
+      "id": "brand_documentation_brand_favicon",
+      "label": "favicon",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L28"
+    },
+    {
+      "id": "brand_documentation_brand_favicon_primary",
+      "label": "primary",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L29"
+    },
+    {
+      "id": "brand_documentation_brand_favicon_small",
+      "label": "small",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L30"
+    },
+    {
+      "id": "brand_documentation_brand_social",
+      "label": "social",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L32"
+    },
+    {
+      "id": "brand_documentation_brand_notes",
+      "label": "notes",
+      "file_type": "code",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L33"
+    },
+    {
+      "id": "assets_brand_manifest_json",
+      "label": "manifest.json",
+      "file_type": "code",
+      "source_file": "assets/brand/manifest.json",
+      "source_location": "L1"
+    },
+    {
+      "id": "brand_manifest_schemaversion",
+      "label": "schemaVersion",
+      "file_type": "code",
+      "source_file": "assets/brand/manifest.json",
+      "source_location": "L2"
+    },
+    {
+      "id": "brand_manifest_originals",
+      "label": "originals",
+      "file_type": "code",
+      "source_file": "assets/brand/manifest.json",
+      "source_location": "L3"
+    },
+    {
+      "id": "assets_brand_vector_review_manifest_json",
+      "label": "manifest.json",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L1"
+    },
+    {
+      "id": "vector_review_manifest_schemaversion",
+      "label": "schemaVersion",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L2"
+    },
+    {
+      "id": "vector_review_manifest_status",
+      "label": "status",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L3"
+    },
+    {
+      "id": "vector_review_manifest_artifactid",
+      "label": "artifactId",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L4"
+    },
+    {
+      "id": "vector_review_manifest_artifactsha256",
+      "label": "artifactSha256",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L5"
+    },
+    {
+      "id": "vector_review_manifest_sourcegitblob",
+      "label": "sourceGitBlob",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L6"
+    },
+    {
+      "id": "vector_review_manifest_source",
+      "label": "source",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L7"
+    },
+    {
+      "id": "vector_review_manifest_symbols",
+      "label": "symbols",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L8"
+    },
+    {
+      "id": "vector_review_manifest_symbols_symbol_on_light_svg",
+      "label": "symbol-on-light.svg",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L9"
+    },
+    {
+      "id": "vector_review_manifest_symbols_symbol_on_dark_svg",
+      "label": "symbol-on-dark.svg",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L10"
+    },
+    {
+      "id": "vector_review_manifest_favicon",
+      "label": "favicon",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L12"
+    },
+    {
+      "id": "vector_review_manifest_review",
+      "label": "review",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L13"
+    },
+    {
+      "id": "vector_review_manifest_faviconsha256",
+      "label": "faviconSha256",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L14"
+    },
+    {
+      "id": "vector_review_manifest_approval",
+      "label": "approval",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L15"
+    },
+    {
+      "id": "vector_review_manifest_approval_date",
+      "label": "date",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L16"
+    },
+    {
+      "id": "vector_review_manifest_approval_authority",
+      "label": "authority",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L17"
+    },
+    {
+      "id": "vector_review_manifest_approval_scope",
+      "label": "scope",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L18"
+    },
+    {
+      "id": "vector_review_manifest_approval_reviewedsourcecommit",
+      "label": "reviewedSourceCommit",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L19"
+    },
+    {
+      "id": "vector_review_manifest_approval_visualevidenceartifact",
+      "label": "visualEvidenceArtifact",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L20"
+    },
+    {
+      "id": "vector_review_manifest_approval_visualevidencesha256",
+      "label": "visualEvidenceSha256",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L21"
+    },
+    {
+      "id": "vector_review_manifest_approval_derivedassets",
+      "label": "derivedAssets",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L22"
+    },
+    {
+      "id": "vector_review_manifest_derivedassets_lockup_on_light_svg",
+      "label": "lockup-on-light.svg",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L23"
+    },
+    {
+      "id": "vector_review_manifest_derivedassets_lockup_on_dark_svg",
+      "label": "lockup-on-dark.svg",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L24"
+    },
+    {
+      "id": "vector_review_manifest_derivedassets_wordmark_on_light_svg",
+      "label": "wordmark-on-light.svg",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L25"
+    },
+    {
+      "id": "vector_review_manifest_derivedassets_wordmark_on_dark_svg",
+      "label": "wordmark-on-dark.svg",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L26"
+    },
+    {
+      "id": "vector_review_manifest_approval_limitations",
+      "label": "limitations",
+      "file_type": "code",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L28"
+    },
+    {
+      "id": "main_test_go",
+      "label": "main_test.go",
+      "file_type": "code",
+      "source_file": "main_test.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "ruxbase_main_test_testmain",
+      "label": "TestMain()",
+      "file_type": "code",
+      "source_file": "main_test.go",
+      "source_location": "L12"
+    },
+    {
+      "id": "ruxbase_go",
+      "label": "ruxbase.go",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "ruxbase_pocketbase",
+      "label": "PocketBase",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L34"
+    },
+    {
+      "id": "ruxbase_config",
+      "label": "Config",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L51"
+    },
+    {
+      "id": "ruxbase_ruxbase_new",
+      "label": "New()",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L79"
+    },
+    {
+      "id": "ruxbase_ruxbase_newwithconfig",
+      "label": "NewWithConfig()",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L94"
+    },
+    {
+      "id": "ruxbase_pocketbase_start",
+      "label": ".Start()",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L170"
+    },
+    {
+      "id": "ruxbase_pocketbase_databaseurl",
+      "label": ".DatabaseURL()",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L186"
+    },
+    {
+      "id": "ruxbase_pocketbase_logsdatabaseurl",
+      "label": ".LogsDatabaseURL()",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L194"
+    },
+    {
+      "id": "ruxbase_pocketbase_execute",
+      "label": ".Execute()",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L206"
+    },
+    {
+      "id": "ruxbase_pocketbase_startdevpostgres",
+      "label": ".startDevPostgres()",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L249"
+    },
+    {
+      "id": "ruxbase_pocketbase_stopdevpostgres",
+      "label": ".stopDevPostgres()",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L268"
+    },
+    {
+      "id": "ruxbase_pocketbase_eagerparseflags",
+      "label": ".eagerParseFlags()",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L278"
+    },
+    {
+      "id": "ruxbase_pocketbase_skipbootstrap",
+      "label": ".skipBootstrap()",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L318"
+    },
+    {
+      "id": "ruxbase_ruxbase_inspectruntime",
+      "label": "inspectRuntime()",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L362"
+    },
+    {
+      "id": "ruxbase_nopwrite",
+      "label": "nopWrite",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L377"
+    },
+    {
+      "id": "ruxbase_nopwrite_write",
+      "label": ".Write()",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L379"
+    },
+    {
+      "id": "ruxbase_ruxbase_isofflinecommand",
+      "label": "isOfflineCommand()",
+      "file_type": "code",
+      "source_file": "ruxbase.go",
+      "source_location": "L385"
+    },
+    {
+      "id": "ruxbase_dev_go",
+      "label": "ruxbase_dev.go",
+      "file_type": "code",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "ruxbase_devpostgres",
+      "label": "devPostgres",
+      "file_type": "code",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L41"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_shouldusedevpostgres",
+      "label": "shouldUseDevPostgres()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L50"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_newdevpostgres",
+      "label": "newDevPostgres()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L56"
+    },
+    {
+      "id": "ruxbase_devpostgres_url",
+      "label": ".URL()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L76"
+    },
+    {
+      "id": "ruxbase_devpostgres_start",
+      "label": ".Start()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L81"
+    },
+    {
+      "id": "ruxbase_devpostgres_stop",
+      "label": ".Stop()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L179"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_resetdevpostgres",
+      "label": "ResetDevPostgres()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L198"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_stoporphandevpostgres",
+      "label": "stopOrphanDevPostgres()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L224"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_executableextension",
+      "label": "executableExtension()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L238"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_newdevcommand",
+      "label": "newDevCommand()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L246"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_isdevcommand",
+      "label": "isDevCommand()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L272"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_freelocalport",
+      "label": "freeLocalPort()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L287"
+    },
+    {
+      "id": "ruxbase_dev_binaries_go",
+      "label": "ruxbase_dev_binaries.go",
+      "file_type": "code",
+      "source_file": "ruxbase_dev_binaries.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_binaries_devpostgresplatform",
+      "label": "devPostgresPlatform()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev_binaries.go",
+      "source_location": "L43"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_binaries_devpostgrescachedir",
+      "label": "devPostgresCacheDir()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev_binaries.go",
+      "source_location": "L65"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_binaries_devpostgresarchivename",
+      "label": "devPostgresArchiveName()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev_binaries.go",
+      "source_location": "L76"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_binaries_ensuredevpostgresbinaries",
+      "label": "ensureDevPostgresBinaries()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev_binaries.go",
+      "source_location": "L85"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_binaries_writedevpostgresarchive",
+      "label": "writeDevPostgresArchive()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev_binaries.go",
+      "source_location": "L144"
+    },
+    {
+      "id": "ruxbase_dev_binaries_test_go",
+      "label": "ruxbase_dev_binaries_test.go",
+      "file_type": "code",
+      "source_file": "ruxbase_dev_binaries_test.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_binaries_test_testdevpostgresjarsha256",
+      "label": "TestDevPostgresJarSHA256()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev_binaries_test.go",
+      "source_location": "L17"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_binaries_test_testensuredevpostgresbinaries",
+      "label": "TestEnsureDevPostgresBinaries()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev_binaries_test.go",
+      "source_location": "L30"
+    },
+    {
+      "id": "ruxbase_dev_test_go",
+      "label": "ruxbase_dev_test.go",
+      "file_type": "code",
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_test_testshouldusedevpostgres",
+      "label": "TestShouldUseDevPostgres()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L17"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_test_startdevapp",
+      "label": "startDevApp()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L45"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_test_testdevpostgres",
+      "label": "TestDevPostgres()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L110"
+    },
+    {
+      "id": "ruxbase_ruxbase_dev_test_testresetdevpostgresrunning",
+      "label": "TestResetDevPostgresRunning()",
+      "file_type": "code",
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L155"
+    },
+    {
+      "id": "ruxbase_test_go",
+      "label": "ruxbase_test.go",
+      "file_type": "code",
+      "source_file": "ruxbase_test.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "ruxbase_ruxbase_test_testnew",
+      "label": "TestNew()",
+      "file_type": "code",
+      "source_file": "ruxbase_test.go",
+      "source_location": "L11"
+    },
+    {
+      "id": "ruxbase_ruxbase_test_testnewwithconfig",
+      "label": "TestNewWithConfig()",
+      "file_type": "code",
+      "source_file": "ruxbase_test.go",
+      "source_location": "L52"
+    },
+    {
+      "id": "ruxbase_ruxbase_test_testnewwithconfigandflags",
+      "label": "TestNewWithConfigAndFlags()",
+      "file_type": "code",
+      "source_file": "ruxbase_test.go",
+      "source_location": "L84"
+    },
+    {
+      "id": "ruxbase_ruxbase_test_testskipbootstrap",
+      "label": "TestSkipBootstrap()",
+      "file_type": "code",
+      "source_file": "ruxbase_test.go",
+      "source_location": "L133"
+    },
+    {
+      "id": "ruxbase_ruxbase_test_testpocketbaseexposesdatabaseurlsforrestore",
+      "label": "TestPocketBaseExposesDatabaseURLsForRestore()",
+      "file_type": "code",
+      "source_file": "ruxbase_test.go",
+      "source_location": "L212"
+    },
+    {
+      "id": "scripts_check_release_evidence_py",
+      "label": "check-release-evidence.py",
+      "file_type": "code",
+      "source_file": "scripts/check-release-evidence.py",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_api_go",
+      "label": "api.go",
+      "file_type": "code",
+      "source_file": "tests/api.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_api_go_tests_apiscenario",
+      "label": "ApiScenario",
+      "file_type": "code",
+      "source_file": "tests/api.go",
+      "source_location": "L22"
+    },
+    {
+      "id": "tests_apiscenario_test",
+      "label": ".Test()",
+      "file_type": "code",
+      "source_file": "tests/api.go",
+      "source_location": "L121"
+    },
+    {
+      "id": "tests_apiscenario_benchmark",
+      "label": ".Benchmark()",
+      "file_type": "code",
+      "source_file": "tests/api.go",
+      "source_location": "L151"
+    },
+    {
+      "id": "tests_apiscenario_normalizedname",
+      "label": ".normalizedName()",
+      "file_type": "code",
+      "source_file": "tests/api.go",
+      "source_location": "L159"
+    },
+    {
+      "id": "tests_app_go",
+      "label": "app.go",
+      "file_type": "code",
+      "source_file": "tests/app.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_testapp",
+      "label": "TestApp",
+      "file_type": "code",
+      "source_file": "tests/app.go",
+      "source_location": "L20"
+    },
+    {
+      "id": "tests_testapp_cleanup",
+      "label": ".Cleanup()",
+      "file_type": "code",
+      "source_file": "tests/app.go",
+      "source_location": "L40"
+    },
+    {
+      "id": "tests_testapp_reseteventcalls",
+      "label": ".ResetEventCalls()",
+      "file_type": "code",
+      "source_file": "tests/app.go",
+      "source_location": "L65"
+    },
+    {
+      "id": "tests_testapp_registereventcall",
+      "label": ".registerEventCall()",
+      "file_type": "code",
+      "source_file": "tests/app.go",
+      "source_location": "L72"
+    },
+    {
+      "id": "tests_app_newtestapp",
+      "label": "NewTestApp()",
+      "file_type": "code",
+      "source_file": "tests/app.go",
+      "source_location": "L86"
+    },
+    {
+      "id": "tests_app_newtestappwithconfig",
+      "label": "NewTestAppWithConfig()",
+      "file_type": "code",
+      "source_file": "tests/app.go",
+      "source_location": "L109"
+    },
+    {
+      "id": "tests_app_newemptytestapp",
+      "label": "NewEmptyTestApp()",
+      "file_type": "code",
+      "source_file": "tests/app.go",
+      "source_location": "L118"
+    },
+    {
+      "id": "tests_app_newtestappwithdatabase",
+      "label": "newTestAppWithDatabase()",
+      "file_type": "code",
+      "source_file": "tests/app.go",
+      "source_location": "L124"
+    },
+    {
+      "id": "tests_app_tempdirclone",
+      "label": "TempDirClone()",
+      "file_type": "code",
+      "source_file": "tests/app.go",
+      "source_location": "L922"
+    },
+    {
+      "id": "tests_app_copydir",
+      "label": "copyDir()",
+      "file_type": "code",
+      "source_file": "tests/app.go",
+      "source_location": "L940"
+    },
+    {
+      "id": "tests_app_copyfile",
+      "label": "copyFile()",
+      "file_type": "code",
+      "source_file": "tests/app.go",
+      "source_location": "L975"
+    },
+    {
+      "id": "tests_db_go",
+      "label": "db.go",
+      "file_type": "code",
+      "source_file": "tests/db.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_testdatabase",
+      "label": "TestDatabase",
+      "file_type": "code",
+      "source_file": "tests/db.go",
+      "source_location": "L42"
+    },
+    {
+      "id": "tests_db_newtestdatabase",
+      "label": "NewTestDatabase()",
+      "file_type": "code",
+      "source_file": "tests/db.go",
+      "source_location": "L54"
+    },
+    {
+      "id": "tests_db_newtestdatabasefrom",
+      "label": "newTestDatabaseFrom()",
+      "file_type": "code",
+      "source_file": "tests/db.go",
+      "source_location": "L69"
+    },
+    {
+      "id": "tests_db_droptestdatabase",
+      "label": "DropTestDatabase()",
+      "file_type": "code",
+      "source_file": "tests/db.go",
+      "source_location": "L108"
+    },
+    {
+      "id": "tests_db_dropreplicationslots",
+      "label": "dropReplicationSlots()",
+      "file_type": "code",
+      "source_file": "tests/db.go",
+      "source_location": "L131"
+    },
+    {
+      "id": "tests_db_droporphantestdatabases",
+      "label": "DropOrphanTestDatabases()",
+      "file_type": "code",
+      "source_file": "tests/db.go",
+      "source_location": "L159"
+    },
+    {
+      "id": "tests_db_testadmindb",
+      "label": "testAdminDB()",
+      "file_type": "code",
+      "source_file": "tests/db.go",
+      "source_location": "L203"
+    },
+    {
+      "id": "tests_db_databasenamefromurl",
+      "label": "databaseNameFromURL()",
+      "file_type": "code",
+      "source_file": "tests/db.go",
+      "source_location": "L228"
+    },
+    {
+      "id": "tests_db_replacedatabasename",
+      "label": "replaceDatabaseName()",
+      "file_type": "code",
+      "source_file": "tests/db.go",
+      "source_location": "L252"
+    },
+    {
+      "id": "tests_db_isurldsn",
+      "label": "isURLDSN()",
+      "file_type": "code",
+      "source_file": "tests/db.go",
+      "source_location": "L268"
+    },
+    {
+      "id": "tests_db_quoteident",
+      "label": "quoteIdent()",
+      "file_type": "code",
+      "source_file": "tests/db.go",
+      "source_location": "L272"
+    },
+    {
+      "id": "tests_db_droporphantestroles",
+      "label": "DropOrphanTestRoles()",
+      "file_type": "code",
+      "source_file": "tests/db.go",
+      "source_location": "L282"
+    },
+    {
+      "id": "tests_db_test_go",
+      "label": "db_test.go",
+      "file_type": "code",
+      "source_file": "tests/db_test.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_db_test_testdatabaseurlhelpers",
+      "label": "TestDatabaseURLHelpers()",
+      "file_type": "code",
+      "source_file": "tests/db_test.go",
+      "source_location": "L9"
+    },
+    {
+      "id": "tests_db_test_testdroptestdatabaserefusesnontestdatabases",
+      "label": "TestDropTestDatabaseRefusesNonTestDatabases()",
+      "file_type": "code",
+      "source_file": "tests/db_test.go",
+      "source_location": "L32"
+    },
+    {
+      "id": "tests_db_test_testnewtestdatabase",
+      "label": "TestNewTestDatabase()",
+      "file_type": "code",
+      "source_file": "tests/db_test.go",
+      "source_location": "L42"
+    },
+    {
+      "id": "tests_dynamic_stubs_go",
+      "label": "dynamic_stubs.go",
+      "file_type": "code",
+      "source_file": "tests/dynamic_stubs.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_dynamic_stubs_stubotprecords",
+      "label": "StubOTPRecords()",
+      "file_type": "code",
+      "source_file": "tests/dynamic_stubs.go",
+      "source_location": "L11"
+    },
+    {
+      "id": "tests_dynamic_stubs_stubmfarecords",
+      "label": "StubMFARecords()",
+      "file_type": "code",
+      "source_file": "tests/dynamic_stubs.go",
+      "source_location": "L55"
+    },
+    {
+      "id": "tests_dynamic_stubs_stublogsdata",
+      "label": "StubLogsData()",
+      "file_type": "code",
+      "source_file": "tests/dynamic_stubs.go",
+      "source_location": "L115"
+    },
+    {
+      "id": "tests_fixtures_go",
+      "label": "fixtures.go",
+      "file_type": "code",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_fixtures_testsdatadir",
+      "label": "testsDataDir()",
+      "file_type": "code",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L33"
+    },
+    {
+      "id": "tests_fixtures_schemafingerprint",
+      "label": "schemaFingerprint()",
+      "file_type": "code",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L41"
+    },
+    {
+      "id": "tests_fixtures_newfixturestestdatabase",
+      "label": "NewFixturesTestDatabase()",
+      "file_type": "code",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L70"
+    },
+    {
+      "id": "tests_fixtures_fixturestemplatename",
+      "label": "fixturesTemplateName()",
+      "file_type": "code",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L84"
+    },
+    {
+      "id": "tests_fixtures_ensurefixturestemplate",
+      "label": "ensureFixturesTemplate()",
+      "file_type": "code",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L92"
+    },
+    {
+      "id": "tests_fixtures_createfixturestemplate",
+      "label": "createFixturesTemplate()",
+      "file_type": "code",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L155"
+    },
+    {
+      "id": "tests_fixtures_execsqlfile",
+      "label": "execSQLFile()",
+      "file_type": "code",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L202"
+    },
+    {
+      "id": "tests_fixtures_dropstalefixturestemplates",
+      "label": "dropStaleFixturesTemplates()",
+      "file_type": "code",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L218"
+    },
+    {
+      "id": "tests_fixtures_roottemplatename",
+      "label": "rootTemplateName()",
+      "file_type": "code",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L252"
+    },
+    {
+      "id": "tests_fixtures_istemplatebusyerror",
+      "label": "isTemplateBusyError()",
+      "file_type": "code",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L259"
+    },
+    {
+      "id": "tests_golden_go",
+      "label": "golden.go",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_golden_go_tests_apiscenario",
+      "label": "ApiScenario",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L82"
+    },
+    {
+      "id": "tests_apiscenario_capturegolden",
+      "label": ".captureGolden()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L82"
+    },
+    {
+      "id": "tests_golden_writegolden",
+      "label": "writeGolden()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L112"
+    },
+    {
+      "id": "tests_golden_goldenfilepath",
+      "label": "goldenFilePath()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L159"
+    },
+    {
+      "id": "tests_golden_goldensafename",
+      "label": "goldenSafeName()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L184"
+    },
+    {
+      "id": "tests_golden_goldenmoduleroot",
+      "label": "goldenModuleRoot()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L200"
+    },
+    {
+      "id": "tests_goldennode",
+      "label": "goldenNode",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L229"
+    },
+    {
+      "id": "tests_goldenmember",
+      "label": "goldenMember",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L236"
+    },
+    {
+      "id": "tests_golden_goldenstring",
+      "label": "goldenString()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L241"
+    },
+    {
+      "id": "tests_golden_newgoldennode",
+      "label": "newGoldenNode()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L246"
+    },
+    {
+      "id": "tests_golden_parsegoldenjson",
+      "label": "parseGoldenJSON()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L275"
+    },
+    {
+      "id": "tests_golden_readgoldennode",
+      "label": "readGoldenNode()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L281"
+    },
+    {
+      "id": "tests_goldennode_sortmembers",
+      "label": ".sortMembers()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L327"
+    },
+    {
+      "id": "tests_goldennode_mask",
+      "label": ".mask()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L334"
+    },
+    {
+      "id": "tests_goldennode_write",
+      "label": ".write()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L353"
+    },
+    {
+      "id": "tests_golden_mergegoldennodes",
+      "label": "mergeGoldenNodes()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L387"
+    },
+    {
+      "id": "tests_apiscenario_comparegolden",
+      "label": ".compareGolden()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L438"
+    },
+    {
+      "id": "tests_goldendiff",
+      "label": "goldenDiff",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L488"
+    },
+    {
+      "id": "tests_golden_diffgoldennodes",
+      "label": "diffGoldenNodes()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L497"
+    },
+    {
+      "id": "tests_golden_joingoldenpath",
+      "label": "joinGoldenPath()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L542"
+    },
+    {
+      "id": "tests_goldennode_summary",
+      "label": ".summary()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L550"
+    },
+    {
+      "id": "tests_golden_isgoldendiffaccepted",
+      "label": "isGoldenDiffAccepted()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L567"
+    },
+    {
+      "id": "tests_golden_goldenaccepteddiffs",
+      "label": "goldenAcceptedDiffs()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L577"
+    },
+    {
+      "id": "tests_golden_maskgoldentext",
+      "label": "maskGoldenText()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L628"
+    },
+    {
+      "id": "tests_golden_isgoldenrecent",
+      "label": "isGoldenRecent()",
+      "file_type": "code",
+      "source_file": "tests/golden.go",
+      "source_location": "L641"
+    },
+    {
+      "id": "tests_golden_test_go",
+      "label": "golden_test.go",
+      "file_type": "code",
+      "source_file": "tests/golden_test.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_golden_test_encodegoldennodecompact",
+      "label": "encodeGoldenNodeCompact()",
+      "file_type": "code",
+      "source_file": "tests/golden_test.go",
+      "source_location": "L9"
+    },
+    {
+      "id": "tests_golden_test_testnewgoldennode",
+      "label": "TestNewGoldenNode()",
+      "file_type": "code",
+      "source_file": "tests/golden_test.go",
+      "source_location": "L17"
+    },
+    {
+      "id": "tests_golden_test_testmergegoldennodes",
+      "label": "TestMergeGoldenNodes()",
+      "file_type": "code",
+      "source_file": "tests/golden_test.go",
+      "source_location": "L74"
+    },
+    {
+      "id": "tests_golden_test_testgoldensafename",
+      "label": "TestGoldenSafeName()",
+      "file_type": "code",
+      "source_file": "tests/golden_test.go",
+      "source_location": "L95"
+    },
+    {
+      "id": "tests_mailer_go",
+      "label": "mailer.go",
+      "file_type": "code",
+      "source_file": "tests/mailer.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_testmailer",
+      "label": "TestMailer",
+      "file_type": "code",
+      "source_file": "tests/mailer.go",
+      "source_location": "L13"
+    },
+    {
+      "id": "tests_testmailer_send",
+      "label": ".Send()",
+      "file_type": "code",
+      "source_file": "tests/mailer.go",
+      "source_location": "L19"
+    },
+    {
+      "id": "tests_testmailer_reset",
+      "label": ".Reset()",
+      "file_type": "code",
+      "source_file": "tests/mailer.go",
+      "source_location": "L28"
+    },
+    {
+      "id": "tests_testmailer_totalsend",
+      "label": ".TotalSend()",
+      "file_type": "code",
+      "source_file": "tests/mailer.go",
+      "source_location": "L36"
+    },
+    {
+      "id": "tests_testmailer_messages",
+      "label": ".Messages()",
+      "file_type": "code",
+      "source_file": "tests/mailer.go",
+      "source_location": "L44"
+    },
+    {
+      "id": "tests_testmailer_firstmessage",
+      "label": ".FirstMessage()",
+      "file_type": "code",
+      "source_file": "tests/mailer.go",
+      "source_location": "L54"
+    },
+    {
+      "id": "tests_testmailer_lastmessage",
+      "label": ".LastMessage()",
+      "file_type": "code",
+      "source_file": "tests/mailer.go",
+      "source_location": "L70"
+    },
+    {
+      "id": "tests_prepared_fixture_go",
+      "label": "prepared_fixture.go",
+      "file_type": "code",
+      "source_file": "tests/prepared_fixture.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_prepared_fixture_exercisepreparedhttp",
+      "label": "ExercisePreparedHTTP()",
+      "file_type": "code",
+      "source_file": "tests/prepared_fixture.go",
+      "source_location": "L23"
+    },
+    {
+      "id": "tests_prepared_fixture_preparedfixturemanifest",
+      "label": "PreparedFixtureManifest()",
+      "file_type": "code",
+      "source_file": "tests/prepared_fixture.go",
+      "source_location": "L293"
+    },
+    {
+      "id": "tests_prepared_wal_fixture_go",
+      "label": "prepared_wal_fixture.go",
+      "file_type": "code",
+      "source_file": "tests/prepared_wal_fixture.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_prepared_wal_fixture_startpreparedwalfixture",
+      "label": "StartPreparedWALFixture()",
+      "file_type": "code",
+      "source_file": "tests/prepared_wal_fixture.go",
+      "source_location": "L22"
+    },
+    {
+      "id": "tests_request_go",
+      "label": "request.go",
+      "file_type": "code",
+      "source_file": "tests/request.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_request_mockmultipartdata",
+      "label": "MockMultipartData()",
+      "file_type": "code",
+      "source_file": "tests/request.go",
+      "source_location": "L20"
+    },
+    {
+      "id": "tests_rls_go",
+      "label": "rls.go",
+      "file_type": "code",
+      "source_file": "tests/rls.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_rls_runwithrlsrole",
+      "label": "RunWithRLSRole()",
+      "file_type": "code",
+      "source_file": "tests/rls.go",
+      "source_location": "L23"
+    },
+    {
+      "id": "tests_validation_errors_go",
+      "label": "validation_errors.go",
+      "file_type": "code",
+      "source_file": "tests/validation_errors.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "tests_validation_errors_testvalidationerrors",
+      "label": "TestValidationErrors()",
+      "file_type": "code",
+      "source_file": "tests/validation_errors.go",
+      "source_location": "L12"
+    },
+    {
+      "id": "version_go",
+      "label": "version.go",
+      "file_type": "code",
+      "source_file": "version.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "ruxbase_version_init",
+      "label": "init()",
+      "file_type": "code",
+      "source_file": "version.go",
+      "source_location": "L10"
+    },
+    {
+      "id": "ruxbase_version_manifestversion",
+      "label": "ManifestVersion()",
+      "file_type": "code",
+      "source_file": "version.go",
+      "source_location": "L20"
+    },
+    {
+      "id": "ruxbase_version_currentversioninfo",
+      "label": "CurrentVersionInfo()",
+      "file_type": "code",
+      "source_file": "version.go",
+      "source_location": "L26"
+    },
+    {
+      "id": "version_test_go",
+      "label": "version_test.go",
+      "file_type": "code",
+      "source_file": "version_test.go",
+      "source_location": "L1"
+    },
+    {
+      "id": "ruxbase_version_test_testmanifestversionmatchescentralauthority",
+      "label": "TestManifestVersionMatchesCentralAuthority()",
+      "file_type": "code",
+      "source_file": "version_test.go",
+      "source_location": "L14"
+    }
+  ],
+  "edges": [
+    {
+      "source": "upstream_lock_json",
+      "target": "ruxbase_upstream_lock_schema_version",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L2",
+      "weight": 1.0
+    },
+    {
+      "source": "upstream_lock_json",
+      "target": "ruxbase_upstream_lock_project",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "upstream_lock_json",
+      "target": "ruxbase_upstream_lock_upstream",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L4",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_upstream",
+      "target": "ruxbase_upstream_lock_upstream_repository",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_upstream",
+      "target": "ruxbase_upstream_lock_upstream_git_url",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L6",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_upstream",
+      "target": "ruxbase_upstream_lock_upstream_legacy_repository",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_upstream",
+      "target": "ruxbase_upstream_lock_upstream_module_path",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L8",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_upstream",
+      "target": "ruxbase_upstream_lock_upstream_reference_version",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L9",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_upstream",
+      "target": "ruxbase_upstream_lock_upstream_reference_commit",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L10",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_upstream",
+      "target": "ruxbase_upstream_lock_upstream_reference_tree",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_upstream",
+      "target": "ruxbase_upstream_lock_upstream_ancestry_verified",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L12",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_upstream",
+      "target": "ruxbase_upstream_lock_upstream_ancestry_baseline_version",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_upstream",
+      "target": "ruxbase_upstream_lock_upstream_ancestry_baseline_commit",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L14",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_upstream",
+      "target": "ruxbase_upstream_lock_upstream_last_integrated_commit",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L15",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_upstream",
+      "target": "ruxbase_upstream_lock_upstream_integration_mode",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L16",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_upstream",
+      "target": "ruxbase_upstream_lock_upstream_sole_upstream",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L17",
+      "weight": 1.0
+    },
+    {
+      "source": "upstream_lock_json",
+      "target": "ruxbase_upstream_lock_policy",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_policy",
+      "target": "ruxbase_upstream_lock_policy_automatic_merge",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L20",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_policy",
+      "target": "ruxbase_upstream_lock_policy_third_party_fork_sync",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L21",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_policy",
+      "target": "ruxbase_upstream_lock_policy_compatibility_tests_required",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L22",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_policy",
+      "target": "ruxbase_upstream_lock_policy_postgresql_integration_tests_required",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L23",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_policy",
+      "target": "ruxbase_upstream_lock_policy_maintainer_review_required",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L24",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_upstream_lock_policy",
+      "target": "ruxbase_upstream_lock_policy_preserve_module_path",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L25",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_documentation_brand_json",
+      "target": "brand_documentation_brand_schemaversion",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L2",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_documentation_brand_json",
+      "target": "brand_documentation_brand_status",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_documentation_brand_json",
+      "target": "brand_documentation_brand_sourcecommit",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L4",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_documentation_brand_json",
+      "target": "brand_documentation_brand_guidelineversion",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_documentation_brand_json",
+      "target": "brand_documentation_brand_authority",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L6",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_documentation_brand_json",
+      "target": "brand_documentation_brand_assets",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_ruxbase_horizontal_black_svg",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L8",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_ruxbase_horizontal_white_svg",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L9",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_ruxbase_symbol_black_svg",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L10",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_ruxbase_symbol_white_svg",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_ruxbase_icon_black_svg",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L12",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_ruxbase_icon_white_svg",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_ruxbase_stacked_black_svg",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L14",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_ruxbase_stacked_white_svg",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L15",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_favicon_16_png",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L16",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_favicon_24_png",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L17",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_favicon_32_png",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L18",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_favicon_48_png",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_brand_guidelines_html",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L20",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_brand_guidelines_md",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L21",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_assets",
+      "target": "brand_documentation_brand_assets_brand_tokens_json",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L22",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_documentation_brand_json",
+      "target": "brand_documentation_brand_header",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L24",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_header",
+      "target": "brand_documentation_brand_header_light",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L25",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_header",
+      "target": "brand_documentation_brand_header_dark",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L26",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_documentation_brand_json",
+      "target": "brand_documentation_brand_favicon",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L28",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_favicon",
+      "target": "brand_documentation_brand_favicon_primary",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L29",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_documentation_brand_favicon",
+      "target": "brand_documentation_brand_favicon_small",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L30",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_documentation_brand_json",
+      "target": "brand_documentation_brand_social",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L32",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_documentation_brand_json",
+      "target": "brand_documentation_brand_notes",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/documentation-brand.json",
+      "source_location": "L33",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_manifest_json",
+      "target": "brand_manifest_schemaversion",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/manifest.json",
+      "source_location": "L2",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_manifest_json",
+      "target": "brand_manifest_originals",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/manifest.json",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_vector_review_manifest_json",
+      "target": "vector_review_manifest_schemaversion",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L2",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_vector_review_manifest_json",
+      "target": "vector_review_manifest_status",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_vector_review_manifest_json",
+      "target": "vector_review_manifest_artifactid",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L4",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_vector_review_manifest_json",
+      "target": "vector_review_manifest_artifactsha256",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_vector_review_manifest_json",
+      "target": "vector_review_manifest_sourcegitblob",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L6",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_vector_review_manifest_json",
+      "target": "vector_review_manifest_source",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_vector_review_manifest_json",
+      "target": "vector_review_manifest_symbols",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L8",
+      "weight": 1.0
+    },
+    {
+      "source": "vector_review_manifest_symbols",
+      "target": "vector_review_manifest_symbols_symbol_on_light_svg",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L9",
+      "weight": 1.0
+    },
+    {
+      "source": "vector_review_manifest_symbols",
+      "target": "vector_review_manifest_symbols_symbol_on_dark_svg",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L10",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_vector_review_manifest_json",
+      "target": "vector_review_manifest_favicon",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L12",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_vector_review_manifest_json",
+      "target": "vector_review_manifest_review",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_vector_review_manifest_json",
+      "target": "vector_review_manifest_faviconsha256",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L14",
+      "weight": 1.0
+    },
+    {
+      "source": "assets_brand_vector_review_manifest_json",
+      "target": "vector_review_manifest_approval",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L15",
+      "weight": 1.0
+    },
+    {
+      "source": "vector_review_manifest_approval",
+      "target": "vector_review_manifest_approval_date",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L16",
+      "weight": 1.0
+    },
+    {
+      "source": "vector_review_manifest_approval",
+      "target": "vector_review_manifest_approval_authority",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L17",
+      "weight": 1.0
+    },
+    {
+      "source": "vector_review_manifest_approval",
+      "target": "vector_review_manifest_approval_scope",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L18",
+      "weight": 1.0
+    },
+    {
+      "source": "vector_review_manifest_approval",
+      "target": "vector_review_manifest_approval_reviewedsourcecommit",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "vector_review_manifest_approval",
+      "target": "vector_review_manifest_approval_visualevidenceartifact",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L20",
+      "weight": 1.0
+    },
+    {
+      "source": "vector_review_manifest_approval",
+      "target": "vector_review_manifest_approval_visualevidencesha256",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L21",
+      "weight": 1.0
+    },
+    {
+      "source": "vector_review_manifest_approval",
+      "target": "vector_review_manifest_approval_derivedassets",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L22",
+      "weight": 1.0
+    },
+    {
+      "source": "vector_review_manifest_approval_derivedassets",
+      "target": "vector_review_manifest_derivedassets_lockup_on_light_svg",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L23",
+      "weight": 1.0
+    },
+    {
+      "source": "vector_review_manifest_approval_derivedassets",
+      "target": "vector_review_manifest_derivedassets_lockup_on_dark_svg",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L24",
+      "weight": 1.0
+    },
+    {
+      "source": "vector_review_manifest_approval_derivedassets",
+      "target": "vector_review_manifest_derivedassets_wordmark_on_light_svg",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L25",
+      "weight": 1.0
+    },
+    {
+      "source": "vector_review_manifest_approval_derivedassets",
+      "target": "vector_review_manifest_derivedassets_wordmark_on_dark_svg",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L26",
+      "weight": 1.0
+    },
+    {
+      "source": "vector_review_manifest_approval",
+      "target": "vector_review_manifest_approval_limitations",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "assets/brand/vector-review/manifest.json",
+      "source_location": "L28",
+      "weight": 1.0
+    },
+    {
+      "source": "main_test_go",
+      "target": "ruxbase_main_test_testmain",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "main_test.go",
+      "source_location": "L12",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_go",
+      "target": "ruxbase_pocketbase",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L34",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_go",
+      "target": "ruxbase_config",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L51",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_go",
+      "target": "ruxbase_ruxbase_new",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L79",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_go",
+      "target": "ruxbase_ruxbase_newwithconfig",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L94",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase",
+      "target": "ruxbase_pocketbase_start",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L170",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase",
+      "target": "ruxbase_pocketbase_databaseurl",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L186",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase",
+      "target": "ruxbase_pocketbase_logsdatabaseurl",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L194",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase",
+      "target": "ruxbase_pocketbase_execute",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L206",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase",
+      "target": "ruxbase_pocketbase_startdevpostgres",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L249",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase",
+      "target": "ruxbase_pocketbase_stopdevpostgres",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L268",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase",
+      "target": "ruxbase_pocketbase_eagerparseflags",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L278",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase",
+      "target": "ruxbase_pocketbase_skipbootstrap",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L318",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_go",
+      "target": "ruxbase_ruxbase_inspectruntime",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L362",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_go",
+      "target": "ruxbase_nopwrite",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L377",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_nopwrite",
+      "target": "ruxbase_nopwrite_write",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L379",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_go",
+      "target": "ruxbase_ruxbase_isofflinecommand",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L385",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_new",
+      "target": "ruxbase_ruxbase_inspectruntime",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L80",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_new",
+      "target": "ruxbase_ruxbase_newwithconfig",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L82",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_newwithconfig",
+      "target": "ruxbase_ruxbase_inspectruntime",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L97",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_newwithconfig",
+      "target": "ruxbase_pocketbase_eagerparseflags",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L135",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase_start",
+      "target": "ruxbase_pocketbase_execute",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L182",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase_execute",
+      "target": "ruxbase_pocketbase_skipbootstrap",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L207",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase_execute",
+      "target": "ruxbase_pocketbase_startdevpostgres",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L209",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase_execute",
+      "target": "ruxbase_pocketbase_stopdevpostgres",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L215",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase_startdevpostgres",
+      "target": "ruxbase_pocketbase_start",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L254",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase_skipbootstrap",
+      "target": "ruxbase_ruxbase_isofflinecommand",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase.go",
+      "source_location": "L331",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_go",
+      "target": "ruxbase_devpostgres",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L41",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_go",
+      "target": "ruxbase_ruxbase_dev_shouldusedevpostgres",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L50",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_go",
+      "target": "ruxbase_ruxbase_dev_newdevpostgres",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L56",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_devpostgres",
+      "target": "ruxbase_devpostgres_url",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L76",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_devpostgres",
+      "target": "ruxbase_devpostgres_start",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L81",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_devpostgres",
+      "target": "ruxbase_devpostgres_stop",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L179",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_go",
+      "target": "ruxbase_ruxbase_dev_resetdevpostgres",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L198",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_go",
+      "target": "ruxbase_ruxbase_dev_stoporphandevpostgres",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L224",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_go",
+      "target": "ruxbase_ruxbase_dev_executableextension",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L238",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_go",
+      "target": "ruxbase_ruxbase_dev_newdevcommand",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L246",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_go",
+      "target": "ruxbase_ruxbase_dev_isdevcommand",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L272",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_go",
+      "target": "ruxbase_ruxbase_dev_freelocalport",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L287",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_newdevpostgres",
+      "target": "ruxbase_ruxbase_dev_freelocalport",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L57",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_devpostgres_start",
+      "target": "ruxbase_ruxbase_dev_executableextension",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L134",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_devpostgres_start",
+      "target": "ruxbase_ruxbase_dev_stoporphandevpostgres",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L144",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_stoporphandevpostgres",
+      "target": "ruxbase_ruxbase_dev_executableextension",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L229",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_newdevcommand",
+      "target": "ruxbase_ruxbase_dev_resetdevpostgres",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L257",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_binaries_go",
+      "target": "ruxbase_ruxbase_dev_binaries_devpostgresplatform",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev_binaries.go",
+      "source_location": "L43",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_binaries_go",
+      "target": "ruxbase_ruxbase_dev_binaries_devpostgrescachedir",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev_binaries.go",
+      "source_location": "L65",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_binaries_go",
+      "target": "ruxbase_ruxbase_dev_binaries_devpostgresarchivename",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev_binaries.go",
+      "source_location": "L76",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_binaries_go",
+      "target": "ruxbase_ruxbase_dev_binaries_ensuredevpostgresbinaries",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev_binaries.go",
+      "source_location": "L85",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_binaries_go",
+      "target": "ruxbase_ruxbase_dev_binaries_writedevpostgresarchive",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev_binaries.go",
+      "source_location": "L144",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_binaries_ensuredevpostgresbinaries",
+      "target": "ruxbase_ruxbase_dev_binaries_devpostgresarchivename",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev_binaries.go",
+      "source_location": "L86",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_binaries_ensuredevpostgresbinaries",
+      "target": "ruxbase_ruxbase_dev_binaries_writedevpostgresarchive",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev_binaries.go",
+      "source_location": "L136",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_binaries_test_go",
+      "target": "ruxbase_ruxbase_dev_binaries_test_testdevpostgresjarsha256",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev_binaries_test.go",
+      "source_location": "L17",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_binaries_test_go",
+      "target": "ruxbase_ruxbase_dev_binaries_test_testensuredevpostgresbinaries",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev_binaries_test.go",
+      "source_location": "L30",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_test_go",
+      "target": "ruxbase_ruxbase_dev_test_testshouldusedevpostgres",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L17",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_test_go",
+      "target": "ruxbase_ruxbase_dev_test_startdevapp",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L45",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_test_go",
+      "target": "ruxbase_ruxbase_dev_test_testdevpostgres",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L110",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_dev_test_go",
+      "target": "ruxbase_ruxbase_dev_test_testresetdevpostgresrunning",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L155",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_test_testdevpostgres",
+      "target": "ruxbase_ruxbase_dev_test_startdevapp",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L118",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_test_go",
+      "target": "ruxbase_ruxbase_test_testnew",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_test.go",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_test_go",
+      "target": "ruxbase_ruxbase_test_testnewwithconfig",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_test.go",
+      "source_location": "L52",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_test_go",
+      "target": "ruxbase_ruxbase_test_testnewwithconfigandflags",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_test.go",
+      "source_location": "L84",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_test_go",
+      "target": "ruxbase_ruxbase_test_testskipbootstrap",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_test.go",
+      "source_location": "L133",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_test_go",
+      "target": "ruxbase_ruxbase_test_testpocketbaseexposesdatabaseurlsforrestore",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "ruxbase_test.go",
+      "source_location": "L212",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_api_go",
+      "target": "tests_api_go_tests_apiscenario",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/api.go",
+      "source_location": "L22",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_api_go_tests_apiscenario",
+      "target": "tests_apiscenario_test",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/api.go",
+      "source_location": "L121",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_api_go_tests_apiscenario",
+      "target": "tests_apiscenario_benchmark",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/api.go",
+      "source_location": "L151",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_api_go_tests_apiscenario",
+      "target": "tests_apiscenario_normalizedname",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/api.go",
+      "source_location": "L159",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_api_go_tests_apiscenario",
+      "target": "tests_apiscenario_test",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/api.go",
+      "source_location": "L169",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_apiscenario_test",
+      "target": "tests_apiscenario_normalizedname",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/api.go",
+      "source_location": "L122",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_apiscenario_benchmark",
+      "target": "tests_apiscenario_normalizedname",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/api.go",
+      "source_location": "L152",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_go",
+      "target": "tests_testapp",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L20",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_testapp",
+      "target": "tests_testapp_cleanup",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L40",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_testapp",
+      "target": "tests_testapp_reseteventcalls",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L65",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_testapp",
+      "target": "tests_testapp_registereventcall",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L72",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_go",
+      "target": "tests_app_newtestapp",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L86",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_go",
+      "target": "tests_app_newtestappwithconfig",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L109",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_go",
+      "target": "tests_app_newemptytestapp",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L118",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_go",
+      "target": "tests_app_newtestappwithdatabase",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L124",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_go",
+      "target": "tests_app_newtestapp",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L169",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_go",
+      "target": "tests_app_tempdirclone",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L922",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_go",
+      "target": "tests_app_copydir",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L940",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_go",
+      "target": "tests_app_copyfile",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L975",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_testapp_cleanup",
+      "target": "tests_testapp_reseteventcalls",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L47",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_newtestapp",
+      "target": "tests_app_newtestappwithconfig",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L92",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_newtestappwithconfig",
+      "target": "tests_app_newtestappwithdatabase",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L111",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_newemptytestapp",
+      "target": "tests_app_newtestappwithdatabase",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L119",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_newtestapp",
+      "target": "tests_app_tempdirclone",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L176",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_newtestapp",
+      "target": "tests_testapp_registereventcall",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L224",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_tempdirclone",
+      "target": "tests_app_copydir",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L929",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_copydir",
+      "target": "tests_app_copyfile",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/app.go",
+      "source_location": "L964",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_go",
+      "target": "tests_testdatabase",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L42",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_go",
+      "target": "tests_db_newtestdatabase",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L54",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_go",
+      "target": "tests_db_newtestdatabasefrom",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L69",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_go",
+      "target": "tests_db_droptestdatabase",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L108",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_go",
+      "target": "tests_db_dropreplicationslots",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L131",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_go",
+      "target": "tests_db_droporphantestdatabases",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L159",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_go",
+      "target": "tests_db_testadmindb",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L203",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_go",
+      "target": "tests_db_databasenamefromurl",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L228",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_go",
+      "target": "tests_db_replacedatabasename",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L252",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_go",
+      "target": "tests_db_isurldsn",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L268",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_go",
+      "target": "tests_db_quoteident",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L272",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_go",
+      "target": "tests_db_droporphantestroles",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L282",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_newtestdatabase",
+      "target": "tests_db_databasenamefromurl",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L60",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_newtestdatabase",
+      "target": "tests_db_newtestdatabasefrom",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L65",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_newtestdatabasefrom",
+      "target": "tests_db_testadmindb",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L75",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_newtestdatabasefrom",
+      "target": "tests_db_quoteident",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L82",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_newtestdatabasefrom",
+      "target": "tests_db_replacedatabasename",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L97",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_newtestdatabasefrom",
+      "target": "tests_db_droptestdatabase",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L99",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_droptestdatabase",
+      "target": "tests_db_testadmindb",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L113",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_droptestdatabase",
+      "target": "tests_db_dropreplicationslots",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L120",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_droptestdatabase",
+      "target": "tests_db_quoteident",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L124",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_droporphantestdatabases",
+      "target": "tests_db_testadmindb",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L160",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_droporphantestdatabases",
+      "target": "tests_db_droptestdatabase",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L192",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_testadmindb",
+      "target": "tests_db_replacedatabasename",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L211",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_databasenamefromurl",
+      "target": "tests_db_isurldsn",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L229",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_replacedatabasename",
+      "target": "tests_db_isurldsn",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L253",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_droporphantestroles",
+      "target": "tests_db_testadmindb",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L283",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_droporphantestroles",
+      "target": "tests_db_quoteident",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db.go",
+      "source_location": "L306",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_test_go",
+      "target": "tests_db_test_testdatabaseurlhelpers",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db_test.go",
+      "source_location": "L9",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_test_go",
+      "target": "tests_db_test_testdroptestdatabaserefusesnontestdatabases",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db_test.go",
+      "source_location": "L32",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_test_go",
+      "target": "tests_db_test_testnewtestdatabase",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/db_test.go",
+      "source_location": "L42",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_dynamic_stubs_go",
+      "target": "tests_dynamic_stubs_stubotprecords",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/dynamic_stubs.go",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_dynamic_stubs_go",
+      "target": "tests_dynamic_stubs_stubmfarecords",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/dynamic_stubs.go",
+      "source_location": "L55",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_dynamic_stubs_go",
+      "target": "tests_dynamic_stubs_stublogsdata",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/dynamic_stubs.go",
+      "source_location": "L115",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_go",
+      "target": "tests_fixtures_testsdatadir",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L33",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_go",
+      "target": "tests_fixtures_schemafingerprint",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L41",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_go",
+      "target": "tests_fixtures_newfixturestestdatabase",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L70",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_go",
+      "target": "tests_fixtures_fixturestemplatename",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L84",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_go",
+      "target": "tests_fixtures_ensurefixturestemplate",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L92",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_go",
+      "target": "tests_fixtures_createfixturestemplate",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L155",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_go",
+      "target": "tests_fixtures_execsqlfile",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L202",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_go",
+      "target": "tests_fixtures_dropstalefixturestemplates",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L218",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_go",
+      "target": "tests_fixtures_roottemplatename",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L252",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_go",
+      "target": "tests_fixtures_istemplatebusyerror",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L259",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_newfixturestestdatabase",
+      "target": "tests_fixtures_fixturestemplatename",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L71",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_fixturestemplatename",
+      "target": "tests_fixtures_ensurefixturestemplate",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L86",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_ensurefixturestemplate",
+      "target": "tests_fixtures_testsdatadir",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L93",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_ensurefixturestemplate",
+      "target": "tests_fixtures_schemafingerprint",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L98",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_ensurefixturestemplate",
+      "target": "tests_fixtures_createfixturestemplate",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L128",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_ensurefixturestemplate",
+      "target": "tests_fixtures_dropstalefixturestemplates",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L142",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_createfixturestemplate",
+      "target": "tests_fixtures_roottemplatename",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L156",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_createfixturestemplate",
+      "target": "tests_fixtures_execsqlfile",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/fixtures.go",
+      "source_location": "L178",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go_tests_apiscenario",
+      "target": "tests_apiscenario_capturegolden",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L82",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_writegolden",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L112",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_goldenfilepath",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L159",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_goldensafename",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L184",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_goldenmoduleroot",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L200",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_goldennode",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L229",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_goldenmember",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L236",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_goldenstring",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L241",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_newgoldennode",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L246",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_parsegoldenjson",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L275",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_readgoldennode",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L281",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_goldennode",
+      "target": "tests_goldennode_sortmembers",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L327",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_goldennode",
+      "target": "tests_goldennode_mask",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L334",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_goldennode",
+      "target": "tests_goldennode_write",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L353",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_mergegoldennodes",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L387",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go_tests_apiscenario",
+      "target": "tests_apiscenario_comparegolden",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L438",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_goldendiff",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L488",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_diffgoldennodes",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L497",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_joingoldenpath",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L542",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_goldennode",
+      "target": "tests_goldennode_summary",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L550",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_isgoldendiffaccepted",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L567",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_goldenaccepteddiffs",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L577",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_maskgoldentext",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L628",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_go",
+      "target": "tests_golden_isgoldenrecent",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L641",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_apiscenario_capturegolden",
+      "target": "tests_apiscenario_comparegolden",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L85",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_apiscenario_capturegolden",
+      "target": "tests_golden_writegolden",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L106",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_writegolden",
+      "target": "tests_golden_goldenfilepath",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L113",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_writegolden",
+      "target": "tests_golden_newgoldennode",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L126",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_writegolden",
+      "target": "tests_golden_parsegoldenjson",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L134",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_writegolden",
+      "target": "tests_golden_mergegoldennodes",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L138",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_writegolden",
+      "target": "tests_goldennode_write",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L146",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_goldenfilepath",
+      "target": "tests_golden_goldenmoduleroot",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L160",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_goldenfilepath",
+      "target": "tests_golden_goldensafename",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L177",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_newgoldennode",
+      "target": "tests_golden_goldenstring",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L251",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_newgoldennode",
+      "target": "tests_golden_parsegoldenjson",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L256",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_newgoldennode",
+      "target": "tests_goldennode_mask",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L260",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_newgoldennode",
+      "target": "tests_golden_maskgoldentext",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L263",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_newgoldennode",
+      "target": "tests_goldennode_sortmembers",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L270",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_parsegoldenjson",
+      "target": "tests_golden_readgoldennode",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L278",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_readgoldennode",
+      "target": "tests_goldennode_sortmembers",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L306",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_goldennode_mask",
+      "target": "tests_golden_isgoldenrecent",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L347",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_mergegoldennodes",
+      "target": "tests_golden_goldenstring",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L389",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_apiscenario_comparegolden",
+      "target": "tests_golden_goldenfilepath",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L444",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_apiscenario_comparegolden",
+      "target": "tests_golden_parsegoldenjson",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L458",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_apiscenario_comparegolden",
+      "target": "tests_golden_newgoldennode",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L464",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_apiscenario_comparegolden",
+      "target": "tests_golden_diffgoldennodes",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L470",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_apiscenario_comparegolden",
+      "target": "tests_golden_goldenaccepteddiffs",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L475",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_apiscenario_comparegolden",
+      "target": "tests_golden_isgoldendiffaccepted",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L482",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_diffgoldennodes",
+      "target": "tests_goldennode_summary",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L503",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_diffgoldennodes",
+      "target": "tests_golden_joingoldenpath",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L515",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_goldenaccepteddiffs",
+      "target": "tests_golden_goldenmoduleroot",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L579",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_maskgoldentext",
+      "target": "tests_golden_isgoldenrecent",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden.go",
+      "source_location": "L632",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_test_go",
+      "target": "tests_golden_test_encodegoldennodecompact",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden_test.go",
+      "source_location": "L9",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_test_go",
+      "target": "tests_golden_test_testnewgoldennode",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden_test.go",
+      "source_location": "L17",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_test_go",
+      "target": "tests_golden_test_testmergegoldennodes",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden_test.go",
+      "source_location": "L74",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_test_go",
+      "target": "tests_golden_test_testgoldensafename",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden_test.go",
+      "source_location": "L95",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_test_testnewgoldennode",
+      "target": "tests_golden_test_encodegoldennodecompact",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden_test.go",
+      "source_location": "L57",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_test_testmergegoldennodes",
+      "target": "tests_golden_test_encodegoldennodecompact",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/golden_test.go",
+      "source_location": "L87",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_mailer_go",
+      "target": "tests_testmailer",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/mailer.go",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_testmailer",
+      "target": "tests_testmailer_send",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/mailer.go",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_testmailer",
+      "target": "tests_testmailer_reset",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/mailer.go",
+      "source_location": "L28",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_testmailer",
+      "target": "tests_testmailer_totalsend",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/mailer.go",
+      "source_location": "L36",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_testmailer",
+      "target": "tests_testmailer_messages",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/mailer.go",
+      "source_location": "L44",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_testmailer",
+      "target": "tests_testmailer_firstmessage",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/mailer.go",
+      "source_location": "L54",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_testmailer",
+      "target": "tests_testmailer_lastmessage",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/mailer.go",
+      "source_location": "L70",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_prepared_fixture_go",
+      "target": "tests_prepared_fixture_exercisepreparedhttp",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/prepared_fixture.go",
+      "source_location": "L23",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_prepared_fixture_go",
+      "target": "tests_prepared_fixture_preparedfixturemanifest",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/prepared_fixture.go",
+      "source_location": "L293",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_prepared_wal_fixture_go",
+      "target": "tests_prepared_wal_fixture_startpreparedwalfixture",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/prepared_wal_fixture.go",
+      "source_location": "L22",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_request_go",
+      "target": "tests_request_mockmultipartdata",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/request.go",
+      "source_location": "L20",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_rls_go",
+      "target": "tests_rls_runwithrlsrole",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/rls.go",
+      "source_location": "L23",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_validation_errors_go",
+      "target": "tests_validation_errors_testvalidationerrors",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/validation_errors.go",
+      "source_location": "L12",
+      "weight": 1.0
+    },
+    {
+      "source": "version_go",
+      "target": "ruxbase_version_init",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "version.go",
+      "source_location": "L10",
+      "weight": 1.0
+    },
+    {
+      "source": "version_go",
+      "target": "ruxbase_version_manifestversion",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "version.go",
+      "source_location": "L20",
+      "weight": 1.0
+    },
+    {
+      "source": "version_go",
+      "target": "ruxbase_version_currentversioninfo",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "version.go",
+      "source_location": "L26",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_version_init",
+      "target": "ruxbase_version_manifestversion",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "version.go",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_version_currentversioninfo",
+      "target": "ruxbase_version_manifestversion",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "version.go",
+      "source_location": "L27",
+      "weight": 1.0
+    },
+    {
+      "source": "version_test_go",
+      "target": "ruxbase_version_test_testmanifestversionmatchescentralauthority",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "version_test.go",
+      "source_location": "L14",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_main_test_testmain",
+      "target": "tests_db_newtestdatabase",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "main_test.go",
+      "source_location": "L20",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_main_test_testmain",
+      "target": "tests_db_droptestdatabase",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "main_test.go",
+      "source_location": "L30",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_newwithconfig",
+      "target": "ruxbase_ruxbase_dev_shouldusedevpostgres",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase.go",
+      "source_location": "L138",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_newwithconfig",
+      "target": "ruxbase_ruxbase_dev_newdevpostgres",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase.go",
+      "source_location": "L139",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase_start",
+      "target": "ruxbase_ruxbase_dev_newdevcommand",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase.go",
+      "source_location": "L180",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase_execute",
+      "target": "ruxbase_devpostgres_stop",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase.go",
+      "source_location": "L237",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_pocketbase_execute",
+      "target": "ruxbase_ruxbase_new",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase.go",
+      "source_location": "L242",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_isofflinecommand",
+      "target": "ruxbase_ruxbase_dev_isdevcommand",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase.go",
+      "source_location": "L386",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_devpostgres_start",
+      "target": "ruxbase_ruxbase_dev_binaries_devpostgresplatform",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L130",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_devpostgres_start",
+      "target": "ruxbase_ruxbase_dev_binaries_devpostgrescachedir",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L131",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_devpostgres_start",
+      "target": "ruxbase_ruxbase_dev_binaries_ensuredevpostgresbinaries",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L135",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_resetdevpostgres",
+      "target": "ruxbase_ruxbase_new",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_dev.go",
+      "source_location": "L202",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_binaries_ensuredevpostgresbinaries",
+      "target": "ruxbase_ruxbase_new",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_dev_binaries.go",
+      "source_location": "L118",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_binaries_test_testensuredevpostgresbinaries",
+      "target": "ruxbase_ruxbase_dev_binaries_devpostgresarchivename",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_dev_binaries_test.go",
+      "source_location": "L53",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_binaries_test_testensuredevpostgresbinaries",
+      "target": "ruxbase_ruxbase_dev_binaries_ensuredevpostgresbinaries",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_dev_binaries_test.go",
+      "source_location": "L68",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_test_testshouldusedevpostgres",
+      "target": "ruxbase_ruxbase_dev_shouldusedevpostgres",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L36",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_test_startdevapp",
+      "target": "ruxbase_ruxbase_dev_newdevpostgres",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L50",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_test_testdevpostgres",
+      "target": "ruxbase_devpostgres_stop",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L119",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_test_testdevpostgres",
+      "target": "ruxbase_ruxbase_dev_resetdevpostgres",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L142",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_dev_test_testresetdevpostgresrunning",
+      "target": "ruxbase_ruxbase_dev_resetdevpostgres",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_dev_test.go",
+      "source_location": "L166",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_test_testnew",
+      "target": "ruxbase_ruxbase_new",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_test.go",
+      "source_location": "L29",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_test_testnewwithconfig",
+      "target": "ruxbase_ruxbase_newwithconfig",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_test.go",
+      "source_location": "L53",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_test_testnewwithconfigandflags",
+      "target": "ruxbase_ruxbase_newwithconfig",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_test.go",
+      "source_location": "L102",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_test_testskipbootstrap",
+      "target": "ruxbase_ruxbase_newwithconfig",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_test.go",
+      "source_location": "L146",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_ruxbase_test_testpocketbaseexposesdatabaseurlsforrestore",
+      "target": "ruxbase_ruxbase_newwithconfig",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "ruxbase_test.go",
+      "source_location": "L213",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_apiscenario_test",
+      "target": "tests_app_newtestapp",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/api.go",
+      "source_location": "L178",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_apiscenario_test",
+      "target": "ruxbase_ruxbase_new",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/api.go",
+      "source_location": "L195",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_testapp_cleanup",
+      "target": "ruxbase_ruxbase_new",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/app.go",
+      "source_location": "L41",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_testapp_cleanup",
+      "target": "tests_db_droptestdatabase",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/app.go",
+      "source_location": "L59",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_newtestappwithdatabase",
+      "target": "tests_app_newtestapp",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/app.go",
+      "source_location": "L156",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_app_newtestappwithdatabase",
+      "target": "tests_db_droptestdatabase",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/app.go",
+      "source_location": "L159",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_newtestdatabasefrom",
+      "target": "tests_fixtures_istemplatebusyerror",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/db.go",
+      "source_location": "L88",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_test_testdatabaseurlhelpers",
+      "target": "tests_db_databasenamefromurl",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/db_test.go",
+      "source_location": "L12",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_test_testdatabaseurlhelpers",
+      "target": "tests_db_replacedatabasename",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/db_test.go",
+      "source_location": "L26",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_test_testdroptestdatabaserefusesnontestdatabases",
+      "target": "tests_db_droptestdatabase",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/db_test.go",
+      "source_location": "L36",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_test_testnewtestdatabase",
+      "target": "tests_db_newtestdatabase",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/db_test.go",
+      "source_location": "L47",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_test_testnewtestdatabase",
+      "target": "tests_db_testadmindb",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/db_test.go",
+      "source_location": "L52",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_db_test_testnewtestdatabase",
+      "target": "tests_db_droptestdatabase",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/db_test.go",
+      "source_location": "L76",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_newfixturestestdatabase",
+      "target": "tests_db_newtestdatabasefrom",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/fixtures.go",
+      "source_location": "L76",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_ensurefixturestemplate",
+      "target": "tests_db_testadmindb",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/fixtures.go",
+      "source_location": "L101",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_ensurefixturestemplate",
+      "target": "tests_db_droptestdatabase",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/fixtures.go",
+      "source_location": "L129",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_ensurefixturestemplate",
+      "target": "tests_db_quoteident",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/fixtures.go",
+      "source_location": "L137",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_createfixturestemplate",
+      "target": "tests_db_newtestdatabasefrom",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/fixtures.go",
+      "source_location": "L156",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_createfixturestemplate",
+      "target": "tests_db_testadmindb",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/fixtures.go",
+      "source_location": "L161",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_createfixturestemplate",
+      "target": "tests_db_quoteident",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/fixtures.go",
+      "source_location": "L167",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_createfixturestemplate",
+      "target": "tests_db_droptestdatabase",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/fixtures.go",
+      "source_location": "L168",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_createfixturestemplate",
+      "target": "tests_db_replacedatabasename",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/fixtures.go",
+      "source_location": "L171",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_dropstalefixturestemplates",
+      "target": "tests_db_quoteident",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/fixtures.go",
+      "source_location": "L248",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_fixtures_roottemplatename",
+      "target": "tests_db_databasenamefromurl",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/fixtures.go",
+      "source_location": "L253",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_writegolden",
+      "target": "ruxbase_ruxbase_new",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/golden.go",
+      "source_location": "L144",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_goldenmoduleroot",
+      "target": "ruxbase_ruxbase_new",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/golden.go",
+      "source_location": "L216",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_test_encodegoldennodecompact",
+      "target": "ruxbase_ruxbase_new",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/golden_test.go",
+      "source_location": "L10",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_test_testnewgoldennode",
+      "target": "tests_golden_newgoldennode",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/golden_test.go",
+      "source_location": "L52",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_test_testmergegoldennodes",
+      "target": "tests_golden_parsegoldenjson",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/golden_test.go",
+      "source_location": "L77",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_test_testmergegoldennodes",
+      "target": "tests_golden_mergegoldennodes",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/golden_test.go",
+      "source_location": "L87",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_golden_test_testgoldensafename",
+      "target": "tests_golden_goldensafename",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/golden_test.go",
+      "source_location": "L113",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_prepared_fixture_exercisepreparedhttp",
+      "target": "tests_prepared_wal_fixture_startpreparedwalfixture",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/prepared_fixture.go",
+      "source_location": "L182",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_prepared_fixture_exercisepreparedhttp",
+      "target": "ruxbase_devpostgres_stop",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/prepared_fixture.go",
+      "source_location": "L183",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_prepared_wal_fixture_startpreparedwalfixture",
+      "target": "ruxbase_devpostgres_stop",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/prepared_wal_fixture.go",
+      "source_location": "L73",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_prepared_wal_fixture_startpreparedwalfixture",
+      "target": "ruxbase_ruxbase_new",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/prepared_wal_fixture.go",
+      "source_location": "L110",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_request_mockmultipartdata",
+      "target": "ruxbase_ruxbase_new",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "tests/request.go",
+      "source_location": "L21",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_version_test_testmanifestversionmatchescentralauthority",
+      "target": "ruxbase_version_manifestversion",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "version_test.go",
+      "source_location": "L24",
+      "weight": 1.0
+    },
+    {
+      "source": "ruxbase_version_test_testmanifestversionmatchescentralauthority",
+      "target": "ruxbase_ruxbase_newwithconfig",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "version_test.go",
+      "source_location": "L46",
+      "weight": 1.0
+    }
+  ],
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "nodes_removed_noneligible": 0,
+  "edges_removed_noneligible_or_dangling": 0
+}

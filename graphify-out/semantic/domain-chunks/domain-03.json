@@ -1,0 +1,232 @@
+{
+  "nodes": [
+    {
+      "id": "docs_contracts_reference_route_coverage",
+      "label": "API documentation coverage",
+      "file_type": "document",
+      "source_file": "docs/contracts/reference.json",
+      "source_location": "L4-L8"
+    },
+    {
+      "id": "docs_contracts_reference_cli_flags",
+      "label": "CLI flag contract",
+      "file_type": "concept",
+      "source_file": "docs/contracts/reference.json",
+      "source_location": "L69-L111"
+    },
+    {
+      "id": "docs_contracts_reference_database_configuration",
+      "label": "Database configuration",
+      "file_type": "concept",
+      "source_file": "docs/contracts/reference.json",
+      "source_location": "L113-L143"
+    },
+    {
+      "id": "docs_contracts_reference_rls_strict_setting",
+      "label": "RUXBASE_RLS_STRICT",
+      "file_type": "concept",
+      "source_file": "docs/contracts/reference.json",
+      "source_location": "L145-L148"
+    },
+    {
+      "id": "docs_contracts_reference_health_endpoint",
+      "label": "GET /api/health",
+      "file_type": "concept",
+      "source_file": "docs/contracts/reference.json",
+      "source_location": "L222-L228"
+    },
+    {
+      "id": "docs_contracts_reference_record_crud_endpoints",
+      "label": "Record CRUD endpoints",
+      "file_type": "concept",
+      "source_file": "docs/contracts/reference.json",
+      "source_location": "L229-L257"
+    },
+    {
+      "id": "docs_contracts_reference_vector_search_endpoint",
+      "label": "POST /api/collections/{collection}/vector-search",
+      "file_type": "concept",
+      "source_file": "docs/contracts/reference.json",
+      "source_location": "L259-L264"
+    },
+    {
+      "id": "docs_contracts_reference_realtime_endpoints",
+      "label": "Realtime endpoints",
+      "file_type": "concept",
+      "source_file": "docs/contracts/reference.json",
+      "source_location": "L541-L552"
+    },
+    {
+      "id": "docs_contracts_reference_mcp_feature",
+      "label": "MCP integration",
+      "file_type": "concept",
+      "source_file": "docs/contracts/reference.json",
+      "source_location": "L208-L213"
+    },
+    {
+      "id": "docs_contracts_route_coverage_static_registration_scope",
+      "label": "Static HTTP registration coverage scope",
+      "file_type": "document",
+      "source_file": "docs/contracts/route-coverage.json",
+      "source_location": "L1-L3"
+    },
+    {
+      "id": "docs_contracts_route_coverage_api_binders",
+      "label": "Built-in API binders",
+      "file_type": "concept",
+      "source_file": "docs/contracts/route-coverage.json",
+      "source_location": "L4-L79"
+    },
+    {
+      "id": "docs_contracts_scalar_release_review_distribution_gate",
+      "label": "Scalar distribution approval gate",
+      "file_type": "document",
+      "source_file": "docs/contracts/scalar-release-review.json",
+      "source_location": "L6-L15"
+    },
+    {
+      "id": "migrations_1640987999_ruxbase_id_function",
+      "label": "ruxbase_id() database function",
+      "file_type": "code",
+      "source_file": "migrations/1640987999_ruxbase_functions.go",
+      "source_location": "L8-L23"
+    },
+    {
+      "id": "migrations_1640988000_init_collections_table",
+      "label": "_collections system table",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L38-L57"
+    },
+    {
+      "id": "migrations_1640988000_init_params_table",
+      "label": "_params settings table",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L108-L121"
+    },
+    {
+      "id": "migrations_1640988000_init_builtin_auth_collections",
+      "label": "Built-in authentication collections",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L124-L160"
+    },
+    {
+      "id": "migrations_1640988000_init_users_collection",
+      "label": "users authentication collection",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L319-L350"
+    },
+    {
+      "id": "migrations_1640988000_aux_init_logs_table",
+      "label": "_aux._logs table",
+      "file_type": "code",
+      "source_file": "migrations/1640988000_aux_init.go",
+      "source_location": "L11-L30"
+    },
+    {
+      "id": "migrations_1761400000_ruxbase_cluster_shared_state_tables",
+      "label": "Cluster shared-state tables",
+      "file_type": "code",
+      "source_file": "migrations/1761400000_ruxbase_cluster.go",
+      "source_location": "L7-L53"
+    }
+  ],
+  "edges": [
+    {
+      "source": "docs_contracts_reference_route_coverage",
+      "target": "docs_contracts_route_coverage_static_registration_scope",
+      "relation": "references",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/contracts/reference.json",
+      "source_location": "L5-L8",
+      "weight": 1
+    },
+    {
+      "source": "docs_contracts_route_coverage_static_registration_scope",
+      "target": "docs_contracts_route_coverage_api_binders",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/contracts/route-coverage.json",
+      "source_location": "L3-L4",
+      "weight": 1
+    },
+    {
+      "source": "docs_contracts_reference_health_endpoint",
+      "target": "docs_contracts_route_coverage_api_binders",
+      "relation": "references",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/contracts/reference.json",
+      "source_location": "L224-L228",
+      "weight": 1
+    },
+    {
+      "source": "docs_contracts_reference_record_crud_endpoints",
+      "target": "docs_contracts_route_coverage_api_binders",
+      "relation": "references",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/contracts/reference.json",
+      "source_location": "L229-L257",
+      "weight": 1
+    },
+    {
+      "source": "docs_contracts_reference_vector_search_endpoint",
+      "target": "docs_contracts_route_coverage_api_binders",
+      "relation": "references",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/contracts/reference.json",
+      "source_location": "L259-L264",
+      "weight": 1
+    },
+    {
+      "source": "docs_contracts_reference_realtime_endpoints",
+      "target": "docs_contracts_route_coverage_api_binders",
+      "relation": "references",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/contracts/reference.json",
+      "source_location": "L541-L552",
+      "weight": 1
+    },
+    {
+      "source": "migrations_1640987999_ruxbase_id_function",
+      "target": "migrations_1640988000_init_collections_table",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L38-L41",
+      "weight": 1
+    },
+    {
+      "source": "migrations_1640987999_ruxbase_id_function",
+      "target": "migrations_1640988000_init_params_table",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "migrations/1640988000_init.go",
+      "source_location": "L110-L115",
+      "weight": 1
+    },
+    {
+      "source": "migrations_1640988000_aux_init_logs_table",
+      "target": "migrations_1761400000_ruxbase_cluster_shared_state_tables",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.65,
+      "source_file": "migrations/1761400000_ruxbase_cluster.go",
+      "source_location": "L7-L11",
+      "weight": 1
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 5460,
+  "output_tokens": 1320
+}

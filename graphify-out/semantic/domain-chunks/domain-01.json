@@ -1,0 +1,238 @@
+{
+  "nodes": [
+    {
+      "id": "upstream_lock_upstream_reference",
+      "label": "Upstream reference and integration baseline: PocketBase v0.42.3; reviewed selective port; sole upstream",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L4-L17"
+    },
+    {
+      "id": "upstream_lock_integration_policy",
+      "label": "Integration policy: no automatic merge or third-party fork sync; compatibility and PostgreSQL integration tests and maintainer review required; preserve module path",
+      "file_type": "code",
+      "source_file": "UPSTREAM.lock.json",
+      "source_location": "L19-L25"
+    },
+    {
+      "id": "matched_supabase_benchmark_posts",
+      "label": "Supabase fixture table public.w00_benchmark_posts with primary-key id, required title/body/n/published columns, and index on n",
+      "file_type": "code",
+      "source_file": "bench/matched-supabase.sql",
+      "source_location": "L8-L16"
+    },
+    {
+      "id": "matched_supabase_benchmark_access",
+      "label": "Benchmark table access contract: RLS enabled; PUBLIC, anon, and authenticated privileges revoked; anon receives SELECT and INSERT under permissive policies",
+      "file_type": "code",
+      "source_file": "bench/matched-supabase.sql",
+      "source_location": "L26-L30"
+    },
+    {
+      "id": "init_staging_roles_ruxbase_app",
+      "label": "ruxbase_app runtime role: LOGIN, CREATEROLE, REPLICATION, NOSUPERUSER, NOCREATEDB, NOBYPASSRLS",
+      "file_type": "code",
+      "source_file": "bench/soak/deploy/init-staging-roles.sql",
+      "source_location": "L15-L30"
+    },
+    {
+      "id": "init_staging_roles_ruxbase_migrator",
+      "label": "ruxbase_migrator schema migrator role: LOGIN, CREATEROLE, NOSUPERUSER, NOCREATEDB, NOBYPASSRLS",
+      "file_type": "code",
+      "source_file": "bench/soak/deploy/init-staging-roles.sql",
+      "source_location": "L32-L44"
+    },
+    {
+      "id": "init_staging_roles_ruxbase_wal",
+      "label": "ruxbase_wal logical replication/WAL reader role: LOGIN, REPLICATION, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOBYPASSRLS",
+      "file_type": "code",
+      "source_file": "bench/soak/deploy/init-staging-roles.sql",
+      "source_location": "L46-L58"
+    },
+    {
+      "id": "init_staging_roles_ruxbase_monitor",
+      "label": "ruxbase_monitor read-only monitoring role: LOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOBYPASSRLS; granted pg_monitor",
+      "file_type": "code",
+      "source_file": "bench/soak/deploy/init-staging-roles.sql",
+      "source_location": "L60-L74"
+    },
+    {
+      "id": "init_staging_roles_ruxbase_staging",
+      "label": "ruxbase_staging database owned by ruxbase_app; CONNECT revoked from PUBLIC and granted to app, migrator, WAL, and monitor roles",
+      "file_type": "code",
+      "source_file": "bench/soak/deploy/init-staging-roles.sql",
+      "source_location": "L76-L84"
+    },
+    {
+      "id": "init_staging_roles_monitor_limits",
+      "label": "Monitoring role limits: 15-second statement and idle-transaction timeouts, connection limit 10; SELECT on public tables",
+      "file_type": "code",
+      "source_file": "bench/soak/deploy/init-staging-roles.sql",
+      "source_location": "L90-L97"
+    },
+    {
+      "id": "init_stress_db_ruxbase_app",
+      "label": "ruxbase_app stress-test role: LOGIN, CREATEDB, CREATEROLE, REPLICATION, NOSUPERUSER, NOBYPASSRLS",
+      "file_type": "code",
+      "source_file": "bench/stress/init-stress-db.sql",
+      "source_location": "L13-L27"
+    },
+    {
+      "id": "init_stress_db_ruxbase_wal",
+      "label": "ruxbase_wal stress-test role: LOGIN, REPLICATION, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOBYPASSRLS",
+      "file_type": "code",
+      "source_file": "bench/stress/init-stress-db.sql",
+      "source_location": "L29-L35"
+    },
+    {
+      "id": "init_stress_db_stress_single",
+      "label": "stress_single disposable database owned by ruxbase_app",
+      "file_type": "code",
+      "source_file": "bench/stress/init-stress-db.sql",
+      "source_location": "L37-L40"
+    },
+    {
+      "id": "init_stress_db_stress_cluster",
+      "label": "stress_cluster disposable database owned by ruxbase_app",
+      "file_type": "code",
+      "source_file": "bench/stress/init-stress-db.sql",
+      "source_location": "L42-L44"
+    },
+    {
+      "id": "init_stress_db_stress_pgc",
+      "label": "stress_pgc disposable database owned by ruxbase_app",
+      "file_type": "code",
+      "source_file": "bench/stress/init-stress-db.sql",
+      "source_location": "L46-L48"
+    },
+    {
+      "id": "init_stress_db_stress_core",
+      "label": "stress_core disposable database owned by ruxbase_app",
+      "file_type": "code",
+      "source_file": "bench/stress/init-stress-db.sql",
+      "source_location": "L50-L52"
+    },
+    {
+      "id": "init_stress_db_stress_endurance",
+      "label": "stress_endurance disposable database owned by ruxbase_app",
+      "file_type": "code",
+      "source_file": "bench/stress/init-stress-db.sql",
+      "source_location": "L54-L56"
+    }
+  ],
+  "edges": [
+    {
+      "source": "matched_supabase_benchmark_access",
+      "target": "matched_supabase_benchmark_posts",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/matched-supabase.sql",
+      "source_location": "L26-L30",
+      "weight": 1.0
+    },
+    {
+      "source": "init_staging_roles_ruxbase_app",
+      "target": "init_staging_roles_ruxbase_staging",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/deploy/init-staging-roles.sql",
+      "source_location": "L76-L82",
+      "weight": 1.0
+    },
+    {
+      "source": "init_staging_roles_ruxbase_migrator",
+      "target": "init_staging_roles_ruxbase_staging",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/deploy/init-staging-roles.sql",
+      "source_location": "L81-L82",
+      "weight": 1.0
+    },
+    {
+      "source": "init_staging_roles_ruxbase_wal",
+      "target": "init_staging_roles_ruxbase_staging",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/deploy/init-staging-roles.sql",
+      "source_location": "L81-L82",
+      "weight": 1.0
+    },
+    {
+      "source": "init_staging_roles_ruxbase_monitor",
+      "target": "init_staging_roles_ruxbase_staging",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/deploy/init-staging-roles.sql",
+      "source_location": "L81-L82",
+      "weight": 1.0
+    },
+    {
+      "source": "init_staging_roles_monitor_limits",
+      "target": "init_staging_roles_ruxbase_monitor",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/soak/deploy/init-staging-roles.sql",
+      "source_location": "L90-L97",
+      "weight": 1.0
+    },
+    {
+      "source": "init_stress_db_ruxbase_app",
+      "target": "init_stress_db_stress_single",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/stress/init-stress-db.sql",
+      "source_location": "L37-L40",
+      "weight": 1.0
+    },
+    {
+      "source": "init_stress_db_ruxbase_app",
+      "target": "init_stress_db_stress_cluster",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/stress/init-stress-db.sql",
+      "source_location": "L42-L44",
+      "weight": 1.0
+    },
+    {
+      "source": "init_stress_db_ruxbase_app",
+      "target": "init_stress_db_stress_pgc",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/stress/init-stress-db.sql",
+      "source_location": "L46-L48",
+      "weight": 1.0
+    },
+    {
+      "source": "init_stress_db_ruxbase_app",
+      "target": "init_stress_db_stress_core",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/stress/init-stress-db.sql",
+      "source_location": "L50-L52",
+      "weight": 1.0
+    },
+    {
+      "source": "init_stress_db_ruxbase_app",
+      "target": "init_stress_db_stress_endurance",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "bench/stress/init-stress-db.sql",
+      "source_location": "L54-L56",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 1430,
+  "output_tokens": 1760
+}

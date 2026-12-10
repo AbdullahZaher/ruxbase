@@ -1,0 +1,322 @@
+{
+  "nodes": [
+    {
+      "id": "architecture_w01_m01_dedicated_replication_dedicated_wal_identity",
+      "label": "Dedicated WAL identity",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-DEDICATED-REPLICATION.md",
+      "source_location": "6-14",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_dedicated_replication_read_only_publication_verification",
+      "label": "Read-only publication verification",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-DEDICATED-REPLICATION.md",
+      "source_location": "16-21",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_dedicated_replication_prepared_loopback_http_lifecycle",
+      "label": "Prepared loopback HTTP lifecycle",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-DEDICATED-REPLICATION.md",
+      "source_location": "40-54",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_dedicated_replication_prepared_command",
+      "label": "Prepared executable command",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-DEDICATED-REPLICATION.md",
+      "source_location": "68-76",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_dedicated_replication_dedicated_wal_integration_fixture",
+      "label": "Dedicated WAL integration fixture",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-DEDICATED-REPLICATION.md",
+      "source_location": "78-89",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_guarded_runtime_pools_guarded_prepared_runtime_pools",
+      "label": "Guarded prepared runtime pools",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-GUARDED-RUNTIME-POOLS.md",
+      "source_location": "6-12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_guarded_runtime_pools_conservative_authority_screen",
+      "label": "Conservative authority screen limitation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-GUARDED-RUNTIME-POOLS.md",
+      "source_location": "20-28",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_guarded_runtime_pools_extended_offline_authority_manifest",
+      "label": "Extended offline authority manifest",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-GUARDED-RUNTIME-POOLS.md",
+      "source_location": "34-46",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_guarded_runtime_pools_multi_schema_manifest_check",
+      "label": "Multi-schema manifest check",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-GUARDED-RUNTIME-POOLS.md",
+      "source_location": "48-57",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_operator_preparation_standalone_system_preparation",
+      "label": "Standalone system preparation",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-OPERATOR-PREPARATION.md",
+      "source_location": "3-24",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_operator_preparation_read_only_system_ledger_inspection",
+      "label": "Read-only system ledger inspection",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-OPERATOR-PREPARATION.md",
+      "source_location": "33-51",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_prepared_bootstrap_prepared_metadata_bootstrap",
+      "label": "Prepared metadata-only bootstrap",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-PREPARED-BOOTSTRAP.md",
+      "source_location": "6-21",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_prepared_manifest_admission_reviewed_manifest_admission",
+      "label": "Reviewed prepared manifest admission",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-PREPARED-MANIFEST-ADMISSION.md",
+      "source_location": "6-19",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_prepared_manifest_admission_structural_rls_readiness",
+      "label": "Structural RLS readiness checks",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-PREPARED-MANIFEST-ADMISSION.md",
+      "source_location": "53-59",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_prepared_manifest_admission_separate_migration_fixture",
+      "label": "Separate migration fixture",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-PREPARED-MANIFEST-ADMISSION.md",
+      "source_location": "107-115",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_prepared_manifest_admission_transactional_replication_notification",
+      "label": "Transactional replication notification write",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-PREPARED-MANIFEST-ADMISSION.md",
+      "source_location": "136-143",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_provisioning_readiness_operator_preparation_runbook",
+      "label": "Provisioning and prepared readiness runbook",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-PROVISIONING-READINESS.md",
+      "source_location": "7-20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_provisioning_readiness_listener_free_readiness_mode",
+      "label": "Listener-free readiness mode",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-PROVISIONING-READINESS.md",
+      "source_location": "62-68",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_provisioning_readiness_guarded_pool_checkout_budget",
+      "label": "Guarded pool checkout performance budget",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-PROVISIONING-READINESS.md",
+      "source_location": "70-79",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_provisioning_readiness_compatibility_exception_register",
+      "label": "Compatibility exception register",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-PROVISIONING-READINESS.md",
+      "source_location": "81-101",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_runtime_role_preflight_runtime_role_preflight",
+      "label": "Runtime role preflight",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-RUNTIME-ROLE-PREFLIGHT.md",
+      "source_location": "8-30",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_runtime_role_preflight_declared_identity_contract",
+      "label": "Declared identity contract",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-RUNTIME-ROLE-PREFLIGHT.md",
+      "source_location": "40-57",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_w01_m01_runtime_role_preflight_scoped_effective_grant_contract",
+      "label": "Scoped effective grant contract",
+      "file_type": "concept",
+      "source_file": "docs/architecture/W01-M01-RUNTIME-ROLE-PREFLIGHT.md",
+      "source_location": "59-81",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "architecture_w01_m01_prepared_manifest_admission_reviewed_manifest_admission",
+      "target": "architecture_w01_m01_guarded_runtime_pools_guarded_prepared_runtime_pools",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W01-M01-PREPARED-MANIFEST-ADMISSION.md",
+      "source_location": "14-19",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_w01_m01_dedicated_replication_prepared_loopback_http_lifecycle",
+      "target": "architecture_w01_m01_prepared_bootstrap_prepared_metadata_bootstrap",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W01-M01-DEDICATED-REPLICATION.md",
+      "source_location": "42-47",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_w01_m01_runtime_role_preflight_scoped_effective_grant_contract",
+      "target": "architecture_w01_m01_runtime_role_preflight_declared_identity_contract",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W01-M01-RUNTIME-ROLE-PREFLIGHT.md",
+      "source_location": "61-65",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_w01_m01_operator_preparation_standalone_system_preparation",
+      "target": "architecture_w01_m01_operator_preparation_read_only_system_ledger_inspection",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W01-M01-OPERATOR-PREPARATION.md",
+      "source_location": "35-45",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_w01_m01_provisioning_readiness_operator_preparation_runbook",
+      "target": "architecture_w01_m01_dedicated_replication_dedicated_wal_identity",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W01-M01-PROVISIONING-READINESS.md",
+      "source_location": "16-19",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_w01_m01_provisioning_readiness_listener_free_readiness_mode",
+      "target": "architecture_w01_m01_dedicated_replication_prepared_loopback_http_lifecycle",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/W01-M01-PROVISIONING-READINESS.md",
+      "source_location": "35-45",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 5440,
+  "output_tokens": 2700
+}

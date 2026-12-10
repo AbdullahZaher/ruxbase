@@ -1,0 +1,402 @@
+{
+  "nodes": [
+    {
+      "id": "releases_release_process_upstream_aligned_versioning",
+      "label": "1:1 upstream-aligned base versioning",
+      "file_type": "document",
+      "source_file": "docs/releases/RELEASE-PROCESS.md",
+      "source_location": "10-22",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_release_process_immutable_tag_rules",
+      "label": "Immutable tag and historical transition rules",
+      "file_type": "document",
+      "source_file": "docs/releases/RELEASE-PROCESS.md",
+      "source_location": "24-28",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_release_process_seven_state_lifecycle",
+      "label": "Seven-state release and synchronization model",
+      "file_type": "document",
+      "source_file": "docs/releases/RELEASE-PROCESS.md",
+      "source_location": "32-46",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_release_process_fifteen_step_lifecycle",
+      "label": "15-step synchronization and release lifecycle",
+      "file_type": "document",
+      "source_file": "docs/releases/RELEASE-PROCESS.md",
+      "source_location": "50-68",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_release_process_publication_preflight",
+      "label": "Publication preflight and immutable delivery",
+      "file_type": "document",
+      "source_file": "docs/releases/RELEASE-PROCESS.md",
+      "source_location": "70-91",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_release_process_maintenance_hotfix_workflow",
+      "label": "Independent maintenance and hotfix workflow",
+      "file_type": "document",
+      "source_file": "docs/releases/RELEASE-PROCESS.md",
+      "source_location": "101-118",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_release_process_major_transition_governance",
+      "label": "Major upstream transition governance",
+      "file_type": "document",
+      "source_file": "docs/releases/RELEASE-PROCESS.md",
+      "source_location": "158-170",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_v0_42_3_candidate_release",
+      "label": "Ruxbase v0.42.3 candidate release",
+      "file_type": "document",
+      "source_file": "docs/releases/v0.42.3.md",
+      "source_location": "1-10",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_v0_42_3_pg_rls_adaptations",
+      "label": "PostgreSQL and RLS-preserving upstream adaptations",
+      "file_type": "document",
+      "source_file": "docs/releases/v0.42.3.md",
+      "source_location": "16-18",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_v0_42_3_candidate_not_authorization",
+      "label": "Candidate notes do not certify or authorize publication",
+      "file_type": "document",
+      "source_file": "docs/releases/v0.42.3.md",
+      "source_location": "10,30-32",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_v0_42_3_postgresql_requirements",
+      "label": "PostgreSQL 17 or 18 candidate requirement",
+      "file_type": "document",
+      "source_file": "docs/releases/v0.42.3.md",
+      "source_location": "24-28",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_v1_0_0_postgresql_backend",
+      "label": "PostgreSQL-backed PocketBase-compatible backend",
+      "file_type": "document",
+      "source_file": "docs/releases/v1.0.0.md",
+      "source_location": "1-8,33-37",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_v1_0_0_rls_policies",
+      "label": "Collection API rules compiled to PostgreSQL RLS policies",
+      "file_type": "document",
+      "source_file": "docs/releases/v1.0.0.md",
+      "source_location": "11-12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_v1_0_0_database_realtime",
+      "label": "Realtime from PostgreSQL logical replication",
+      "file_type": "document",
+      "source_file": "docs/releases/v1.0.0.md",
+      "source_location": "13-15",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_v1_0_0_vector_search",
+      "label": "pgvector vector search",
+      "file_type": "document",
+      "source_file": "docs/releases/v1.0.0.md",
+      "source_location": "16-18",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_v1_1_0_upgrade_ordering",
+      "label": "v1.0-to-v1.1 cluster upgrade ordering constraint",
+      "file_type": "document",
+      "source_file": "docs/releases/v1.1.0.md",
+      "source_location": "5-11",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_v1_1_0_rls_token_contract",
+      "label": "Short-lived RLS token contract for direct SQL clients",
+      "file_type": "document",
+      "source_file": "docs/releases/v1.1.0.md",
+      "source_location": "13-23",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_v1_1_0_hardening_features",
+      "label": "v1.1 production hardening features",
+      "file_type": "document",
+      "source_file": "docs/releases/v1.1.0.md",
+      "source_location": "32-63",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "releases_v1_1_0_signed_release_verification",
+      "label": "Signed release download verification",
+      "file_type": "document",
+      "source_file": "docs/releases/v1.1.0.md",
+      "source_location": "68-85",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reports_documentation_publication_2026_11_20_development_status",
+      "label": "Development documentation publication status",
+      "file_type": "document",
+      "source_file": "docs/reports/documentation-publication-2026-11-20.md",
+      "source_location": "1-12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reports_documentation_publication_2026_11_20_exact_main_evidence",
+      "label": "Exact-main workflow and deployment evidence",
+      "file_type": "document",
+      "source_file": "docs/reports/documentation-publication-2026-11-20.md",
+      "source_location": "14-25",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reports_documentation_publication_2026_11_20_retained_artifact_checks",
+      "label": "Retained documentation artifact checks",
+      "file_type": "document",
+      "source_file": "docs/reports/documentation-publication-2026-11-20.md",
+      "source_location": "40-48",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reports_documentation_publication_2026_11_20_scope_limits",
+      "label": "Documentation publication scope and unverified actions",
+      "file_type": "document",
+      "source_file": "docs/reports/documentation-publication-2026-11-20.md",
+      "source_location": "50-56",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "releases_release_process_upstream_aligned_versioning",
+      "target": "releases_v0_42_3_candidate_release",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/releases/RELEASE-PROCESS.md",
+      "source_location": "12-19",
+      "weight": 1.0
+    },
+    {
+      "source": "releases_release_process_immutable_tag_rules",
+      "target": "releases_v0_42_3_candidate_release",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/releases/RELEASE-PROCESS.md",
+      "source_location": "26-28",
+      "weight": 1.0
+    },
+    {
+      "source": "releases_release_process_publication_preflight",
+      "target": "releases_v0_42_3_candidate_not_authorization",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/releases/RELEASE-PROCESS.md",
+      "source_location": "72-83",
+      "weight": 1.0
+    },
+    {
+      "source": "releases_release_process_maintenance_hotfix_workflow",
+      "target": "releases_release_process_upstream_aligned_versioning",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/releases/RELEASE-PROCESS.md",
+      "source_location": "111-118",
+      "weight": 1.0
+    },
+    {
+      "source": "releases_release_process_major_transition_governance",
+      "target": "releases_release_process_immutable_tag_rules",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/releases/RELEASE-PROCESS.md",
+      "source_location": "160-160",
+      "weight": 1.0
+    },
+    {
+      "source": "releases_v0_42_3_candidate_release",
+      "target": "releases_v0_42_3_pg_rls_adaptations",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/releases/v0.42.3.md",
+      "source_location": "16-18",
+      "weight": 1.0
+    },
+    {
+      "source": "releases_v0_42_3_candidate_release",
+      "target": "releases_v0_42_3_postgresql_requirements",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/releases/v0.42.3.md",
+      "source_location": "24-28",
+      "weight": 1.0
+    },
+    {
+      "source": "releases_v0_42_3_candidate_release",
+      "target": "releases_v0_42_3_candidate_not_authorization",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/releases/v0.42.3.md",
+      "source_location": "10,30-32",
+      "weight": 1.0
+    },
+    {
+      "source": "releases_v1_0_0_postgresql_backend",
+      "target": "releases_v1_0_0_rls_policies",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/releases/v1.0.0.md",
+      "source_location": "6-12",
+      "weight": 1.0
+    },
+    {
+      "source": "releases_v1_0_0_postgresql_backend",
+      "target": "releases_v1_0_0_database_realtime",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/releases/v1.0.0.md",
+      "source_location": "13-15",
+      "weight": 1.0
+    },
+    {
+      "source": "releases_v1_1_0_upgrade_ordering",
+      "target": "releases_v1_1_0_rls_token_contract",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/releases/v1.1.0.md",
+      "source_location": "9-20",
+      "weight": 1.0
+    },
+    {
+      "source": "reports_documentation_publication_2026_11_20_development_status",
+      "target": "reports_documentation_publication_2026_11_20_exact_main_evidence",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/reports/documentation-publication-2026-11-20.md",
+      "source_location": "7-12",
+      "weight": 1.0
+    },
+    {
+      "source": "reports_documentation_publication_2026_11_20_development_status",
+      "target": "reports_documentation_publication_2026_11_20_scope_limits",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/reports/documentation-publication-2026-11-20.md",
+      "source_location": "3,50-53",
+      "weight": 1.0
+    },
+    {
+      "source": "reports_documentation_publication_2026_11_20_exact_main_evidence",
+      "target": "reports_documentation_publication_2026_11_20_retained_artifact_checks",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/reports/documentation-publication-2026-11-20.md",
+      "source_location": "25,40-48",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 3050,
+  "output_tokens": 2340
+}

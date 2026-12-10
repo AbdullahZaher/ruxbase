@@ -1,0 +1,177 @@
+{
+  "nodes": [
+    {
+      "id": "modernc_sqlite_license_3rd_party_modernc_sqlite_driver",
+      "label": "modernc.org/sqlite driver",
+      "file_type": "concept",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "3-13",
+      "source_url": "https://pkg.go.dev/modernc.org/sqlite",
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "modernc_sqlite_license_3rd_party_components_linked_into_program",
+      "label": "Components linked into the program",
+      "file_type": "concept",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "32-36",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "modernc_sqlite_license_3rd_party_test_suite_only_components",
+      "label": "Components used only by the test suite",
+      "file_type": "concept",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "59-62",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "modernc_sqlite_license_3rd_party_module_graph_uncompiled_components",
+      "label": "Module graph components not compiled into anything",
+      "file_type": "concept",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "69-79",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "modernc_sqlite_license_3rd_party_repository_material_outside_build",
+      "label": "Third-party material outside any build",
+      "file_type": "concept",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "101-118",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "modernc_sqlite_license_3rd_party_sqlite",
+      "label": "SQLite",
+      "file_type": "concept",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "51-55",
+      "source_url": "https://sqlite.org/",
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "modernc_sqlite_license_3rd_party_sqlite_vec",
+      "label": "sqlite-vec",
+      "file_type": "concept",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "52-56",
+      "source_url": "https://github.com/asg017/sqlite-vec",
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "modernc_sqlite_license_3rd_party_ccgo",
+      "label": "modernc.org/ccgo",
+      "file_type": "concept",
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "76-79",
+      "source_url": "https://pkg.go.dev/modernc.org/ccgo/v4",
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "modernc_sqlite_license_3rd_party_modernc_sqlite_driver",
+      "target": "modernc_sqlite_license_3rd_party_components_linked_into_program",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "32-36",
+      "weight": 1.0
+    },
+    {
+      "source": "modernc_sqlite_license_3rd_party_modernc_sqlite_driver",
+      "target": "modernc_sqlite_license_3rd_party_test_suite_only_components",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "59-62",
+      "weight": 1.0
+    },
+    {
+      "source": "modernc_sqlite_license_3rd_party_modernc_sqlite_driver",
+      "target": "modernc_sqlite_license_3rd_party_module_graph_uncompiled_components",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "69-79",
+      "weight": 1.0
+    },
+    {
+      "source": "modernc_sqlite_license_3rd_party_modernc_sqlite_driver",
+      "target": "modernc_sqlite_license_3rd_party_repository_material_outside_build",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "101-105",
+      "weight": 1.0
+    },
+    {
+      "source": "modernc_sqlite_license_3rd_party_components_linked_into_program",
+      "target": "modernc_sqlite_license_3rd_party_sqlite",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "34-36,51,55",
+      "weight": 1.0
+    },
+    {
+      "source": "modernc_sqlite_license_3rd_party_components_linked_into_program",
+      "target": "modernc_sqlite_license_3rd_party_sqlite_vec",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "34-36,52,56",
+      "weight": 1.0
+    },
+    {
+      "source": "modernc_sqlite_license_3rd_party_sqlite",
+      "target": "modernc_sqlite_license_3rd_party_ccgo",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "55",
+      "weight": 1.0
+    },
+    {
+      "source": "modernc_sqlite_license_3rd_party_module_graph_uncompiled_components",
+      "target": "modernc_sqlite_license_3rd_party_ccgo",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/LICENSE-3RD-PARTY.md",
+      "source_location": "76-79,92",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 16000,
+  "output_tokens": 1150
+}

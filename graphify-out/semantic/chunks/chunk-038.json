@@ -1,0 +1,375 @@
+{
+  "nodes": [
+    {
+      "id": "reference_features_documented_development_scope",
+      "label": "Documented development scope",
+      "file_type": "concept",
+      "source_file": "docs/public/reference/features.md",
+      "source_location": "6-8",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_features_feature_manifest",
+      "label": "Feature manifest",
+      "file_type": "concept",
+      "source_file": "docs/public/reference/features.md",
+      "source_location": "8",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_features_row_level_security_scope",
+      "label": "Row-level security scope constraint",
+      "file_type": "concept",
+      "source_file": "docs/public/reference/features.md",
+      "source_location": "16",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_features_realtime_mechanisms",
+      "label": "Realtime mechanisms",
+      "file_type": "concept",
+      "source_file": "docs/public/reference/features.md",
+      "source_location": "17",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_file_api_ordinary_record_credentials",
+      "label": "Ordinary record credentials for application clients",
+      "file_type": "concept",
+      "source_file": "docs/public/reference/file-api.md",
+      "source_location": "6",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_file_api_protected_file_token_contract",
+      "label": "Protected file-token request contract",
+      "file_type": "concept",
+      "source_file": "docs/public/reference/file-api.md",
+      "source_location": "11-12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_file_api_file_token_rule_boundary",
+      "label": "File token does not override configured rules",
+      "file_type": "concept",
+      "source_file": "docs/public/reference/file-api.md",
+      "source_location": "12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_file_api_multipart_upload_contract",
+      "label": "Multipart FormData upload contract",
+      "file_type": "concept",
+      "source_file": "docs/public/reference/file-api.md",
+      "source_location": "14",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_records_api_pagination_response_shape",
+      "label": "Record listing pagination response shape",
+      "file_type": "concept",
+      "source_file": "docs/public/reference/records-api.md",
+      "source_location": "9-13",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_records_api_schema_specific_record_fields",
+      "label": "Application-selected record fields",
+      "file_type": "concept",
+      "source_file": "docs/public/reference/records-api.md",
+      "source_location": "13,20,28",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_records_api_denied_mutation_status",
+      "label": "Denied record operation may return 404",
+      "file_type": "concept",
+      "source_file": "docs/public/reference/records-api.md",
+      "source_location": "24-25",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "reference_records_api_mutation_retry_reconciliation",
+      "label": "Mutation retries require application-level reconciliation",
+      "file_type": "concept",
+      "source_file": "docs/public/reference/records-api.md",
+      "source_location": "25,28",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "tutorials_nextjs_protected_sessions_request_scoped_authentication",
+      "label": "Request-scoped session authentication",
+      "file_type": "concept",
+      "source_file": "docs/public/tutorials/nextjs-protected-sessions.md",
+      "source_location": "14-21",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "tutorials_nextjs_protected_sessions_csrf_origin_boundary",
+      "label": "Configured-origin CSRF boundary",
+      "file_type": "concept",
+      "source_file": "docs/public/tutorials/nextjs-protected-sessions.md",
+      "source_location": "25-37",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "tutorials_nextjs_protected_sessions_reverse_proxy_host_boundary",
+      "label": "Reverse-proxy Host boundary",
+      "file_type": "concept",
+      "source_file": "docs/public/tutorials/nextjs-protected-sessions.md",
+      "source_location": "68-70",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "tutorials_nextjs_protected_sessions_logout_token_revocation_limit",
+      "label": "Logout does not revoke copied backend bearer token",
+      "file_type": "concept",
+      "source_file": "docs/public/tutorials/nextjs-protected-sessions.md",
+      "source_location": "64",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "tutorials_posts_app_memory_only_session",
+      "label": "Posts app memory-only session",
+      "file_type": "concept",
+      "source_file": "docs/public/tutorials/posts-app.md",
+      "source_location": "8-9,20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "tutorials_posts_app_draft_visibility_rules",
+      "label": "Posts app draft visibility by configured rules",
+      "file_type": "concept",
+      "source_file": "docs/public/tutorials/posts-app.md",
+      "source_location": "19-20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "tutorials_starter_nextjs_client_scoped_sdk",
+      "label": "Next.js client-scoped in-memory SDK",
+      "file_type": "concept",
+      "source_file": "docs/public/tutorials/starter-nextjs.md",
+      "source_location": "6-8,17",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "tutorials_starter_nextjs_trusted_backend_rewrite",
+      "label": "Trusted backend API rewrite",
+      "file_type": "concept",
+      "source_file": "docs/public/tutorials/starter-nextjs.md",
+      "source_location": "17",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "tutorials_starter_nextjs_client_filter_authorization_limit",
+      "label": "Client-side list filter is not server authorization",
+      "file_type": "concept",
+      "source_file": "docs/public/tutorials/starter-nextjs.md",
+      "source_location": "21-23",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "tutorials_starter_react_browser_credential_boundary",
+      "label": "Browser credential boundary",
+      "file_type": "concept",
+      "source_file": "docs/public/tutorials/starter-react.md",
+      "source_location": "18-21",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "tutorials_starter_react_owner_only_drafts",
+      "label": "Owner-only draft visibility example",
+      "file_type": "concept",
+      "source_file": "docs/public/tutorials/starter-react.md",
+      "source_location": "23-25",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "using_ai_machine_readable_context_scope",
+      "label": "Machine-readable documentation context and source identity",
+      "file_type": "concept",
+      "source_file": "docs/public/using-ai.md",
+      "source_location": "8-15",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "using_ai_topic_specific_bundles",
+      "label": "Topic-specific AI documentation bundles",
+      "file_type": "concept",
+      "source_file": "docs/public/using-ai.md",
+      "source_location": "21-29",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "using_ai_openapi_registration_scope",
+      "label": "OpenAPI registration scope",
+      "file_type": "concept",
+      "source_file": "docs/public/using-ai.md",
+      "source_location": "39-43",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "reference_features_documented_development_scope",
+      "target": "reference_features_feature_manifest",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/reference/features.md",
+      "source_location": "8",
+      "weight": 1.0
+    },
+    {
+      "source": "reference_file_api_protected_file_token_contract",
+      "target": "reference_file_api_file_token_rule_boundary",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/reference/file-api.md",
+      "source_location": "12",
+      "weight": 1.0
+    },
+    {
+      "source": "reference_records_api_pagination_response_shape",
+      "target": "reference_records_api_schema_specific_record_fields",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/reference/records-api.md",
+      "source_location": "13",
+      "weight": 1.0
+    },
+    {
+      "source": "tutorials_nextjs_protected_sessions_csrf_origin_boundary",
+      "target": "tutorials_nextjs_protected_sessions_reverse_proxy_host_boundary",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/tutorials/nextjs-protected-sessions.md",
+      "source_location": "37,68-70",
+      "weight": 1.0
+    },
+    {
+      "source": "tutorials_posts_app_draft_visibility_rules",
+      "target": "tutorials_starter_nextjs_client_filter_authorization_limit",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/public/tutorials/starter-nextjs.md",
+      "source_location": "21-23",
+      "weight": 0.85
+    },
+    {
+      "source": "tutorials_posts_app_draft_visibility_rules",
+      "target": "tutorials_starter_react_owner_only_drafts",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/public/tutorials/starter-react.md",
+      "source_location": "23-25",
+      "weight": 0.85
+    },
+    {
+      "source": "using_ai_machine_readable_context_scope",
+      "target": "reference_features_feature_manifest",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/using-ai.md",
+      "source_location": "41",
+      "weight": 1.0
+    },
+    {
+      "source": "using_ai_topic_specific_bundles",
+      "target": "using_ai_openapi_registration_scope",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/public/using-ai.md",
+      "source_location": "23-27,39-43",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 4070,
+  "output_tokens": 3149
+}

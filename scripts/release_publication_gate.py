@@ -4,6 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import base64
+from urllib.parse import quote
+import hashlib
 import json
 import os
 import subprocess
@@ -13,6 +16,7 @@ from pathlib import Path
 from version_alignment_gate import ARCHIVE_TAGS, DISPLAY_TAG_RE, git, release_order, require, validate_repo_alignment
 
 REPO = "AbdullahZaher/ruxbase"
+AGENT_CERTIFICATION_CONTEXT = "agent-certification"
 CI_JOBS = {
     "lint", "ui", "build", "dev (ubuntu-latest)", "dev (windows-latest)", "dev (macos-latest)",
     "release-snapshot", "sdk", "test (17)", "test (18)",
@@ -20,7 +24,7 @@ CI_JOBS = {
 
 
 def github(path, *, paginate=False, settings=False):
-    args = ["gh", "api", f"repos/{REPO}" + (f"/{path}" if path else "")]
+    args = ["gh", "api", path[1:] if path.startswith("/") else f"repos/{REPO}" + (f"/{path}" if path else "")]
     env = os.environ.copy()
     if settings:
         env["GH_TOKEN"] = env.get("RUXBASE_RELEASE_SETTINGS_TOKEN", "")
@@ -30,10 +34,19 @@ def github(path, *, paginate=False, settings=False):
     return json.loads(subprocess.check_output(args, text=True, timeout=60, env=env))
 
 
-def verify_publication(api, manifest, tag, sha, tree, a11_id, certification, authorization, *, pre_tag=False):
+def verify_publication(api, manifest, tag, sha, tree, certification, authorization, agent_app_slug, agent_app_id, *, pre_tag=False):
+    """Solo-maintainer model (docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md).
+
+    The owner account records both the independently invoked A11 agent certification and,
+    as a separate later comment, the owner's publication authorization. Agent independence
+    is enforced by the agent-certification status on the release preparation PR head.
+    """
     repo = api("")
     owner_id = repo["owner"]["id"]
-    require(a11_id > 0 and a11_id != owner_id, "configure a separate, independent A11 GitHub user ID")
+    require(certification != authorization, "certification and authorization must be separate records")
+    # Configured values, not an /apps lookup: a private App is not visible to the workflow token.
+    require(isinstance(agent_app_slug, str) and agent_app_slug.strip() and isinstance(agent_app_id, int) and agent_app_id > 0,
+            "configure the agent-certification App slug and ID")
     require(api("git/ref/heads/main")["object"]["sha"] == sha, "release commit must be the current origin/main head")
     require(api("immutable-releases", settings=True)["enabled"] is True, "GitHub immutable releases must be enabled")
 
@@ -43,20 +56,27 @@ def verify_publication(api, manifest, tag, sha, tree, a11_id, certification, aut
     }
     cert = api(f"issues/comments/{certification}")
     approval = api(f"issues/comments/{authorization}")
-    for comment, user_id, kind in ((cert, a11_id, "A11_CERTIFICATION"), (approval, owner_id, "PUBLICATION_AUTHORIZATION")):
+    for comment, user_id, kind in ((cert, owner_id, "A11_AGENT_CERTIFICATION"), (approval, owner_id, "PUBLICATION_AUTHORIZATION")):
         require(comment["user"]["id"] == user_id and comment["user"]["type"] == "User", f"unexpected author for {kind}")
         require(comment["created_at"] == comment["updated_at"], f"edited {kind} record; post a fresh record")
         body = json.loads(comment["body"])
         require(body["kind"] == kind and all(body.get(k) == v for k, v in expected.items()), f"{kind} does not match the exact candidate")
-        if kind == "A11_CERTIFICATION":
+        if kind == "A11_AGENT_CERTIFICATION":
             require(body["result"] == "PASS" and body["unresolved_mandatory_findings"] == [], "independent certification must pass without unresolved mandatory findings")
             require(isinstance(body["evidence"], str) and body["evidence"].strip(), "independent certification must reference reviewed evidence")
+            agent = body["agent"]
+            require(agent["name"] == "A11" and all(isinstance(agent[k], str) and agent[k].strip() for k in ("model", "session_id")),
+                    "agent certification must record A11 model and session provenance")
+            require(body["participated_in_implementation"] is False and body["read_only"] is True,
+                    "A11 must be read-only and independent of the candidate's implementation")
+            require(isinstance(body["report_sha256"], str) and len(body["report_sha256"]) == 64,
+                    "agent certification must pin its technical report checksum")
         else:
             require(body["decision"] == "GO" and isinstance(body["staging_evidence"], str) and body["staging_evidence"].strip(),
                     "owner authorization must explicitly approve publication and reference staging evidence")
             if manifest["ruxbase_maintenance_revision"]:
                 require(body.get("maintenance_adr_approved") is True, "owner must expressly approve ADR-0002 for maintenance publication")
-    require(approval["created_at"] >= cert["created_at"], "publication authorization must follow independent certification")
+    require(approval["created_at"] > cert["created_at"], "publication authorization must follow independent certification")
     prefix = f"https://api.github.com/repos/{REPO}/issues/"
     issue = cert["issue_url"]
     require(issue == approval["issue_url"] and issue.startswith(prefix) and issue[len(prefix):].isdigit(),
@@ -64,7 +84,22 @@ def verify_publication(api, manifest, tag, sha, tree, a11_id, certification, aut
     pr = api(f"pulls/{issue[len(prefix):]}")
     require(pr["merged"] and pr["base"]["ref"] == "main" and pr["merge_commit_sha"] == sha,
             "candidate must be the exact protected merge of the release preparation PR")
-    require(cert["created_at"] >= pr["merged_at"] and a11_id != pr["user"]["id"], "A11 must be independent of the PR author and certify after merge")
+    require(cert["created_at"] >= pr["merged_at"], "A11 must certify the exact merged candidate after merge")
+    number = pr["number"]
+    require(api(f"git/commits/{sha}")["tree"]["sha"] == api(f"git/commits/{pr['head']['sha']}")["tree"]["sha"] == tree,
+            "release tree must equal the gated release-preparation PR head tree")
+    cert_body = json.loads(cert["body"])
+    report_path = cert_body["report_path"]
+    require(isinstance(report_path, str) and report_path.startswith(f"certification/pr-{number}/") and ".." not in report_path,
+            "agent certification must reference the release PR's committed A11 report")
+    blob = api(f"contents/{quote(report_path, safe='/')}?ref={sha}")
+    require(blob["encoding"] == "base64" and hashlib.sha256(base64.b64decode(blob["content"])).hexdigest() == cert_body["report_sha256"],
+            "committed A11 report does not match the certification record checksum")
+    statuses = api(f"commits/{pr['head']['sha']}/statuses?per_page=100", paginate=True)
+    gate = [st for page in statuses for st in page if st["context"] == AGENT_CERTIFICATION_CONTEXT]
+    latest = max(gate, key=lambda st: (st["created_at"], st["id"]), default=None)
+    require(latest is not None and latest["state"] == "success" and latest["creator"]["login"] == f"{agent_app_slug}[bot]",
+            "release preparation PR head lacks a passing agent-certification gate status from the certification App")
 
     runs = api(f"actions/workflows/ci.yml/runs?head_sha={sha}&branch=main&event=push&per_page=100", paginate=True)
     candidates = [run for page in runs for run in page["workflow_runs"]
@@ -74,12 +109,21 @@ def verify_publication(api, manifest, tag, sha, tree, a11_id, certification, aut
     require(run["conclusion"] == "success" and run["status"] == "completed", "latest exact-candidate CI run did not pass")
     pages = api(f"actions/runs/{run['id']}/jobs?filter=latest&per_page=100", paginate=True)
     jobs = [job for page in pages for job in page["jobs"]]
-    protection = {rule["type"]: rule for rule in api("rules/branches/main")}
-    require(protection.get("pull_request", {}).get("parameters", {}).get("required_approving_review_count", 0) > 0
-            and {"deletion", "non_fast_forward", "required_status_checks"} <= protection.keys(), "main must have active pull request, ref and required CI protections")
-    rules = protection["required_status_checks"]["parameters"]["required_status_checks"]
+    # Several rulesets can apply to main; their rules combine, so examine every rule of each type.
+    protection = {}
+    for rule in api("rules/branches/main"):
+        protection.setdefault(rule["type"], []).append(rule)
+    require({"pull_request", "deletion", "non_fast_forward", "required_status_checks"} <= protection.keys(),
+            "main must have active pull request, ref and required CI protections")
+    status_rules = protection["required_status_checks"]
+    rules = [check for rule in status_rules for check in rule["parameters"]["required_status_checks"]]
+    require(any(rule["context"] == AGENT_CERTIFICATION_CONTEXT and rule.get("integration_id") == agent_app_id for rule in rules),
+            "main must require the agent-certification status from the certification App")
+    require(any(rule["parameters"].get("strict_required_status_checks_policy") is True for rule in status_rules),
+            "main must require branches to be up to date so the gated head tree is the merged tree")
     job_names = {job["name"] for job in jobs}
-    require((CI_JOBS | {rule["context"] for rule in rules}) <= job_names
+    contexts = {rule["context"] for rule in rules} - {AGENT_CERTIFICATION_CONTEXT}
+    require((CI_JOBS | contexts) <= job_names
             and all(job["conclusion"] == "success" for job in jobs), "required CI jobs are missing, skipped or unsuccessful")
 
     releases = api("releases?per_page=100", paginate=True)
@@ -110,7 +154,7 @@ def verify_publication(api, manifest, tag, sha, tree, a11_id, certification, aut
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", required=True)
-    parser.add_argument("--certification", type=int, required=True, help="A11 GitHub issue-comment ID")
+    parser.add_argument("--certification", type=int, required=True, help="Issue-comment ID of the A11 agent certification record")
     parser.add_argument("--authorization", type=int, required=True, help="Owner GitHub issue-comment ID")
     parser.add_argument("--pre-tag", action="store_true", help="Verify the owner can create a new tag; does not create it")
     args = parser.parse_args()
@@ -119,8 +163,9 @@ def main():
         require(not git(root, "status", "--porcelain", "--untracked-files=no"), "release checkout has modified tracked files")
         manifest = validate_repo_alignment(root, verify_upstream=True, release_tag=args.tag)
         sha, tree = git(root, "rev-parse", "HEAD"), git(root, "rev-parse", "HEAD^{tree}")
-        report = verify_publication(github, manifest, args.tag, sha, tree, int(os.environ.get("RUXBASE_A11_USER_ID", "0")),
-                                    args.certification, args.authorization, pre_tag=args.pre_tag)
+        report = verify_publication(github, manifest, args.tag, sha, tree, args.certification, args.authorization,
+                                    os.environ.get("RUXBASE_AGENT_CERT_APP_SLUG", ""),
+                                    int(os.environ.get("RUXBASE_AGENT_CERT_APP_ID", "0") or 0), pre_tag=args.pre_tag)
         if not args.pre_tag:
             require(git(root, "rev-parse", f"refs/tags/{args.tag}") == report["tag_object"], "local and remote release tag objects differ")
     except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as exc:

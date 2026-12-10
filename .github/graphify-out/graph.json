@@ -1,0 +1,219 @@
+{
+  "directed": false,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "label": "pull_request_template.md",
+      "file_type": "document",
+      "source_file": ".github/pull_request_template.md",
+      "source_location": "L1",
+      "id": "pull_request_template_md",
+      "community": 1,
+      "norm_label": "pull_request_template.md"
+    },
+    {
+      "label": "What and why",
+      "file_type": "document",
+      "source_file": ".github/pull_request_template.md",
+      "source_location": "L1",
+      "id": "github_pull_request_template_what_and_why",
+      "community": 1,
+      "norm_label": "what and why"
+    },
+    {
+      "label": "How it was tested",
+      "file_type": "document",
+      "source_file": ".github/pull_request_template.md",
+      "source_location": "L5",
+      "id": "github_pull_request_template_how_it_was_tested",
+      "community": 1,
+      "norm_label": "how it was tested"
+    },
+    {
+      "label": "Checklist",
+      "file_type": "document",
+      "source_file": ".github/pull_request_template.md",
+      "source_location": "L9",
+      "id": "github_pull_request_template_checklist",
+      "community": 1,
+      "norm_label": "checklist"
+    },
+    {
+      "label": "SECURITY.md",
+      "file_type": "document",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L1",
+      "id": "security_md",
+      "community": 0,
+      "norm_label": "security.md"
+    },
+    {
+      "label": "Security policy",
+      "file_type": "document",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L1",
+      "id": "github_security_security_policy",
+      "community": 0,
+      "norm_label": "security policy"
+    },
+    {
+      "label": "Supported versions",
+      "file_type": "document",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L3",
+      "id": "github_security_supported_versions",
+      "community": 0,
+      "norm_label": "supported versions"
+    },
+    {
+      "label": "Reporting a vulnerability",
+      "file_type": "document",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L12",
+      "id": "github_security_reporting_a_vulnerability",
+      "community": 0,
+      "norm_label": "reporting a vulnerability"
+    },
+    {
+      "label": "What to expect",
+      "file_type": "document",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L30",
+      "id": "github_security_what_to_expect",
+      "community": 0,
+      "norm_label": "what to expect"
+    },
+    {
+      "label": "Scope",
+      "file_type": "document",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L40",
+      "id": "github_security_scope",
+      "community": 0,
+      "norm_label": "scope"
+    },
+    {
+      "label": "Verifying a release",
+      "file_type": "document",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L69",
+      "id": "github_security_verifying_a_release",
+      "community": 2,
+      "norm_label": "verifying a release"
+    },
+    {
+      "label": "code:sh (cosign verify-blob --bundle checksums.txt.sigstore.json \\)",
+      "file_type": "document",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L77",
+      "id": "github_security_codeblock_1",
+      "community": 2,
+      "norm_label": "code:sh (cosign verify-blob --bundle checksums.txt.sigstore.json \\)"
+    }
+  ],
+  "links": [
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": ".github/pull_request_template.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "pull_request_template_md",
+      "target": "github_pull_request_template_what_and_why",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": ".github/pull_request_template.md",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "pull_request_template_md",
+      "target": "github_pull_request_template_how_it_was_tested",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": ".github/pull_request_template.md",
+      "source_location": "L9",
+      "weight": 1.0,
+      "source": "pull_request_template_md",
+      "target": "github_pull_request_template_checklist",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "security_md",
+      "target": "github_security_security_policy",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L3",
+      "weight": 1.0,
+      "source": "github_security_security_policy",
+      "target": "github_security_supported_versions",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L12",
+      "weight": 1.0,
+      "source": "github_security_security_policy",
+      "target": "github_security_reporting_a_vulnerability",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L30",
+      "weight": 1.0,
+      "source": "github_security_security_policy",
+      "target": "github_security_what_to_expect",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L40",
+      "weight": 1.0,
+      "source": "github_security_security_policy",
+      "target": "github_security_scope",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L69",
+      "weight": 1.0,
+      "source": "github_security_security_policy",
+      "target": "github_security_verifying_a_release",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": ".github/SECURITY.md",
+      "source_location": "L77",
+      "weight": 1.0,
+      "source": "github_security_verifying_a_release",
+      "target": "github_security_codeblock_1",
+      "confidence_score": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "built_at_commit": "4ad12ecd0d1382ac07224a6f724a586efa41ffea"
+}

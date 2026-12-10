@@ -1,0 +1,383 @@
+{
+  "directed": false,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "label": "main.go",
+      "file_type": "code",
+      "source_file": "examples/docs-go/main.go",
+      "source_location": "L1",
+      "id": "docs_go_main_go",
+      "community": 3,
+      "norm_label": "main.go"
+    },
+    {
+      "label": "main()",
+      "file_type": "code",
+      "source_file": "examples/docs-go/main.go",
+      "source_location": "L10",
+      "id": "docs_go_main_main",
+      "community": 3,
+      "norm_label": "main()"
+    },
+    {
+      "label": "hello.pb.js",
+      "file_type": "code",
+      "source_file": "examples/docs-hooks/hello.pb.js",
+      "source_location": "L1",
+      "id": "docs_hooks_hello_pb_js",
+      "community": 4,
+      "norm_label": "hello.pb.js"
+    },
+    {
+      "label": "main.go",
+      "file_type": "code",
+      "source_file": "examples/base/main.go",
+      "source_location": "L1",
+      "id": "base_main_go",
+      "community": 2,
+      "norm_label": "main.go"
+    },
+    {
+      "label": "main()",
+      "file_type": "code",
+      "source_file": "examples/base/main.go",
+      "source_location": "L18",
+      "id": "base_main_main",
+      "community": 2,
+      "norm_label": "main()"
+    },
+    {
+      "label": "defaultPublicDir()",
+      "file_type": "code",
+      "source_file": "examples/base/main.go",
+      "source_location": "L123",
+      "id": "base_main_defaultpublicdir",
+      "community": 2,
+      "norm_label": "defaultpublicdir()"
+    },
+    {
+      "label": "client.mjs",
+      "file_type": "code",
+      "source_file": "examples/docs-posts/client.mjs",
+      "source_location": "L1",
+      "id": "docs_posts_client_mjs",
+      "community": 1,
+      "norm_label": "client.mjs"
+    },
+    {
+      "label": "requestJson()",
+      "file_type": "code",
+      "source_file": "examples/docs-posts/client.mjs",
+      "source_location": "L1",
+      "id": "docs_posts_client_requestjson",
+      "community": 1,
+      "norm_label": "requestjson()"
+    },
+    {
+      "label": "signIn()",
+      "file_type": "code",
+      "source_file": "examples/docs-posts/client.mjs",
+      "source_location": "L12",
+      "id": "docs_posts_client_signin",
+      "community": 1,
+      "norm_label": "signin()"
+    },
+    {
+      "label": "createDraft()",
+      "file_type": "code",
+      "source_file": "examples/docs-posts/client.mjs",
+      "source_location": "L20",
+      "id": "docs_posts_client_createdraft",
+      "community": 1,
+      "norm_label": "createdraft()"
+    },
+    {
+      "label": "readPosts()",
+      "file_type": "code",
+      "source_file": "examples/docs-posts/client.mjs",
+      "source_location": "L27",
+      "id": "docs_posts_client_readposts",
+      "community": 1,
+      "norm_label": "readposts()"
+    },
+    {
+      "label": "app.mjs",
+      "file_type": "code",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L1",
+      "id": "docs_posts_app_mjs",
+      "community": 0,
+      "norm_label": "app.mjs"
+    },
+    {
+      "label": "status",
+      "file_type": "code",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L3",
+      "id": "docs_posts_app_status",
+      "community": 0,
+      "norm_label": "status"
+    },
+    {
+      "label": "items",
+      "file_type": "code",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L4",
+      "id": "docs_posts_app_items",
+      "community": 0,
+      "norm_label": "items"
+    },
+    {
+      "label": "action()",
+      "file_type": "code",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L7",
+      "id": "docs_posts_app_action",
+      "community": 0,
+      "norm_label": "action()"
+    },
+    {
+      "label": "refresh()",
+      "file_type": "code",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L14",
+      "id": "docs_posts_app_refresh",
+      "community": 0,
+      "norm_label": "refresh()"
+    },
+    {
+      "label": "input",
+      "file_type": "code",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L26",
+      "id": "docs_posts_app_input",
+      "community": 0,
+      "norm_label": "input"
+    }
+  ],
+  "links": [
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-go/main.go",
+      "source_location": "L10",
+      "weight": 1.0,
+      "source": "docs_go_main_go",
+      "target": "docs_go_main_main",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/base/main.go",
+      "source_location": "L18",
+      "weight": 1.0,
+      "source": "base_main_go",
+      "target": "base_main_main",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/base/main.go",
+      "source_location": "L123",
+      "weight": 1.0,
+      "source": "base_main_go",
+      "target": "base_main_defaultpublicdir",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/base/main.go",
+      "source_location": "L70",
+      "weight": 1.0,
+      "source": "base_main_main",
+      "target": "base_main_defaultpublicdir",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/client.mjs",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "docs_posts_client_mjs",
+      "target": "docs_posts_client_requestjson",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/client.mjs",
+      "source_location": "L12",
+      "weight": 1.0,
+      "source": "docs_posts_client_mjs",
+      "target": "docs_posts_client_signin",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/client.mjs",
+      "source_location": "L20",
+      "weight": 1.0,
+      "source": "docs_posts_client_mjs",
+      "target": "docs_posts_client_createdraft",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/client.mjs",
+      "source_location": "L27",
+      "weight": 1.0,
+      "source": "docs_posts_client_mjs",
+      "target": "docs_posts_client_readposts",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "docs_posts_app_mjs",
+      "target": "docs_posts_client_mjs",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/client.mjs",
+      "source_location": "L13",
+      "weight": 1.0,
+      "source": "docs_posts_client_signin",
+      "target": "docs_posts_client_requestjson",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/client.mjs",
+      "source_location": "L21",
+      "weight": 1.0,
+      "source": "docs_posts_client_createdraft",
+      "target": "docs_posts_client_requestjson",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/client.mjs",
+      "source_location": "L28",
+      "weight": 1.0,
+      "source": "docs_posts_client_readposts",
+      "target": "docs_posts_client_requestjson",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "docs_posts_app_mjs",
+      "target": "docs_posts_client_signin",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "docs_posts_app_mjs",
+      "target": "docs_posts_client_createdraft",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "docs_posts_app_mjs",
+      "target": "docs_posts_client_readposts",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L15",
+      "weight": 1.0,
+      "source": "docs_posts_app_refresh",
+      "target": "docs_posts_client_readposts",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L3",
+      "weight": 1.0,
+      "source": "docs_posts_app_mjs",
+      "target": "docs_posts_app_status",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L4",
+      "weight": 1.0,
+      "source": "docs_posts_app_mjs",
+      "target": "docs_posts_app_items",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L7",
+      "weight": 1.0,
+      "source": "docs_posts_app_mjs",
+      "target": "docs_posts_app_action",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L14",
+      "weight": 1.0,
+      "source": "docs_posts_app_mjs",
+      "target": "docs_posts_app_refresh",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "examples/docs-posts/app.mjs",
+      "source_location": "L26",
+      "weight": 1.0,
+      "source": "docs_posts_app_mjs",
+      "target": "docs_posts_app_input",
+      "confidence_score": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "built_at_commit": "4ad12ecd0d1382ac07224a6f724a586efa41ffea"
+}

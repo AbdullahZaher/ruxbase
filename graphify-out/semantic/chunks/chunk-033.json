@@ -1,0 +1,194 @@
+{
+  "nodes": [
+    {
+      "id": "architecture_documentation_platform_authoritative_sources",
+      "label": "Authoritative Markdown and public-source manifest",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-platform.md",
+      "source_location": "10",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_platform_verified_rest_scope",
+      "label": "Verified REST contract scope",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-platform.md",
+      "source_location": "15",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_platform_upstream_and_runtime_boundary",
+      "label": "PocketBase upstream and application-runtime boundary",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-platform.md",
+      "source_location": "16-17",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_platform_development_release_boundary",
+      "label": "Development documentation and release boundary",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-platform.md",
+      "source_location": "13",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_publishing_development_snapshot_identity",
+      "label": "Development snapshot identity",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-publishing.md",
+      "source_location": "5,15",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_publishing_static_profile",
+      "label": "Public static profile and Scalar distribution exclusion",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-publishing.md",
+      "source_location": "7",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_publishing_reviewed_deployment_gate",
+      "label": "Reviewed manual deployment gate",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-publishing.md",
+      "source_location": "11-17",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_publishing_artifact_integrity",
+      "label": "Sealed artifact integrity verification",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-publishing.md",
+      "source_location": "21-29",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_documentation_publishing_external_discovery_limits",
+      "label": "External indexing and AI-discovery limits",
+      "file_type": "concept",
+      "source_file": "docs/architecture/documentation-publishing.md",
+      "source_location": "33,40,44",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_phase3_developer_experience_b01_starter_boundaries",
+      "label": "Starter examples and session limitations",
+      "file_type": "concept",
+      "source_file": "docs/architecture/phase3-developer-experience-b01.md",
+      "source_location": "9-12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_phase3_developer_experience_b01_isolated_acceptance_tests",
+      "label": "Isolated starter acceptance tests",
+      "file_type": "concept",
+      "source_file": "docs/architecture/phase3-developer-experience-b01.md",
+      "source_location": "18-20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_phase3_developer_experience_b01_merged_release_boundary",
+      "label": "Merged batch does not certify production release",
+      "file_type": "concept",
+      "source_file": "docs/architecture/phase3-developer-experience-b01.md",
+      "source_location": "5,22-24",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_phase3_developer_experience_b02_protected_session_example",
+      "label": "Bounded protected Next.js session example",
+      "file_type": "concept",
+      "source_file": "docs/architecture/phase3-developer-experience-b02.md",
+      "source_location": "14,22-23,36-38",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_phase3_developer_experience_b02_supply_chain_boundary",
+      "label": "Lockfile integrity and supply-chain boundary",
+      "file_type": "concept",
+      "source_file": "docs/architecture/phase3-developer-experience-b02.md",
+      "source_location": "20-21",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "architecture_phase3_developer_experience_b02_optional_model_evaluation",
+      "label": "Optional real-model evaluation boundary",
+      "file_type": "concept",
+      "source_file": "docs/architecture/phase3-developer-experience-b02.md",
+      "source_location": "15,24,34",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "architecture_documentation_platform_development_release_boundary",
+      "target": "architecture_documentation_publishing_development_snapshot_identity",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/documentation-platform.md",
+      "source_location": "3",
+      "weight": 1.0
+    },
+    {
+      "source": "architecture_phase3_developer_experience_b01_merged_release_boundary",
+      "target": "architecture_phase3_developer_experience_b02_supply_chain_boundary",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/architecture/phase3-developer-experience-b01.md",
+      "source_location": "5",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 3600,
+  "output_tokens": 1900
+}

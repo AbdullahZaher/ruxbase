@@ -1,0 +1,115 @@
+{
+  "nodes": [
+    {
+      "id": "ruxbase_changelog_16_22_thumb_max_source_pixels",
+      "label": "Global maximum thumbnail source pixel size",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_16_22.md",
+      "source_location": "7-8",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Limits source pixel dimensions when generating thumbnails to reduce excessive memory usage."
+    },
+    {
+      "id": "ruxbase_changelog_16_22_nested_relations_max_depth",
+      "label": "Nested relations resolver maximum depth",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_16_22.md",
+      "source_location": "455-458",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "The maximum depth is 6 to avoid excessive joins."
+    },
+    {
+      "id": "ruxbase_changelog_16_22_via_name_restriction",
+      "label": "Collections and fields cannot contain _via_",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_16_22.md",
+      "source_location": "460-463",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Prevents collisions with the back/indirect relation reference syntax."
+    },
+    {
+      "id": "ruxbase_changelog_16_22_oauth2_unverified_account_password_reset",
+      "label": "Password reset for OAuth2-linked unverified accounts",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_16_22.md",
+      "source_location": "307-321",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "For the described OAuth2 email-autolinking case, the password is reset when the previously created user was unverified; explicit/manual linking is excepted."
+    },
+    {
+      "id": "ruxbase_changelog_16_22_archive_restore_skip_irregular_files",
+      "label": "Skip irregular files during backup archive restore",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_16_22.md",
+      "source_location": "395-407",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Irregular files such as symbolic links and sockets are skipped because they come with too many edge cases and ambiguities."
+    },
+    {
+      "id": "ruxbase_changelog_16_22_json_field_max_size",
+      "label": "JSON field MaxSize option",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_16_22.md",
+      "source_location": "721-723",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Prevents storing large JSON data in the database."
+    },
+    {
+      "id": "ruxbase_changelog_16_22_nullable_inequality_sql_operator",
+      "label": "IS NOT for not-equal SQL comparisons",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_16_22.md",
+      "source_location": "718-719",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Used instead of != to handle comparisons with nullable columns or expressions."
+    },
+    {
+      "id": "ruxbase_changelog_16_22_thumb_concurrency_limit",
+      "label": "Concurrent thumbnail generation limit",
+      "file_type": "concept",
+      "source_file": "CHANGELOG_16_22.md",
+      "source_location": "731-734",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Limits concurrent thumbnail generation to avoid high CPU and memory usage in spiky scenarios."
+    }
+  ],
+  "edges": [
+    {
+      "source": "ruxbase_changelog_16_22_thumb_max_source_pixels",
+      "target": "ruxbase_changelog_16_22_thumb_concurrency_limit",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "CHANGELOG_16_22.md",
+      "source_location": "7-8,731-734",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 18000,
+  "output_tokens": 720
+}

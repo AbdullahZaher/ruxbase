@@ -1,0 +1,607 @@
+{
+  "directed": false,
+  "multigraph": false,
+  "graph": {},
+  "nodes": [
+    {
+      "label": "documentation-session.mjs",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/documentation-session.mjs",
+      "source_location": "L1",
+      "id": "js_documentation_session_mjs",
+      "community": 4,
+      "norm_label": "documentation-session.mjs"
+    },
+    {
+      "label": "loadSession()",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/documentation-session.mjs",
+      "source_location": "L3",
+      "id": "js_documentation_session_loadsession",
+      "community": 4,
+      "norm_label": "loadsession()"
+    },
+    {
+      "label": "sdk.test.js",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L1",
+      "id": "js_sdk_test_js",
+      "community": 0,
+      "norm_label": "sdk.test.js"
+    },
+    {
+      "label": "suffix",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L22",
+      "id": "js_sdk_test_suffix",
+      "community": 0,
+      "norm_label": "suffix"
+    },
+    {
+      "label": "superuser",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L25",
+      "id": "js_sdk_test_superuser",
+      "community": 0,
+      "norm_label": "superuser"
+    },
+    {
+      "label": "newClient()",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L28",
+      "id": "js_sdk_test_newclient",
+      "community": 5,
+      "norm_label": "newclient()"
+    },
+    {
+      "label": "newUser()",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L34",
+      "id": "js_sdk_test_newuser",
+      "community": 5,
+      "norm_label": "newuser()"
+    },
+    {
+      "label": "waitFor()",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L46",
+      "id": "js_sdk_test_waitfor",
+      "community": 0,
+      "norm_label": "waitfor()"
+    },
+    {
+      "label": "pb",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L119",
+      "id": "js_sdk_test_pb",
+      "community": 0,
+      "norm_label": "pb"
+    },
+    {
+      "label": "data",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L143",
+      "id": "js_sdk_test_data",
+      "community": 0,
+      "norm_label": "data"
+    },
+    {
+      "label": "aliceEvents",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L252",
+      "id": "js_sdk_test_aliceevents",
+      "community": 0,
+      "norm_label": "aliceevents"
+    },
+    {
+      "label": "guestEvents",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L253",
+      "id": "js_sdk_test_guestevents",
+      "community": 0,
+      "norm_label": "guestevents"
+    },
+    {
+      "label": "guest",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L255",
+      "id": "js_sdk_test_guest",
+      "community": 0,
+      "norm_label": "guest"
+    },
+    {
+      "label": "events",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L281",
+      "id": "js_sdk_test_events",
+      "community": 0,
+      "norm_label": "events"
+    },
+    {
+      "label": "blocks",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L304",
+      "id": "js_sdk_test_blocks",
+      "community": 0,
+      "norm_label": "blocks"
+    },
+    {
+      "label": "example",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L305",
+      "id": "js_sdk_test_example",
+      "community": 0,
+      "norm_label": "example"
+    },
+    {
+      "label": "cookie()",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L313",
+      "id": "js_sdk_test_cookie",
+      "community": 0,
+      "norm_label": "cookie()"
+    },
+    {
+      "label": "package.json",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L1",
+      "id": "js_package_json",
+      "community": 1,
+      "norm_label": "package.json"
+    },
+    {
+      "label": "name",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L2",
+      "id": "js_package_name",
+      "community": 1,
+      "norm_label": "name"
+    },
+    {
+      "label": "private",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L3",
+      "id": "js_package_private",
+      "community": 1,
+      "norm_label": "private"
+    },
+    {
+      "label": "description",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L4",
+      "id": "js_package_description",
+      "community": 1,
+      "norm_label": "description"
+    },
+    {
+      "label": "type",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L5",
+      "id": "js_package_type",
+      "community": 1,
+      "norm_label": "type"
+    },
+    {
+      "label": "scripts",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L6",
+      "id": "js_package_scripts",
+      "community": 1,
+      "norm_label": "scripts"
+    },
+    {
+      "label": "test",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L7",
+      "id": "js_package_scripts_test",
+      "community": 1,
+      "norm_label": "test"
+    },
+    {
+      "label": "dependencies",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L9",
+      "id": "js_package_dependencies",
+      "community": 3,
+      "norm_label": "dependencies"
+    },
+    {
+      "label": "eventsource",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L10",
+      "id": "js_package_dependencies_eventsource",
+      "community": 3,
+      "norm_label": "eventsource"
+    },
+    {
+      "label": "pocketbase",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L11",
+      "id": "js_package_dependencies_pocketbase",
+      "community": 3,
+      "norm_label": "pocketbase"
+    },
+    {
+      "label": "documentation-examples.mjs",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/documentation-examples.mjs",
+      "source_location": "L1",
+      "id": "js_documentation_examples_mjs",
+      "community": 2,
+      "norm_label": "documentation-examples.mjs"
+    },
+    {
+      "label": "listPosts()",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/documentation-examples.mjs",
+      "source_location": "L1",
+      "id": "js_documentation_examples_listposts",
+      "community": 2,
+      "norm_label": "listposts()"
+    },
+    {
+      "label": "listVisiblePosts()",
+      "file_type": "code",
+      "source_file": "tests/sdk/js/documentation-examples.mjs",
+      "source_location": "L11",
+      "id": "js_documentation_examples_listvisibleposts",
+      "community": 2,
+      "norm_label": "listvisibleposts()"
+    }
+  ],
+  "links": [
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/documentation-session.mjs",
+      "source_location": "L3",
+      "weight": 1.0,
+      "source": "js_documentation_session_mjs",
+      "target": "js_documentation_session_loadsession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L15",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_documentation_session_mjs",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L15",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_documentation_session_loadsession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L14",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_documentation_examples_mjs",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L14",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_documentation_examples_listposts",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L14",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_documentation_examples_listvisibleposts",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L22",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_sdk_test_suffix",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L25",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_sdk_test_superuser",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L28",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_sdk_test_newclient",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L34",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_sdk_test_newuser",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L46",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_sdk_test_waitfor",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L119",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_sdk_test_pb",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L143",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_sdk_test_data",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L252",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_sdk_test_aliceevents",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L253",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_sdk_test_guestevents",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L255",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_sdk_test_guest",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L281",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_sdk_test_events",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L304",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_sdk_test_blocks",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L305",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_sdk_test_example",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L313",
+      "weight": 1.0,
+      "source": "js_sdk_test_js",
+      "target": "js_sdk_test_cookie",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/sdk.test.js",
+      "source_location": "L38",
+      "weight": 1.0,
+      "source": "js_sdk_test_newuser",
+      "target": "js_sdk_test_newclient",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L2",
+      "weight": 1.0,
+      "source": "js_package_json",
+      "target": "js_package_name",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L3",
+      "weight": 1.0,
+      "source": "js_package_json",
+      "target": "js_package_private",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L4",
+      "weight": 1.0,
+      "source": "js_package_json",
+      "target": "js_package_description",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L5",
+      "weight": 1.0,
+      "source": "js_package_json",
+      "target": "js_package_type",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L6",
+      "weight": 1.0,
+      "source": "js_package_json",
+      "target": "js_package_scripts",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L9",
+      "weight": 1.0,
+      "source": "js_package_json",
+      "target": "js_package_dependencies",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L7",
+      "weight": 1.0,
+      "source": "js_package_scripts",
+      "target": "js_package_scripts_test",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L10",
+      "weight": 1.0,
+      "source": "js_package_dependencies",
+      "target": "js_package_dependencies_eventsource",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/package.json",
+      "source_location": "L11",
+      "weight": 1.0,
+      "source": "js_package_dependencies",
+      "target": "js_package_dependencies_pocketbase",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/documentation-examples.mjs",
+      "source_location": "L1",
+      "weight": 1.0,
+      "source": "js_documentation_examples_mjs",
+      "target": "js_documentation_examples_listposts",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tests/sdk/js/documentation-examples.mjs",
+      "source_location": "L11",
+      "weight": 1.0,
+      "source": "js_documentation_examples_mjs",
+      "target": "js_documentation_examples_listvisibleposts",
+      "confidence_score": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "built_at_commit": "4ad12ecd0d1382ac07224a6f724a586efa41ffea"
+}

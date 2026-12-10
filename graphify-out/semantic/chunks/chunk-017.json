@@ -1,0 +1,394 @@
+{
+  "nodes": [
+    {
+      "id": "docs_cluster_postgres_cluster_coordination",
+      "label": "PostgreSQL cluster coordination",
+      "file_type": "concept",
+      "source_file": "docs/CLUSTER.md",
+      "source_location": "3-5",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_cluster_s3_cluster_requirement",
+      "label": "S3 storage requirement for cluster mode",
+      "file_type": "concept",
+      "source_file": "docs/CLUSTER.md",
+      "source_location": "20-23",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_cluster_cache_synchronization",
+      "label": "Cluster cache synchronization",
+      "file_type": "concept",
+      "source_file": "docs/CLUSTER.md",
+      "source_location": "47-47",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_cluster_unlogged_cluster_tables",
+      "label": "UNLOGGED cluster tables",
+      "file_type": "concept",
+      "source_file": "docs/CLUSTER.md",
+      "source_location": "55-57",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_cluster_signed_cluster_messages",
+      "label": "Signed cluster messages",
+      "file_type": "concept",
+      "source_file": "docs/CLUSTER.md",
+      "source_location": "66-72",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_cluster_eventual_cache_consistency",
+      "label": "Eventually consistent cluster caches",
+      "file_type": "concept",
+      "source_file": "docs/CLUSTER.md",
+      "source_location": "73-77,106-108",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_compatibility_pocketbase_compatibility",
+      "label": "PocketBase compatibility target",
+      "file_type": "concept",
+      "source_file": "docs/COMPATIBILITY.md",
+      "source_location": "3-17",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_compatibility_postgresql_backend",
+      "label": "PostgreSQL backend",
+      "file_type": "concept",
+      "source_file": "docs/COMPATIBILITY.md",
+      "source_location": "23-34",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_compatibility_postgresql_rls_policies",
+      "label": "PostgreSQL row-level security policies",
+      "file_type": "concept",
+      "source_file": "docs/COMPATIBILITY.md",
+      "source_location": "177-194",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_compatibility_replication_realtime_source",
+      "label": "Replication realtime source",
+      "file_type": "concept",
+      "source_file": "docs/COMPATIBILITY.md",
+      "source_location": "164-175",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_compatibility_cluster_cleanup_job",
+      "label": "Cluster cleanup system job",
+      "file_type": "concept",
+      "source_file": "docs/COMPATIBILITY.md",
+      "source_location": "218-232",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_compatibility_cluster_readiness_check",
+      "label": "Cluster readiness health check",
+      "file_type": "concept",
+      "source_file": "docs/COMPATIBILITY.md",
+      "source_location": "237-244",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_dev_embedded_postgres",
+      "label": "Embedded PostgreSQL development server",
+      "file_type": "concept",
+      "source_file": "docs/DEV.md",
+      "source_location": "3-24",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_dev_embedded_postgres_logical_wal",
+      "label": "Logical WAL configuration in development",
+      "file_type": "concept",
+      "source_file": "docs/DEV.md",
+      "source_location": "20-24",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_dev_embedded_postgres_production_constraint",
+      "label": "Embedded development server is not for production data",
+      "file_type": "concept",
+      "source_file": "docs/DEV.md",
+      "source_location": "23-24",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_mcp_stateless_authenticated_server",
+      "label": "Stateless authenticated MCP server",
+      "file_type": "concept",
+      "source_file": "docs/MCP.md",
+      "source_location": "3-17",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_mcp_collection_rest_tools",
+      "label": "MCP collection tools use REST API requests",
+      "file_type": "concept",
+      "source_file": "docs/MCP.md",
+      "source_location": "38-56",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_mcp_tools_reuse_api_rules",
+      "label": "MCP tools reuse API handlers and rules",
+      "file_type": "concept",
+      "source_file": "docs/MCP.md",
+      "source_location": "52-55",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_migrating_pocketbase_import",
+      "label": "PocketBase data import to PostgreSQL",
+      "file_type": "concept",
+      "source_file": "docs/MIGRATING.md",
+      "source_location": "3-8,41-56",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_migrating_sqlite_import_boundary",
+      "label": "SQLite access isolated to importer",
+      "file_type": "concept",
+      "source_file": "docs/MIGRATING.md",
+      "source_location": "7-8",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_migrating_rls_translation_limit",
+      "label": "Request-dependent API rules cannot be translated to RLS policies",
+      "file_type": "concept",
+      "source_file": "docs/MIGRATING.md",
+      "source_location": "84-87",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_operations_readiness_endpoint",
+      "label": "Readiness health endpoint",
+      "file_type": "concept",
+      "source_file": "docs/OPERATIONS.md",
+      "source_location": "5-20",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_operations_database_connection_budget",
+      "label": "Per-instance database connection budget",
+      "file_type": "concept",
+      "source_file": "docs/OPERATIONS.md",
+      "source_location": "35-48",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_operations_session_pooler_requirement",
+      "label": "Session-mode pooler requirement for app connections",
+      "file_type": "concept",
+      "source_file": "docs/OPERATIONS.md",
+      "source_location": "59-75",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "docs_operations_server_wide_rls_roles",
+      "label": "Server-wide RLS roles across databases",
+      "file_type": "concept",
+      "source_file": "docs/OPERATIONS.md",
+      "source_location": "95-110",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "docs_cluster_cache_synchronization",
+      "target": "docs_cluster_postgres_cluster_coordination",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/CLUSTER.md",
+      "source_location": "3-5,47-47",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_cluster_unlogged_cluster_tables",
+      "target": "docs_cluster_postgres_cluster_coordination",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/CLUSTER.md",
+      "source_location": "3-5,55-57",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_cluster_signed_cluster_messages",
+      "target": "docs_cluster_postgres_cluster_coordination",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/CLUSTER.md",
+      "source_location": "66-72",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_cluster_cache_synchronization",
+      "target": "docs_cluster_eventual_cache_consistency",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/CLUSTER.md",
+      "source_location": "47-47,73-77,106-108",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_compatibility_replication_realtime_source",
+      "target": "docs_dev_embedded_postgres_logical_wal",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/DEV.md",
+      "source_location": "20-24",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_compatibility_cluster_readiness_check",
+      "target": "docs_operations_readiness_endpoint",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/COMPATIBILITY.md",
+      "source_location": "237-244",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_migrating_sqlite_import_boundary",
+      "target": "docs_migrating_pocketbase_import",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/MIGRATING.md",
+      "source_location": "3-8",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_migrating_rls_translation_limit",
+      "target": "docs_compatibility_postgresql_rls_policies",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/MIGRATING.md",
+      "source_location": "84-87",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_mcp_collection_rest_tools",
+      "target": "docs_mcp_tools_reuse_api_rules",
+      "relation": "implements",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/MCP.md",
+      "source_location": "38-56",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_mcp_stateless_authenticated_server",
+      "target": "docs_mcp_collection_rest_tools",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/MCP.md",
+      "source_location": "12-17,38-56",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_operations_session_pooler_requirement",
+      "target": "docs_operations_database_connection_budget",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/OPERATIONS.md",
+      "source_location": "35-48,59-75",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 5700,
+  "output_tokens": 2710
+}

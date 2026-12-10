@@ -1,0 +1,192 @@
+{
+  "nodes": [
+    {
+      "id": "root_upstream_pocketbase_upstream",
+      "label": "Official PocketBase is the sole upstream for inherited application code",
+      "file_type": "concept",
+      "source_file": "UPSTREAM.md",
+      "source_location": "10-16",
+      "source_url": "https://ganigeorgiev.com/pocketbase/pocketbase",
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_upstream_ruxbase_fork",
+      "label": "Ruxbase is a fork of PocketBase",
+      "file_type": "concept",
+      "source_file": "UPSTREAM.md",
+      "source_location": "3-6",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_upstream_independent_feature_ownership",
+      "label": "Ruxbase-specific features are independently maintained within the repository",
+      "file_type": "concept",
+      "source_file": "UPSTREAM.md",
+      "source_location": "11-16",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_upstream_canonical_baseline_mapping",
+      "label": "Each qualified PocketBase baseline maps to exactly one canonical Ruxbase base version",
+      "file_type": "concept",
+      "source_file": "UPSTREAM.md",
+      "source_location": "28-32",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_upstream_no_automatic_upstream_integration",
+      "label": "Automatic upstream merge, release, or deployment is not permitted",
+      "file_type": "concept",
+      "source_file": "UPSTREAM.md",
+      "source_location": "28-32",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_upstream_postgres_porting_contract",
+      "label": "PocketBase SQL and field/filter changes must be ported to PostgreSQL",
+      "file_type": "concept",
+      "source_file": "UPSTREAM.md",
+      "source_location": "177-182",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_upstream_cluster_shared_state_contract",
+      "label": "Cross-node state changes require a cluster message after commit; short-lived shared values use the cluster key-value store",
+      "file_type": "concept",
+      "source_file": "UPSTREAM.md",
+      "source_location": "184-188",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "root_upstream_sqlite_importer_boundary",
+      "label": "The PocketBase importer is the only SQLite code; the main binary must not require a SQLite driver",
+      "file_type": "concept",
+      "source_file": "UPSTREAM.md",
+      "source_location": "116-122",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "brand_readme_original_png_visual_reference",
+      "label": "Existing PNG originals are the visual reference for Ruxbase",
+      "file_type": "concept",
+      "source_file": "assets/brand/README.md",
+      "source_location": "3-5",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "brand_readme_identity_preservation_constraint",
+      "label": "Do not redraw or recolor the identity without review; preserve geometry, spacing, silhouette, and negative space",
+      "file_type": "concept",
+      "source_file": "assets/brand/README.md",
+      "source_location": "11-14",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "brand_readme_palette_proposal_limit",
+      "label": "The initial documentation palette is a proposal, not a PNG color extraction or verified contrast audit",
+      "file_type": "concept",
+      "source_file": "assets/brand/README.md",
+      "source_location": "16-18",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "brand_readme_approved_documentation_identity",
+      "label": "Approved documentation identity selection",
+      "file_type": "concept",
+      "source_file": "assets/brand/README.md",
+      "source_location": "21-23",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "brand_readme_canonical_master_precedence",
+      "label": "Version 1.1 brand guidelines and master set take precedence",
+      "file_type": "concept",
+      "source_file": "assets/brand/README.md",
+      "source_location": "25-27",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "root_upstream_ruxbase_fork",
+      "target": "root_upstream_pocketbase_upstream",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "UPSTREAM.md",
+      "source_location": "3-4",
+      "weight": 1.0
+    },
+    {
+      "source": "root_upstream_independent_feature_ownership",
+      "target": "root_upstream_pocketbase_upstream",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "UPSTREAM.md",
+      "source_location": "10-16",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_readme_approved_documentation_identity",
+      "target": "brand_readme_original_png_visual_reference",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "assets/brand/README.md",
+      "source_location": "21-23",
+      "weight": 1.0
+    },
+    {
+      "source": "brand_readme_canonical_master_precedence",
+      "target": "brand_readme_approved_documentation_identity",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "assets/brand/README.md",
+      "source_location": "25-27",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 2620,
+  "output_tokens": 1107
+}

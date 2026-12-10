@@ -1,0 +1,91 @@
+{
+  "nodes": [
+    {
+      "id": "docker_compose_ruxbase_project",
+      "label": "ruxbase Compose project",
+      "file_type": "code",
+      "source_file": "docker-compose.yml",
+      "source_location": "1"
+    },
+    {
+      "id": "docker_compose_postgres_service",
+      "label": "PostgreSQL service",
+      "file_type": "code",
+      "source_file": "docker-compose.yml",
+      "source_location": "4-30"
+    },
+    {
+      "id": "docker_compose_ruxbase_database",
+      "label": "ruxbase database",
+      "file_type": "concept",
+      "source_file": "docker-compose.yml",
+      "source_location": "11"
+    },
+    {
+      "id": "docker_compose_ruxbase_pgdata_volume",
+      "label": "ruxbase_pgdata volume",
+      "file_type": "code",
+      "source_file": "docker-compose.yml",
+      "source_location": "24-25,47-48"
+    },
+    {
+      "id": "docker_compose_app_service",
+      "label": "Application service",
+      "file_type": "code",
+      "source_file": "docker-compose.yml",
+      "source_location": "32-45"
+    },
+    {
+      "id": "docker_compose_ruxbase_data_volume",
+      "label": "ruxbase_data volume",
+      "file_type": "code",
+      "source_file": "docker-compose.yml",
+      "source_location": "44-45,47-49"
+    }
+  ],
+  "edges": [
+    {
+      "source": "docker_compose_postgres_service",
+      "target": "docker_compose_ruxbase_database",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.yml",
+      "source_location": "8-11",
+      "weight": 1.0
+    },
+    {
+      "source": "docker_compose_app_service",
+      "target": "docker_compose_postgres_service",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.yml",
+      "source_location": "37-41",
+      "weight": 1.0
+    },
+    {
+      "source": "docker_compose_postgres_service",
+      "target": "docker_compose_ruxbase_pgdata_volume",
+      "relation": "shares_data_with",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.yml",
+      "source_location": "24-25",
+      "weight": 1.0
+    },
+    {
+      "source": "docker_compose_app_service",
+      "target": "docker_compose_ruxbase_data_volume",
+      "relation": "shares_data_with",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docker-compose.yml",
+      "source_location": "44-45",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 326,
+  "output_tokens": 385
+}
