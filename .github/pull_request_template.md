@@ -15,3 +15,8 @@
 - [ ] The change works with several instances sharing the database (no shared state in memory or on the local disk).
 - [ ] The documentation in `docs/` is updated, if the behavior changes.
 - [ ] `ui/dist` is rebuilt, if the dashboard UI changed.
+
+## Agent certification
+
+- [ ] Exact candidate commit/tree frozen; A11 record(s) and report(s) committed unchanged under `certification/pr-<N>/` ([policy](../docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md#agent-certification-evidence-gate)). Critical scope has a second independent agent record.
+- [ ] Owner authorization for merge, qualification or release is stated separately; an agent verdict is not owner approval.

@@ -46,7 +46,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUXBASE_RELEASE_SETTINGS_TOKEN: ${{ secrets.RUXBASE_RELEASE_SETTINGS_TOKEN }}
-          RUXBASE_A11_USER_ID: ${{ vars.RUXBASE_A11_USER_ID }}
           RELEASE_TAG: ${{ inputs.tag }}
           CERTIFICATION: ${{ inputs.certification }}
           AUTHORIZATION: ${{ inputs.authorization }}

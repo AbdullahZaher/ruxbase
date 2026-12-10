@@ -1,0 +1,210 @@
+"""Positive and fail-closed negative tests for the Agent Certification evidence gate."""
+
+import base64
+import copy
+import hashlib
+import json
+import unittest
+
+from agent_certification_gate import REPO, GateError, evaluate, main
+
+PR = 90
+BASE_TIP, MERGE_BASE = "a" * 40, "b" * 40
+CANDIDATE, TREE, HEAD = "c" * 40, "d" * 40, "e" * 40
+EVIDENCE = f"certification/pr-{PR}/"
+CHANGED = ["docs/guide.md", "core/feature.go"]
+
+
+def report_text(verdict="PASS"):
+    body = (f"# A11 technical report\n\nCandidate commit {CANDIDATE}, tree {TREE}, base {MERGE_BASE}.\n\n"
+            "## Inspected source\n\n- docs/guide.md\n- core/feature.go\n\n## Tests independently executed\n\n"
+            "go test ./core/... : pass\n\n## Findings\n\nNone open.\n\n## Limitations\n\nSame model family.\n\n"
+            f"## Verdict\n\n{verdict}\n")
+    return (body + "\n" + "Detailed reasoning. " * 100).encode()
+
+
+def record(role="primary", session="a11-session-1", **overrides):
+    rec = {
+        "schema_version": 1, "kind": "A11_AGENT_CERTIFICATION", "pr": PR, "role": role,
+        "candidate": {"commit": CANDIDATE, "tree": TREE, "base": MERGE_BASE},
+        "agent": {"name": "A11", "model": "model-x", "session_id": session, "invoked_at": "2026-12-10T17:00:00Z"},
+        "independence": {"participated_in_implementation": False, "read_only": True, "implementer_session_ids": ["impl-1"]},
+        "scope": {"critical": False, "categories": ["docs"]},
+        "inspected_files": list(CHANGED),
+        "evidence": [{"ref": f"{EVIDENCE}A11-{role}.md", "sha256": hashlib.sha256(report_text()).hexdigest()}],
+        "tests_executed": [{"command": "go test ./core/...", "outcome": "pass"}],
+        "findings": [{"id": "F1", "severity": "low", "mandatory": False, "status": "open"}],
+        "limitations": ["Same underlying model family as the implementer."],
+        "verdict": "PASS",
+        "report": {"path": f"{EVIDENCE}A11-{role}.md", "sha256": hashlib.sha256(report_text()).hexdigest()},
+    }
+    rec.update(overrides)
+    return rec
+
+
+class FakeGitHub:
+    def __init__(self):
+        self.changed = list(CHANGED)
+        self.evidence = {}
+        self.put("primary", record())
+        self.commits = [CANDIDATE, HEAD]
+        self.after_status = "ahead"
+
+    def put(self, role, rec, report=None):
+        self.evidence[f"{EVIDENCE}A11-{role}.json"] = json.dumps(rec).encode()
+        self.evidence[f"{EVIDENCE}A11-{role}.md"] = report if report is not None else report_text()
+
+    def __call__(self, path):
+        if path == f"pulls/{PR}":
+            return {"state": "open", "head": {"sha": HEAD, "repo": {"full_name": REPO}}, "base": {"sha": BASE_TIP}}
+        if path.startswith(f"pulls/{PR}/commits"):
+            return [{"sha": s} for s in self.commits]
+        if path == f"commits/{HEAD}":
+            return {"files": [{"filename": f} for f in self.evidence if f.startswith(EVIDENCE)]}
+        if path == f"commits/{CANDIDATE}":
+            return {"files": [{"filename": f} for f in self.changed]}
+        if path == f"compare/{CANDIDATE}...{HEAD}":
+            return {"status": self.after_status, "files": [{"filename": f, "status": "added"} for f in self.evidence]}
+        if path == f"compare/{BASE_TIP}...{CANDIDATE}":
+            return {"merge_base_commit": {"sha": MERGE_BASE}}
+        if path.startswith(f"pulls/{PR}/files"):
+            page = int(path.rsplit("page=", 1)[1])
+            files = [{"filename": f, "status": "modified"} for f in self.changed]
+            files += [{"filename": f, "status": "added"} for f in self.evidence]
+            return files if page == 1 else []
+        if path == f"git/commits/{CANDIDATE}":
+            return {"tree": {"sha": TREE}}
+        if path.startswith("contents/"):
+            name = path[len("contents/"):].split("?", 1)[0]
+            return {"encoding": "base64", "content": base64.b64encode(self.evidence[name]).decode()}
+        raise KeyError(path)
+
+
+class AgentCertificationGateTests(unittest.TestCase):
+    def setUp(self):
+        self.gh = FakeGitHub()
+
+    def fails(self, pattern):
+        with self.assertRaisesRegex(GateError, pattern):
+            evaluate(self.gh, PR)
+
+    def test_exact_candidate_with_complete_record_passes(self):
+        result = evaluate(self.gh, PR)
+        self.assertEqual((result["candidate"], result["tree"], result["result"]), (CANDIDATE, TREE, "PASS"))
+        self.assertFalse(result["critical"])
+
+    def test_missing_evidence_fails_closed(self):
+        self.gh.evidence = {}
+        self.fails("no evidence commits")
+
+    def test_stale_candidate_commit_rejected(self):
+        self.gh.put("primary", record(candidate={"commit": "f" * 40, "tree": TREE, "base": MERGE_BASE}))
+        self.fails("exact candidate commit")
+
+    def test_stale_tree_rejected(self):
+        self.gh.put("primary", record(candidate={"commit": CANDIDATE, "tree": "f" * 40, "base": MERGE_BASE}))
+        self.fails("exact candidate tree")
+
+    def test_non_pass_verdicts_rejected(self):
+        for verdict in ("HOLD", "REQUEST_CHANGES", "INSUFFICIENT_EVIDENCE", None):
+            self.gh.put("primary", record(verdict=verdict))
+            with self.subTest(verdict=verdict), self.assertRaises(GateError):
+                evaluate(self.gh, PR)
+
+    def test_open_mandatory_finding_blocks(self):
+        self.gh.put("primary", record(findings=[{"id": "F9", "severity": "medium", "mandatory": True, "status": "open"}]))
+        self.fails("open mandatory finding F9")
+
+    def test_open_high_severity_is_mandatory(self):
+        self.gh.put("primary", record(findings=[{"id": "F8", "severity": "high", "mandatory": False, "status": "open"}]))
+        self.fails("open mandatory finding F8")
+
+    def test_self_certification_rejected(self):
+        rec = record()
+        rec["independence"]["implementer_session_ids"] = ["a11-session-1"]
+        self.gh.put("primary", rec)
+        self.fails("also an implementer")
+
+    def test_participation_rejected(self):
+        rec = record()
+        rec["independence"]["participated_in_implementation"] = True
+        self.gh.put("primary", rec)
+        self.fails("must not have participated")
+
+    def test_inspection_must_cover_every_changed_file(self):
+        self.gh.put("primary", record(inspected_files=["docs/guide.md"]))
+        self.fails("not inspected")
+
+    def test_failed_independent_test_blocks(self):
+        self.gh.put("primary", record(tests_executed=[{"command": "go test ./...", "outcome": "fail"}]))
+        self.fails("test failed")
+
+    def test_no_executed_tests_blocks(self):
+        self.gh.put("primary", record(tests_executed=[{"command": "go test ./...", "outcome": "not_run", "reason": "no db"}]))
+        self.fails("at least one passing test")
+
+    def test_report_checksum_tamper_detected(self):
+        self.gh.evidence[f"{EVIDENCE}A11-primary.md"] = report_text().replace(b"None open", b"None  open")
+        self.fails("checksum mismatch")
+
+    def test_template_report_rejected(self):
+        short = f"{CANDIDATE} {TREE} findings limitations verdict tests PASS".encode()
+        digest = hashlib.sha256(short).hexdigest()
+        self.gh.put("primary", record(report={"path": f"{EVIDENCE}A11-primary.md", "sha256": digest},
+                                      evidence=[{"ref": "external", "sha256": digest}]), report=short)
+        self.fails("too short")
+
+    def test_non_evidence_change_after_candidate_rejected(self):
+        self.gh.evidence["core/sneaky.go"] = b"package core"
+        self.fails("may only add evidence")
+
+    def test_candidate_must_not_touch_certification_evidence(self):
+        self.gh.changed.append("certification/pr-84/A11-primary.json")
+        self.fails("must not modify certification evidence")
+
+    def test_critical_scope_requires_secondary_assessment(self):
+        self.gh.changed.append(".github/workflows/ci.yml")
+        rec = record(inspected_files=CHANGED + [".github/workflows/ci.yml"], scope={"critical": True})
+        self.gh.put("primary", rec)
+        self.fails("secondary")
+        self.gh.put("secondary", copy.deepcopy(record(role="secondary", session="a11-session-2",
+                                                      inspected_files=rec["inspected_files"], scope={"critical": True})))
+        self.assertTrue(evaluate(self.gh, PR)["critical"])
+
+    def test_critical_paths_must_be_classified_critical(self):
+        self.gh.changed.append("scripts/release_publication_gate.py")
+        files = CHANGED + ["scripts/release_publication_gate.py"]
+        self.gh.put("primary", record(inspected_files=files))
+        self.gh.put("secondary", record(role="secondary", session="a11-session-2", inspected_files=files))
+        self.fails("did not classify")
+
+    def test_secondary_must_be_a_separate_session(self):
+        self.gh.put("primary", record(scope={"critical": True}))
+        self.gh.put("secondary", record(role="secondary", session="a11-session-1", scope={"critical": True}))
+        self.fails("separate agent sessions")
+
+    def test_fork_evidence_rejected(self):
+        original = self.gh.__call__
+
+        def fork(path):
+            reply = original(path)
+            if path == f"pulls/{PR}":
+                reply["head"]["repo"] = {"full_name": "someone/fork"}
+            return reply
+        with self.assertRaisesRegex(GateError, "same-repository"):
+            evaluate(fork, PR)
+
+    def test_cli_reports_fail_closed_on_api_error(self):
+        import agent_certification_gate as gate
+
+        def boom(_path):
+            raise OSError("network down")
+        saved, gate.gh_api = gate.gh_api, boom
+        try:
+            self.assertEqual(main(["--pr", str(PR)]), 1)
+        finally:
+            gate.gh_api = saved
+
+
+if __name__ == "__main__":
+    unittest.main()

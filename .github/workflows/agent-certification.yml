@@ -1,0 +1,74 @@
+name: agent-certification
+
+# Fail-closed Agent Certification evidence gate (docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md).
+#
+# pull_request_target runs this workflow and scripts/agent_certification_gate.py from the
+# protected base branch, so a candidate cannot change the checker that judges it. The job
+# only reads GitHub API data; it never checks out or executes pull request code. The result
+# is published as the commit status `agent-certification` on the exact PR head SHA, which
+# ruleset #27761929 requires (pinned to the GitHub Actions app).
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+    branches: [main, 'wave/**']
+  # One-time bootstrap: until this file exists on main, pull_request_target cannot run it, so
+  # the PR that introduces the gate is judged by its own (A11-certified) gate code. The job
+  # condition below limits this to that branch; remove this trigger in a follow-up PR.
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: agent-certification-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      github.event.pull_request.head.ref == 'docs/solo-maintainer-agent-certification-2026-12-10'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Check out the gate from the protected base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - name: Mark the exact head pending
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" -f state=pending \
+            -f context=agent-certification -f description="Validating A11 agent certification evidence" -f target_url="$TARGET_URL"
+
+      - name: Validate A11 certification evidence
+        id: gate
+        run: |
+          set +e
+          python3 -I scripts/agent_certification_gate.py --pr "$PR" | tee gate-result.json
+          code=${PIPESTATUS[0]}
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
+
+      - name: Publish result on the exact head
+        if: always()
+        run: |
+          if [ "${{ steps.gate.outputs.code }}" = "0" ]; then
+            state=success; desc="A11 certification evidence verified for the exact candidate"
+          else
+            state=failure
+            desc=$(python3 -c 'import json,sys; print(json.load(open("gate-result.json")).get("reason","gate failed")[:130])' 2>/dev/null || echo "gate failed")
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" -f state="$state" \
+            -f context=agent-certification -f description="$desc" -f target_url="$TARGET_URL"

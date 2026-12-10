@@ -9,6 +9,7 @@ from version_alignment_gate import VersionAlignmentError
 TAG, SHA, TREE = "v0.42.3", "1" * 40, "2" * 40
 UPSTREAM, UPSTREAM_TREE = "3" * 40, "4" * 40
 TAG_SHA = "5" * 40
+PR_HEAD = "7" * 40
 NOW = "2026-11-30T00:00:00Z"
 
 
@@ -34,11 +35,19 @@ class PublicationGateTests(unittest.TestCase):
             "rules/branches/main": [
                 {"type": "deletion"}, {"type": "non_fast_forward"},
                 {"type": "pull_request", "parameters": {"required_approving_review_count": 1}},
-                {"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "build"}]}},
+                {"type": "required_status_checks", "parameters": {"required_status_checks": [
+                    {"context": "build"}, {"context": "agent-certification", "integration_id": 15368}]}},
             ],
-            "issues/comments/11": comment(2, {"kind": "A11_CERTIFICATION", "result": "PASS", "unresolved_mandatory_findings": [], "evidence": "report"}),
+            "issues/comments/11": comment(1, {"kind": "A11_AGENT_CERTIFICATION", "result": "PASS", "unresolved_mandatory_findings": [],
+                                              "evidence": "report", "agent": {"name": "A11", "model": "m", "session_id": "s"},
+                                              "participated_in_implementation": False, "read_only": True, "report_sha256": "6" * 64}),
             "issues/comments/12": comment(1, {"kind": "PUBLICATION_AUTHORIZATION", "decision": "GO", "staging_evidence": "staging report"}),
-            "pulls/70": {"merged": True, "merged_at": NOW, "base": {"ref": "main"}, "user": {"id": 3}, "merge_commit_sha": SHA},
+            "pulls/70": {"merged": True, "merged_at": NOW, "base": {"ref": "main"}, "user": {"id": 1}, "merge_commit_sha": SHA,
+                         "head": {"sha": PR_HEAD}},
+            f"commits/{PR_HEAD}/statuses?per_page=100": [[
+                {"id": 1, "context": "agent-certification", "state": "pending", "created_at": NOW, "creator": {"login": "github-actions[bot]"}},
+                {"id": 2, "context": "agent-certification", "state": "success", "created_at": NOW, "creator": {"login": "github-actions[bot]"}},
+            ]],
             self.ci_path: [{"workflow_runs": [{"head_sha": SHA, "head_branch": "main", "event": "push", "status": "completed",
                                                "conclusion": "success", "id": 77, "html_url": "run"}]}],
             "actions/runs/77/jobs?filter=latest&per_page=100": [{"jobs": [{"name": n, "conclusion": "success"} for n in CI_JOBS]}],
@@ -48,7 +57,7 @@ class PublicationGateTests(unittest.TestCase):
         }
 
     def check(self, **kwargs):
-        return verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 2, 11, 12, **kwargs)
+        return verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 11, 12, **kwargs)
 
     def set_comment(self, comment_id, **changes):
         comment = self.replies[f"issues/comments/{comment_id}"]
@@ -72,10 +81,57 @@ class PublicationGateTests(unittest.TestCase):
         with self.assertRaisesRegex(VersionAlignmentError, "unresolved mandatory findings"):
             self.check()
 
-    def test_owner_authorization_is_not_the_reviewers_decision(self):
+    def test_owner_authorization_is_only_the_owners_decision(self):
         self.replies["issues/comments/12"]["user"]["id"] = 2
         with self.assertRaisesRegex(VersionAlignmentError, "unexpected author for PUBLICATION_AUTHORIZATION"):
             self.check()
+
+    def test_certification_and_authorization_are_separate_records(self):
+        with self.assertRaisesRegex(VersionAlignmentError, "separate records"):
+            verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 12, 12)
+
+    def test_legacy_human_auditor_record_is_not_agent_certification(self):
+        self.set_comment(11, kind="A11_CERTIFICATION")
+        with self.assertRaisesRegex(VersionAlignmentError, "does not match"):
+            self.check()
+
+    def test_agent_provenance_and_independence_required(self):
+        self.set_comment(11, participated_in_implementation=True)
+        with self.assertRaisesRegex(VersionAlignmentError, "independent of the candidate"):
+            self.check()
+        self.set_comment(11, participated_in_implementation=False, agent={"name": "A11", "model": "m", "session_id": ""})
+        with self.assertRaisesRegex(VersionAlignmentError, "provenance"):
+            self.check()
+
+    def test_authorization_must_follow_certification(self):
+        self.replies["issues/comments/12"]["created_at"] = "2026-11-29T00:00:00Z"
+        self.replies["issues/comments/12"]["updated_at"] = "2026-11-29T00:00:00Z"
+        with self.assertRaisesRegex(VersionAlignmentError, "must follow"):
+            self.check()
+
+    def test_release_pr_needs_passing_agent_gate_from_actions(self):
+        statuses = self.replies[f"commits/{PR_HEAD}/statuses?per_page=100"][0]
+        statuses[1]["creator"]["login"] = "AbdullahZaher"
+        with self.assertRaisesRegex(VersionAlignmentError, "agent-certification gate"):
+            self.check()
+        statuses[1]["creator"]["login"] = "github-actions[bot]"
+        statuses.append({"id": 3, "context": "agent-certification", "state": "failure", "created_at": NOW,
+                         "creator": {"login": "github-actions[bot]"}})
+        with self.assertRaisesRegex(VersionAlignmentError, "agent-certification gate"):
+            self.check()
+
+    def test_main_must_require_agent_gate_from_actions(self):
+        rules = self.replies["rules/branches/main"][3]["parameters"]["required_status_checks"]
+        rules[1]["integration_id"] = None
+        with self.assertRaisesRegex(VersionAlignmentError, "require the agent-certification"):
+            self.check()
+        self.replies["rules/branches/main"].pop(2)
+        with self.assertRaisesRegex(VersionAlignmentError, "pull request, ref and required CI"):
+            self.check()
+
+    def test_zero_human_approvals_is_accepted_with_agent_gate(self):
+        self.replies["rules/branches/main"][2]["parameters"]["required_approving_review_count"] = 0
+        self.assertEqual(self.check()["tag_object"], TAG_SHA)
 
     def test_immutable_releases_required(self):
         self.replies["immutable-releases"]["enabled"] = False
