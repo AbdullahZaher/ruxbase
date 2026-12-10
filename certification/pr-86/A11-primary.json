@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 86,
+  "role": "primary",
+  "candidate": {
+    "commit": "9f477aa3323db3b012193ef34ff4b3d88896a64f",
+    "tree": "589f2426f46d80fca8baa97550e8442552cab48e",
+    "base": "3f2dbc6201ddcd782d9cf2cf774aea9d5d259992"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-5",
+    "session_id": "claude-code-subagent/A11-primary/pr86/9f477aa",
+    "invoked_at": "2026-12-10T21:02:36Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "session_01U3tTEyMyANzoSsaAzpoUpf"
+    ]
+  },
+  "scope": {
+    "critical": false,
+    "categories": [
+      "documentation",
+      "governance-record"
+    ]
+  },
+  "inspected_files": [
+    "docs/roadmap/SOLO-MAINTAINER-MIGRATION-RECORD.md",
+    "docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md",
+    "AGENTS.md",
+    "scripts/agent_certification_gate.py",
+    ".github/workflows/agent-certification.yml",
+    "certification/pr-84/A11-primary.json",
+    "certification/pr-84/A11-primary.md",
+    "certification/pr-84/A11-secondary.json",
+    "certification/pr-84/A11-secondary.md"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-86/A11-primary.md",
+      "sha256": "23141698cdd22c4eabcf64672856a42e4b5217267d9512462891b245a0b82e40"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_*.py'",
+      "outcome": "pass",
+      "detail": "fresh clone at the candidate, Python 3.13.18: 111 tests OK in 0.807 s; one known SyntaxWarning at scripts/test_agent_certification_gate.py line 318 (carried finding A11-P8-4 from PR 84, unchanged)"
+    },
+    {
+      "command": "cd scripts && python3 -m unittest test_agent_certification_gate test_github_app_token",
+      "outcome": "pass",
+      "detail": "44 tests OK"
+    },
+    {
+      "command": "python3 -I (import agent_certification_gate from the clone): fnmatch('docs/roadmap/SOLO-MAINTAINER-MIGRATION-RECORD.md', '*migration*'), fnmatchcase, lower-cased path, is_critical_path",
+      "outcome": "pass",
+      "detail": "False, False, True, False: the case-sensitive match claim in the document is reproduced; no critical pattern matches the changed file"
+    },
+    {
+      "command": "gh api repos/AbdullahZaher/ruxbase/{rulesets/27761929, rulesets, rules/branches/main, actions/runs/48636412775|48640552053|48646420825 (+ /jobs), actions/jobs/<id>/logs, commits/<sha>/statuses, pulls/84, pulls/85, pulls/86, pulls/86/files, branches/main, commits/3f2dbc62} (GET only)",
+      "outcome": "pass",
+      "detail": "ruleset content, App pin 6154532, strict policy, 0 approvals, thread resolution, empty bypass list and updated_at 2026-12-10T20:07:23.724Z match; the three runs match on event, head sha, conclusion and failed step; the cad299af status was posted by ruxbase-certification-gate[bot] (failure, GateError no evidence commits); PR 84 merged as 3f2dbc62 at 20:05:36Z. Small imprecisions are recorded as findings A11-P86-1 and A11-P86-4"
+    },
+    {
+      "command": "python3 -I timing of VERDICT_LINE_RE on 2000/4000/8000 blank lines and grep -c timeout-minutes .github/workflows/agent-certification.yml",
+      "outcome": "pass",
+      "detail": "0.089 s, 0.344 s, 1.353 s (quadratic) and 0 occurrences of timeout-minutes: the carried low items quoted by the document are confirmed"
+    },
+    {
+      "command": "grep secret, key, token and non-ASCII scan of docs/roadmap/SOLO-MAINTAINER-MIGRATION-RECORD.md",
+      "outcome": "pass",
+      "detail": "no key material, JWT, token or personal data; only the public App ID, ruleset ID, run IDs and an installation ID appear"
+    },
+    {
+      "command": "positive live gate test (App-posted success after valid A11 evidence)",
+      "outcome": "not_run",
+      "reason": "needs committed A11 evidence on a PR head, which cannot exist on the candidate itself and is not a claim of the document; recorded as unverified"
+    },
+    {
+      "command": "Go, UI, integration and soak test suites",
+      "outcome": "not_run",
+      "reason": "documentation-only candidate; no runtime code, workflow, script or policy text changed"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-P86-1",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The sentence 'Only #84 merged in that period' omits PR #85, which GitHub also shows as merged at 20:05:38Z (same head d01c27e7 as #84, merged_by null, merge commit 3f2dbc62). One merge commit reached main, so the substance holds; suggest naming merge commit 3f2dbc62 and the duplicate PR. History also shows nothing merged during the earlier unplanned zero-approval window, which the document does not state."
+    },
+    {
+      "id": "A11-P86-2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The document points to this PR's description for the positive-test run ID and status identity, but the description currently holds only a placeholder and a PR description is editable and unversioned; the positive test is therefore unverified by this record."
+    },
+    {
+      "id": "A11-P86-3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The gate classifies this file as non-critical only because critical-path patterns are matched case-sensitively (a case-insensitive *migration* would match). Reproduced as the document discloses; the follow-up hardening is sound. The assessor's own scope judgment (not critical, documentation only) does not rely on the gap."
+    },
+    {
+      "id": "A11-P86-4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Wording imprecision: the quoted status description omits the real 'GateError: ' prefix; 'Negative test passed' does not say the run's own conclusion is failure by design; the local script governance/pr86/diagnose-app-token.py is not in the repository and was not inspected."
+    },
+    {
+      "id": "A11-P86-5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Carried low items quoted by the document were re-confirmed and are unchanged by this candidate: no timeout-minutes on the gate job, quadratic verdict regex (1.35 s at 8000 blank lines), core/ and ui/ not critical paths, SyntaxWarning in the gate test file."
+    }
+  ],
+  "limitations": [
+    "Owner-reported and not verified: the timeline events at 17:14, 18:41 and 18:59 (ruleset history endpoint returned 403); only 19:36:16Z (earlier A11 PR 84 secondary record) and 20:07:23.724Z (updated_at) are corroborated.",
+    "Owner-reported and not verified: the Actions event policy (existence, scope, time) and the startup_failure annotation text; the Actions permissions API is blocked and the first run has no readable check-run annotation. The sequence of runs is consistent with the stated cause but does not prove it.",
+    "Owner-reported and not verified: the local read-only diagnostic and its HTTP results, installation ID 191379953, the re-save of the key as the environment secret, confirmation of AGENT_CERT_APP_ID, that no key or token was exposed, and that the key environment is restricted to main (environments, variables, secrets and App endpoints are blocked or need an App JWT). Run 48646420825 shows minting and status posting now work, which corroborates the outcome only.",
+    "Owner-reported: the ruleset snapshot hash and 'byte-identical before and after'; only the unchanged updated_at 2026-12-10T20:07:23.724Z was observed.",
+    "Not proven: that the bot login ruxbase-certification-gate[bot] is the App with ID 6154532 (apps endpoint blocked); the ruleset pin, the bot-posted statuses and the blocked PR state are consistent with it.",
+    "The positive live gate test was not observed and cannot be on this candidate; no runtime, integration or release tests were run (documentation-only change).",
+    "Live GitHub state was read at about 21:03Z to 21:08Z on 2026-12-10 and may change afterwards; the local mirror main ref was stale, so history claims were taken from the GitHub API.",
+    "Independence is role-based: the same model family as the implementing session cannot be excluded, and the implementer session ID is taken from the caller's statement.",
+    "This record certifies only the exact candidate commit and tree named above; any later change to the candidate invalidates it."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-86/A11-primary.md",
+    "sha256": "23141698cdd22c4eabcf64672856a42e4b5217267d9512462891b245a0b82e40"
+  }
+}
