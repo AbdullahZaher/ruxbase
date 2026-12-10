@@ -79,7 +79,7 @@ Each checklist item has a stable ID. Use the exact ID in PRs, issue descriptions
 **Rules to mark `[x]`:**
 - Functionality exists in the target integration branch and satisfies the item's explicit scope.
 - Applicable tests actually passed on the exact candidate and integration commit, or accepted evidence is linked.
-- Required independent/human approvals are recorded, not impersonated.
+- Record independent agent certification and separate owner authorization under [Solo Maintainer & Agent-Based Certification](SOLO-MAINTAINER-CERTIFICATION.md); never impersonate a reviewer.
 - Exceptions, excluded guarantees and unresolved risks are stated.
 - The evidence register contains traceable GitHub/source references.
 
@@ -105,7 +105,7 @@ Under the project owner's execution directive:
   4. Appoint A11 for independent wave engineering certification.
   5. Push the complete wave branch to GitHub and open one integrated Wave PR into `main`.
   6. Verify all mandatory GitHub Actions CI checks on the wave PR.
-  7. Obtain required independent human review and merge into `main`.
+  7. Obtain exact-candidate independent agent certification and owner authorization; merge into `main` only when the live protection gates, including the `agent-certification` status, are satisfied.
   8. Verify post-merge CI on `main` and advance to the next wave.
 
 - Write all relevant code and test cases first when working on a large batch, then execute the comprehensive test campaign on the complete candidate, unless an earlier targeted check is required to safely proceed.

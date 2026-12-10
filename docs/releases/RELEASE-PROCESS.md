@@ -61,26 +61,26 @@ Every new stable PocketBase release executes this controlled pipeline:
 8. **Resolve** applicable upstream security fixes and verify fail-closed authentication/authorization regressions.
 9. **Document** all justified exclusions (`SQLITE_SPECIFIC`, `SUPERSEDED`, `ARCHITECTURALLY_INCOMPATIBLE`, `NOT_APPLICABLE`) in the ledger and compatibility docs.
 10. **Execute** the full test campaign: Go unit/integration tests, live PostgreSQL 17 & 18 CI suites, `RUXBASE_RLS_STRICT=true`, PocketBase golden parity (`make test-accept`), JS SDK suite, upgrade/backup/restore drills, matched benchmark regression check, and `scripts/version_alignment_gate.py`.
-11. **Obtain Independent Certification** from **A11** (strictly read-only Principal Certification Auditor) on the frozen candidate commit/tree SHA.
-12. **Obtain Human Maintainer Approval** under branch ruleset `#27761929` (`required_approving_review_count: 1`, `bypass_actors: []`).
+11. **Obtain Independent Agent Certification** from **A11** (a separately invoked, strictly read-only certification agent with no part in the candidate) on the frozen candidate commit/tree SHA, plus a second independent agent assessment for this critical release scope. Commit both records under `certification/pr-<N>/` so the required `agent-certification` status passes ([policy](../roadmap/SOLO-MAINTAINER-CERTIFICATION.md#agent-certification-evidence-gate)).
+12. **Satisfy branch ruleset `#27761929`** (after its migration to the agent gate): protected PR, all mandatory CI checks, the `agent-certification` status from the certification App, resolved review threads and `bypass_actors: []`. A second human approval is optional, not required.
 13. **Merge** via protected pull request into `main`. No direct pushes or history rewrites.
 14. **Verify Post-Merge** CI on `main`, record `last_merged_upstream_version` = `vX.Y.Z`, and validate candidate provenance (`scripts/generate-rc-provenance.sh`).
-15. **Publish** only after separate human release authorization (`W11-08` / `UPSYNC-42`), the real staging soak (`W11-05`) and owner/reviewer authorization (`UPSYNC-31`) and passing CI checks. Follow the runbook below; a tag push never publishes.
+15. **Publish** only after the owner's separate release authorization (`W11-08` / `UPSYNC-42`), the real staging soak (`W11-05`), owner authorization (`UPSYNC-31`) and passing CI checks. Follow the runbook below; a tag push never publishes.
 
 ### Publication preflight and immutable delivery
 
 1. After the sync PR merges and passes CI, use a protected release-preparation PR for the merged/certified upstream state, release notes and rebuilt dashboard. Clear the completed integration's in-progress lock. Set `release_qualification_status: "qualified_for_release"` only to prepare the exact release artifact identity. It does **not** grant publication or claim that anything has been published. Leave `published_*` unchanged.
-2. Freeze the actual release-preparation merge commit at the tip of `main`. Obtain the full post-merge `ci.yml` run and independent A11 certification of that exact commit/tree; branch CI and older A11 reports do not qualify.
-3. The owner configures GitHub immutable releases and the Actions variable `RUXBASE_A11_USER_ID` (the numeric GitHub ID of the independent auditor, not the owner or PR author). Configure the preflight-only secret `RUXBASE_RELEASE_SETTINGS_TOKEN` with repository Administration **read** access to verify the immutable-release setting. The publication job does not use this credential.
-4. A11 and then the repository owner post separate, unedited JSON comments on the merged release-preparation PR. Both objects contain `tag`, `commit`, `tree`, `upstream_commit` and `upstream_tree` (exact values, not shortened SHAs). In addition:
+2. Freeze the actual release-preparation merge commit at the tip of `main`. Obtain the full post-merge `ci.yml` run and independent A11 agent certification of that exact commit/tree. The A11 report committed in the release-preparation PR certified that PR's candidate; the gate verified the PR head is the candidate plus only its evidence, and the preflight verifies the merge commit's tree equals that gated head tree and that the committed report matches the record's checksum (it does not re-read the report's content). Branch CI and A11 reports for any other tree do not qualify. The release-preparation PR head must carry a passing `agent-certification` status from the certification App.
+3. The owner configures GitHub immutable releases and the repository Actions variables `AGENT_CERT_APP_SLUG` and `AGENT_CERT_APP_ID` (the agent-certification App). (The legacy `RUXBASE_A11_USER_ID` auditor-account variable is no longer read.) Configure the preflight-only secret `RUXBASE_RELEASE_SETTINGS_TOKEN` with repository Administration **read** access to verify the immutable-release setting. The publication job does not use this credential.
+4. The repository owner posts two separate, unedited JSON comments on the merged release-preparation PR: first the A11 agent's certification record exactly as the agent produced it, then the owner's own publication authorization. Both objects contain `tag`, `commit`, `tree`, `upstream_commit` and `upstream_tree` (exact values, not shortened SHAs). In addition:
 
-   | Author | Required fields |
+   | Record | Required fields |
    | --- | --- |
-   | Independent A11 | `"kind": "A11_CERTIFICATION"`, `"result": "PASS"`, `"unresolved_mandatory_findings": []`, `"evidence": "<reviewed verification report permalink>"` |
+   | A11 agent certification (posted by the owner account, authored by the agent) | `"kind": "A11_AGENT_CERTIFICATION"`, `"result": "PASS"`, `"unresolved_mandatory_findings": []`, `"evidence": "<agent technical report permalink>"`, `"agent": {"name": "A11", "model": "…", "session_id": "…"}`, `"participated_in_implementation": false`, `"read_only": true`, `"report_path": "certification/pr-<N>/<name>.md"` (the A11 report committed in the release-preparation PR), `"report_sha256": "<its SHA-256>"` |
    | Repository owner | `"kind": "PUBLICATION_AUTHORIZATION"`, `"decision": "GO"`, `"staging_evidence": "<approved staging report permalink>"`; for maintenance only: `"maintenance_adr_approved": true` |
 
-   A11 verifies the security, upgrade/recovery, performance, distribution metadata and parity evidence, not just CI status. The owner validates staging and records the separate publication decision. Do not edit published evidence records; any changed commit requires new records and new exact-head CI.
-5. From a clean checkout of the exact candidate, the owner runs the read-only pre-tag check using the configured A11 ID and authenticated GitHub CLI with access to repository administration settings (add the scoped settings token to the command environment, never to Git or logs):
+   The comments are posted by the only account, so the preflight cannot prove agent authorship from the comment itself; agent independence is enforced by the `agent-certification` gate on the release-preparation PR and by the checksum-pinned report. Never write or edit an agent's verdict. A11 verifies the security, upgrade/recovery, performance, distribution metadata and parity evidence, not just CI status. The owner validates staging and records the separate publication decision. Do not edit published evidence records; any changed commit requires new records and new exact-head CI.
+5. From a clean checkout of the exact candidate, the owner runs the read-only pre-tag check using authenticated GitHub CLI with access to repository administration settings (add the scoped settings token to the command environment, never to Git or logs):
 
    ```sh
    python3 scripts/release_publication_gate.py --pre-tag --tag "$TAG" \
@@ -97,6 +97,10 @@ Every new stable PocketBase release executes this controlled pipeline:
 - Version matching does not change the existing JS SDK, starter or dependency release lifecycles.
 
 ---
+
+### Solo-maintainer governance transition
+
+The owner has selected [agent-based certification](../roadmap/SOLO-MAINTAINER-CERTIFICATION.md). The preflight (`scripts/release_publication_gate.py`) no longer requires a separate auditor GitHub account; it requires an A11 agent certification record, a separate later owner authorization, a passing `agent-certification` status from the owner's certification App on the release-preparation PR head whose tree equals the release tree, a committed A11 report matching the record's checksum, and a `main` ruleset that requires that status with up-to-date branches. Historical releases and their human-review evidence remain unchanged.
 
 ## 4. Independent Maintenance & Hotfix Workflow (`vX.Y.Z-rN`)
 
