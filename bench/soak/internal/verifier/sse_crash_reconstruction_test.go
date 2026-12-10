@@ -111,19 +111,34 @@ func TestV2CrashReconstructionUnresolvedIsCountedSeparately(t *testing.T) {
 // Negative controls 2, 3, 4, 7 and 15 at the signed-ledger level.
 func TestV2CrashReconstructionLedgerNegativeControls(t *testing.T) {
 	for _, mode := range []string{
-		"crashed-not-unavailable",        // 2: not an unavailable-observation report
-		"intervening-attempt",            // 3: intervening attempt between P and S
-		"crashed-predecessor-incomplete", // 4: Q not signed complete
-		"successor-incomplete",           // 7: S outcome not complete
-		"successor-unreconciled",         // 7: S has no signed replay outcome
-		"wrong-cursor",                   // 15: forged cursor digest
-		"wrong-predecessor",              // 15: forged adjacency
-		"duplicate",                      // 15: duplicated classification
+		"crashed-not-unavailable", // 2: not an unavailable-observation report
+		"intervening-attempt",     // 3: intervening attempt between P and S
+		"successor-incomplete",    // 7: S outcome not complete
+		"successor-unreconciled",  // 7: S has no signed replay outcome
+		"wrong-cursor",            // 15: forged cursor digest
+		"wrong-predecessor",       // 15: forged adjacency
+		"duplicate",               // 15: duplicated classification
 	} {
 		t.Run(mode, func(t *testing.T) {
 			if report, err := crashLedger(t, mode); err == nil {
 				t.Fatalf("negative control %q accepted: %+v", mode, report.CrashReceiptReconstructions)
 			}
 		})
+	}
+}
+
+// Control 4 (Q not signed complete) is not a forgery: the producer cannot see
+// Q's signed outcome. The candidate is counted unresolved; the ledger stays valid.
+func TestV2CrashReconstructionIncompleteCrashedPredecessorIsUnresolved(t *testing.T) {
+	report, err := crashLedger(t, "crashed-predecessor-incomplete")
+	if err != nil {
+		t.Fatalf("an ineligible predecessor must not invalidate the ledger: %v", err)
+	}
+	if report.CrashReceiptCandidates != 0 || report.CrashReceiptUnresolved != 1 || len(report.CrashReceiptReconstructions) != 1 {
+		t.Fatalf("want one unresolved classification: %+v", report.CrashReceiptReconstructions)
+	}
+	e := report.CrashReceiptReconstructions[0]
+	if e.Outcome != "unresolved" || e.Reason != "predecessor_report" || e.CursorSHA256 != "" || e.InventorySHA256 != "" || e.RequiredRows != 0 {
+		t.Fatalf("unresolved entry carries credit fields: %+v", e)
 	}
 }

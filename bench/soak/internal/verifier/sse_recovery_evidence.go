@@ -614,11 +614,17 @@ func crashReconstructionEntry(event state.SSERecoveryEvidenceEvent, subscriber *
 	if event.Outcome != "candidate" {
 		return entry, ""
 	}
-	before := subscriber.connections[prior.previousConnection]
 	if connection.badReplayReports != 0 || prior.historyCursorSHA256 == "" ||
-		prior.historyCursorSHA256 != event.HistoryCursorSHA256 || prior.historyLinked ||
-		before == nil || !before.replayed || before.badReplayReports != 0 {
-		return SSECrashReconstruction{}, "crash reconstruction candidate lacks a complete successor, the signed cursor or a complete crashed predecessor"
+		prior.historyCursorSHA256 != event.HistoryCursorSHA256 || prior.historyLinked {
+		return SSECrashReconstruction{}, "crash reconstruction candidate lacks a complete successor or the signed cursor"
+	}
+	// The producer cannot see whether the crashed connection's own predecessor
+	// was signed complete (a complete fresh stream signs no replay outcome).
+	// Without that, the candidate is ineligible (contract control 4): count it
+	// unresolved instead of invalidating the whole ledger.
+	if before := subscriber.connections[prior.previousConnection]; before == nil || !before.replayed || before.badReplayReports != 0 {
+		entry.Outcome, entry.Reason = "unresolved", "predecessor_report"
+		return entry, ""
 	}
 	entry.CursorSHA256, entry.InventorySHA256, entry.RequiredRows = event.HistoryCursorSHA256, event.InventorySHA256, event.ReconstructedRows
 	return entry, ""
