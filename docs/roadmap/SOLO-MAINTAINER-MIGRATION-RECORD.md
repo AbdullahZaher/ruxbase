@@ -21,6 +21,15 @@ Main carried only the PR rule and mandatory CI between 18:59 and 20:07, as the b
 - Pull request rule: 0 required approvals, review-thread resolution required.
 - Deletion and non-fast-forward rules unchanged.
 
+## Live gate verification log
+
+| Time (UTC) | Run / event | Result |
+| --- | --- | --- |
+| 2026-12-10 20:08:29 | [Run 48636412775](https://github.com/AbdullahZaher/ruxbase/actions/runs/48636412775), `pull_request_target` on this PR's first head `c924646b` | `startup_failure`: GitHub blocks `pull_request_target` in public repositories unless an Actions event policy allows it (annotation read by the owner). No job started and no status was posted, so the required `agent-certification` check stayed unmet and the PR stayed blocked (fail closed). Preserved unchanged as historical evidence. |
+| 2026-12-10 ~20:29 | Owner configured the targeted Actions policy for `.github/workflows/agent-certification.yml` | Policy change only; the ruleset was not touched (snapshot hash compared before and after). |
+
+Further runs (failure without evidence, then success with A11 evidence, both posted by the App) are appended by later commits on this PR.
+
 ## Known deviations and follow-ups
 
 - `dev (macos-latest)` is not a required check. Restore it once macOS runners are reliable. The release preflight still requires every CI job, including macOS, on the exact post-merge run.
