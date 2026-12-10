@@ -34,7 +34,7 @@ def github(path, *, paginate=False, settings=False):
     return json.loads(subprocess.check_output(args, text=True, timeout=60, env=env))
 
 
-def verify_publication(api, manifest, tag, sha, tree, certification, authorization, agent_app_slug, *, pre_tag=False):
+def verify_publication(api, manifest, tag, sha, tree, certification, authorization, agent_app_slug, agent_app_id, *, pre_tag=False):
     """Solo-maintainer model (docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md).
 
     The owner account records both the independently invoked A11 agent certification and,
@@ -44,10 +44,9 @@ def verify_publication(api, manifest, tag, sha, tree, certification, authorizati
     repo = api("")
     owner_id = repo["owner"]["id"]
     require(certification != authorization, "certification and authorization must be separate records")
-    require(isinstance(agent_app_slug, str) and agent_app_slug.strip(), "configure the agent-certification App slug")
-    agent_app = api(f"/apps/{agent_app_slug}")
-    require(agent_app["slug"] == agent_app_slug and agent_app["owner"]["id"] == owner_id,
-            "agent-certification App must be owned by the repository owner")
+    # Configured values, not an /apps lookup: a private App is not visible to the workflow token.
+    require(isinstance(agent_app_slug, str) and agent_app_slug.strip() and isinstance(agent_app_id, int) and agent_app_id > 0,
+            "configure the agent-certification App slug and ID")
     require(api("git/ref/heads/main")["object"]["sha"] == sha, "release commit must be the current origin/main head")
     require(api("immutable-releases", settings=True)["enabled"] is True, "GitHub immutable releases must be enabled")
 
@@ -114,7 +113,7 @@ def verify_publication(api, manifest, tag, sha, tree, certification, authorizati
     require({"pull_request", "deletion", "non_fast_forward", "required_status_checks"} <= protection.keys(),
             "main must have active pull request, ref and required CI protections")
     rules = protection["required_status_checks"]["parameters"]["required_status_checks"]
-    require(any(rule["context"] == AGENT_CERTIFICATION_CONTEXT and rule.get("integration_id") == agent_app["id"] for rule in rules),
+    require(any(rule["context"] == AGENT_CERTIFICATION_CONTEXT and rule.get("integration_id") == agent_app_id for rule in rules),
             "main must require the agent-certification status from the certification App")
     require(protection["required_status_checks"]["parameters"].get("strict_required_status_checks_policy") is True,
             "main must require branches to be up to date so the gated head tree is the merged tree")
@@ -161,7 +160,8 @@ def main():
         manifest = validate_repo_alignment(root, verify_upstream=True, release_tag=args.tag)
         sha, tree = git(root, "rev-parse", "HEAD"), git(root, "rev-parse", "HEAD^{tree}")
         report = verify_publication(github, manifest, args.tag, sha, tree, args.certification, args.authorization,
-                                    os.environ.get("RUXBASE_AGENT_CERT_APP_SLUG", ""), pre_tag=args.pre_tag)
+                                    os.environ.get("RUXBASE_AGENT_CERT_APP_SLUG", ""),
+                                    int(os.environ.get("RUXBASE_AGENT_CERT_APP_ID", "0") or 0), pre_tag=args.pre_tag)
         if not args.pre_tag:
             require(git(root, "rev-parse", f"refs/tags/{args.tag}") == report["tag_object"], "local and remote release tag objects differ")
     except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as exc:

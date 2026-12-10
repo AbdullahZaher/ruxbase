@@ -290,6 +290,29 @@ class AgentCertificationGateTests(unittest.TestCase):
                                       evidence=[{"ref": f"{EVIDENCE}A11-primary.md", "sha256": digest}]), report=text)
         self.fails("unqualified PASS")
 
+    def test_hedged_or_contradicted_verdicts_rejected(self):
+        for hedge in (b"PASS, subject to the owner restoring approvals.", b"PASS only if the App is configured.",
+                      b"PASS\u2014with caveats.".decode("unicode_escape").encode()):
+            text = report_text().replace(b"## Verdict\n\nPASS", b"## Verdict\n\n" + hedge)
+            digest = hashlib.sha256(text).hexdigest()
+            self.gh.put("primary", record(report={"path": f"{EVIDENCE}A11-primary.md", "sha256": digest},
+                                          evidence=[{"ref": f"{EVIDENCE}A11-primary.md", "sha256": digest}]), report=text)
+            with self.subTest(hedge=hedge), self.assertRaises(GateError):
+                evaluate(self.gh, PR)
+
+    def test_head_moving_during_evaluation_rejected(self):
+        original, calls = self.gh.__call__, []
+
+        def moving(path):
+            reply = original(path)
+            if path == f"pulls/{PR}":
+                calls.append(1)
+                if len(calls) > 1:
+                    reply["head"]["sha"] = "0" * 40
+            return reply
+        with self.assertRaisesRegex(GateError, "moved during evaluation"):
+            evaluate(moving, PR)
+
     def test_cli_reports_fail_closed_on_api_error(self):
         import agent_certification_gate as gate
 

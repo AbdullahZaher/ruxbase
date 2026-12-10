@@ -45,7 +45,7 @@ GITHUB_FILE_LIST_CAP = 300  # compare/commit file lists silently truncate here
 SESSION_RE = re.compile(r"^\S{3,200}$")
 VERDICT_LINE_RE = re.compile(r"^[#>*\s_-]*verdict[*_\s]*[:\-\u2014]?[*_\s`]*(PASS|REQUEST_CHANGES|HOLD)\b", re.IGNORECASE | re.MULTILINE)
 NEGATING_RE = re.compile(r"\b(NOT\s+(A\s+)?PASS|REQUEST_CHANGES|HOLD|FAIL(ED|S)?|INSUFFICIENT_EVIDENCE)\b")
-NEGATING_PROSE_RE = re.compile(r"\b(not\s+(a\s+)?pass|conditional(ly)?|provisional(ly)?|fail(ed|s|ure)?|pending|unless|hold|block(ed|er|s)?|but|except|until|provided)\b", re.IGNORECASE)
+NEGATING_PROSE_RE = re.compile(r"\b(not\s+(a\s+)?pass|conditional(ly)?|provisional(ly)?|fail(ed|s|ure)?|pending|unless|hold|block(ed|er|s)?|but|except|until|provided|subject|only\s+if|however|request|caveat|assum\w*)\b", re.IGNORECASE)
 REPORT_SECTIONS = ("findings", "limitations", "verdict", "tests")
 # Changes to these paths are critical security/integrity scope and need a second
 # independent agent assessment (policy: "critical security, data integrity, migration
@@ -167,6 +167,9 @@ def validate_record(record, *, pr_number, candidate, tree, base, changed_files, 
     section = re.split(r"^#+\s*verdict\b.*$", text, flags=re.IGNORECASE | re.MULTILINE)
     require(len(section) == 2, "technical report needs exactly one Verdict heading")
     verdict_body = re.split(r"^#+\s", section[1], maxsplit=1, flags=re.MULTILINE)[0]
+    require(verdict_body.isascii(), "Verdict section must be plain ASCII")
+    require(not re.search(r"verdict\W{0,5}(REQUEST_CHANGES|HOLD)", section[0] + verdict_body, re.IGNORECASE),
+            "technical report states a non-PASS verdict")
     require("PASS" in verdict_body and not NEGATING_RE.search(verdict_body) and not NEGATING_PROSE_RE.search(verdict_body),
             "Verdict section is not an unqualified PASS")
     return record["role"], agent["session_id"], scope["critical"], report["sha256"]
@@ -291,6 +294,7 @@ def evaluate(api, pr_number, expected_head=None):
                 f"critical paths changed but A11 did not classify the scope as critical: {critical_paths[:5]}")
     if critical:
         require("secondary" in roles, "critical scope requires an additional independent (secondary) agent assessment")
+    require(api(f"pulls/{pr_number}")["head"]["sha"] == head, "PR head moved during evaluation; re-run on the new head")
     return {"pr": pr_number, "head": head, "candidate": candidate, "tree": tree, "base": base,
             "critical": critical, "critical_paths": critical_paths, "records": roles, "result": "PASS"}
 

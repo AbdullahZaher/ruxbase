@@ -34,7 +34,6 @@ class PublicationGateTests(unittest.TestCase):
         self.ci_path = f"actions/workflows/ci.yml/runs?head_sha={SHA}&branch=main&event=push&per_page=100"
         self.replies = {
             "": {"owner": {"id": 1}},
-            "/apps/ruxbase-agent-cert": {"slug": "ruxbase-agent-cert", "id": 4242, "owner": {"id": 1}},
             "git/ref/heads/main": {"object": {"sha": SHA}},
             "immutable-releases": {"enabled": True},
             "rules/branches/main": [
@@ -69,7 +68,7 @@ class PublicationGateTests(unittest.TestCase):
     def check(self, **kwargs):
         self.replies["issues/comments/12"]["created_at"] = self.replies["issues/comments/12"].get("_at", "2026-11-30T00:05:00Z")
         self.replies["issues/comments/12"]["updated_at"] = self.replies["issues/comments/12"]["created_at"]
-        return verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 11, 12, "ruxbase-agent-cert", **kwargs)
+        return verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 11, 12, "ruxbase-agent-cert", 4242, **kwargs)
 
     def set_comment(self, comment_id, **changes):
         comment = self.replies[f"issues/comments/{comment_id}"]
@@ -100,7 +99,7 @@ class PublicationGateTests(unittest.TestCase):
 
     def test_certification_and_authorization_are_separate_records(self):
         with self.assertRaisesRegex(VersionAlignmentError, "separate records"):
-            verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 12, 12, "ruxbase-agent-cert")
+            verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 12, 12, "ruxbase-agent-cert", 4242)
 
     def test_legacy_human_auditor_record_is_not_agent_certification(self):
         self.set_comment(11, kind="A11_CERTIFICATION")
@@ -158,11 +157,15 @@ class PublicationGateTests(unittest.TestCase):
         with self.assertRaisesRegex(VersionAlignmentError, "up to date"):
             self.check()
 
-    def test_app_must_be_configured_and_owner_owned(self):
-        with self.assertRaisesRegex(VersionAlignmentError, "App slug"):
-            verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 11, 12, "")
-        self.replies["/apps/ruxbase-agent-cert"]["owner"]["id"] = 99
-        with self.assertRaisesRegex(VersionAlignmentError, "owned by the repository owner"):
+    def test_app_must_be_configured(self):
+        for slug, app_id in (("", 4242), ("ruxbase-agent-cert", 0)):
+            with self.subTest(slug=slug, app_id=app_id), self.assertRaisesRegex(VersionAlignmentError, "App slug and ID"):
+                verify_publication(lambda path, **_: self.replies[path], self.manifest, TAG, SHA, TREE, 11, 12, slug, app_id)
+
+    def test_ruleset_must_pin_the_configured_app_id(self):
+        rules = self.replies["rules/branches/main"][3]["parameters"]["required_status_checks"]
+        rules[1]["integration_id"] = 9999
+        with self.assertRaisesRegex(VersionAlignmentError, "require the agent-certification"):
             self.check()
 
     def test_zero_human_approvals_is_accepted_with_agent_gate(self):

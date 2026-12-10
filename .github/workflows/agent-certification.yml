@@ -23,6 +23,8 @@ concurrency:
 
 jobs:
   gate:
+    # Same-repository PRs only: fork PRs never reach the job that holds the App key.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     environment: agent-certification
     permissions:

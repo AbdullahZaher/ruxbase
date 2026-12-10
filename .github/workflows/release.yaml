@@ -47,6 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUXBASE_RELEASE_SETTINGS_TOKEN: ${{ secrets.RUXBASE_RELEASE_SETTINGS_TOKEN }}
           RUXBASE_AGENT_CERT_APP_SLUG: ${{ vars.AGENT_CERT_APP_SLUG }}
+          RUXBASE_AGENT_CERT_APP_ID: ${{ vars.AGENT_CERT_APP_ID }}
           RELEASE_TAG: ${{ inputs.tag }}
           CERTIFICATION: ${{ inputs.certification }}
           AUTHORIZATION: ${{ inputs.authorization }}
