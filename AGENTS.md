@@ -102,6 +102,8 @@ Use the actual [CI workflow](.github/workflows/ci.yml) as the executable gate de
 
 ## 7. Git, authority and delivery
 
+- Follow the owner-selected [Solo Maintainer & Agent-Based Certification Policy](docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md). A11 is an independently invoked read-only agent; a second human is optional. The owner retains separate final authority. Legacy executable rules remain binding until the replacement certification gate and release controls are verified; never bypass them.
+
 - Follow docs/BRANCH-STRATEGY.md and the owner-approved Wave-Level Execution Policy: milestones are internal local implementation checkpoints committed locally to the wave branch. A complete wave is the unit of final testing, independent certification (A11), GitHub push, wave PR into main, and post-merge verification. No direct pushes to main or wave integration refs.
 - Keep PRs focused and use the [PR template](.github/pull_request_template.md). Include base commit/tree, issue or milestone (or explicitly note none), behavior changed, verification results and remaining risks. Use conventional short commit prefixes.
 - Never force-push shared refs, bypass CI/review, change branch protection, publish release tags, deploy production or perform destructive operations outside explicitly authorized disposable environments. Release approval and independent review cannot be self-issued.
