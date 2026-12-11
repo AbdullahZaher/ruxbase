@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/AbdullahZaher/ruxbase/apis"
+	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
 )
@@ -27,8 +28,11 @@ func TestRealtime_BroadcastEphemeralCrossNodes(t *testing.T) {
 		t.Fatalf("Failed to build muxA: %v", err)
 	}
 
+	user, token := newAuthzTestUser(t, nodeA, "cluster_broadcast@example.com")
+
 	// Register subscriber client on Node B
 	clientB := subscriptions.NewDefaultClient()
+	clientB.Set(apis.RealtimeClientAuthKey, user)
 	nodeB.SubscriptionsBroker().Register(clientB)
 	defer nodeB.SubscriptionsBroker().Unregister(clientB.Id())
 
@@ -38,6 +42,7 @@ func TestRealtime_BroadcastEphemeralCrossNodes(t *testing.T) {
 	broadcastBody := `{"channel": "room1", "event": "chat", "payload": {"text": "hello from node A"}}`
 	req := httptest.NewRequest(http.MethodPost, "/api/realtime/broadcast", bytes.NewBufferString(broadcastBody))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", token)
 	rec := httptest.NewRecorder()
 	muxA.ServeHTTP(rec, req)
 
@@ -83,8 +88,12 @@ func TestRealtime_PresenceTrackingAndSync(t *testing.T) {
 		t.Fatalf("Failed to build mux: %v", err)
 	}
 
+	user1, token1 := newAuthzTestUser(t, app, "presence_one@example.com")
+	user2, token2 := newAuthzTestUser(t, app, "presence_two@example.com")
+
 	// Register client 1
 	client1 := subscriptions.NewDefaultClient()
+	client1.Set(apis.RealtimeClientAuthKey, user1)
 	app.SubscriptionsBroker().Register(client1)
 	defer app.SubscriptionsBroker().Unregister(client1.Id())
 	client1.Subscribe("presence:lobby")
@@ -93,6 +102,7 @@ func TestRealtime_PresenceTrackingAndSync(t *testing.T) {
 	trackBody1 := `{"channel": "lobby", "clientId": "` + client1.Id() + `", "action": "track", "state": {"cursor": [10, 20]}}`
 	req1 := httptest.NewRequest(http.MethodPost, "/api/realtime/presence", bytes.NewBufferString(trackBody1))
 	req1.Header.Set("Content-Type", "application/json")
+	req1.Header.Set("Authorization", token1)
 	rec1 := httptest.NewRecorder()
 	mux.ServeHTTP(rec1, req1)
 
@@ -125,13 +135,16 @@ func TestRealtime_PresenceTrackingAndSync(t *testing.T) {
 
 	// Register client 2
 	client2 := subscriptions.NewDefaultClient()
+	client2.Set(apis.RealtimeClientAuthKey, user2)
 	app.SubscriptionsBroker().Register(client2)
+	defer app.SubscriptionsBroker().Unregister(client2.Id())
 	client2.Subscribe("presence:lobby")
 
 	// Client 2 tracks presence
 	trackBody2 := `{"channel": "lobby", "clientId": "` + client2.Id() + `", "action": "track", "state": {"cursor": [50, 60]}}`
 	req2 := httptest.NewRequest(http.MethodPost, "/api/realtime/presence", bytes.NewBufferString(trackBody2))
 	req2.Header.Set("Content-Type", "application/json")
+	req2.Header.Set("Authorization", token2)
 	rec2 := httptest.NewRecorder()
 	mux.ServeHTTP(rec2, req2)
 
@@ -159,6 +172,7 @@ func TestRealtime_PresenceTrackingAndSync(t *testing.T) {
 	untrackBody := `{"channel": "lobby", "clientId": "` + client2.Id() + `", "action": "untrack"}`
 	reqUntrack := httptest.NewRequest(http.MethodPost, "/api/realtime/presence", bytes.NewBufferString(untrackBody))
 	reqUntrack.Header.Set("Content-Type", "application/json")
+	reqUntrack.Header.Set("Authorization", token2)
 	recUntrack := httptest.NewRecorder()
 	mux.ServeHTTP(recUntrack, reqUntrack)
 
@@ -199,23 +213,39 @@ func TestRealtime_BroadcastTenantIsolation(t *testing.T) {
 		t.Fatalf("Failed to build mux: %v", err)
 	}
 
+	user, token := newAuthzTestUser(t, app, "tenant_broadcast@example.com")
+	alpha, err := app.CreateTenant("Alpha", "alpha")
+	if err != nil {
+		t.Fatalf("Failed to create tenant alpha: %v", err)
+	}
+	beta, err := app.CreateTenant("Beta", "beta")
+	if err != nil {
+		t.Fatalf("Failed to create tenant beta: %v", err)
+	}
+	if _, err := app.AddTenantMember(alpha.Id, user.Id, core.RoleMember); err != nil {
+		t.Fatalf("Failed to add tenant member: %v", err)
+	}
+
 	clientA := subscriptions.NewDefaultClient()
-	clientA.Set(apis.RealtimeClientTenantKey, "tenant_alpha")
+	clientA.Set(apis.RealtimeClientAuthKey, user)
+	clientA.Set(apis.RealtimeClientTenantKey, alpha.Id)
 	app.SubscriptionsBroker().Register(clientA)
 	defer app.SubscriptionsBroker().Unregister(clientA.Id())
 	clientA.Subscribe("broadcast:alerts")
 
 	clientB := subscriptions.NewDefaultClient()
-	clientB.Set(apis.RealtimeClientTenantKey, "tenant_beta")
+	clientB.Set(apis.RealtimeClientAuthKey, user)
+	clientB.Set(apis.RealtimeClientTenantKey, beta.Id)
 	app.SubscriptionsBroker().Register(clientB)
 	defer app.SubscriptionsBroker().Unregister(clientB.Id())
 	clientB.Subscribe("broadcast:alerts")
 
-	// Broadcast sent to tenant_alpha
+	// Broadcast sent to the alpha tenant
 	broadcastBody := `{"channel": "alerts", "event": "warning", "payload": {"msg": "alpha only"}}`
 	req := httptest.NewRequest(http.MethodPost, "/api/realtime/broadcast", bytes.NewBufferString(broadcastBody))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Tenant-Id", "tenant_alpha")
+	req.Header.Set("X-Tenant-Id", alpha.Id)
+	req.Header.Set("Authorization", token)
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -239,5 +269,40 @@ func TestRealtime_BroadcastTenantIsolation(t *testing.T) {
 		t.Fatalf("Tenant isolation violation: client B received tenant A's broadcast: %s", msg.Data)
 	case <-time.After(200 * time.Millisecond):
 		// Success: client B did not receive tenant A's broadcast
+	}
+}
+
+func TestRealtime_PresenceForwardedToTheClientNode(t *testing.T) {
+	nodes := newClusterNodes(t, 2)
+	nodeA := nodes[0]
+	nodeB := nodes[1]
+
+	routerA, err := apis.NewRouter(nodeA)
+	if err != nil {
+		t.Fatalf("Failed to create routerA: %v", err)
+	}
+	muxA, err := routerA.BuildMux()
+	if err != nil {
+		t.Fatalf("Failed to build muxA: %v", err)
+	}
+
+	user, token := newAuthzTestUser(t, nodeA, "cluster_presence@example.com")
+
+	// the client is connected to node B
+	client := subscriptions.NewDefaultClientWithIdPrefix(nodeB.Cluster().NodeId() + "_")
+	client.Set(apis.RealtimeClientAuthKey, user)
+	nodeB.SubscriptionsBroker().Register(client)
+	defer nodeB.SubscriptionsBroker().Unregister(client.Id())
+
+	rec := postAuthzJSON(muxA, "/api/realtime/presence", token, "", map[string]any{
+		"channel":  "lobby",
+		"clientId": client.Id(),
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("Expected HTTP 200 for the forwarded presence, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	if total := len(nodeB.Presence().List("lobby")); total != 1 {
+		t.Fatalf("Expected the session to be tracked on node B, got %d", total)
 	}
 }

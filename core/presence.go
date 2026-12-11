@@ -71,6 +71,22 @@ func (pm *PresenceManager) Untrack(channel, sessionId string) (*PresenceSession,
 	return session, exists
 }
 
+// SessionChannels returns the channels in which the session is tracked,
+// mapped to the tenant of the session in each of them.
+func (pm *PresenceManager) SessionChannels(sessionId string) map[string]string {
+	pm.mu.RLock()
+	defer pm.mu.RUnlock()
+
+	result := map[string]string{}
+	for channel, sessions := range pm.channels {
+		if session, exists := sessions[sessionId]; exists {
+			result[channel] = session.TenantId
+		}
+	}
+
+	return result
+}
+
 // UntrackSession removes all presence entries for a given session ID across all channels
 // and returns the list of affected channel names.
 func (pm *PresenceManager) UntrackSession(sessionId string) []string {
