@@ -13,6 +13,27 @@ import (
 
 var savepointSeq uint64
 
+// ErrSavepointRecovery means the enclosing physical transaction must roll back.
+var ErrSavepointRecovery = errors.New("savepoint recovery failed")
+
+type txFailureState struct {
+	mu  sync.Mutex
+	err error
+}
+
+func (s *txFailureState) mark(err error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.err = errors.Join(s.err, ErrSavepointRecovery, err)
+	return s.err
+}
+
+func (s *txFailureState) failure() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.err
+}
+
 // RunInTransaction wraps fn into a transaction for the regular app database.
 //
 // It is safe to nest RunInTransaction calls as long as you use the callback's txApp.
@@ -50,12 +71,25 @@ func (app *BaseApp) runInTransactionWithContext(ctx context.Context, db dbx.Buil
 
 	switch txOrDB := db.(type) {
 	case *dbx.Tx:
+		if app.txInfo == nil {
+			return errors.New("missing physical transaction state")
+		}
+		state := app.txInfo.mainFailure
+		if isForAuxDB {
+			state = app.txInfo.auxFailure
+		}
+		if state == nil {
+			return errors.New("missing physical transaction failure state")
+		}
+		if err := state.failure(); err != nil {
+			return err
+		}
 		// Nested transaction: isolate child failure using a PostgreSQL SAVEPOINT
 		seq := atomic.AddUint64(&savepointSeq, 1)
 		spName := fmt.Sprintf("rb_sp_%d_%d", time.Now().UnixNano(), seq)
 
 		if _, err := txOrDB.NewQuery("SAVEPOINT " + spName).WithContext(ctx).Execute(); err != nil {
-			return fmt.Errorf("failed to create savepoint %s: %w", spName, err)
+			return state.mark(fmt.Errorf("failed to create savepoint %s: %w", spName, err))
 		}
 
 		childTxApp := app.createNestedTxApp(txOrDB, isForAuxDB)
@@ -63,9 +97,15 @@ func (app *BaseApp) runInTransactionWithContext(ctx context.Context, db dbx.Buil
 		fnErr := fn(childTxApp)
 
 		if fnErr != nil {
-			// Rollback to savepoint and release savepoint so outer transaction remains valid
-			_, _ = txOrDB.NewQuery("ROLLBACK TO SAVEPOINT " + spName).WithContext(context.Background()).Execute()
-			_, _ = txOrDB.NewQuery("RELEASE SAVEPOINT " + spName).WithContext(context.Background()).Execute()
+			// Recovery is bounded and independent of a canceled child context.
+			// Never release a savepoint whose rollback failed.
+			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			if _, err := txOrDB.NewQuery("ROLLBACK TO SAVEPOINT " + spName).WithContext(cleanupCtx).Execute(); err != nil {
+				fnErr = errors.Join(fnErr, state.mark(err))
+			} else if _, err := txOrDB.NewQuery("RELEASE SAVEPOINT " + spName).WithContext(cleanupCtx).Execute(); err != nil {
+				fnErr = errors.Join(fnErr, state.mark(err))
+			}
 
 			if childTxApp.txInfo != nil {
 				_ = childTxApp.txInfo.runAfterFuncs(fnErr)
@@ -73,9 +113,10 @@ func (app *BaseApp) runInTransactionWithContext(ctx context.Context, db dbx.Buil
 			return fnErr
 		}
 
-		// Success: release savepoint
 		if _, err := txOrDB.NewQuery("RELEASE SAVEPOINT " + spName).WithContext(ctx).Execute(); err != nil {
-			return fmt.Errorf("failed to release savepoint %s: %w", spName, err)
+			fatalErr := state.mark(fmt.Errorf("failed to release savepoint %s: %w", spName, err))
+			_ = childTxApp.txInfo.runAfterFuncs(fatalErr)
+			return fatalErr
 		}
 
 		// Promote child afterFuncs to parent transaction so they execute on root commit
@@ -94,7 +135,15 @@ func (app *BaseApp) runInTransactionWithContext(ctx context.Context, db dbx.Buil
 		var txApp *BaseApp
 		txErr := txOrDB.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
 			txApp = app.createTxApp(tx, isForAuxDB)
-			return fn(txApp)
+			err := fn(txApp)
+			state := txApp.txInfo.mainFailure
+			if isForAuxDB {
+				state = txApp.txInfo.auxFailure
+			}
+			if failure := state.failure(); failure != nil {
+				return errors.Join(err, failure)
+			}
+			return err
 		})
 
 		// execute all after event calls on transaction complete
@@ -137,6 +186,15 @@ func (app *BaseApp) createTxApp(tx *dbx.Tx, isForAuxDB bool) *BaseApp {
 		parent:     app.rootNonTransactionalApp(),
 		isForAuxDB: isForAuxDB,
 	}
+	if app.txInfo != nil {
+		clone.txInfo.mainFailure = app.txInfo.mainFailure
+		clone.txInfo.auxFailure = app.txInfo.auxFailure
+	}
+	if isForAuxDB {
+		clone.txInfo.auxFailure = &txFailureState{}
+	} else {
+		clone.txInfo.mainFailure = &txFailureState{}
+	}
 
 	return &clone
 }
@@ -157,16 +215,20 @@ func (app *BaseApp) createNestedTxApp(tx *dbx.Tx, isForAuxDB bool) *BaseApp {
 		parent:     app.rootNonTransactionalApp(),
 		isForAuxDB: isForAuxDB,
 	}
+	clone.txInfo.mainFailure = app.txInfo.mainFailure
+	clone.txInfo.auxFailure = app.txInfo.auxFailure
 
 	return &clone
 }
 
 // TxAppInfo represents an active transaction context associated to an existing app instance.
 type TxAppInfo struct {
-	parent     *BaseApp
-	afterFuncs []func(txErr error) error
-	mu         sync.Mutex
-	isForAuxDB bool
+	parent      *BaseApp
+	afterFuncs  []func(txErr error) error
+	mu          sync.Mutex
+	isForAuxDB  bool
+	mainFailure *txFailureState
+	auxFailure  *txFailureState
 }
 
 // OnComplete registers the provided callback that will be invoked

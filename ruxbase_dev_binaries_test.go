@@ -108,3 +108,36 @@ func TestEnsureDevPostgresBinaries(t *testing.T) {
 		}
 	})
 }
+
+func TestDevPostgresJarFallback(t *testing.T) {
+	t.Parallel()
+
+	var fallbackCalls atomic.Int32
+	fallback := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fallbackCalls.Add(1)
+		_, _ = w.Write([]byte("archive"))
+	}))
+	defer fallback.Close()
+
+	for _, status := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable, http.StatusNotFound} {
+		primary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(status)
+		}))
+		before := fallbackCalls.Load()
+		resp, err := fetchDevPostgresJar(primary.Client(), []string{primary.URL, fallback.URL})
+		primary.Close()
+		if status == http.StatusNotFound {
+			if err == nil || fallbackCalls.Load() != before {
+				t.Fatal("permanent error must not trigger fallback")
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || fallbackCalls.Load() != before+1 {
+			t.Fatal("transient failure did not reach the alternate endpoint")
+		}
+	}
+}

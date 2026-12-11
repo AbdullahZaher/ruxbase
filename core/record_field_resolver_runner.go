@@ -30,6 +30,7 @@ var plainRequestAuthFields = map[string]struct{}{
 	"@request.auth." + FieldNameEmail:           {},
 	"@request.auth." + FieldNameEmailVisibility: {},
 	"@request.auth." + FieldNameVerified:        {},
+	"@request.auth." + TenantIdField:            {},
 }
 
 // parseAndRun starts a new one-off RecordFieldResolver.Resolve execution.

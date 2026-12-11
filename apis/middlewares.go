@@ -400,8 +400,10 @@ func activityLogger() *hook.Handler[*core.RequestEvent] {
 }
 
 func logRequest(event *core.RequestEvent, err error) {
+	logs := event.App.Settings().LogsConfig()
+
 	// no logs retention
-	if event.App.Settings().Logs.MaxDays == 0 {
+	if logs.MaxDays == 0 {
 		return
 	}
 
@@ -476,14 +478,14 @@ func logRequest(event *core.RequestEvent, err error) {
 	if event.Auth != nil {
 		attrs = append(attrs, slog.String("auth", event.Auth.Collection().Name))
 
-		if event.App.Settings().Logs.LogAuthId {
+		if logs.LogAuthId {
 			attrs = append(attrs, slog.String("authId", event.Auth.Id))
 		}
 	} else {
 		attrs = append(attrs, slog.String("auth", ""))
 	}
 
-	if event.App.Settings().Logs.LogIP {
+	if logs.LogIP {
 		attrs = append(
 			attrs,
 			slog.String("userIP", event.RealIP()),

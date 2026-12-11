@@ -1,4 +1,30 @@
 package apis
 
+import (
+	"io"
+	"net/http"
+	"strings"
+)
+
 // FindOrCreateInstallerSuperuser exports findOrCreateInstallerSuperuser for the tests.
 var FindOrCreateInstallerSuperuser = findOrCreateInstallerSuperuser
+
+// RegisterOAuth2AvatarFixtureForTest registers an exact-URL in-memory HTTP response
+// for safeFileFromURL during tests without affecting any other URLs or safeHTTPClient.
+func RegisterOAuth2AvatarFixtureForTest(rawURL string, contentType string, body string) func() {
+	oauth2AvatarFixturesMu.Lock()
+	oauth2AvatarFixtures[rawURL] = func() (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": []string{contentType}},
+			Body:       io.NopCloser(strings.NewReader(body)),
+		}, nil
+	}
+	oauth2AvatarFixturesMu.Unlock()
+
+	return func() {
+		oauth2AvatarFixturesMu.Lock()
+		delete(oauth2AvatarFixtures, rawURL)
+		oauth2AvatarFixturesMu.Unlock()
+	}
+}

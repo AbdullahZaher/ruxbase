@@ -100,15 +100,18 @@ func ensureDevPostgresBinaries(repositoryURL string, cacheDir string, platform s
 
 	client := &http.Client{Timeout: devPostgresDownloadTimeout}
 
-	resp, err := client.Get(jarURL)
+	urls := []string{jarURL}
+	// Both endpoints are Maven Central; the pinned digest is unchanged.
+	// Custom repositories (including tests) never fall back to the internet.
+	if strings.TrimSuffix(repositoryURL, "/") == devPostgresRepositoryURL {
+		urls = append(urls, strings.Replace(jarURL, devPostgresRepositoryURL, "https://repo.maven.apache.org/maven2", 1))
+	}
+	resp, err := fetchDevPostgresJar(client, urls)
 	if err != nil {
-		return fmt.Errorf("failed to download the Postgres binaries: %w", err)
+		return err
 	}
 	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("failed to download the Postgres binaries from %s: status %d", jarURL, resp.StatusCode)
-	}
+	jarURL = resp.Request.URL.String()
 
 	jar, err := io.ReadAll(io.LimitReader(resp.Body, maxDevPostgresJarSize+1))
 	if err != nil {
@@ -137,6 +140,27 @@ func ensureDevPostgresBinaries(repositoryURL string, cacheDir string, platform s
 	}
 
 	return errors.New("the Postgres binaries jar doesn't contain a .txz archive")
+}
+
+// fetchDevPostgresJar tries at most the supplied endpoints, and only
+// falls back for a rate limit or upstream server failure. The caller
+// still verifies the pinned digest before extracting any bytes.
+func fetchDevPostgresJar(client *http.Client, urls []string) (*http.Response, error) {
+	for i, jarURL := range urls {
+		resp, err := client.Get(jarURL)
+		if err != nil {
+			return nil, fmt.Errorf("failed to download the Postgres binaries: %w", err)
+		}
+		if resp.StatusCode == http.StatusOK {
+			return resp, nil
+		}
+		_ = resp.Body.Close()
+		if i+1 < len(urls) && (resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500) {
+			continue
+		}
+		return nil, fmt.Errorf("failed to download the Postgres binaries from %s: status %d", jarURL, resp.StatusCode)
+	}
+	return nil, errors.New("no Postgres binaries repository configured")
 }
 
 // writeDevPostgresArchive extracts the zip file to path (through a temporary file,

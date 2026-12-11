@@ -21,12 +21,14 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/state"
+	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -38,13 +40,14 @@ const (
 	SyntheticUserPassword = "SoakSyntheticUser!2026"
 )
 
-// SyntheticUser represents an authenticated synthetic tenant user.
+// SyntheticUser represents an authenticated synthetic tenant user with verified active membership.
 type SyntheticUser struct {
-	TenantID string `json:"tenantId"`
-	UserID   string `json:"userId"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	Token    string `json:"token"`
+	TenantID   string `json:"tenantId"`
+	TenantSlug string `json:"tenantSlug,omitempty"`
+	UserID     string `json:"userId"`
+	Email      string `json:"email"`
+	Password   string `json:"password"`
+	Token      string `json:"token"`
 }
 
 // Fixtures holds active staging synthetic tenant/user tokens and seed record IDs.
@@ -53,9 +56,41 @@ type Fixtures struct {
 	SuperuserEmail string            `json:"superuserEmail"`
 	SuperuserPass  string            `json:"-"`
 	SuperuserToken string            `json:"-"`
+	TenantIDs      []string          `json:"tenantIds,omitempty"`
 	Users          []SyntheticUser   `json:"users"`
 	SeedIDsByTen   map[string]string `json:"seedIdsByTenant"`
 	VectorDims     int               `json:"vectorDims"`
+}
+
+// TenantMembershipProvisioner provisions canonical organizational tenants and active memberships
+// via Ruxbase's core IAM domain services (implemented directly by core.App).
+type TenantMembershipProvisioner interface {
+	EnsureIAMSystemTables() error
+	GetTenant(idOrSlug string) (*core.Tenant, error)
+	CreateTenant(name, slug string) (*core.Tenant, error)
+	AddTenantMember(tenantId, userId, role string) (*core.TenantMembership, error)
+	GetTenantMembership(tenantId, userId string) (*core.TenantMembership, error)
+}
+
+// NewCoreTenantProvisioner opens a lightweight bootstrapped core.BaseApp against the staging
+// restricted ruxbase_app DSN to provision canonical tenants and memberships without bypassing IAM.
+func NewCoreTenantProvisioner(dbURL, dataDir string) (TenantMembershipProvisioner, func(), error) {
+	if strings.TrimSpace(dbURL) == "" {
+		return nil, nil, errors.New("database URL is required for canonical tenant membership provisioning")
+	}
+	app := core.NewBaseApp(core.BaseAppConfig{
+		DatabaseURL:      dbURL,
+		DataDir:          dataDir,
+		DataMaxOpenConns: 4,
+		AuxMaxOpenConns:  2,
+	})
+	if err := app.Bootstrap(); err != nil {
+		return nil, nil, fmt.Errorf("bootstrap core IAM provisioner: %w", err)
+	}
+	cleanup := func() {
+		_ = app.ClearBootstrap()
+	}
+	return app, cleanup, nil
 }
 
 // OpKind categorizes every executed customer operation.
@@ -76,27 +111,31 @@ const (
 
 // OpOutcome distinguishes HTTP requests, mutations, journeys, no-ops, and failure attribution.
 type OpOutcome struct {
-	Kind               OpKind
-	StatusCode         int
-	Latency            time.Duration
-	HTTPAttempted      int
-	HTTPSucceeded      int
-	MutationsAttempted int
-	MutationsCommitted int
-	NoOpSkipped        int
-	AppFailure         bool
-	GenFailure         bool
-	LedgerPersistErr   bool
-	Timeout            bool
-	TransportErr       bool
-	CrossTenantChk     bool
-	CrossTenantLk      bool
-	Leak               *state.LeakEvidence
-	IntegrityErr       bool
-	Err                error
+	Kind                OpKind
+	StatusCode          int
+	Latency             time.Duration
+	HTTPAttempted       int
+	HTTPSucceeded       int
+	MutationsAttempted  int
+	MutationsCommitted  int
+	NoOpSkipped         int
+	AppFailure          bool
+	GenFailure          bool
+	LedgerPersistErr    bool
+	Timeout             bool
+	TransportErr        bool
+	ExpectedAuthDenial  bool
+	ExpectedAuthDenials int
+	CrossTenantChk      bool
+	CrossTenantLk       bool
+	Leak                *state.LeakEvidence
+	IntegrityErr        bool
+	Err                 error
 }
 
-// ClassifyHTTPErrorClass categorizes a failed operation into a distinct HTTP/transport failure class.
+// ClassifyHTTPErrorClass categorizes an operation outcome into a distinct HTTP/transport/security class.
+// Expected negative-test authorization denials are separated as "expected_auth_denial" and are
+// NEVER counted as unexpected application 4xx defects.
 func ClassifyHTTPErrorClass(out OpOutcome) string {
 	if out.Timeout {
 		return "timeout"
@@ -104,14 +143,27 @@ func ClassifyHTTPErrorClass(out OpOutcome) string {
 	if out.TransportErr {
 		return "transport"
 	}
+	if out.GenFailure {
+		return "gen_failure"
+	}
+	if out.ExpectedAuthDenial && !out.AppFailure && !out.CrossTenantLk && !out.IntegrityErr && out.Err == nil {
+		return "expected_auth_denial"
+	}
 	if out.StatusCode == http.StatusTooManyRequests {
 		return "429"
 	}
 	if out.StatusCode >= 500 && out.StatusCode < 600 {
 		return "5xx"
 	}
+	if out.StatusCode == http.StatusUnauthorized || out.StatusCode == http.StatusForbidden {
+		if out.AppFailure || out.Err != nil {
+			return "unexpected_auth_4xx"
+		}
+	}
 	if out.StatusCode >= 400 && out.StatusCode < 500 {
-		return "4xx"
+		if out.AppFailure || out.Err != nil {
+			return "unexpected_client_4xx"
+		}
 	}
 	if out.AppFailure {
 		return "app_other"
@@ -198,12 +250,19 @@ func AuthSuperuser(ctx context.Context, client *http.Client, baseURL, email, pas
 	return resp.Token, nil
 }
 
-// EnsureFixtures idempotently creates the staging synthetic collections, tenants, users,
-// and seed records without wiping prior campaign data if resuming.
-func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmail, superPass string, tenantCount int) (*Fixtures, error) {
+// EnsureFixtures idempotently creates the staging synthetic collections, canonical tenants,
+// active tenant memberships, synthetic users, and seed records without wiping prior campaign data.
+// It fails closed if provisioner is nil or if any canonical tenant/membership reconciliation fails.
+func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmail, superPass string, tenantCount int, provisioner TenantMembershipProvisioner) (*Fixtures, error) {
 	baseURL = strings.TrimRight(baseURL, "/")
 	if tenantCount <= 0 {
 		tenantCount = DefaultTenantCount
+	}
+	if provisioner == nil {
+		return nil, errors.New("tenant membership provisioner is required to create canonical active tenant memberships")
+	}
+	if err := provisioner.EnsureIAMSystemTables(); err != nil {
+		return nil, fmt.Errorf("ensure IAM system tables: %w", err)
 	}
 	token, err := AuthSuperuser(ctx, client, baseURL, superEmail, superPass)
 	if err != nil {
@@ -271,6 +330,7 @@ func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmai
 			"indexes": []string{
 				"CREATE INDEX idx_soak_items_tenant_seq ON soak_items (tenant_id, seq DESC)",
 				"CREATE INDEX idx_soak_items_tenant_cat ON soak_items (tenant_id, category)",
+				"CREATE INDEX idx_soak_items_tenant_updated ON soak_items (tenant_id, updated ASC)",
 				"CREATE INDEX idx_soak_items_op_id ON soak_items (op_id)",
 			},
 		})
@@ -305,11 +365,26 @@ func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmai
 		}
 	}
 
-	// 4. Create or authenticate synthetic multi-tenant users
+	// 4. Create canonical tenants, synthetic multi-tenant users, and active tenant memberships
+	tenantIDs := make([]string, 0, tenantCount)
 	users := make([]SyntheticUser, 0, tenantCount*UsersPerTenant)
 	seedIDs := make(map[string]string, tenantCount)
 	for t := range tenantCount {
-		tid := fmt.Sprintf("soak_tenant_%02d", t)
+		slug := fmt.Sprintf("soak_tenant_%02d", t)
+		tenantName := fmt.Sprintf("Soak Tenant %02d", t)
+		tenant, tErr := provisioner.GetTenant(slug)
+		if errors.Is(tErr, core.ErrTenantNotFound) {
+			tenant, tErr = provisioner.CreateTenant(tenantName, slug)
+		}
+		if tErr != nil || tenant == nil || tenant.Id == "" {
+			return nil, fmt.Errorf("provision canonical tenant %s: %w", slug, tErr)
+		}
+		if tenant.Status != core.TenantStatusActive {
+			return nil, fmt.Errorf("canonical tenant %s (%s) is not active (status=%s)", slug, tenant.Id, tenant.Status)
+		}
+		tid := tenant.Id
+		tenantIDs = append(tenantIDs, tid)
+
 		for u := range UsersPerTenant {
 			email := fmt.Sprintf("soak_t%02d_u%02d@staging.invalid", t, u)
 			stCreate, bodyCreate, errCreate := DoJSON(ctx, client, http.MethodPost, baseURL+"/api/collections/users/records", token, map[string]any{
@@ -325,34 +400,74 @@ func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmai
 			if stCreate != http.StatusOK && !strings.Contains(string(bodyCreate), "validation_not_unique") {
 				return nil, fmt.Errorf("create synthetic user %s: status=%d body=%s", email, stCreate, string(bodyCreate))
 			}
-			st, body, err := DoJSON(ctx, client, http.MethodPost, baseURL+"/api/collections/users/auth-with-password", "", map[string]string{
-				"identity": email,
-				"password": SyntheticUserPassword,
-			})
-			if err != nil || st != http.StatusOK {
-				return nil, fmt.Errorf("auth synthetic user %s: status=%d err=%v", email, st, err)
+
+			authUser := func() (string, string, string, error) {
+				st, body, err := DoJSON(ctx, client, http.MethodPost, baseURL+"/api/collections/users/auth-with-password", "", map[string]string{
+					"identity": email,
+					"password": SyntheticUserPassword,
+				})
+				if err != nil || st != http.StatusOK {
+					return "", "", "", fmt.Errorf("auth synthetic user %s: status=%d err=%v", email, st, err)
+				}
+				var resp struct {
+					Token  string `json:"token"`
+					Record struct {
+						ID       string `json:"id"`
+						TenantID string `json:"tenant_id"`
+					} `json:"record"`
+				}
+				if err := json.Unmarshal(body, &resp); err != nil || resp.Token == "" || resp.Record.ID == "" {
+					return "", "", "", fmt.Errorf("decode user %s auth response: %w", email, err)
+				}
+				return resp.Token, resp.Record.ID, resp.Record.TenantID, nil
 			}
-			var resp struct {
-				Token  string `json:"token"`
-				Record struct {
-					ID       string `json:"id"`
-					TenantID string `json:"tenant_id"`
-				} `json:"record"`
+
+			userToken, userID, currentTenantID, err := authUser()
+			if err != nil {
+				return nil, err
 			}
-			if err := json.Unmarshal(body, &resp); err != nil || resp.Token == "" {
-				return nil, fmt.Errorf("decode user %s auth response: %w", email, err)
-			}
-			if resp.Record.TenantID != tid {
-				_, _, _ = DoJSON(ctx, client, http.MethodPatch, baseURL+"/api/collections/users/records/"+resp.Record.ID, token, map[string]any{
+			if currentTenantID != tid {
+				stPatch, bodyPatch, errPatch := DoJSON(ctx, client, http.MethodPatch, baseURL+"/api/collections/users/records/"+userID, token, map[string]any{
 					"tenant_id": tid,
 				})
+				if errPatch != nil || stPatch != http.StatusOK {
+					return nil, fmt.Errorf("reconcile tenant_id for synthetic user %s (%s): status=%d err=%v body=%s", email, userID, stPatch, errPatch, string(bodyPatch))
+				}
+				// Re-authenticate after identity reconciliation so credentials and record state match canonical tenant ID.
+				userToken, userID, currentTenantID, err = authUser()
+				if err != nil {
+					return nil, fmt.Errorf("re-authenticate reconciled user %s: %w", email, err)
+				}
+				if currentTenantID != tid {
+					return nil, fmt.Errorf("user %s (%s) tenant_id reconciliation mismatch: got %q want %q", email, userID, currentTenantID, tid)
+				}
 			}
+
+			// Idempotently provision and verify active canonical tenant membership (required by Realtime /api/realtime).
+			mem, mErr := provisioner.GetTenantMembership(tid, userID)
+			if errors.Is(mErr, core.ErrMembershipNotFound) {
+				mem, mErr = provisioner.AddTenantMember(tid, userID, core.RoleMember)
+			}
+			if mErr != nil || mem == nil {
+				return nil, fmt.Errorf("provision active tenant membership for user %s (%s) in tenant %s (%s): %w", email, userID, slug, tid, mErr)
+			}
+			if mem.TenantId != tid || mem.UserId != userID || mem.Status != core.MembershipStatusActive {
+				return nil, fmt.Errorf("invalid tenant membership for user %s (%s) in tenant %s (%s): got tenant=%q user=%q status=%q",
+					email, userID, slug, tid, mem.TenantId, mem.UserId, mem.Status)
+			}
+			// Re-verify persisted membership through canonical GetTenantMembership lookup.
+			verifiedMem, vErr := provisioner.GetTenantMembership(tid, userID)
+			if vErr != nil || verifiedMem == nil || verifiedMem.Status != core.MembershipStatusActive {
+				return nil, fmt.Errorf("verify persisted active membership for user %s (%s) in tenant %s: %w", email, userID, tid, vErr)
+			}
+
 			users = append(users, SyntheticUser{
-				TenantID: tid,
-				UserID:   resp.Record.ID,
-				Email:    email,
-				Password: SyntheticUserPassword,
-				Token:    resp.Token,
+				TenantID:   tid,
+				TenantSlug: slug,
+				UserID:     userID,
+				Email:      email,
+				Password:   SyntheticUserPassword,
+				Token:      userToken,
 			})
 		}
 
@@ -371,7 +486,7 @@ func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmai
 		}
 		if seedIDs[tid] == "" {
 			seedOp := fmt.Sprintf("seed-%s", tid)
-			seedTitle := fmt.Sprintf("Baseline Seed %s", tid)
+			seedTitle := fmt.Sprintf("Baseline Seed %s", slug)
 			st, body, err := DoJSON(ctx, client, http.MethodPost, baseURL+"/api/collections/"+SoakItemsCollection+"/records", primary.Token, map[string]any{
 				"tenant_id": tid,
 				"owner":     primary.UserID,
@@ -394,7 +509,7 @@ func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmai
 			}
 			_, _, _ = DoJSON(ctx, client, http.MethodPost, baseURL+"/api/collections/"+SoakVectorsCollection+"/records", primary.Token, map[string]any{
 				"tenant_id": tid,
-				"label":     "seed_" + tid,
+				"label":     "seed_" + slug,
 				"embedding": MakeVector(t+1, vecDims),
 			})
 		}
@@ -404,6 +519,7 @@ func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmai
 		SuperuserEmail: superEmail,
 		SuperuserPass:  superPass,
 		SuperuserToken: token,
+		TenantIDs:      tenantIDs,
 		Users:          users,
 		SeedIDsByTen:   seedIDs,
 		VectorDims:     vecDims,
@@ -868,6 +984,7 @@ func (r *Runner) runCrossTenantNegative(ctx context.Context, caller SyntheticUse
 	t0 := time.Now()
 	httpAtt := 0
 	httpOK := 0
+	expectedDenials := 0
 	if foreignID != "" {
 		httpAtt++
 		st, _, err := DoJSON(ctx, r.client, http.MethodGet, r.baseURL+"/api/collections/"+SoakItemsCollection+"/records/"+foreignID, caller.Token, nil)
@@ -895,6 +1012,7 @@ func (r *Runner) runCrossTenantNegative(ctx context.Context, caller SyntheticUse
 			return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, AppFailure: true, Err: fmt.Errorf("cross-tenant get unexpected status=%d", st)}
 		}
 		httpOK++
+		expectedDenials++
 	}
 	httpAtt++
 	st, _, err := DoJSON(ctx, r.client, http.MethodPost, r.baseURL+"/api/collections/"+SoakItemsCollection+"/records", caller.Token, map[string]any{
@@ -924,7 +1042,17 @@ func (r *Runner) runCrossTenantNegative(ctx context.Context, caller SyntheticUse
 		return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, HTTPSucceeded: httpOK, AppFailure: true, Err: fmt.Errorf("cross-tenant write unexpected status=%d", st)}
 	}
 	httpOK++
-	return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, HTTPSucceeded: httpOK, CrossTenantChk: true}
+	expectedDenials++
+	return OpOutcome{
+		Kind:                OpCrossTenantDeny,
+		StatusCode:          st,
+		Latency:             time.Since(t0),
+		HTTPAttempted:       httpAtt,
+		HTTPSucceeded:       httpOK,
+		CrossTenantChk:      true,
+		ExpectedAuthDenial:  true,
+		ExpectedAuthDenials: expectedDenials,
+	}
 }
 
 func (r *Runner) runFileStorageJourney(ctx context.Context, u SyntheticUser) OpOutcome {
@@ -1095,21 +1223,182 @@ func RunExplainProbe(ctx context.Context, pool *pgxpool.Pool, tenantID string) (
 	return plan, rows.Err()
 }
 
-// SSEPool maintains persistent multi-tenant SSE subscriptions with periodic reconnects
-// and cross-tenant event isolation checks (Journey D).
+// SSESnapshot holds secret-free cumulative SSE observability counters and per-subscriber/tenant coverage breakdowns.
+type SSESnapshot struct {
+	ConnAttempts             int64            `json:"connAttempts"`
+	ConnSuccess              int64            `json:"connSuccess"`
+	SubSuccess               int64            `json:"subSuccess"`
+	DistinctSubscribersBound int              `json:"distinctSubscribersBound"`
+	DistinctSubscribersDeliv int              `json:"distinctSubscribersDelivered"`
+	DistinctTenantsDeliv     int              `json:"distinctTenantsDelivered"`
+	ActiveClients            int64            `json:"activeSubscribedClients"`
+	SubFailures              int64            `json:"subFailures"`
+	SubFailuresByClass       map[string]int64 `json:"subFailuresByClass,omitempty"`
+	DisconnectCauses         map[string]int64 `json:"disconnectCauses,omitempty"`
+	Reconnects               int64            `json:"reconnectAttempts"`
+	PlannedReconnects        int64            `json:"plannedReconnects"`
+	PlannedReconnectOverlap  int64            `json:"plannedReconnectOverlap"`
+	UnexpectedReconnects     int64            `json:"unexpectedReconnects"`
+	EventsRecv               int64            `json:"eventsRecv"`
+	ReplayEventsRecv         int64            `json:"replayEventsRecv"`
+	ResyncRequests           int64            `json:"resyncRequests"`
+	ResyncCompleted          int64            `json:"resyncCompleted"`
+	DuplicateEvents          int64            `json:"duplicateEvents"`
+	MalformedEvents          int64            `json:"malformedEvents"`
+	ConsecutiveAuthErrors    int64            `json:"consecutiveAuthErrors"`
+}
+
+// SSEPool maintains persistent multi-tenant SSE subscriptions with periodic planned reconnects,
+// replay verification, secret-free observability, and cross-tenant event isolation checks (Journey D).
 type SSEPool struct {
 	baseURL  string
 	fixtures *Fixtures
 	client   *http.Client
 	count    int
 
-	ActiveClients atomic.Int64
-	EventsRecv    atomic.Int64
-	Reconnects    atomic.Int64
-	Leaks         atomic.Int64
+	// PlannedReconnectBaseTTL controls per-subscriber planned reconnect rotation (default 5m + stagger).
+	PlannedReconnectBaseTTL time.Duration
+	// BackoffBase controls initial exponential retry backoff (default 1s; capped at 15s).
+	BackoffBase time.Duration
+	BackoffMax  time.Duration
+
+	ConnAttempts            atomic.Int64
+	ConnSuccess             atomic.Int64
+	SubSuccess              atomic.Int64
+	ActiveClients           atomic.Int64 // ONLY authenticated, subscribed clients (after POST 204)
+	SubFailures             atomic.Int64
+	Reconnects              atomic.Int64
+	PlannedReconnects       atomic.Int64
+	PlannedReconnectOverlap atomic.Int64
+	UnexpectedReconnects    atomic.Int64
+	EventsRecv              atomic.Int64 // ONLY valid application record events (excludes control messages)
+	ReplayEventsRecv        atomic.Int64
+	ResyncRequests          atomic.Int64
+	ResyncCompleted         atomic.Int64
+	DuplicateEvents         atomic.Int64
+	MalformedEvents         atomic.Int64
+	ConsecutiveAuthErrors   atomic.Int64
+	Leaks                   atomic.Int64
+
+	diagMu               sync.Mutex
+	subFailuresByClass   map[string]int64
+	disconnectCauses     map[string]int64
+	boundSubscribers     map[int]bool
+	deliveredSubscribers map[int]bool
+	deliveredTenants     map[string]bool
 
 	leakMu     sync.Mutex
 	leakEvents []state.LeakEvidence
+}
+
+// Snapshot returns a secret-free copy of all SSE diagnostic counters and breakdowns.
+func (p *SSEPool) Snapshot() SSESnapshot {
+	p.diagMu.Lock()
+	subByClass := make(map[string]int64, len(p.subFailuresByClass))
+	for k, v := range p.subFailuresByClass {
+		subByClass[k] = v
+	}
+	discByCause := make(map[string]int64, len(p.disconnectCauses))
+	for k, v := range p.disconnectCauses {
+		discByCause[k] = v
+	}
+	distBound := len(p.boundSubscribers)
+	distDeliv := len(p.deliveredSubscribers)
+	distTenants := len(p.deliveredTenants)
+	p.diagMu.Unlock()
+
+	return SSESnapshot{
+		ConnAttempts:             p.ConnAttempts.Load(),
+		ConnSuccess:              p.ConnSuccess.Load(),
+		SubSuccess:               p.SubSuccess.Load(),
+		DistinctSubscribersBound: distBound,
+		DistinctSubscribersDeliv: distDeliv,
+		DistinctTenantsDeliv:     distTenants,
+		ActiveClients:            p.ActiveClients.Load(),
+		SubFailures:              p.SubFailures.Load(),
+		SubFailuresByClass:       subByClass,
+		DisconnectCauses:         discByCause,
+		Reconnects:               p.Reconnects.Load(),
+		PlannedReconnects:        p.PlannedReconnects.Load(),
+		PlannedReconnectOverlap:  p.PlannedReconnectOverlap.Load(),
+		UnexpectedReconnects:     p.UnexpectedReconnects.Load(),
+		EventsRecv:               p.EventsRecv.Load(),
+		ReplayEventsRecv:         p.ReplayEventsRecv.Load(),
+		ResyncRequests:           p.ResyncRequests.Load(),
+		ResyncCompleted:          p.ResyncCompleted.Load(),
+		DuplicateEvents:          p.DuplicateEvents.Load(),
+		MalformedEvents:          p.MalformedEvents.Load(),
+		ConsecutiveAuthErrors:    p.ConsecutiveAuthErrors.Load(),
+	}
+}
+
+func (p *SSEPool) recordSubscriberBound(idx int) {
+	p.diagMu.Lock()
+	p.boundSubscribers[idx] = true
+	p.diagMu.Unlock()
+}
+
+func (p *SSEPool) recordSubscriberDelivered(idx int, tenantID string) {
+	p.diagMu.Lock()
+	p.deliveredSubscribers[idx] = true
+	if tenantID != "" {
+		p.deliveredTenants[tenantID] = true
+	}
+	p.diagMu.Unlock()
+}
+
+func (p *SSEPool) recordSubFailure(class string) {
+	p.SubFailures.Add(1)
+	p.diagMu.Lock()
+	p.subFailuresByClass[class]++
+	p.diagMu.Unlock()
+}
+
+func (p *SSEPool) recordDisconnect(cause string) {
+	p.diagMu.Lock()
+	p.disconnectCauses[cause]++
+	p.diagMu.Unlock()
+}
+
+func classifySSESubFailure(status int, err error) (class string, isAuthFailure bool) {
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return "timeout", false
+		}
+		var ne net.Error
+		if errors.As(err, &ne) && ne.Timeout() {
+			return "timeout", false
+		}
+		return "transport_error", false
+	}
+	switch {
+	case status == http.StatusUnauthorized:
+		return "401_unauthorized", true
+	case status == http.StatusForbidden:
+		return "403_forbidden", true
+	case status == http.StatusNotFound:
+		return "404_client_not_found", false
+	case status == http.StatusTooManyRequests:
+		return "429_rate_limited", false
+	case status >= 500:
+		return "5xx_server_error", false
+	case status >= 400:
+		return "other_4xx", false
+	default:
+		return fmt.Sprintf("unexpected_status_%d", status), false
+	}
+}
+
+func parseSSEEventTimestampMs(eventID string) (int64, bool) {
+	tsStr, _, ok := strings.Cut(eventID, "_")
+	if !ok || tsStr == "" {
+		return 0, false
+	}
+	ts, err := strconv.ParseInt(tsStr, 10, 64)
+	if err != nil || ts <= 0 {
+		return 0, false
+	}
+	return ts, true
 }
 
 // DrainLeaks returns and clears accumulated secret-free SSE leak evidence records.
@@ -1139,10 +1428,18 @@ func NewSSEPool(baseURL string, fixtures *Fixtures, count int) *SSEPool {
 		count = 8
 	}
 	return &SSEPool{
-		baseURL:  strings.TrimRight(baseURL, "/"),
-		fixtures: fixtures,
-		client:   NewHTTPClient(15 * time.Second),
-		count:    count,
+		baseURL:                 strings.TrimRight(baseURL, "/"),
+		fixtures:                fixtures,
+		client:                  NewHTTPClient(15 * time.Second),
+		count:                   count,
+		PlannedReconnectBaseTTL: 5 * time.Minute,
+		BackoffBase:             1 * time.Second,
+		BackoffMax:              15 * time.Second,
+		subFailuresByClass:      make(map[string]int64),
+		disconnectCauses:        make(map[string]int64),
+		boundSubscribers:        make(map[int]bool),
+		deliveredSubscribers:    make(map[int]bool),
+		deliveredTenants:        make(map[string]bool),
 	}
 }
 
@@ -1159,8 +1456,31 @@ func (p *SSEPool) Run(ctx context.Context) {
 	wg.Wait()
 }
 
+func (p *SSEPool) nextBackoff(failures int) time.Duration {
+	base := p.BackoffBase
+	if base <= 0 {
+		base = time.Second
+	}
+	capDur := p.BackoffMax
+	if capDur <= 0 {
+		capDur = 15 * time.Second
+	}
+	if failures <= 0 {
+		return base
+	}
+	shift := min(failures-1, 6)
+	d := base << shift
+	if d > capDur || d <= 0 {
+		d = capDur
+	}
+	return d
+}
+
 func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 	lastEventID := ""
+	consecFailures := 0
+	var pendingResync atomic.Bool
+	seenEventIDs := make(map[string]struct{})
 	streamClient := &http.Client{Transport: p.client.Transport}
 	for ctx.Err() == nil {
 		p.fixtures.mu.RLock()
@@ -1173,40 +1493,74 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 				continue
 			}
 		}
-		user := p.fixtures.Users[idx%len(p.fixtures.Users)]
+		// Spread subscribers evenly across distinct tenants when count <= len(Users).
+		userIdx := (idx * UsersPerTenant) % len(p.fixtures.Users)
+		if idx >= len(p.fixtures.Users)/UsersPerTenant && UsersPerTenant > 0 {
+			userIdx = idx % len(p.fixtures.Users)
+		}
+		user := p.fixtures.Users[userIdx]
 		p.fixtures.mu.RUnlock()
 
-		connTTL := time.Duration(15+idx%10) * time.Minute
+		baseTTL := p.PlannedReconnectBaseTTL
+		if baseTTL <= 0 {
+			baseTTL = 5 * time.Minute
+		}
+		connTTL := baseTTL + time.Duration(idx%4)*(baseTTL/5)
 		connCtx, connCancel := context.WithTimeout(ctx, connTTL)
 		req, err := http.NewRequestWithContext(connCtx, http.MethodGet, p.baseURL+"/api/realtime", nil)
 		if err != nil {
 			connCancel()
 			return
 		}
-		if lastEventID != "" {
+		hadCursor := lastEventID != ""
+		cursorBeforeSub := lastEventID
+		if hadCursor {
 			req.Header.Set("Last-Event-ID", lastEventID)
 		}
+
+		p.ConnAttempts.Add(1)
 		resp, err := streamClient.Do(req)
 		if err != nil || resp.StatusCode != http.StatusOK {
 			if resp != nil {
 				_ = resp.Body.Close()
 			}
 			connCancel()
+			consecFailures++
+			p.recordDisconnect("connect_failed")
 			p.Reconnects.Add(1)
+			p.UnexpectedReconnects.Add(1)
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(3 * time.Second):
+			case <-time.After(p.nextBackoff(consecFailures)):
 				continue
 			}
 		}
+		p.ConnSuccess.Add(1)
 
-		p.ActiveClients.Add(1)
 		scanner := bufio.NewScanner(resp.Body)
 		scanner.Buffer(make([]byte, 32*1024), 512*1024)
-		subscribed := false
+		var subscribed atomic.Bool
+		var subFailed atomic.Bool
+		subIssued := false
+		var subStartMs int64
+		var subWG sync.WaitGroup
 		var curEvent, curID string
+		var discMu sync.Mutex
+		disconnectCause := ""
+		setDisconnectCause := func(c string) {
+			discMu.Lock()
+			if disconnectCause == "" {
+				disconnectCause = c
+			}
+			discMu.Unlock()
+		}
+
 		for scanner.Scan() {
+			if subFailed.Load() {
+				break
+			}
+
 			line := scanner.Text()
 			if line == "" {
 				curEvent = ""
@@ -1225,61 +1579,169 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 				continue
 			}
 			payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-			if curEvent == "PB_CONNECT" && !subscribed {
+			if curEvent == "PB_CONNECT" && !subIssued {
 				var d struct {
 					ClientId string `json:"clientId"`
 				}
 				if json.Unmarshal([]byte(payload), &d) == nil && d.ClientId != "" {
-					subStatus, _, subErr := DoJSON(connCtx, p.client, http.MethodPost, p.baseURL+"/api/realtime", user.Token, map[string]any{
-						"clientId":      d.ClientId,
-						"subscriptions": []string{SoakItemsCollection},
-					})
-					if subErr != nil || subStatus != http.StatusNoContent {
-						break
-					}
-					subscribed = true
+					subIssued = true
+					subStartMs = time.Now().UnixMilli()
+					clientID := d.ClientId
+					// Issue POST /api/realtime concurrently so server replay events written during
+					// subscription binding can be drained without TCP buffer deadlock, and so
+					// ActiveClients / subscription rejection are reflected immediately.
+					subWG.Add(1)
+					go func() {
+						defer subWG.Done()
+						st, _, sErr := DoJSON(connCtx, p.client, http.MethodPost, p.baseURL+"/api/realtime", user.Token, map[string]any{
+							"clientId":      clientID,
+							"subscriptions": []string{SoakItemsCollection},
+						})
+						if sErr != nil || st != http.StatusNoContent {
+							class, isAuth := classifySSESubFailure(st, sErr)
+							p.recordSubFailure(class)
+							if isAuth {
+								p.ConsecutiveAuthErrors.Add(1)
+							}
+							subFailed.Store(true)
+							setDisconnectCause("subscription_rejected")
+							connCancel()
+							return
+						}
+						if subscribed.CompareAndSwap(false, true) {
+							p.ConsecutiveAuthErrors.Store(0)
+							p.SubSuccess.Add(1)
+							p.ActiveClients.Add(1)
+							p.recordSubscriberBound(idx)
+							if pendingResync.CompareAndSwap(true, false) {
+								p.ResyncCompleted.Add(1)
+							}
+						}
+					}()
+				} else {
+					p.recordSubFailure("pb_connect_missing")
+					subFailed.Store(true)
+					setDisconnectCause("subscription_rejected")
+					connCancel()
+					break
 				}
 				continue
 			}
 			if curEvent == "PB_RESYNC_REQUIRED" {
+				p.ResyncRequests.Add(1)
+				pendingResync.Store(true)
 				lastEventID = ""
+				hadCursor = false
 				continue
 			}
+			if curEvent == "PB_CONNECT" || strings.HasPrefix(curEvent, "PB_") {
+				continue
+			}
+
+			// Count ONLY valid application record events (never control messages or malformed frames).
 			var evt struct {
+				Action string `json:"action"`
 				Record struct {
 					ID       string `json:"id"`
 					TenantID string `json:"tenant_id"`
 				} `json:"record"`
 			}
-			if json.Unmarshal([]byte(payload), &evt) == nil {
-				p.EventsRecv.Add(1)
-				if curID != "" {
-					lastEventID = curID
-				}
-				if evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
-					p.recordLeak(state.LeakEvidence{
-						TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
-						Channel:        "sse",
-						Operation:      "sse_event",
-						Collection:     SoakItemsCollection,
-						Event:          curEvent,
-						EventID:        curID,
-						ExpectedTenant: user.TenantID,
-						ActualTenant:   evt.Record.TenantID,
-						RecordID:       evt.Record.ID,
-					})
+			if uErr := json.Unmarshal([]byte(payload), &evt); uErr != nil || evt.Action == "" || evt.Record.ID == "" {
+				p.MalformedEvents.Add(1)
+				continue
+			}
+			if curID != "" {
+				if _, dup := seenEventIDs[curID]; dup {
+					p.DuplicateEvents.Add(1)
+				} else {
+					if len(seenEventIDs) >= 2000 {
+						clear(seenEventIDs)
+					}
+					seenEventIDs[curID] = struct{}{}
 				}
 			}
+			p.EventsRecv.Add(1)
+			p.recordSubscriberDelivered(idx, evt.Record.TenantID)
+			if pendingResync.CompareAndSwap(true, false) {
+				p.ResyncCompleted.Add(1)
+			}
+			if hadCursor && curID != "" && curID != cursorBeforeSub {
+				if evTs, ok := parseSSEEventTimestampMs(curID); ok && subStartMs > 0 && evTs <= subStartMs {
+					p.ReplayEventsRecv.Add(1)
+				} else if !subscribed.Load() {
+					// Arrived before POST /api/realtime returned 204 during cursor replay
+					p.ReplayEventsRecv.Add(1)
+				}
+			}
+			if curID != "" {
+				lastEventID = curID
+			}
+			if evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
+				p.recordLeak(state.LeakEvidence{
+					TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
+					Channel:        "sse",
+					Operation:      "sse_event",
+					Collection:     SoakItemsCollection,
+					Event:          curEvent,
+					EventID:        curID,
+					ExpectedTenant: user.TenantID,
+					ActualTenant:   evt.Record.TenantID,
+					RecordID:       evt.Record.ID,
+				})
+			}
 		}
+
+		scanErr := scanner.Err()
 		_ = resp.Body.Close()
-		p.ActiveClients.Add(-1)
+		planned := ctx.Err() == nil && errors.Is(connCtx.Err(), context.DeadlineExceeded) && !subFailed.Load() && subscribed.Load()
 		connCancel()
+		subWG.Wait()
+		if subscribed.Load() {
+			p.ActiveClients.Add(-1)
+			consecFailures = 0
+		}
+
+		discMu.Lock()
+		cause := disconnectCause
+		discMu.Unlock()
+		if cause == "" {
+			switch {
+			case ctx.Err() != nil:
+				cause = "context_canceled"
+			case planned:
+				cause = "planned_ttl_reconnect"
+			case !subIssued:
+				p.recordSubFailure("pb_connect_missing")
+				cause = "subscription_rejected"
+			case scanErr != nil:
+				cause = "stream_read_error"
+			default:
+				cause = "stream_eof"
+			}
+		}
+		p.recordDisconnect(cause)
+
 		if ctx.Err() == nil {
 			p.Reconnects.Add(1)
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(1 * time.Second):
+			if planned {
+				p.PlannedReconnects.Add(1)
+				if p.ActiveClients.Load() > 0 {
+					p.PlannedReconnectOverlap.Add(1)
+				}
+				// Brief pause before planned reconnect so writes occur during disconnect to exercise Last-Event-ID replay.
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(1 * time.Second):
+				}
+			} else {
+				consecFailures++
+				p.UnexpectedReconnects.Add(1)
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(p.nextBackoff(consecFailures)):
+				}
 			}
 		}
 	}

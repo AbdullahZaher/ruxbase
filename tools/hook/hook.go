@@ -29,6 +29,9 @@ type Handler[T Resolver] struct {
 	//
 	// If 0, the handler will be executed in the same order it was registered.
 	Priority int
+
+	// tags records optional TaggedHook filter tags for applicability inspection.
+	tags []string
 }
 
 // Hook defines a generic concurrent safe structure for managing event hooks.
@@ -141,6 +144,54 @@ func (h *Hook[T]) Length() int {
 	defer h.mu.RUnlock()
 
 	return len(h.handlers)
+}
+
+// HasApplicableHandlersExcludingPtrs reports whether any registered handler
+// is applicable to eventTags and is not one of the exact excludedPtrs handlers.
+//
+// Pointer identity (rather than string Id) ensures a caller-registered handler
+// with a colliding Id is never mistakenly excluded.
+func (h *Hook[T]) HasApplicableHandlersExcludingPtrs(eventTags []string, excludedPtrs ...*Handler[T]) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	for _, handler := range h.handlers {
+		if handler == nil {
+			continue
+		}
+		excluded := false
+		for _, ptr := range excludedPtrs {
+			if ptr != nil && handler == ptr {
+				excluded = true
+				break
+			}
+		}
+		if excluded {
+			continue
+		}
+
+		if len(handler.tags) > 0 && len(eventTags) > 0 {
+			applicable := false
+			for _, ht := range handler.tags {
+				for _, et := range eventTags {
+					if ht == et {
+						applicable = true
+						break
+					}
+				}
+				if applicable {
+					break
+				}
+			}
+			if !applicable {
+				continue
+			}
+		}
+
+		return true
+	}
+
+	return false
 }
 
 // Trigger executes all registered hook handlers one by one

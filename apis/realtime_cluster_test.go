@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
@@ -467,5 +468,37 @@ func TestRealtimeClusterRecreatedCollection(t *testing.T) {
 		expectRealtimeMessage(t, client, "delete", record.Id)
 
 		t.Logf("iteration %d completed", i)
+	}
+}
+
+func TestRealtimeClusterLiveDeliveryWithJournalFailure(t *testing.T) {
+	apps := newClusterTestApps(t, 2)
+	a, b := apps[0], apps[1]
+	client := subscriptions.NewDefaultClient()
+	client.Subscribe("demo2/*")
+	a.SubscriptionsBroker().Register(client)
+	defer a.SubscriptionsBroker().Unregister(client.Id())
+	// Inject a real write failure without blocking committed CRUD.
+	if _, err := b.DB().NewQuery("ALTER TABLE public._realtime_events ADD CONSTRAINT audit10_reject_hook_write CHECK (op NOT IN ('create', 'update')) NOT VALID").Execute(); err != nil {
+		t.Fatal(err)
+	}
+	col, err := b.FindCollectionByNameOrId("demo2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := core.NewRecord(col)
+	rec.Set("title", "audit10 live fallback")
+	if err := b.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	expectRealtimeMessage(t, client, "create", rec.Id)
+	rec.Set("title", "audit10 live fallback updated")
+	if err := b.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	expectRealtimeMessage(t, client, "update", rec.Id)
+	var count int
+	if err := b.DB().NewQuery("SELECT count(*) FROM public._realtime_events WHERE record_id = {:id}").Bind(dbx.Params{"id": rec.Id}).Row(&count); err != nil || count != 0 {
+		t.Fatalf("journal failure was not established: rows=%d err=%v", count, err)
 	}
 }
