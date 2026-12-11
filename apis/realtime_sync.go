@@ -1,6 +1,11 @@
 package apis
 
 import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -8,6 +13,16 @@ import (
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tools/router"
+	"github.com/AbdullahZaher/ruxbase/tools/types"
+)
+
+// maxSyncMutations is the max number of mutations of a single batch sync request.
+const maxSyncMutations = 500
+
+const (
+	syncStatusApplied   = "applied"
+	syncStatusServerWon = "conflict_server_won"
+	syncStatusRejected  = "rejected"
 )
 
 // bindRealtimeSync registers delta sync and batch sync endpoints on the API router group.
@@ -137,6 +152,10 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 		return e.BadRequestError("Invalid batch sync payload", err)
 	}
 
+	if len(form.Mutations) > maxSyncMutations {
+		return e.BadRequestError(fmt.Sprintf("A sync batch can't have more than %d mutations", maxSyncMutations), nil)
+	}
+
 	col, err := e.App.FindCollectionByNameOrId(strings.TrimSpace(form.Collection))
 	if err != nil {
 		return e.NotFoundError("Collection not found", err)
@@ -148,219 +167,19 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 		syncTimestamp = time.Now().UTC()
 	}
 
-	reqInfo, _ := e.RequestInfo()
+	applied := make([]mutationResult, 0, len(form.Mutations))
+	conflicts := make([]mutationResult, 0, len(form.Mutations))
 
-	applied := make([]mutationResult, 0)
-	conflicts := make([]mutationResult, 0)
-
-	err = e.App.RunInTransaction(func(txApp core.App) error {
-		for _, m := range form.Mutations {
-			action := strings.ToLower(strings.TrimSpace(m.Action))
-			recordId := strings.TrimSpace(m.Id)
-
-			var clientTime time.Time
-			if m.ClientUpdatedAt != "" {
-				if t, err := time.Parse(time.RFC3339Nano, m.ClientUpdatedAt); err == nil {
-					clientTime = t.UTC()
-				} else if t, err := time.Parse(time.RFC3339, m.ClientUpdatedAt); err == nil {
-					clientTime = t.UTC()
-				}
-			}
-
-			switch action {
-			case "create":
-				if !e.HasSuperuserAuth() && col.CreateRule == nil {
-					conflicts = append(conflicts, mutationResult{
-						Id:     recordId,
-						Action: action,
-						Status: "rejected",
-						Error:  "Create rule does not allow creating records in this collection",
-					})
-					continue
-				}
-
-				// Check if record exists
-				existing, err := txApp.FindRecordById(col, recordId)
-				if err == nil && existing != nil {
-					// Exists: LWW applies
-					serverUpdated := existing.GetDateTime("updated").Time().UTC()
-					if !clientTime.IsZero() && clientTime.Before(serverUpdated) {
-						conflicts = append(conflicts, mutationResult{
-							Id:      recordId,
-							Action:  action,
-							Status:  "conflict_server_won",
-							Current: existing.PublicExport(),
-						})
-					} else {
-						existing.Load(m.Data)
-						if err := txApp.Save(existing); err != nil {
-							conflicts = append(conflicts, mutationResult{
-								Id:     recordId,
-								Action: action,
-								Status: "rejected",
-								Error:  err.Error(),
-							})
-						} else {
-							applied = append(applied, mutationResult{
-								Id:     recordId,
-								Action: action,
-								Status: "applied",
-							})
-						}
-					}
-					continue
-				}
-
-				// New record create
-				newRec := core.NewRecord(col)
-				if recordId != "" {
-					newRec.Set("id", recordId)
-				}
-				newRec.Load(m.Data)
-				if err := txApp.Save(newRec); err != nil {
-					conflicts = append(conflicts, mutationResult{
-						Id:     recordId,
-						Action: action,
-						Status: "rejected",
-						Error:  err.Error(),
-					})
-				} else {
-					applied = append(applied, mutationResult{
-						Id:     newRec.Id,
-						Action: action,
-						Status: "applied",
-					})
-				}
-
-			case "update":
-				if !e.HasSuperuserAuth() && col.UpdateRule == nil {
-					conflicts = append(conflicts, mutationResult{
-						Id:     recordId,
-						Action: action,
-						Status: "rejected",
-						Error:  "Update rule does not allow updating records in this collection",
-					})
-					continue
-				}
-
-				existing, err := txApp.FindRecordById(col, recordId)
-				if err != nil || existing == nil {
-					conflicts = append(conflicts, mutationResult{
-						Id:     recordId,
-						Action: action,
-						Status: "conflict_server_won",
-						Error:  "Record not found on server",
-					})
-					continue
-				}
-
-				// Check permission
-				if !e.HasSuperuserAuth() {
-					if ok, _ := txApp.CanAccessRecord(existing, reqInfo, col.UpdateRule); !ok {
-						conflicts = append(conflicts, mutationResult{
-							Id:     recordId,
-							Action: action,
-							Status: "rejected",
-							Error:  "Insufficient permissions to update record",
-						})
-						continue
-					}
-				}
-
-				// LWW Conflict check
-				serverUpdated := existing.GetDateTime("updated").Time().UTC()
-				if !clientTime.IsZero() && clientTime.Before(serverUpdated) {
-					conflicts = append(conflicts, mutationResult{
-						Id:      recordId,
-						Action:  action,
-						Status:  "conflict_server_won",
-						Current: existing.PublicExport(),
-					})
-				} else {
-					existing.Load(m.Data)
-					if err := txApp.Save(existing); err != nil {
-						conflicts = append(conflicts, mutationResult{
-							Id:     recordId,
-							Action: action,
-							Status: "rejected",
-							Error:  err.Error(),
-						})
-					} else {
-						applied = append(applied, mutationResult{
-							Id:     recordId,
-							Action: action,
-							Status: "applied",
-						})
-					}
-				}
-
-			case "delete":
-				if !e.HasSuperuserAuth() && col.DeleteRule == nil {
-					conflicts = append(conflicts, mutationResult{
-						Id:     recordId,
-						Action: action,
-						Status: "rejected",
-						Error:  "Delete rule does not allow deleting records in this collection",
-					})
-					continue
-				}
-
-				existing, err := txApp.FindRecordById(col, recordId)
-				if err != nil || existing == nil {
-					// Already deleted -> idempotent success
-					applied = append(applied, mutationResult{
-						Id:     recordId,
-						Action: action,
-						Status: "applied",
-					})
-					continue
-				}
-
-				// Check permission
-				if !e.HasSuperuserAuth() {
-					if ok, _ := txApp.CanAccessRecord(existing, reqInfo, col.DeleteRule); !ok {
-						conflicts = append(conflicts, mutationResult{
-							Id:     recordId,
-							Action: action,
-							Status: "rejected",
-							Error:  "Insufficient permissions to delete record",
-						})
-						continue
-					}
-				}
-
-				// LWW Conflict check
-				serverUpdated := existing.GetDateTime("updated").Time().UTC()
-				if !clientTime.IsZero() && clientTime.Before(serverUpdated) {
-					conflicts = append(conflicts, mutationResult{
-						Id:      recordId,
-						Action:  action,
-						Status:  "conflict_server_won",
-						Current: existing.PublicExport(),
-					})
-				} else {
-					if err := txApp.Delete(existing); err != nil {
-						conflicts = append(conflicts, mutationResult{
-							Id:     recordId,
-							Action: action,
-							Status: "rejected",
-							Error:  err.Error(),
-						})
-					} else {
-						applied = append(applied, mutationResult{
-							Id:     recordId,
-							Action: action,
-							Status: "applied",
-						})
-					}
-				}
-			}
+	// each mutation is applied on its own, so a rejected one doesn't affect the others
+	for _, m := range form.Mutations {
+		result := applySyncMutation(e, col, m)
+		switch {
+		case result == nil: // unknown action
+		case result.Status == syncStatusApplied:
+			applied = append(applied, *result)
+		default:
+			conflicts = append(conflicts, *result)
 		}
-		return nil
-	})
-
-	if err != nil {
-		return e.InternalServerError("Failed to execute sync batch", err)
 	}
 
 	return e.JSON(http.StatusOK, map[string]any{
@@ -369,4 +188,182 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 		"applied":    applied,
 		"conflicts":  conflicts,
 	})
+}
+
+// applySyncMutation applies a single offline mutation through the records API
+// handlers, so that the collection API rules, the request hooks and the field
+// protections are the same as for the regular record requests.
+func applySyncMutation(e *core.RequestEvent, col *core.Collection, m syncMutation) *mutationResult {
+	action := strings.ToLower(strings.TrimSpace(m.Action))
+	recordId := strings.TrimSpace(m.Id)
+	result := &mutationResult{Id: recordId, Action: action}
+
+	reject := func(message string) *mutationResult {
+		result.Status = syncStatusRejected
+		result.Error = message
+		return result
+	}
+	apply := func() *mutationResult {
+		result.Status = syncStatusApplied
+		return result
+	}
+
+	var rule *string
+	switch action {
+	case "create":
+		rule = col.CreateRule
+	case "update":
+		rule = col.UpdateRule
+	case "delete":
+		rule = col.DeleteRule
+	default:
+		return nil
+	}
+
+	if rule == nil && !e.HasSuperuserAuth() {
+		return reject("The collection rules don't allow to " + action + " records")
+	}
+
+	// the id is used as a path segment of the records API url
+	if strings.ContainsAny(recordId, "/?#%") {
+		return reject("Invalid record id")
+	}
+
+	var existing *core.Record
+	if recordId != "" {
+		record, err := e.App.FindRecordById(col, recordId)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			e.App.Logger().Warn("Failed to load a sync record", "error", err)
+			return reject("Failed to load the record")
+		}
+		if err == nil {
+			existing = record
+		}
+	}
+
+	recordsURL := "/api/collections/" + col.Name + "/records"
+
+	if existing == nil {
+		switch action {
+		case "update":
+			result.Status = syncStatusServerWon
+			result.Error = "Record not found on server"
+			return result
+		case "delete":
+			return apply() // already deleted
+		}
+
+		data := maps.Clone(m.Data)
+		if data == nil {
+			data = map[string]any{}
+		}
+		if recordId != "" {
+			data["id"] = recordId
+		}
+
+		response, err := processInternalRequest(e.App, e, &core.InternalRequest{
+			Method: http.MethodPost,
+			URL:    recordsURL,
+			Body:   data,
+		}, core.RequestInfoContextDefault, nil)
+		if err != nil {
+			return reject(syncErrorMessage(err))
+		}
+
+		if raw, ok := response.Body.(types.JSONRaw); ok {
+			created := struct {
+				Id string `json:"id"`
+			}{}
+			if json.Unmarshal(raw, &created) == nil && created.Id != "" {
+				result.Id = created.Id
+			}
+		}
+
+		return apply()
+	}
+
+	// Last-Write-Wins
+	if syncIsStale(existing, m.ClientUpdatedAt) {
+		// the server record is returned only to the clients that can view it
+		current := syncViewableRecord(e, existing)
+		if current == nil {
+			return reject("Insufficient permissions to access the record")
+		}
+		result.Status = syncStatusServerWon
+		result.Current = current
+		return result
+	}
+
+	request := &core.InternalRequest{
+		Method: http.MethodDelete,
+		URL:    recordsURL + "/" + existing.Id,
+	}
+	if action != "delete" {
+		// a "create" of an existing record is an update (eg. a retried offline create)
+		request.Method = http.MethodPatch
+		request.Body = maps.Clone(m.Data)
+		delete(request.Body, "id")
+	}
+
+	if _, err := processInternalRequest(e.App, e, request, core.RequestInfoContextDefault, nil); err != nil {
+		return reject(syncErrorMessage(err))
+	}
+
+	return apply()
+}
+
+// syncIsStale reports whether the record was changed on the server after the client time.
+func syncIsStale(record *core.Record, clientUpdatedAt string) bool {
+	if clientUpdatedAt == "" {
+		return false
+	}
+
+	clientTime, err := time.Parse(time.RFC3339Nano, clientUpdatedAt)
+	if err != nil {
+		return false
+	}
+
+	return clientTime.UTC().Before(record.GetDateTime("updated").Time().UTC())
+}
+
+// syncViewableRecord returns the export of the record if the request is allowed
+// to view it, otherwise nil.
+func syncViewableRecord(e *core.RequestEvent, record *core.Record) map[string]any {
+	requestInfo, err := e.RequestInfo()
+	if err != nil {
+		return nil
+	}
+
+	viewInfo := *requestInfo
+	viewInfo.Method = http.MethodGet
+	viewInfo.Body = map[string]any{}
+
+	ok, err := e.App.CanAccessRecord(record, &viewInfo, record.Collection().ViewRule)
+	if err != nil || !ok {
+		return nil
+	}
+
+	if err := EnrichRecord(e, record); err != nil {
+		e.App.Logger().Warn("Failed to enrich a sync record", "error", err)
+		return nil
+	}
+
+	return record.PublicExport()
+}
+
+// syncErrorMessage returns the client message of a failed records API call.
+func syncErrorMessage(err error) string {
+	apiErr := router.ToApiError(err)
+
+	if apiErr.Status == http.StatusForbidden || apiErr.Status == http.StatusNotFound {
+		return "Insufficient permissions to change the record"
+	}
+
+	if len(apiErr.Data) > 0 {
+		if raw, marshalErr := json.Marshal(apiErr.Data); marshalErr == nil {
+			return apiErr.Message + " " + string(raw)
+		}
+	}
+
+	return apiErr.Message
 }

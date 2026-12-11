@@ -120,8 +120,10 @@ func realtimeConnect(e *core.RequestEvent) error {
 		// register new subscription client
 		ce.App.SubscriptionsBroker().Register(ce.Client)
 		defer func() {
-			realtimeCleanupClientPresence(e.App, ce.Client.Id())
+			// ruxbase: unregister first so that a concurrent presence request
+			// doesn't track the client after its cleanup
 			e.App.SubscriptionsBroker().Unregister(ce.Client.Id())
+			realtimeCleanupClientPresence(e.App, ce.Client.Id())
 			realtimeClientLocks.Delete(ce.Client.Id())
 		}()
 
@@ -308,20 +310,9 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 		}
 
 		// ruxbase: validate active tenant context against membership before binding
-		activeTenant := strings.TrimSpace(e.Request.Header.Get("X-Tenant-Id"))
-		if activeTenant == "" && e.Auth != nil {
-			activeTenant = e.Auth.GetString(core.TenantIdField)
-		}
-		if activeTenant != "" {
-			if e.Auth == nil {
-				return e.ForbiddenError("Authentication required for tenant-scoped realtime subscriptions.", nil)
-			}
-			if !e.Auth.IsSuperuser() {
-				membership, err := e.App.GetTenantMembership(activeTenant, e.Auth.Id)
-				if err != nil || membership == nil || membership.Status != core.MembershipStatusActive {
-					return e.ForbiddenError("Invalid or unauthorized tenant context.", err)
-				}
-			}
+		activeTenant, err := realtimeActiveTenant(e.RequestEvent)
+		if err != nil {
+			return err
 		}
 
 		// update auth state

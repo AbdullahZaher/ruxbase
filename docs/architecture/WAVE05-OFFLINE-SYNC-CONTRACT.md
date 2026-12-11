@@ -75,7 +75,9 @@ Enables a client to synchronize all server modifications made since its last rec
 
 ### 3.2 Batch Push Sync (`POST /api/realtime/sync`)
 
-Enables a client to transmit offline mutations accumulated during network disconnection in a single atomic transaction.
+Enables a client to transmit offline mutations accumulated during network disconnection in a single request (up to 500 mutations).
+
+The mutations are applied one by one through the records API, so the collection rules, the request hooks, the field validations and the rate limits are the same as for the regular record requests. A rejected mutation doesn't roll back the others. A `create` of an existing record id is treated as an update and requires the update rule. The `current` server record of a conflict is returned only to the callers that satisfy the view rule, otherwise the mutation is `rejected`.
 
 - **Request**:
   ```http
