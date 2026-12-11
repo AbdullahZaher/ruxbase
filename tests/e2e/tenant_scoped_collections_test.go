@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -489,13 +490,25 @@ func TestTenantScoped_AMembershipCantBeClaimedWithAChosenId(t *testing.T) {
 	customers.CreateRule = types.Pointer("")
 	saveModel(t, s.app, customers)
 
-	res := gatewayRequest(s.mux, http.MethodPost, "/api/collections/tscustomers/records", "", "", map[string]any{
-		"id":              s.user.Id, // a tenant member of another auth collection
-		"email":           "impostor@example.com",
-		"password":        "validpassword123",
-		"passwordConfirm": "validpassword123",
-	})
-	if res.Code == http.StatusOK {
-		t.Errorf("Expected the signup with a member id to fail, got %s", res.Body.String())
+	// the membership remains after its record is deleted
+	// (the ids of the existing auth records are already unique across the collections)
+	if err := s.app.Delete(s.user); err != nil {
+		t.Fatalf("Failed to delete the member: %v", err)
+	}
+
+	signup := func(data map[string]any) *httptest.ResponseRecorder {
+		data["password"] = "validpassword123"
+		data["passwordConfirm"] = "validpassword123"
+		return gatewayRequest(s.mux, http.MethodPost, "/api/collections/tscustomers/records", "", "", data)
+	}
+
+	res := signup(map[string]any{"id": s.user.Id, "email": "impostor@example.com"})
+	if res.Code != http.StatusBadRequest || !strings.Contains(res.Body.String(), "validation_not_unique") {
+		t.Errorf("Expected the signup with the id of a membership to fail, got %d: %s", res.Code, res.Body.String())
+	}
+
+	other := signup(map[string]any{"email": "newcomer@example.com"})
+	if other.Code != http.StatusOK {
+		t.Errorf("Expected the signup without a chosen id to succeed, got %d: %s", other.Code, other.Body.String())
 	}
 }
