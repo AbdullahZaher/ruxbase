@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
 )
 
@@ -18,26 +19,22 @@ const (
 	TenantIdField = "tenant_id"
 )
 
+const (
+	tenantIsolationPolicy = "tenant_isolation_policy"
+	tenantSessionPolicy   = "tenant_session_policy"
+)
+
 // EnableTenantRLS enables Row-Level Security on the specified table,
-// installing the tenant_isolation_policy for strict SQL-level tenant isolation.
+// installing the tenant policies for SQL-level tenant isolation.
 func (app *BaseApp) EnableTenantRLS(tableName string) error {
 	quotedTable := quoteRLSIdent(tableName)
 
 	query := fmt.Sprintf(`
 		GRANT SELECT, INSERT, UPDATE, DELETE ON %s TO %s, %s, %s;
 		ALTER TABLE %s ENABLE ROW LEVEL SECURITY;
-		DROP POLICY IF EXISTS tenant_isolation_policy ON %s;
-		CREATE POLICY tenant_isolation_policy ON %s
-			FOR ALL
-			TO %s, %s, %s
-			USING (tenant_id = NULLIF(current_setting('%s', true), ''))
-			WITH CHECK (tenant_id = NULLIF(current_setting('%s', true), ''));
-	`, quotedTable, RLSAnonRole, RLSAuthenticatedRole, RLSAPIRole,
-		quotedTable, quotedTable, quotedTable,
-		RLSAnonRole, RLSAuthenticatedRole, RLSAPIRole,
-		RLSTenantSetting, RLSTenantSetting)
+	`, quotedTable, RLSAnonRole, RLSAuthenticatedRole, RLSAPIRole, quotedTable)
 
-	_, err := app.NonconcurrentDB().NewQuery(query).Execute()
+	_, err := app.NonconcurrentDB().NewQuery(query + tenantPoliciesSQL(quotedTable)).Execute()
 	if err != nil {
 		return fmt.Errorf("failed to enable tenant RLS on table %s: %w", tableName, err)
 	}
@@ -45,14 +42,63 @@ func (app *BaseApp) EnableTenantRLS(tableName string) error {
 	return nil
 }
 
-// DisableTenantRLS drops the tenant isolation policy and disables RLS on the table.
+// tenantPoliciesSQL returns the definition of the tenant policies of a table.
+//
+// The restrictive policy limits every session of the external roles to its
+// tenant, whatever the collection rules allow. The permissive one gives the
+// tenant rows to the sessions without an auth token (eg. service accounts);
+// the auth records get only what the collection rules allow.
+func tenantPoliciesSQL(quotedTable string) string {
+	match := "tenant_id = NULLIF(current_setting('" + RLSTenantSetting + "', true), '')"
+	session := match + " AND COALESCE(current_setting('" + RLSTokenSetting + "', true), '') = ''"
+
+	return fmt.Sprintf(`
+		DROP POLICY IF EXISTS %[1]s ON %[3]s;
+		DROP POLICY IF EXISTS %[2]s ON %[3]s;
+		CREATE POLICY %[1]s ON %[3]s AS RESTRICTIVE FOR ALL TO %[4]s, %[5]s
+			USING (%[7]s) WITH CHECK (%[7]s);
+		CREATE POLICY %[2]s ON %[3]s AS PERMISSIVE FOR ALL TO %[4]s, %[5]s, %[6]s
+			USING (%[8]s) WITH CHECK (%[8]s);
+	`, tenantIsolationPolicy, tenantSessionPolicy, quotedTable,
+		RLSAnonRole, RLSAuthenticatedRole, RLSAPIRole,
+		match, session)
+}
+
+// UpgradeTenantRLSPolicies replaces the permissive tenant_isolation_policy of
+// the previous versions (it was OR-ed with the collection rules).
+func UpgradeTenantRLSPolicies(app App) error {
+	schema, err := currentSchema(app)
+	if err != nil {
+		return err
+	}
+
+	var tables []string
+	err = app.DB().NewQuery(`
+		SELECT tablename FROM pg_policies
+		WHERE schemaname = {:schema} AND policyname = {:policy} AND permissive = 'PERMISSIVE'
+	`).Bind(dbx.Params{"schema": schema, "policy": tenantIsolationPolicy}).Column(&tables)
+	if err != nil {
+		return err
+	}
+
+	for _, table := range tables {
+		if _, err := app.DB().NewQuery(tenantPoliciesSQL(quoteRLSIdent(table))).Execute(); err != nil {
+			return fmt.Errorf("failed to upgrade the tenant policies of table %s: %w", table, err)
+		}
+	}
+
+	return nil
+}
+
+// DisableTenantRLS drops the tenant policies and disables RLS on the table.
 func (app *BaseApp) DisableTenantRLS(tableName string) error {
 	quotedTable := quoteRLSIdent(tableName)
 
 	query := fmt.Sprintf(`
-		DROP POLICY IF EXISTS tenant_isolation_policy ON %s;
+		DROP POLICY IF EXISTS %s ON %s;
+		DROP POLICY IF EXISTS %s ON %s;
 		ALTER TABLE %s DISABLE ROW LEVEL SECURITY;
-	`, quotedTable, quotedTable)
+	`, tenantIsolationPolicy, quotedTable, tenantSessionPolicy, quotedTable, quotedTable)
 
 	_, err := app.NonconcurrentDB().NewQuery(query).Execute()
 	if err != nil {

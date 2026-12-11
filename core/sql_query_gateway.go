@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"ganigeorgiev.com/pocketbase/dbx"
@@ -20,7 +21,56 @@ var (
 	ErrTableNotExposed      = errors.New("table is not exposed via API")
 	ErrBulkLimitExceeded    = errors.New("bulk operation exceeds maximum limit of 500 items")
 	ErrTableAccessForbidden = errors.New("caller is not authorized to query this table")
+
+	ErrTableFilterUnsupported = errors.New("filtering is not supported by the table gateway, use the records API")
 )
+
+// publicTableColumns returns the columns that the non-superusers can access
+// (the same as the column privileges of the RLS roles).
+func publicTableColumns(collection *Collection) []string {
+	columns := make([]string, 0, len(collection.Fields))
+	for _, f := range collection.Fields {
+		if f.GetHidden() || (collection.IsAuth() && f.GetName() == FieldNameEmail) {
+			continue
+		}
+		columns = append(columns, f.GetName())
+	}
+	return columns
+}
+
+// tableOrderBy builds the ORDER BY clause of the sort expression.
+// A non-nil allowed list limits the columns that can be sorted.
+func tableOrderBy(expr string, allowed []string) (string, error) {
+	parts := strings.Split(expr, ",")
+	clauses := make([]string, 0, len(parts))
+
+	for _, part := range parts {
+		column := strings.TrimSpace(part)
+		if column == "" {
+			continue
+		}
+
+		dir := "ASC"
+		if strings.HasPrefix(column, "-") {
+			dir = "DESC"
+			column = column[1:]
+		} else {
+			column = strings.TrimPrefix(column, "+")
+		}
+
+		if allowed != nil && !slices.Contains(allowed, column) {
+			return "", fmt.Errorf("unknown sort column %q", column)
+		}
+
+		clauses = append(clauses, quoteRLSIdent(column)+" "+dir)
+	}
+
+	if len(clauses) == 0 {
+		return "", nil
+	}
+
+	return " ORDER BY " + strings.Join(clauses, ", "), nil
+}
 
 // TableQueryParams defines parameters for filtering, sorting, and paginating exposed table queries.
 type TableQueryParams struct {
@@ -88,6 +138,37 @@ func (app *BaseApp) QueryExposedTable(principal Principal, tableName string, que
 
 	quotedTable := quoteRLSIdent(tableName)
 
+	// a silently ignored filter would return rows that the caller didn't ask for
+	if strings.TrimSpace(queryParams.Filter) != "" {
+		return nil, ErrTableFilterUnsupported
+	}
+
+	// the non-superusers can read and sort only the public columns
+	selectColumns := "*"
+	var allowedColumns []string
+	if principal.Type() != PrincipalTypeSuperuser {
+		collection, err := app.FindCollectionByNameOrId(tableName)
+		if err != nil {
+			return nil, ErrTableNotExposed
+		}
+
+		allowedColumns = publicTableColumns(collection)
+		if len(allowedColumns) == 0 {
+			return nil, ErrTableAccessForbidden
+		}
+
+		quoted := make([]string, len(allowedColumns))
+		for i, column := range allowedColumns {
+			quoted[i] = quoteRLSIdent(column)
+		}
+		selectColumns = strings.Join(quoted, ", ")
+	}
+
+	orderBy, err := tableOrderBy(queryParams.Sort, allowedColumns)
+	if err != nil {
+		return nil, err
+	}
+
 	result := &TablePaginatedResult{
 		Page:    page,
 		PerPage: perPage,
@@ -136,32 +217,7 @@ func (app *BaseApp) QueryExposedTable(principal Principal, tableName string, que
 
 		// Build SELECT query
 		sb := strings.Builder{}
-		fmt.Fprintf(&sb, "SELECT * FROM %s", quotedTable)
-
-		// Apply safe sorting
-		if queryParams.Sort != "" {
-			parts := strings.Split(queryParams.Sort, ",")
-			sortClauses := make([]string, 0, len(parts))
-			for _, part := range parts {
-				part = strings.TrimSpace(part)
-				if part == "" {
-					continue
-				}
-				dir := "ASC"
-				col := part
-				if strings.HasPrefix(part, "-") {
-					dir = "DESC"
-					col = strings.TrimPrefix(part, "-")
-				} else if strings.HasPrefix(part, "+") {
-					col = strings.TrimPrefix(part, "+")
-				}
-				sortClauses = append(sortClauses, fmt.Sprintf("%s %s", quoteRLSIdent(col), dir))
-			}
-			if len(sortClauses) > 0 {
-				sb.WriteString(" ORDER BY " + strings.Join(sortClauses, ", "))
-			}
-		}
-
+		fmt.Fprintf(&sb, "SELECT %s FROM %s%s", selectColumns, quotedTable, orderBy)
 		fmt.Fprintf(&sb, " LIMIT %d OFFSET %d", perPage, offset)
 
 		rows, err := txApp.DB().NewQuery(sb.String()).Rows()
@@ -228,10 +284,26 @@ func (app *BaseApp) BulkInsertExposedTable(principal Principal, tableName string
 		return nil, ErrTableNotExposed
 	}
 
-	// Verify authorization
+	// Verify authorization: the bulk mutations require authentication,
+	// the matching collection rule and only public columns of a base collection
 	if principal.Type() != PrincipalTypeSuperuser {
-		if exp.AccessRule == nil || *exp.AccessRule == "" && principal.Type() == PrincipalTypeAnonymous {
+		if principal.Type() == PrincipalTypeAnonymous || exp.CreateRule == nil {
 			return nil, ErrTableAccessForbidden
+		}
+
+		collection, err := app.FindCollectionByNameOrId(tableName)
+		if err != nil || !collection.IsBase() {
+			return nil, ErrTableAccessForbidden
+		}
+
+		writable := publicTableColumns(collection)
+		for _, row := range rows {
+			for column := range row {
+				// the tenant of the row is enforced by the tenant policy
+				if column != FieldNameId && column != TenantIdField && !slices.Contains(writable, column) {
+					return nil, fmt.Errorf("unknown or read-only column %q", column)
+				}
+			}
 		}
 	}
 
@@ -339,7 +411,12 @@ func (app *BaseApp) BulkDeleteExposedTable(principal Principal, tableName string
 	}
 
 	if principal.Type() != PrincipalTypeSuperuser {
-		if exp.DeleteRule == nil {
+		if principal.Type() == PrincipalTypeAnonymous || exp.DeleteRule == nil {
+			return nil, ErrTableAccessForbidden
+		}
+
+		collection, err := app.FindCollectionByNameOrId(tableName)
+		if err != nil || !collection.IsBase() {
 			return nil, ErrTableAccessForbidden
 		}
 	}

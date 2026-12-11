@@ -39,15 +39,27 @@ When establishing relational links (e.g. Foreign Keys or Relation fields):
 For each tenant-scoped table `t`:
 ```sql
 ALTER TABLE t ENABLE ROW LEVEL SECURITY;
-ALTER TABLE t FORCE ROW LEVEL SECURITY;
 
+-- limits every session of the external roles to its tenant
 CREATE POLICY tenant_isolation_policy ON t
   AS RESTRICTIVE
   FOR ALL
-  TO ruxbase_authenticated, ruxbase_anon, ruxbase_app
+  TO ruxbase_anon, ruxbase_authenticated
   USING (tenant_id = NULLIF(current_setting('ruxbase.tenant_id', true), ''))
   WITH CHECK (tenant_id = NULLIF(current_setting('ruxbase.tenant_id', true), ''));
+
+-- gives the tenant rows to the sessions without an auth token (eg. service accounts)
+CREATE POLICY tenant_session_policy ON t
+  AS PERMISSIVE
+  FOR ALL
+  TO ruxbase_anon, ruxbase_authenticated, ruxbase_api
+  USING (tenant_id = NULLIF(current_setting('ruxbase.tenant_id', true), '')
+         AND COALESCE(current_setting('ruxbase.token', true), '') = '')
+  WITH CHECK (tenant_id = NULLIF(current_setting('ruxbase.tenant_id', true), '')
+              AND COALESCE(current_setting('ruxbase.token', true), '') = '');
 ```
+
+An auth record session gets only what the collection API rules allow, and only inside its tenant. The restrictive policy doesn't apply to `ruxbase_api` (the RLS strict mode of the records API), which keeps following the collection rules. A system migration replaces the permissive `tenant_isolation_policy` created by earlier versions.
 
 When `ruxbase.tenant_id` is not set or empty:
 - `current_setting('ruxbase.tenant_id', true)` evaluates to `''` or NULL.
