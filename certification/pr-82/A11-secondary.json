@@ -1,0 +1,517 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 82,
+  "role": "secondary",
+  "candidate": {
+    "commit": "e117b75eba46ef29b2797dd24d5e2c6f32878329",
+    "tree": "ac9704d2ec9c755ed606c3ef23f1fb9e9eba6e06",
+    "base": "73c17a053978cf78bea5bfc7d0ea1c12cb93697b"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-5",
+    "session_id": "claude-code-subagent/A11-secondary/pr82/e117b75e",
+    "invoked_at": "2026-12-11T10:52:00Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "cse_01U3tTExTeCMhitCRq2THCqh",
+      "695bdbdc-42a4-4ec5-b276-763e235b21e8"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "categories": [
+      "ci-and-workflows",
+      "scripts-and-evidence-gates",
+      "migrations",
+      "auth-and-security",
+      "realtime-delivery",
+      "soak-qualification-harness"
+    ]
+  },
+  "inspected_files": [
+    ".github/workflows/audit10-backup-restore.yml",
+    ".github/workflows/audit10-capacity.yml",
+    ".github/workflows/audit10-network-sse.yml",
+    ".github/workflows/audit10-scope-a-budget.yml",
+    ".github/workflows/audit10-sse-containment.yml",
+    ".github/workflows/audit10-visibility-http.yml",
+    ".github/workflows/audit10-vps-preflight.yml",
+    ".github/workflows/ci.yml",
+    "apis/auth_mail_commit_test.go",
+    "apis/batch.go",
+    "apis/export_test.go",
+    "apis/middlewares.go",
+    "apis/middlewares_test.go",
+    "apis/realtime.go",
+    "apis/realtime_access_memo.go",
+    "apis/realtime_access_memo_internal_test.go",
+    "apis/realtime_broadcast_presence.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_cluster_shutdown_test.go",
+    "apis/realtime_cluster_test.go",
+    "apis/realtime_combined_auth_test.go",
+    "apis/realtime_concurrent_fanout_test.go",
+    "apis/realtime_cursor.go",
+    "apis/realtime_cursor_test.go",
+    "apis/realtime_durability.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_frontier_read_retry_test.go",
+    "apis/realtime_frontier_test.go",
+    "apis/realtime_horizon_test.go",
+    "apis/realtime_m07a_perf_internal_test.go",
+    "apis/realtime_m07a_perf_test.go",
+    "apis/realtime_m07a_security_test.go",
+    "apis/realtime_matched_fanout_test.go",
+    "apis/realtime_observer.go",
+    "apis/realtime_observer_archive.go",
+    "apis/realtime_observer_archive_test.go",
+    "apis/realtime_observer_bench_test.go",
+    "apis/realtime_observer_test.go",
+    "apis/realtime_perf_diag_test.go",
+    "apis/realtime_perf_stats_test.go",
+    "apis/realtime_r05c_access_failure_test.go",
+    "apis/realtime_single_row_fanout_test.go",
+    "apis/realtime_stall_test.go",
+    "apis/realtime_sync.go",
+    "apis/realtime_sync_audit_test.go",
+    "apis/record_auth_otp_request.go",
+    "apis/record_auth_otp_request_test.go",
+    "apis/record_auth_password_reset_request.go",
+    "apis/record_auth_password_reset_request_test.go",
+    "apis/record_auth_verification_request.go",
+    "apis/record_auth_verification_request_test.go",
+    "apis/record_auth_with_oauth2.go",
+    "apis/record_auth_with_oauth2_redirect_test.go",
+    "apis/record_auth_with_oauth2_test.go",
+    "apis/sync_visibility_recovery_test.go",
+    "apis/sync_visibility_transactional_cohort_test.go",
+    "apis/sync_visibility_v1.go",
+    "apis/sync_visibility_v1_test.go",
+    "bench/soak/AUDIT10-SSE-RESYNC-CONTAINMENT.md",
+    "bench/soak/FINAL-RECOVERY-CONTRACT-CLOSURE.md",
+    "bench/soak/README.md",
+    "bench/soak/cmd/faultlab/drive.go",
+    "bench/soak/cmd/faultlab/evidence_test.go",
+    "bench/soak/cmd/faultlab/lb.go",
+    "bench/soak/cmd/faultlab/lb_mutation_test.go",
+    "bench/soak/cmd/faultlab/main.go",
+    "bench/soak/cmd/faultlab/pgproxy.go",
+    "bench/soak/cmd/faultlab/r05a_transport_status_test.go",
+    "bench/soak/cmd/faultlab/sse.go",
+    "bench/soak/cmd/soak/main.go",
+    "bench/soak/cmd/soak/main_test.go",
+    "bench/soak/cmd/soak/sse_recovery.go",
+    "bench/soak/deploy/docker-compose.staging.yml",
+    "bench/soak/internal/formalfixture/formalfixture.go",
+    "bench/soak/internal/journeys/export_r03_test.go",
+    "bench/soak/internal/journeys/journeys.go",
+    "bench/soak/internal/journeys/journeys_test.go",
+    "bench/soak/internal/journeys/r03_positive_path_integration_test.go",
+    "bench/soak/internal/journeys/sse_crash_reconstruction.go",
+    "bench/soak/internal/journeys/sse_crash_reconstruction_test.go",
+    "bench/soak/internal/journeys/sse_diagnostic_journal_test.go",
+    "bench/soak/internal/journeys/sse_formal.go",
+    "bench/soak/internal/journeys/sse_m07a_test.go",
+    "bench/soak/internal/journeys/sse_planned_close_resync_test.go",
+    "bench/soak/internal/journeys/sse_r03_crash_link_test.go",
+    "bench/soak/internal/journeys/sse_recovery_evidence_test.go",
+    "bench/soak/internal/journeys/sse_resync_containment_test.go",
+    "bench/soak/internal/recovery/boundary.go",
+    "bench/soak/internal/recovery/crash_reconstruction.go",
+    "bench/soak/internal/recovery/crash_reconstruction_test.go",
+    "bench/soak/internal/recovery/delivery.go",
+    "bench/soak/internal/recovery/delivery_pending_test.go",
+    "bench/soak/internal/recovery/evidence.go",
+    "bench/soak/internal/recovery/fixture.go",
+    "bench/soak/internal/recovery/fixture_test.go",
+    "bench/soak/internal/recovery/machine.go",
+    "bench/soak/internal/recovery/machine_test.go",
+    "bench/soak/internal/recovery/r03_crash_observation_test.go",
+    "bench/soak/internal/sseevidence/source.go",
+    "bench/soak/internal/sseevidence/source_test.go",
+    "bench/soak/internal/state/profile.go",
+    "bench/soak/internal/state/sse_crash_reconstruction_test.go",
+    "bench/soak/internal/state/sse_recovery.go",
+    "bench/soak/internal/state/sse_recovery_capacity_test.go",
+    "bench/soak/internal/state/sse_recovery_state.go",
+    "bench/soak/internal/state/sse_recovery_test.go",
+    "bench/soak/internal/state/state.go",
+    "bench/soak/internal/verifier/boundary_runtime_test.go",
+    "bench/soak/internal/verifier/delivery_runtime_test.go",
+    "bench/soak/internal/verifier/evidence_e2e_runtime_test.go",
+    "bench/soak/internal/verifier/formal_fixture_test.go",
+    "bench/soak/internal/verifier/formal_profile_test.go",
+    "bench/soak/internal/verifier/m07a_verifier_test.go",
+    "bench/soak/internal/verifier/pg_integration_test.go",
+    "bench/soak/internal/verifier/pool_evidence_runtime_test.go",
+    "bench/soak/internal/verifier/r05a_reconciliation_test.go",
+    "bench/soak/internal/verifier/r05b_integrity_lifecycle_test.go",
+    "bench/soak/internal/verifier/recovery_runtime_integration_test.go",
+    "bench/soak/internal/verifier/sse_crash_reconstruction_test.go",
+    "bench/soak/internal/verifier/sse_planned_close_gap_test.go",
+    "bench/soak/internal/verifier/sse_recovery_evidence.go",
+    "bench/soak/internal/verifier/sse_recovery_evidence_test.go",
+    "bench/soak/internal/verifier/sse_recovery_mandatory_test.go",
+    "bench/soak/internal/verifier/sse_recovery_v2_test.go",
+    "bench/soak/internal/verifier/verifier.go",
+    "bench/soak/internal/verifier/verifier_test.go",
+    "bench/soak/scripts/run-pilot-and-launch.sh",
+    "clients/js/experimental-sync-visibility.mjs",
+    "core/background_scope_audit_test.go",
+    "core/base.go",
+    "core/base_bg_tasks_test.go",
+    "core/base_test.go",
+    "core/cluster/replication.go",
+    "core/collection_model.go",
+    "core/collection_record_table_sync.go",
+    "core/db_retry_cached_plan_test.go",
+    "core/db_retry_test.go",
+    "core/db_tx.go",
+    "core/db_tx_test.go",
+    "core/export_test.go",
+    "core/jobs.go",
+    "core/jobs_test.go",
+    "core/log_model.go",
+    "core/log_printer_test.go",
+    "core/logger_batch_test.go",
+    "core/prepared_bootstrap.go",
+    "core/presence.go",
+    "core/principal.go",
+    "core/principal_memo_internal_test.go",
+    "core/principal_memo_pg_test.go",
+    "core/rbac_abac.go",
+    "core/realtime_durability_physical_fixture_test.go",
+    "core/record_field_resolver.go",
+    "core/record_field_resolver_runner.go",
+    "core/record_field_resolver_test.go",
+    "core/record_model.go",
+    "core/service_accounts.go",
+    "core/settings_model.go",
+    "core/settings_query_test.go",
+    "core/sync_journal_baseline_test.go",
+    "core/sync_journal_capture_test.go",
+    "core/sync_journal_lifecycle_test.go",
+    "core/sync_journal_load_test.go",
+    "core/sync_journal_manifest_test.go",
+    "core/sync_journal_matched_perf_test.go",
+    "core/sync_journal_physical_crash_test.go",
+    "core/sync_journal_recovery_test.go",
+    "core/sync_journal_retention_test.go",
+    "core/sync_journal_standby_promotion_test.go",
+    "core/sync_journal_test.go",
+    "core/sync_visibility.go",
+    "core/sync_visibility_test.go",
+    "core/system_tables_ddl_test.go",
+    "docs/COMPATIBILITY.md",
+    "docs/OPERATIONS.md",
+    "docs/REALTIME.md",
+    "docs/architecture/AUDIT10-SCOPE-A-QUALIFICATION-HARNESS.md",
+    "docs/contracts/reference.json",
+    "examples/base/main.go",
+    "internal/realtimedurability/install.go",
+    "internal/syncjournal/baseline.go",
+    "internal/syncjournal/capture.go",
+    "internal/syncjournal/cursor.go",
+    "internal/syncjournal/cursor_test.go",
+    "internal/syncjournal/journal.go",
+    "internal/syncjournal/lifecycle.go",
+    "internal/syncjournal/manifest_store.go",
+    "internal/syncjournal/retention.go",
+    "internal/syncjournal/visibility.go",
+    "internal/syncjournal/visibility_test.go",
+    "mails/record.go",
+    "migrations/1762400000_ruxbase_realtime_durability.go",
+    "migrations/1762500000_ruxbase_realtime_commit_fence.go",
+    "ruxbase_dev_binaries.go",
+    "ruxbase_dev_binaries_test.go",
+    "scripts/analyze-audit10-host-telemetry.py",
+    "scripts/audit10-fault-lab.sh",
+    "scripts/audit10-host-telemetry.py",
+    "scripts/audit10-hosted-fault-lab.sh",
+    "scripts/audit10-scope-a-budget-v1.json",
+    "scripts/audit10-upgrade-check.sh",
+    "scripts/audit10-vps-diagnostics.sh",
+    "scripts/check-recovered-panics.sh",
+    "scripts/ci-test.sh",
+    "scripts/compare-audit10-archive-chains.py",
+    "scripts/evaluate-audit10-scope-a.py",
+    "scripts/finalize-audit10-state-recovery-acceptance.py",
+    "scripts/m07a_qualification.py",
+    "scripts/run_m07a_qualification.py",
+    "scripts/test-check-recovered-panics.sh",
+    "scripts/test_audit10_host_telemetry.py",
+    "scripts/test_audit10_runtime_bundle.py",
+    "scripts/test_audit10_runtime_validation.py",
+    "scripts/test_audit10_scope_a_budget.py",
+    "scripts/test_audit10_vps_runner.py",
+    "scripts/test_compare_audit10_archive_chains.py",
+    "scripts/test_compare_audit10_crash_receipts.py",
+    "scripts/test_compare_audit10_state_recovery_acceptance.py",
+    "scripts/test_m07a_qualification.py",
+    "scripts/test_verify_audit10_archive_lifecycle.py",
+    "scripts/test_verify_audit10_observer_archive.py",
+    "scripts/test_verify_audit10_s2_replay.py",
+    "scripts/test_verify_audit10_vps_evidence.py",
+    "scripts/testdata/planned-close-controlled/chain-subscriber-0-attempt-b-planned-close-resync-successor.json",
+    "scripts/testdata/planned-close-controlled/signed-link.json",
+    "scripts/validate-audit10-runtime.py",
+    "scripts/verify-audit10-archive-lifecycle.py",
+    "scripts/verify-audit10-observer-archive.py",
+    "scripts/verify-audit10-runtime-bundle.py",
+    "scripts/verify-audit10-s2-replay.py",
+    "scripts/verify-audit10-vps-evidence-frozen-v1.py",
+    "scripts/verify-audit10-vps-evidence.py",
+    "tests/api.go",
+    "tests/app.go",
+    "tests/e2e/audit10_backup_restore_test.go",
+    "tests/e2e/audit10_capacity_test.go",
+    "tests/e2e/audit10_network_sse_test.go",
+    "tests/e2e/audit10_runtime_monitor_test.go",
+    "tests/e2e/audit10_visibility_http_test.go",
+    "tests/e2e/realtime_broadcast_presence_test.go",
+    "tests/e2e/realtime_durability_test.go",
+    "tests/e2e/realtime_frontier_multinode_test.go",
+    "tests/e2e/realtime_reconnect_resync_test.go",
+    "tests/sdk/js/sync-visibility-client.test.mjs",
+    "tools/hook/hook.go",
+    "tools/hook/hook_test.go",
+    "tools/hook/tagged.go",
+    "tools/mailer/mailer.go",
+    "tools/mailer/sendmail.go",
+    "tools/mailer/sendmail_context_test.go",
+    "tools/mailer/smtp.go",
+    "tools/mailer/smtp_context.go",
+    "tools/mailer/smtp_context_security_test.go",
+    "tools/mailer/smtp_context_test.go",
+    "tools/mailer/smtp_input_budget.go",
+    "tools/subscriptions/broker.go",
+    "tools/subscriptions/client.go",
+    "tools/subscriptions/client_test.go",
+    "tools/subscriptions/message.go",
+    "website/scripts/check-quickstart.py"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-82/A11-secondary.md",
+      "sha256": "f753bb8f1c5699752a4f116cc0ed9f85418365de1d6ea1e1937518c07c9ab2ea"
+    },
+    {
+      "ref": "scripts/compare-audit10-archive-chains.py",
+      "sha256": "02b33b407fe927b95f3413869633dab346f670646419ce8e8d4e56b9abce238e"
+    },
+    {
+      "ref": "scripts/finalize-audit10-state-recovery-acceptance.py",
+      "sha256": "f6cbf168363fa00dc0a9a9dbf06c717ec5f597bc5e556aa1fd401f418be5ac51"
+    },
+    {
+      "ref": "hosted-e117b75e/48657787750/audit10-faultlab-pg17/EXPORT-SHA256SUMS.txt",
+      "sha256": "8f545a6c0765c6afb7b00c95fdf221281aa36f5d3360c778c7cdbd636cc5c149"
+    },
+    {
+      "ref": "hosted-e117b75e/48657787750/audit10-faultlab-pg18/EXPORT-SHA256SUMS.txt",
+      "sha256": "e80a628b9a0e64d9f64c93db5bf8d8a8f8fb994023e31a7f2984c7282fc28738"
+    },
+    {
+      "ref": "hosted-e117b75e/48657787750/audit10-faultlab-pg17/s7-soak-evidence/state-recovery-acceptance.json",
+      "sha256": "d77a3cf20833e7c2b36f73ef55d119bc1642b734fb164e5c9c6814f9dcd87ee9"
+    },
+    {
+      "ref": "hosted-e117b75e/48657787750/audit10-faultlab-pg18/s7-soak-evidence/state-recovery-acceptance.json",
+      "sha256": "50ce1ca91651b1c1b4d75816fba3a98348145a62d816811b59851434eab9de32"
+    },
+    {
+      "ref": "hosted-e117b75e/48657787750/audit10-faultlab-pg17/s7-soak-evidence/final-reconciliation.json",
+      "sha256": "7121a40bd6e383861c26cff3ed9fa822fb30c38c61f1b8ece0e1ae4fe818bced"
+    },
+    {
+      "ref": "hosted-e117b75e/48657787750/audit10-faultlab-pg17/s7-soak-evidence/sse-recovery.jsonl",
+      "sha256": "e692c9e182fc47abd615c97b22ac323a1ef2fff29ecd9f77099ee780c7febd49"
+    },
+    {
+      "ref": "github-actions-artifact-16463466191.zip (audit10-faultlab-pg17, digest from Actions API)",
+      "sha256": "aead6fe20c64844d1f8cd00f25c5d333c934bec874803880008b4b10b7dc2daa"
+    },
+    {
+      "ref": "github-actions-artifact-16463476901.zip (audit10-faultlab-pg18, digest from Actions API)",
+      "sha256": "d9f645ed3f29ed467fddf4fa2dcf6c7ec750bad0029f0fb57ede8220a9196a4b"
+    },
+    {
+      "ref": "remediation-evidence/freeze/JOURNAL-RESIDUAL-RECORD.md",
+      "sha256": "09b153ad056f075cd77817e206f1732908e1c7f57ec3ff3d017ed626be1e38f4"
+    },
+    {
+      "ref": "remediation-evidence/freeze/acceptance/acceptance-guard-removal-results.txt",
+      "sha256": "c8fe3b3650682d32fff7ddd0a573416c8b8eef447cdb09e62cfafd2a1172e925"
+    },
+    {
+      "ref": "remediation-evidence/freeze/replication/CAMPAIGN-RESULT.md",
+      "sha256": "63b77d63347f30f3f480fa144e176e5041671b46c2afed4eb814003e4e973900"
+    },
+    {
+      "ref": "scratch a11-secondary/probe-results.txt",
+      "sha256": "64e15a8f781dbb1663f1a9c382ca8e32a28ae7440f93ae97b097642f980b248e"
+    },
+    {
+      "ref": "scratch a11-secondary/guard-removal-rerun.txt",
+      "sha256": "c8fe3b3650682d32fff7ddd0a573416c8b8eef447cdb09e62cfafd2a1172e925"
+    },
+    {
+      "ref": "scratch a11-secondary/r03-guard-rerun.txt",
+      "sha256": "1ee6a28f1057396fb731da7db4acc86722a1c0ec463fd25e8f5f4e6db04cb710"
+    },
+    {
+      "ref": "scratch a11-secondary/py-tests-shim2.log",
+      "sha256": "092beed05e83b4f4f7eec8a70b0b532830ff76687edf3b39383749234c8b85a3"
+    },
+    {
+      "ref": "scratch a11-secondary/go-soak.log",
+      "sha256": "848b3fffeec67c3ef04ffcf788ae1005aff87a074ce092cd5a76313f79d3a752"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_*.py' (checkout, macOS host)",
+      "outcome": "fail",
+      "finding": "A11-S-8",
+      "detail": "346 tests, 3 failures, all in test_audit10_vps_runner (BLOCKED: missing timeout; host lacks GNU timeout, lscpu, free); environment only, see finding A11-S-8"
+    },
+    {
+      "command": "python3 -B -m unittest discover -s scripts -p 'test_*.py' with scratch PATH shims for timeout, lscpu and free",
+      "outcome": "pass",
+      "detail": "346 tests OK, exit 0; shims live only in the scratch directory, no repository change"
+    },
+    {
+      "command": "cd bench/soak && go test ./...",
+      "outcome": "pass",
+      "detail": "all packages ok (verifier 72.2 s); 11 PostgreSQL-backed tests skip locally without RUXBASE_TEST_URL"
+    },
+    {
+      "command": "python3 remediation-evidence/freeze/acceptance/acceptance_guard_removal.py <scratch git archive of e117b75e> <out>",
+      "outcome": "pass",
+      "detail": "TOTAL 74 ALL_GUARDS_VERIFIED; output byte-identical (sha256 c8fe3b3650682d32fff7ddd0a573416c8b8eef447cdb09e62cfafd2a1172e925) to the implementer results; 73 python mutants fail with AssertionError, G01 with a Go FAIL"
+    },
+    {
+      "command": "python3 remediation-evidence/r03-impl/guard_removal.py <second scratch git archive> <out>",
+      "outcome": "pass",
+      "detail": "RESULT ALL_GUARDS_VERIFIED (36 mutations)"
+    },
+    {
+      "command": "shasum -a 256 -c EXPORT-SHA256SUMS.txt (PG17 and PG18 fault-lab exports) and diff -r against the GitHub artifact zips fetched by gh api GET",
+      "outcome": "pass",
+      "detail": "122/122 and 125/125 OK, no unlisted file; zip digests equal the Actions API digest; extracted trees identical to the local export"
+    },
+    {
+      "command": "finalize_acceptance probes on scratch copies of the PG17 and PG18 exports (43 cases: tampered ledger, missing/duplicate scenario, wrong head, extra failure reason, unlinked missing row, comparison-file edits, exit files, symlink)",
+      "outcome": "pass",
+      "detail": "every case that edits an input the finalizer evaluates yields label null; cases that rewrite the producer manifest and edit inputs the finalizer does not re-derive yield the label unless --verify-checksums is used (finding A11-S-2)"
+    },
+    {
+      "command": "adjudicate_state_recovery_acceptance probes (20 cases) on the real PG17 reconciliation with handoffs rebuilt from exported chains, plus planned-close link with PLANNED_CLOSE_JOURNAL_RESIDUAL_ACCEPTED default False",
+      "outcome": "pass",
+      "detail": "each probe yields a non-null failed predicate; planned-close link gives A5_planned_close_unresolved with label null and qualificationPass false"
+    },
+    {
+      "command": "independent re-derivation of the PG17 label from raw files (scenario matrix, tolerated reasons, counters, 278-event signed ledger, links) and Go ReadSSERecoveryEvidence on the PG17 and PG18 ledgers (scratch test file in a scratch git archive)",
+      "outcome": "pass",
+      "detail": "label DEV_STATE_RECOVERY_ACCEPTED reproduced for PG17 (strict S7 FAIL, 2 unavailable_observation links, qualificationPass false); PG18 null (A7_other_requirements); ledger chain and signatures verify"
+    },
+    {
+      "command": "gh api GET: runs 48657787750, 48657787639, 48657787341, 48657783918, pulls/82, run artifacts and jobs",
+      "outcome": "pass",
+      "detail": "head_sha equals the candidate in all four runs; ci and containment success; fault-lab 17 and 18 failure; agent-certification failure (no evidence yet)"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-S-1",
+      "severity": "medium",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Decision 02 condition 4 (no silent loss of required events) is not established; the residual stays an explicit blocker for acceptance. The candidate keeps PLANNED_CLOSE_JOURNAL_RESIDUAL_ACCEPTED False so planned-close links stay unresolved (A5_planned_close_unresolved); no candidate defect."
+    },
+    {
+      "id": "A11-S-2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Finalizer applies no checksum check at label time, reads the A1-A6 verdict from the unmanifested archive-chain-comparison.json, does not re-evaluate counters or cross-check the ledger event count; with a rewritten producer manifest the label can be obtained unless --verify-checksums is used. Mitigated by EXPORT manifest and artifact digests, both verified."
+    },
+    {
+      "id": "A11-S-3",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Per-scenario SHA256SUMS.txt lists 11 files but the bounded export carries 2; raw archive logs are not retained, so archive-derived accounting for the PG17 handoffs is not re-derivable from the evidence."
+    },
+    {
+      "id": "A11-S-4",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Tolerated failure-reason entries ending in '(' or a space match by prefix, accepting any suffix (by design, guard F08)."
+    },
+    {
+      "id": "A11-S-5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "PG18 s9 exited 1 (replay coverage not established with one state-verified planned-close gap; 8.47 percent heap drift); PG18 label null; s9 passed on PG17 and on both majors at b24b33e2; regression or variance not established; single hosted run, no reruns."
+    },
+    {
+      "id": "A11-S-6",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "PG17 s9 breaches memory drift (46.68 percent) and goroutine growth (30.27 percent over 25.0 percent) yet exits 0; the label inspects S7 reasons only; goroutine breach is not mentioned in the freeze report; memory budget remains unresolved, thresholds unchanged."
+    },
+    {
+      "id": "A11-S-7",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The DEV label is a single sample: PG17 granted, PG18 withheld."
+    },
+    {
+      "id": "A11-S-8",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Three test_audit10_vps_runner tests fail on macOS for lack of GNU timeout, lscpu and free; all 346 pass with shims and on ubuntu CI; 11 PostgreSQL tests skip locally."
+    },
+    {
+      "id": "A11-S-9",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Evidence bookkeeping: remediation-evidence/freeze/acceptance/SHA256SUMS.txt does not match r03-guard-removal-rerun.txt (file rewritten after the manifest); content valid; outside the candidate tree."
+    },
+    {
+      "id": "A11-S-10",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Test-only avatar fixture map in production code (apis/record_auth_with_oauth2.go, populated only from export_test.go) and @request.auth.tenant_id added to plain auth fields; no defect demonstrated."
+    }
+  ],
+  "limitations": [
+    "Binary-to-source provenance of the hosted binaries and the shared-runner environment are producer-attested and not verified; deployedBinaryVerified is not independently re-derived.",
+    "The signing trust file ships inside the same export, so the Ed25519 verification shows internal consistency only; the external anchor is the GitHub artifact digest, which was verified for both zips.",
+    "Archive-level accounting behind the two PG17 handoffs is not re-derivable: raw archive logs are not retained; predicates were re-run over exported chains and comparison items only.",
+    "Probes on the finalizer and comparator are my own and not exhaustive; the decision 02 residual was assessed from code and fixtures, with no live-database reproduction.",
+    "The 260-file sweep is complete for gate, threshold, CI, script, auth-mail, IAM and RBAC files and by pattern search over the whole diff, but not line by line for the roughly 40 realtime and journal production files and 100+ test files; those rely on hosted CI success.",
+    "11 PostgreSQL-backed Go tests skip locally; the replication failover campaign is the implementer's local macOS evidence, checked structurally and not rerun.",
+    "Hosted evidence is DIAGNOSTIC_ONLY on a shared runner with a 150 s duration and an isolation warning; nothing here speaks to formal 168-hour qualification, strict S7 PASS, VPS or production.",
+    "Independence is role-based: the same model family as the implementing sessions cannot be excluded; implementer session ids are taken from the brief.",
+    "Live GitHub state was read at about 11:00 UTC on 2026-12-11 and may change; this record certifies only the exact commit and tree named above."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-82/A11-secondary.md",
+    "sha256": "f753bb8f1c5699752a4f116cc0ed9f85418365de1d6ea1e1937518c07c9ab2ea"
+  }
+}
