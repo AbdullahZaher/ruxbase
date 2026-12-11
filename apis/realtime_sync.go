@@ -128,9 +128,9 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		return q.WithContext(ctx).All(&rawRecords)
 	}
 	if strict {
-		err = core.RunAsRLSRole(e.App, reqInfo.Auth, core.RLSRuleList, execSyncQuery)
+		err = core.RunAsRLSRequest(e.App, reqInfo, core.RLSRuleList, execSyncQuery)
 	} else {
-		err = execSyncQuery(e.App)
+		err = core.RunInTenantScope(e.App, reqInfo, col, execSyncQuery)
 	}
 	if ruleErr != nil {
 		return firstApiError(ruleErr, e.ForbiddenError("Failed to evaluate collection access rule.", ruleErr))
@@ -290,6 +290,12 @@ func syncActiveTenant(e *core.RequestEvent, col *core.Collection, info *core.Req
 	if info.HasSuperuserAuth() || col.Fields.GetByName(core.TenantIdField) == nil {
 		return "", true
 	}
+	// ruxbase: scoped collections share the canonical records API contract:
+	// an explicit, verified tenant header is required (no auth-field fallback).
+	if col.IsTenantScoped() {
+		tenant, err := requireRequestTenant(e, info, col)
+		return tenant, err == nil
+	}
 	if info.Auth == nil {
 		return "", false
 	}
@@ -366,6 +372,18 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 			// Each mutation uses a savepoint, so an invalid mutation cannot poison
 			// the remaining transaction or be reported as committed.
 			mutationErr := txApp.RunInTransactionWithContext(ctx, func(mutationApp core.App) error {
+				// ruxbase: do not reuse request-cached membership authority across
+				// mutation or row-lock waits in an offline batch.
+				recheckTenant := func() error {
+					if !tenantScoped {
+						return nil
+					}
+					principal := core.NewUserPrincipal(reqInfo.Auth.Id, reqInfo.Auth.Collection().Id, activeTenant, nil)
+					return mutationApp.ValidateTenantAccess(principal, activeTenant)
+				}
+				if err := recheckTenant(); err != nil {
+					return err
+				}
 				var receiptKey, receiptHash string
 				if m.MutationId != "" {
 					var receiptErr error
@@ -451,6 +469,9 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 					existing, err = mutationApp.FindRecordById(col, id)
 					if err != nil || (tenantScoped && existing.GetString(core.TenantIdField) != activeTenant) {
 						return errors.New("record unavailable")
+					}
+					if err := recheckTenant(); err != nil {
+						return err
 					}
 					ok, accessErr = mutationApp.CanAccessRecord(existing, info, accessRule)
 					if accessErr != nil || !ok {

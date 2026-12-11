@@ -40,7 +40,16 @@ func parseAndRun(fieldName string, resolver *RecordFieldResolver) (*search.Resol
 		resolver:  resolver,
 	}
 
-	return r.run()
+	result, err := r.run()
+
+	// ruxbase: tenant isolation of the records joined in the multi-match subquery
+	if err == nil && result != nil && result.MultiMatchSubQuery != nil {
+		for _, join := range result.MultiMatchSubQuery.Joins {
+			join.On = resolver.withTenantRestriction(join.TableName, join.TableAlias, join.On)
+		}
+	}
+
+	return result, err
 }
 
 type runner struct {

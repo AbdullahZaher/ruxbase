@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/forms"
 	"github.com/AbdullahZaher/ruxbase/tools/filesystem"
@@ -59,9 +60,17 @@ func recordsList(e *core.RequestEvent) error {
 		return err
 	}
 
+	// ruxbase: tenant isolation
+	if _, err := requireRequestTenant(e, requestInfo, collection); err != nil {
+		return err
+	}
+
 	// ruxbase: in the RLS strict mode the list rule is enforced by the RLS
 	// policies of the main query (executed as the RLS API role)
 	strict := isRLSStrictRequest(e, requestInfo, collection, core.RLSRuleList)
+
+	// ruxbase: whether the queries run with the database tenant restrictions
+	tenantDB := core.IsTenantDatabaseScoped(e.App, requestInfo, collection)
 
 	records := []*core.Record{}
 	var result *search.Result
@@ -69,6 +78,7 @@ func recordsList(e *core.RequestEvent) error {
 
 	execList := func(app core.App) error {
 		query := app.RecordQuery(collection)
+		whereTenant(app, requestInfo, collection, query) // ruxbase: tenant isolation
 
 		fieldsResolver := core.NewRecordFieldResolver(app, collection, requestInfo, true)
 
@@ -87,7 +97,7 @@ func recordsList(e *core.RequestEvent) error {
 		searchProvider := search.NewProvider(fieldsResolver).Query(query)
 
 		// a transaction can't execute the count and the list queries concurrently
-		searchProvider.Sequential(strict)
+		searchProvider.Sequential(strict || tenantDB)
 
 		// count the distinct primary keys (there is no rowid in Postgres)
 		if !collection.IsView() {
@@ -101,9 +111,9 @@ func recordsList(e *core.RequestEvent) error {
 	}
 
 	if strict {
-		err = core.RunAsRLSRole(e.App, requestInfo.Auth, core.RLSRuleList, execList)
+		err = core.RunAsRLSRequest(e.App, requestInfo, core.RLSRuleList, execList)
 	} else {
-		err = execList(e.App)
+		err = core.RunInTenantScope(e.App, requestInfo, collection, execList)
 	}
 	if ruleErr != nil {
 		return ruleErr
@@ -188,7 +198,14 @@ func recordView(e *core.RequestEvent) error {
 		return e.ForbiddenError("Only superusers can perform this action.", nil)
 	}
 
+	// ruxbase: tenant isolation
+	if _, err := requireRequestTenant(e, requestInfo, collection); err != nil {
+		return err
+	}
+
 	ruleFunc := func(q *dbx.SelectQuery) error {
+		whereTenant(e.App, requestInfo, collection, q) // ruxbase: tenant isolation
+
 		if !requestInfo.HasSuperuserAuth() && collection.ViewRule != nil && *collection.ViewRule != "" {
 			resolver := core.NewRecordFieldResolver(e.App, collection, requestInfo, true)
 
@@ -213,13 +230,20 @@ func recordView(e *core.RequestEvent) error {
 	// ruxbase: in the RLS strict mode the view rule is enforced by the RLS
 	// policies of the main query (executed as the RLS API role)
 	if isRLSStrictRequest(e, requestInfo, collection, core.RLSRuleView) {
-		fetchErr = core.RunAsRLSRole(e.App, requestInfo.Auth, core.RLSRuleView, func(txApp core.App) error {
+		fetchErr = core.RunAsRLSRequest(e.App, requestInfo, core.RLSRuleView, func(txApp core.App) error {
 			var err error
-			record, err = txApp.FindRecordById(collection, recordId)
+			record, err = txApp.FindRecordById(collection, recordId, func(q *dbx.SelectQuery) error {
+				whereTenant(e.App, requestInfo, collection, q)
+				return nil
+			})
 			return err
 		})
 	} else {
-		record, fetchErr = e.App.FindRecordById(collection, recordId, ruleFunc)
+		fetchErr = core.RunInTenantScope(e.App, requestInfo, collection, func(app core.App) error {
+			var err error
+			record, err = app.FindRecordById(collection, recordId, ruleFunc)
+			return err
+		})
 	}
 	if fetchErr != nil || record == nil {
 		return firstApiError(err, e.NotFoundError("", fetchErr))
@@ -267,6 +291,12 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			return e.ForbiddenError("Only superusers can perform this action.", nil)
 		}
 
+		// ruxbase: tenant isolation
+		tenantId, err := requireRequestTenant(e, requestInfo, collection)
+		if err != nil {
+			return err
+		}
+
 		record := core.NewRecord(collection)
 
 		data, err := recordDataFromRequest(e, record)
@@ -284,6 +314,17 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			}
 		}
 
+		// ruxbase: the records of the tenant scoped collections belong to the request tenant
+		if err := checkSubmittedTenant(data, tenantId); err != nil {
+			return e.BadRequestError("Failed to create record", err)
+		}
+		if tenantId != "" {
+			if data == nil {
+				data = map[string]any{}
+			}
+			data[core.TenantIdField] = tenantId
+		}
+
 		// replace modifiers fields so that the resolved value is always
 		// available when accessing requestInfo.Body
 		requestInfo.Body = data
@@ -293,6 +334,18 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			form.GrantSuperuserAccess()
 		}
 		form.Load(data)
+
+		// ruxbase: set it also when the field is hidden
+		if tenantId != "" {
+			record.Set(core.TenantIdField, tenantId)
+		}
+
+		// ruxbase: the tenant memberships are identified only by the record id
+		if !hasSuperuserAuth && collection.IsAuth() && core.IsTenantMemberId(e.App, record.Id) {
+			return e.BadRequestError("Failed to create record", validation.Errors{
+				core.FieldNameId: validation.NewError("validation_not_unique", "Value must be unique"),
+			})
+		}
 
 		if skipPlainPasswordRecordValidators {
 			// unset the plain value to skip the plain password field validators
@@ -378,6 +431,11 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			}
 		}
 
+		// ruxbase: tenant isolation of the relations
+		if err := checkTenantRelations(e.App, requestInfo, record); err != nil {
+			return e.BadRequestError("Failed to create record", err)
+		}
+
 		var isOptFinalizerCalled bool
 
 		event := new(core.RecordRequestEvent)
@@ -386,10 +444,12 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		event.Record = record
 
 		hookErr := e.App.OnRecordCreateRequest().Trigger(event, func(e *core.RecordRequestEvent) error {
-			form.SetApp(e.App)
-			form.SetRecord(e.Record)
-
-			err := form.Submit()
+			// ruxbase: the database rejects the writes of another tenant
+			err := core.RunWithTenantWriteGuard(e.App, tenantId, func(app core.App) error {
+				form.SetApp(app)
+				form.SetRecord(e.Record)
+				return form.Submit()
+			})
 			if err != nil {
 				return firstApiError(err, e.BadRequestError("Failed to create record", err))
 			}
@@ -463,8 +523,17 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			return firstApiError(err, e.ForbiddenError("Only superusers can perform this action.", nil))
 		}
 
+		// ruxbase: tenant isolation
+		tenantId, err := requireRequestTenant(e, requestInfo, collection)
+		if err != nil {
+			return err
+		}
+
 		// eager fetch the record so that the modifiers field values can be resolved
-		record, err := e.App.FindRecordById(collection, recordId)
+		record, err := e.App.FindRecordById(collection, recordId, func(q *dbx.SelectQuery) error {
+			whereTenant(e.App, requestInfo, collection, q) // ruxbase: tenant isolation
+			return nil
+		})
 		if err != nil {
 			return firstApiError(err, e.NotFoundError("", err))
 		}
@@ -474,11 +543,21 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			return firstApiError(err, e.BadRequestError("Failed to read the submitted data.", err))
 		}
 
+		// ruxbase: the records can't be moved to another tenant
+		if err := checkSubmittedTenant(data, tenantId); err != nil {
+			return e.BadRequestError("Failed to update record.", err)
+		}
+		if _, ok := data[core.TenantIdField]; ok && tenantId != "" {
+			data[core.TenantIdField] = tenantId
+		}
+
 		// replace modifiers fields so that the resolved value is always
 		// available when accessing requestInfo.Body
 		requestInfo.Body = data
 
 		ruleFunc := func(q *dbx.SelectQuery) error {
+			whereTenant(e.App, requestInfo, collection, q) // ruxbase: tenant isolation
+
 			if !hasSuperuserAuth && collection.UpdateRule != nil && *collection.UpdateRule != "" {
 				resolver := core.NewRecordFieldResolver(e.App, collection, requestInfo, true)
 
@@ -517,6 +596,11 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			form.GrantManagerAccess()
 		}
 
+		// ruxbase: tenant isolation of the relations
+		if err := checkTenantRelations(e.App, requestInfo, record); err != nil {
+			return e.BadRequestError("Failed to update record.", err)
+		}
+
 		var isOptFinalizerCalled bool
 
 		event := new(core.RecordRequestEvent)
@@ -525,10 +609,12 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		event.Record = record
 
 		hookErr := e.App.OnRecordUpdateRequest().Trigger(event, func(e *core.RecordRequestEvent) error {
-			form.SetApp(e.App)
-			form.SetRecord(e.Record)
-
-			err := form.Submit()
+			// ruxbase: the database rejects the writes of another tenant
+			err := core.RunWithTenantWriteGuard(e.App, tenantId, func(app core.App) error {
+				form.SetApp(app)
+				form.SetRecord(e.Record)
+				return form.Submit()
+			})
 			if err != nil {
 				return firstApiError(err, e.BadRequestError("Failed to update record.", err))
 			}
@@ -600,7 +686,15 @@ func recordDelete(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			return e.ForbiddenError("Only superusers can perform this action.", nil)
 		}
 
+		// ruxbase: tenant isolation
+		tenantId, err := requireRequestTenant(e, requestInfo, collection)
+		if err != nil {
+			return err
+		}
+
 		ruleFunc := func(q *dbx.SelectQuery) error {
+			whereTenant(e.App, requestInfo, collection, q) // ruxbase: tenant isolation
+
 			if !requestInfo.HasSuperuserAuth() && collection.DeleteRule != nil && *collection.DeleteRule != "" {
 				resolver := core.NewRecordFieldResolver(e.App, collection, requestInfo, true)
 
@@ -631,8 +725,19 @@ func recordDelete(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		event.Collection = collection
 		event.Record = record
 
+		// ruxbase: an unscoped delete has no tenant authority, including indirect
+		// cascades and relation cleanup. The trigger rejects any scoped write and
+		// the enclosing deletion transaction rolls back all preceding work.
+		if !requestInfo.HasSuperuserAuth() && tenantId == "" {
+			tenantId = core.TenantWriteGuardDenyAll
+		}
+
 		hookErr := e.App.OnRecordDeleteRequest().Trigger(event, func(e *core.RecordRequestEvent) error {
-			if err := e.App.Delete(e.Record); err != nil {
+			// ruxbase: the database rejects the writes of another tenant (eg. cascade deletes)
+			err := core.RunWithTenantWriteGuard(e.App, tenantId, func(app core.App) error {
+				return app.Delete(e.Record)
+			})
+			if err != nil {
 				return firstApiError(err, e.BadRequestError("Failed to delete record. Make sure that the record is not part of a required relation reference.", err))
 			}
 

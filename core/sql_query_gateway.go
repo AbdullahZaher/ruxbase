@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
@@ -20,7 +22,56 @@ var (
 	ErrTableNotExposed      = errors.New("table is not exposed via API")
 	ErrBulkLimitExceeded    = errors.New("bulk operation exceeds maximum limit of 500 items")
 	ErrTableAccessForbidden = errors.New("caller is not authorized to query this table")
+
+	ErrTableFilterUnsupported = errors.New("filtering is not supported by the table gateway, use the records API")
 )
+
+// publicTableColumns returns the columns that the non-superusers can access
+// (the same as the column privileges of the RLS roles).
+func publicTableColumns(collection *Collection) []string {
+	columns := make([]string, 0, len(collection.Fields))
+	for _, f := range collection.Fields {
+		if f.GetHidden() || (collection.IsAuth() && f.GetName() == FieldNameEmail) {
+			continue
+		}
+		columns = append(columns, f.GetName())
+	}
+	return columns
+}
+
+// tableOrderBy builds the ORDER BY clause of the sort expression.
+// A non-nil allowed list limits the columns that can be sorted.
+func tableOrderBy(expr string, allowed []string) (string, error) {
+	parts := strings.Split(expr, ",")
+	clauses := make([]string, 0, len(parts))
+
+	for _, part := range parts {
+		column := strings.TrimSpace(part)
+		if column == "" {
+			continue
+		}
+
+		dir := "ASC"
+		if strings.HasPrefix(column, "-") {
+			dir = "DESC"
+			column = column[1:]
+		} else {
+			column = strings.TrimPrefix(column, "+")
+		}
+
+		if allowed != nil && !slices.Contains(allowed, column) {
+			return "", fmt.Errorf("unknown sort column %q", column)
+		}
+
+		clauses = append(clauses, quoteRLSIdent(column)+" "+dir)
+	}
+
+	if len(clauses) == 0 {
+		return "", nil
+	}
+
+	return " ORDER BY " + strings.Join(clauses, ", "), nil
+}
 
 // TableQueryParams defines parameters for filtering, sorting, and paginating exposed table queries.
 type TableQueryParams struct {
@@ -46,6 +97,65 @@ type BulkResult struct {
 	Ids      []string `json:"ids"`
 }
 
+// gatewayTenant returns the verified tenant of the principal for a tenant scoped
+// collection, or an empty id when no tenant restriction applies.
+//
+// It returns ErrTableAccessForbidden if the principal can't access the collection.
+func (app *BaseApp) gatewayTenant(principal Principal, tableName string) (string, error) {
+	if principal.Type() == PrincipalTypeSuperuser {
+		return "", nil
+	}
+
+	collection, err := app.FindCollectionByNameOrId(tableName)
+	if err != nil {
+		return "", ErrTableNotExposed
+	}
+
+	if !collection.IsTenantScoped() {
+		return "", nil
+	}
+
+	tenantId := principal.TenantId()
+	if principal.Type() != PrincipalTypeUser || tenantId == "" || !isActiveTenantMember(app, tenantId, principal.Id()) {
+		return "", ErrTableAccessForbidden
+	}
+
+	return tenantId, nil
+}
+
+// gatewayServiceAccess rechecks the persisted authority of a service principal.
+// Conditional collection rules need a user identity and cannot be interpreted as
+// service authorization. Tokenless service transactions use only public rules.
+func (app *BaseApp) gatewayServiceAccess(principal Principal, rule *string, permission string) error {
+	if principal.Type() != PrincipalTypeService {
+		return nil
+	}
+	if rule == nil || *rule != "" || !principal.HasPermission(permission) {
+		return ErrTableAccessForbidden
+	}
+	account, err := app.GetServiceAccount(principal.Id())
+	if err != nil || account.Status != ServiceAccountActive || !slices.Contains([]string(account.Scopes), permission) {
+		return ErrTableAccessForbidden
+	}
+	if account.ExpiresAt != nil && !account.ExpiresAt.IsZero() && !time.Now().Before(account.ExpiresAt.Time()) {
+		return ErrTableAccessForbidden
+	}
+	tenant := principal.TenantId()
+	if account.TenantId != "" && account.TenantId != tenant {
+		return ErrTableAccessForbidden
+	}
+	if len(account.AllowedTenants) > 0 && !slices.Contains([]string(account.AllowedTenants), "*") && !slices.Contains([]string(account.AllowedTenants), tenant) {
+		return ErrTableAccessForbidden
+	}
+	if tenant != "" {
+		active, err := app.GetTenant(tenant)
+		if err != nil || active.Status != TenantStatusActive {
+			return ErrTableAccessForbidden
+		}
+	}
+	return nil
+}
+
 // QueryExposedTable performs a safe, paginated, RLS-governed query against an exposed native table.
 func (app *BaseApp) QueryExposedTable(principal Principal, tableName string, queryParams TableQueryParams) (*TablePaginatedResult, error) {
 	if principal == nil {
@@ -56,6 +166,9 @@ func (app *BaseApp) QueryExposedTable(principal Principal, tableName string, que
 	exp, err := app.GetTableExposure(tableName)
 	if err != nil || !exp.IsExposed {
 		return nil, ErrTableNotExposed
+	}
+	if err := app.gatewayServiceAccess(principal, exp.AccessRule, "records:read"); err != nil {
+		return nil, err
 	}
 
 	// 2. Validate authorization rule if not superuser
@@ -88,6 +201,50 @@ func (app *BaseApp) QueryExposedTable(principal Principal, tableName string, que
 
 	quotedTable := quoteRLSIdent(tableName)
 
+	// a silently ignored filter would return rows that the caller didn't ask for
+	if strings.TrimSpace(queryParams.Filter) != "" {
+		return nil, ErrTableFilterUnsupported
+	}
+
+	// the non-superusers can read and sort only the public columns
+	selectColumns := "*"
+	var allowedColumns []string
+	if principal.Type() != PrincipalTypeSuperuser {
+		collection, err := app.FindCollectionByNameOrId(tableName)
+		if err != nil {
+			return nil, ErrTableNotExposed
+		}
+
+		allowedColumns = publicTableColumns(collection)
+		if len(allowedColumns) == 0 {
+			return nil, ErrTableAccessForbidden
+		}
+
+		quoted := make([]string, len(allowedColumns))
+		for i, column := range allowedColumns {
+			quoted[i] = quoteRLSIdent(column)
+		}
+		selectColumns = strings.Join(quoted, ", ")
+	}
+
+	orderBy, err := tableOrderBy(queryParams.Sort, allowedColumns)
+	if err != nil {
+		return nil, err
+	}
+
+	// the rows of the tenant scoped collections are also limited by their tenant policy
+	// (a hidden column can't be referenced by the query of the RLS roles)
+	tenantId, err := app.gatewayTenant(principal, tableName)
+	if err != nil {
+		return nil, err
+	}
+	where := ""
+	whereParams := dbx.Params{}
+	if tenantId != "" && slices.Contains(allowedColumns, TenantIdField) {
+		where = " WHERE " + quoteRLSIdent(TenantIdField) + " = {:tenant}"
+		whereParams["tenant"] = tenantId
+	}
+
 	result := &TablePaginatedResult{
 		Page:    page,
 		PerPage: perPage,
@@ -101,7 +258,11 @@ func (app *BaseApp) QueryExposedTable(principal Principal, tableName string, que
 	} else {
 		var userRecord *Record
 		if principal.Type() == PrincipalTypeUser && principal.AuthCollection() != "" {
-			userRecord, _ = app.FindRecordById(principal.AuthCollection(), principal.Id())
+			var authErr error
+			userRecord, authErr = app.FindRecordById(principal.AuthCollection(), principal.Id())
+			if authErr != nil || userRecord == nil {
+				return nil, ErrTableAccessForbidden
+			}
 		}
 		role := RLSAuthenticatedRole
 		if principal.Type() == PrincipalTypeAnonymous {
@@ -121,9 +282,9 @@ func (app *BaseApp) QueryExposedTable(principal Principal, tableName string, que
 
 	err = runInTx(func(txApp App) error {
 		// Count total items
-		countQuery := fmt.Sprintf("SELECT COUNT(*) FROM %s", quotedTable)
+		countQuery := fmt.Sprintf("SELECT COUNT(*) FROM %s%s", quotedTable, where)
 		var total int
-		if err := txApp.DB().NewQuery(countQuery).Row(&total); err != nil {
+		if err := txApp.DB().NewQuery(countQuery).Bind(whereParams).Row(&total); err != nil {
 			return fmt.Errorf("failed to count rows: %w", err)
 		}
 
@@ -136,35 +297,10 @@ func (app *BaseApp) QueryExposedTable(principal Principal, tableName string, que
 
 		// Build SELECT query
 		sb := strings.Builder{}
-		fmt.Fprintf(&sb, "SELECT * FROM %s", quotedTable)
-
-		// Apply safe sorting
-		if queryParams.Sort != "" {
-			parts := strings.Split(queryParams.Sort, ",")
-			sortClauses := make([]string, 0, len(parts))
-			for _, part := range parts {
-				part = strings.TrimSpace(part)
-				if part == "" {
-					continue
-				}
-				dir := "ASC"
-				col := part
-				if strings.HasPrefix(part, "-") {
-					dir = "DESC"
-					col = strings.TrimPrefix(part, "-")
-				} else if strings.HasPrefix(part, "+") {
-					col = strings.TrimPrefix(part, "+")
-				}
-				sortClauses = append(sortClauses, fmt.Sprintf("%s %s", quoteRLSIdent(col), dir))
-			}
-			if len(sortClauses) > 0 {
-				sb.WriteString(" ORDER BY " + strings.Join(sortClauses, ", "))
-			}
-		}
-
+		fmt.Fprintf(&sb, "SELECT %s FROM %s%s%s", selectColumns, quotedTable, where, orderBy)
 		fmt.Fprintf(&sb, " LIMIT %d OFFSET %d", perPage, offset)
 
-		rows, err := txApp.DB().NewQuery(sb.String()).Rows()
+		rows, err := txApp.DB().NewQuery(sb.String()).Bind(whereParams).Rows()
 		if err != nil {
 			return fmt.Errorf("failed to execute table query: %w", err)
 		}
@@ -227,11 +363,46 @@ func (app *BaseApp) BulkInsertExposedTable(principal Principal, tableName string
 	if err != nil || !exp.IsExposed {
 		return nil, ErrTableNotExposed
 	}
+	if err := app.gatewayServiceAccess(principal, exp.CreateRule, "records:write"); err != nil {
+		return nil, err
+	}
 
-	// Verify authorization
+	// Verify authorization: the bulk mutations require authentication,
+	// the matching collection rule and only public columns of a base collection
 	if principal.Type() != PrincipalTypeSuperuser {
-		if exp.AccessRule == nil || *exp.AccessRule == "" && principal.Type() == PrincipalTypeAnonymous {
+		if principal.Type() == PrincipalTypeAnonymous || exp.CreateRule == nil {
 			return nil, ErrTableAccessForbidden
+		}
+
+		collection, err := app.FindCollectionByNameOrId(tableName)
+		if err != nil || !collection.IsBase() {
+			return nil, ErrTableAccessForbidden
+		}
+
+		writable := publicTableColumns(collection)
+		for _, row := range rows {
+			for column := range row {
+				// the tenant of the row is enforced by the tenant policy
+				if column != FieldNameId && column != TenantIdField && !slices.Contains(writable, column) {
+					return nil, fmt.Errorf("unknown or read-only column %q", column)
+				}
+			}
+		}
+	}
+
+	tenantId, err := app.gatewayTenant(principal, tableName)
+	if err != nil {
+		return nil, err
+	}
+	if tenantId != "" {
+		for _, row := range rows {
+			if row == nil {
+				return nil, errors.New("invalid bulk row")
+			}
+			if value, ok := row[TenantIdField]; ok && value != "" && value != tenantId {
+				return nil, ErrTableAccessForbidden
+			}
+			row[TenantIdField] = tenantId
 		}
 	}
 
@@ -245,7 +416,11 @@ func (app *BaseApp) BulkInsertExposedTable(principal Principal, tableName string
 	} else {
 		var userRecord *Record
 		if principal.Type() == PrincipalTypeUser && principal.AuthCollection() != "" {
-			userRecord, _ = app.FindRecordById(principal.AuthCollection(), principal.Id())
+			var authErr error
+			userRecord, authErr = app.FindRecordById(principal.AuthCollection(), principal.Id())
+			if authErr != nil || userRecord == nil {
+				return nil, ErrTableAccessForbidden
+			}
 		}
 		scope := TransactionScope{
 			Principal: userRecord,
@@ -337,11 +512,24 @@ func (app *BaseApp) BulkDeleteExposedTable(principal Principal, tableName string
 	if err != nil || !exp.IsExposed {
 		return nil, ErrTableNotExposed
 	}
+	if err := app.gatewayServiceAccess(principal, exp.DeleteRule, "records:write"); err != nil {
+		return nil, err
+	}
 
 	if principal.Type() != PrincipalTypeSuperuser {
-		if exp.DeleteRule == nil {
+		if principal.Type() == PrincipalTypeAnonymous || exp.DeleteRule == nil {
 			return nil, ErrTableAccessForbidden
 		}
+
+		collection, err := app.FindCollectionByNameOrId(tableName)
+		if err != nil || !collection.IsBase() {
+			return nil, ErrTableAccessForbidden
+		}
+	}
+
+	// the rows of the other tenants are not deletable because of the tenant policy
+	if _, err := app.gatewayTenant(principal, tableName); err != nil {
+		return nil, err
 	}
 
 	result := &BulkResult{
@@ -354,7 +542,11 @@ func (app *BaseApp) BulkDeleteExposedTable(principal Principal, tableName string
 	} else {
 		var userRecord *Record
 		if principal.Type() == PrincipalTypeUser && principal.AuthCollection() != "" {
-			userRecord, _ = app.FindRecordById(principal.AuthCollection(), principal.Id())
+			var authErr error
+			userRecord, authErr = app.FindRecordById(principal.AuthCollection(), principal.Id())
+			if authErr != nil || userRecord == nil {
+				return nil, ErrTableAccessForbidden
+			}
 		}
 		scope := TransactionScope{
 			Principal: userRecord,

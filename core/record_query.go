@@ -620,6 +620,14 @@ func (app *BaseApp) CanAccessRecord(record *Record, requestInfo *RequestInfo, ac
 		return true, nil
 	}
 
+	// ruxbase: tenant isolation (see tenant_scope.go)
+	if record.Collection().IsTenantScoped() {
+		tenantId := RequestTenantId(app, requestInfo)
+		if tenantId == "" || record.GetString(TenantIdField) != tenantId {
+			return false, nil
+		}
+	}
+
 	// only superusers can access this record
 	if accessRule == nil {
 		return false, nil

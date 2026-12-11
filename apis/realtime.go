@@ -320,21 +320,11 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 			e.Client.Set(RealtimeOAuth2SubscriptionClientIPKey, e.RealIP())
 		}
 
-		// ruxbase: validate active tenant context against membership before binding
-		activeTenant := strings.TrimSpace(e.Request.Header.Get("X-Tenant-Id"))
-		if activeTenant == "" && e.Auth != nil {
-			activeTenant = e.Auth.GetString(core.TenantIdField)
-		}
-		if activeTenant != "" {
-			if e.Auth == nil {
-				return e.ForbiddenError("Authentication required for tenant-scoped realtime subscriptions.", nil)
-			}
-			if !e.Auth.IsSuperuser() {
-				membership, err := e.App.GetTenantMembership(activeTenant, e.Auth.Id)
-				if err != nil || membership == nil || membership.Status != core.MembershipStatusActive {
-					return e.ForbiddenError("Invalid or unauthorized tenant context.", err)
-				}
-			}
+		// ruxbase: validate the current credential, membership and tenant
+		// status with the same authoritative check used at delivery time.
+		activeTenant := ephemeralTenant(e.RequestEvent)
+		if activeTenant != "" && !ephemeralSenderAllowed(e.RequestEvent, activeTenant) {
+			return e.ForbiddenError("Invalid or unauthorized tenant context.", nil)
 		}
 
 		// update auth state
@@ -963,6 +953,9 @@ func realtimeRecordDeliverer(
 		// ruxbase: for tenant-scoped records, reject unauthenticated guests and sessions
 		// explicitly bound to a different tenant in memory BEFORE hitting the database.
 		storedAuth, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
+		if record.Collection().IsTenantScoped() && recordTenant == "" && (storedAuth == nil || !storedAuth.IsSuperuser()) {
+			return nil
+		}
 		if recordTenant != "" {
 			if storedAuth == nil {
 				return nil
@@ -1160,6 +1153,9 @@ func realtimeBuildRecordMessage(
 		Auth:    clientAuth,
 	}
 
+	// ruxbase: scoped record authorization and relation expansion use the
+	// record tenant, which still requires an active verified membership.
+	requestInfo = core.WithRecordTenant(requestInfo, record)
 	if allowed, err := canAccess(record, requestInfo, rule); err != nil || !allowed {
 		return subscriptions.Message{}, false, err
 	}

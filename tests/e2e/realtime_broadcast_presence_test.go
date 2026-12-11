@@ -20,23 +20,21 @@ func TestRealtime_BroadcastEphemeralCrossNodes(t *testing.T) {
 	nodeB := nodes[1]
 	muxA := muxes[0]
 
-	// Register subscriber client on Node B
-	clientB := subscriptions.NewDefaultClient()
-	nodeB.SubscriptionsBroker().Register(clientB)
-	defer nodeB.SubscriptionsBroker().Unregister(clientB.Id())
-
-	clientB.Subscribe("broadcast:room1")
-
-	// Post broadcast to Node A
-	broadcastBody := `{"channel": "room1", "event": "chat", "payload": {"text": "hello from node A"}}`
-	req := httptest.NewRequest(http.MethodPost, "/api/realtime/broadcast", bytes.NewBufferString(broadcastBody))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	muxA.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("Expected HTTP 200 from broadcast, got %d: %s", rec.Code, rec.Body.String())
+	// Authenticated unscoped broadcast remains isolated from tenant streams.
+	col, err := nodeB.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatal(err)
 	}
+	user := core.NewRecord(col)
+	user.SetEmail("cross-node-broadcast@example.test")
+	user.SetPassword("EphemeralFixture!2026")
+	if err := nodeB.Save(user); err != nil {
+		t.Fatal(err)
+	}
+	clientB := ephemeralClient(t, nodeB, user, "", "broadcast:room1")
+	ephemeralPost(t, muxA, "/api/realtime/broadcast", "", user, map[string]any{
+		"channel": "room1", "event": "chat", "payload": map[string]any{"text": "hello from node A"},
+	}, http.StatusOK)
 
 	// Verify Node B receives broadcast event across cluster without any DB table writes
 	select {
@@ -221,7 +219,7 @@ func TestRealtime_PresenceTrackingAndSync(t *testing.T) {
 	post := func(mux http.Handler, tenant string, user *core.Record, client *subscriptions.DefaultClient, action string, status int) *httptest.ResponseRecorder {
 		return ephemeralPost(t, mux, "/api/realtime/presence", tenant, user, track(client.Id(), action), status)
 	}
-	post(ma, alpha.Id, nil, c1, "track", http.StatusForbidden)
+	post(ma, alpha.Id, nil, c1, "track", http.StatusUnauthorized)
 	post(ma, alpha.Id, v, c1, "track", http.StatusForbidden)
 	post(ma, alpha.Id, w, c1, "track", http.StatusForbidden)
 	rec := post(ma, alpha.Id, u, c1, "track", http.StatusOK)
@@ -313,7 +311,7 @@ func TestRealtime_BroadcastTenantIsolation(t *testing.T) {
 	post := func(tenant string, user *core.Record, status int) {
 		ephemeralPost(t, mux, "/api/realtime/broadcast", tenant, user, body, status)
 	}
-	post(alpha.Id, nil, http.StatusForbidden)
+	post(alpha.Id, nil, http.StatusUnauthorized)
 	post(alpha.Id, other, http.StatusForbidden)
 	post(alpha.Id, sender, http.StatusOK)
 	ephemeralReceive(t, own, topic)
@@ -339,4 +337,64 @@ func TestRealtime_BroadcastTenantIsolation(t *testing.T) {
 	}
 	post(alpha.Id, sender, http.StatusOK)
 	expectNoClientMessage(t, own, 300*time.Millisecond)
+}
+
+// The owner node must apply current credential and subscription checks even
+// when a presence mutation arrived at a different node behind the balancer.
+func TestRealtime_PresenceForwardedWithCurrentOwnership(t *testing.T) {
+	nodes, muxes := ephemeralNodes(t)
+	a, b := nodes[0], nodes[1]
+	tenant, err := a.CreateTenant("Forwarded Presence", "forwarded-presence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := ephemeralUser(t, a, "forwarded-owner@example.test", tenant.Id)
+	other := ephemeralUser(t, a, "forwarded-other@example.test", tenant.Id)
+	client := subscriptions.NewDefaultClientWithIdPrefix(b.Cluster().NodeId() + "_")
+	client.Set(apis.RealtimeClientAuthKey, owner)
+	client.Set(apis.RealtimeClientTenantKey, tenant.Id)
+	client.Subscribe("presence:lobby")
+	b.SubscriptionsBroker().Register(client)
+	defer b.SubscriptionsBroker().Unregister(client.Id())
+	body := map[string]any{"channel": "lobby", "clientId": client.Id(), "state": map[string]any{"cursor": 1}}
+	ephemeralPost(t, muxes[0], "/api/realtime/presence", tenant.Id, other, body, http.StatusForbidden)
+	ephemeralPost(t, muxes[0], "/api/realtime/presence", tenant.Id, owner, body, http.StatusOK)
+	if got := b.Presence().ListForTenant(tenant.Id+"\x00lobby", tenant.Id); len(got) != 1 || got[0].SessionId != client.Id() {
+		t.Fatal("presence was not tracked on the owning node")
+	}
+	rotated, err := a.FindRecordById("users", owner.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotated.RefreshTokenKey()
+	if err := a.Save(rotated); err != nil {
+		t.Fatal(err)
+	}
+	// A new HTTP token cannot operate a connection bound to an older generation.
+	ephemeralPost(t, muxes[0], "/api/realtime/presence", tenant.Id, rotated, body, http.StatusForbidden)
+}
+
+func TestRealtime_EphemeralTenantSuspensionAndCredentialDeletion(t *testing.T) {
+	nodes, muxes := ephemeralNodes(t)
+	a, b := nodes[0], nodes[1]
+	tenant, err := a.CreateTenant("Revoked Ephemeral", "revoked-ephemeral")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender := ephemeralUser(t, a, "ephemeral-publisher@example.test", tenant.Id)
+	receiver := ephemeralUser(t, a, "ephemeral-deleted@example.test", tenant.Id)
+	client := ephemeralClient(t, b, receiver, tenant.Id, "broadcast:revocation")
+	body := map[string]any{"channel": "revocation", "event": "change"}
+	ephemeralPost(t, muxes[0], "/api/realtime/broadcast", tenant.Id, sender, body, http.StatusOK)
+	ephemeralReceive(t, client, "broadcast:revocation")
+	if err := a.Delete(receiver); err != nil {
+		t.Fatal(err)
+	}
+	ephemeralPost(t, muxes[0], "/api/realtime/broadcast", tenant.Id, sender, body, http.StatusOK)
+	expectNoClientMessage(t, client, 300*time.Millisecond)
+	if err := a.UpdateTenantStatus(tenant.Id, core.TenantStatusSuspended); err != nil {
+		t.Fatal(err)
+	}
+	ephemeralPost(t, muxes[0], "/api/realtime/broadcast", tenant.Id, sender, body, http.StatusForbidden)
+	expectNoClientMessage(t, client, 300*time.Millisecond)
 }

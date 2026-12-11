@@ -392,6 +392,7 @@ type Collection struct {
 	baseCollection
 	collectionAuthOptions
 	collectionViewOptions
+	collectionBaseOptions // ruxbase: tenant scoped option
 }
 
 // NewCollection initializes and returns a new Collection model with the specified type and name.
@@ -495,6 +496,12 @@ func (m *Collection) IsView() bool {
 	return m.Type == CollectionTypeView
 }
 
+// ruxbase: IsTenantScoped reports whether the records of the collection
+// are isolated by their tenant.
+func (m *Collection) IsTenantScoped() bool {
+	return m.IsBase() && m.TenantScoped
+}
+
 // IntegrityChecks toggles the current collection integrity checks (ex. checking references on delete).
 func (m *Collection) IntegrityChecks(enable bool) {
 	m.disableIntegrityChecks = !enable
@@ -521,6 +528,8 @@ func (m *Collection) unmarshalRawOptions() error {
 		return json.Unmarshal(raw, &m.collectionViewOptions)
 	case CollectionTypeAuth:
 		return json.Unmarshal(raw, &m.collectionAuthOptions)
+	case CollectionTypeBase: // ruxbase: tenant scoped option
+		return json.Unmarshal(raw, &m.collectionBaseOptions)
 	}
 
 	return nil
@@ -594,7 +603,13 @@ func (m Collection) MarshalJSON() ([]byte, error) {
 
 		return json.Marshal(alias, json.Deterministic(true))
 	default:
-		return json.Marshal(m.baseCollection, json.Deterministic(true))
+		// ruxbase: the base options are omitted when they have their zero value
+		alias := struct {
+			baseCollection
+			collectionBaseOptions
+		}{m.baseCollection, m.collectionBaseOptions}
+
+		return json.Marshal(alias, json.Deterministic(true))
 	}
 }
 
@@ -635,6 +650,14 @@ func (m *Collection) DBExport(app App) (map[string]any, error) {
 			result["options"] = raw
 		} else {
 			return nil, err
+		}
+	case CollectionTypeBase: // ruxbase: tenant scoped option
+		if m.TenantScoped {
+			if raw, err := types.ParseJSONRaw(m.collectionBaseOptions); err == nil {
+				result["options"] = raw
+			} else {
+				return nil, err
+			}
 		}
 	}
 
@@ -943,6 +966,21 @@ func onCollectionSaveExecute(e *CollectionEvent) error {
 		// save the Collection model
 		if err := e.Next(); err != nil {
 			return err
+		}
+
+		// ruxbase: the tenant tables are needed by the tenant scoped collections
+		if e.Collection.IsTenantScoped() {
+			if err := e.App.EnsureIAMSystemTables(); err != nil {
+				return err
+			}
+		}
+
+		// ruxbase: the tenant policy depends on the tenant_id column that could be removed
+		if oldCollection != nil && oldCollection.IsTenantScoped() && !e.Collection.IsTenantScoped() {
+			_, err := e.App.DB().NewQuery(dropTenantRLSSQL(quoteRLSIdent(oldCollection.Name))).Execute()
+			if err != nil {
+				return err
+			}
 		}
 
 		// sync the changes with the related records table

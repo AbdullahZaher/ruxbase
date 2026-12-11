@@ -1,6 +1,7 @@
 package apis
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -115,6 +116,9 @@ func rpcExecute(e *core.RequestEvent) error {
 	_ = e.BindBody(&args)
 
 	res, err := e.App.ExecuteRPC(name, args, e.Auth, e.HasSuperuserAuth())
+	if errors.Is(err, core.ErrRPCAccessDenied) {
+		return e.ForbiddenError("You are not allowed to execute this function.", err)
+	}
 	if err != nil {
 		return e.BadRequestError(err.Error(), err)
 	}

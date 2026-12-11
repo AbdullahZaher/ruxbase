@@ -543,6 +543,14 @@ func realtimeCanAccessRecordSnapshot(
 		return realtimeSnapshotMatchesFilter(app, record, snapshot, requestInfo)
 	}
 
+	// ruxbase: snapshot authorization has the same tenant boundary as live reads.
+	if record.Collection().IsTenantScoped() {
+		tenant := core.RequestTenantId(app, requestInfo)
+		if tenant == "" || record.GetString(core.TenantIdField) != tenant {
+			return false
+		}
+	}
+
 	if accessRule == nil {
 		return false
 	}

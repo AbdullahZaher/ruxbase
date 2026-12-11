@@ -68,6 +68,11 @@ func recordsVectorSearch(e *core.RequestEvent) error {
 		return e.ForbiddenError("Only superusers can perform this action.", nil)
 	}
 
+	// ruxbase: tenant isolation
+	if _, err := requireRequestTenant(e, requestInfo, collection); err != nil {
+		return err
+	}
+
 	form := vectorSearchForm{}
 	if err := e.BindBody(&form); err != nil {
 		return firstApiError(err, e.BadRequestError("An error occurred while loading the submitted data.", err))
@@ -115,58 +120,71 @@ func recordsVectorSearch(e *core.RequestEvent) error {
 	tableName := inflector.Columnify(collection.Name)
 	column := "[[" + tableName + "." + inflector.Columnify(field.Name) + "]]"
 
-	query := e.App.RecordQuery(collection)
-
-	resolver := core.NewRecordFieldResolver(e.App, collection, requestInfo, true)
-
-	if !isSuperuser && collection.ListRule != nil && *collection.ListRule != "" {
-		expr, err := search.FilterData(*collection.ListRule).BuildExpr(resolver)
-		if err != nil {
-			return err
-		}
-		query.AndWhere(expr)
-	}
-
-	// hidden fields are searchable only by superusers
-	resolver.SetAllowHiddenFields(isSuperuser)
-
-	if form.Filter != "" {
-		expr, err := search.FilterData(form.Filter).BuildExprWithLimit(resolver, search.DefaultFilterExprLimit)
-		if err != nil {
-			return firstApiError(err, e.BadRequestError("Invalid filter.", err))
-		}
-		query.AndWhere(expr)
-	}
-
-	if err := resolver.UpdateQuery(query); err != nil {
-		return firstApiError(err, e.BadRequestError("", err))
-	}
-
-	// note: with DISTINCT (added by the joins) the order by
-	// column must be in the select list, so the alias is used
-	query.
-		Select(
-			"[["+tableName+".id]]",
-			"("+column+" "+field.DistanceOperator()+" {:__vector}::vector) AS [[__distance]]",
-		).
-		AndWhere(dbx.NewExp(column + " IS NOT NULL")).
-		AndBind(dbx.Params{"__vector": form.Vector.String()}).
-		OrderBy("[[__distance]] ASC").
-		Limit(int64(form.K))
-
 	rows := []vectorSearchResult{}
-	if err := query.All(&rows); err != nil {
-		return firstApiError(err, e.BadRequestError("", err))
-	}
+	var found []*core.Record
 
-	ids := make([]string, len(rows))
-	for i, row := range rows {
-		ids[i] = row.Id
-	}
+	// ruxbase: with the database tenant restrictions (see core.RunInTenantScope);
+	// the resolver uses e.App because it only reads the cached collections
+	err = core.RunInTenantScope(e.App, requestInfo, collection, func(app core.App) error {
+		query := app.RecordQuery(collection)
+		whereTenant(e.App, requestInfo, collection, query) // ruxbase: tenant isolation
 
-	found, err := e.App.FindRecordsByIds(collection, ids)
+		resolver := core.NewRecordFieldResolver(e.App, collection, requestInfo, true)
+
+		if !isSuperuser && collection.ListRule != nil && *collection.ListRule != "" {
+			expr, err := search.FilterData(*collection.ListRule).BuildExpr(resolver)
+			if err != nil {
+				return err
+			}
+			query.AndWhere(expr)
+		}
+
+		// hidden fields are searchable only by superusers
+		resolver.SetAllowHiddenFields(isSuperuser)
+
+		if form.Filter != "" {
+			expr, err := search.FilterData(form.Filter).BuildExprWithLimit(resolver, search.DefaultFilterExprLimit)
+			if err != nil {
+				return firstApiError(err, e.BadRequestError("Invalid filter.", err))
+			}
+			query.AndWhere(expr)
+		}
+
+		if err := resolver.UpdateQuery(query); err != nil {
+			return firstApiError(err, e.BadRequestError("", err))
+		}
+
+		// note: with DISTINCT (added by the joins) the order by
+		// column must be in the select list, so the alias is used
+		query.
+			Select(
+				"[["+tableName+".id]]",
+				"("+column+" "+field.DistanceOperator()+" {:__vector}::vector) AS [[__distance]]",
+			).
+			AndWhere(dbx.NewExp(column + " IS NOT NULL")).
+			AndBind(dbx.Params{"__vector": form.Vector.String()}).
+			OrderBy("[[__distance]] ASC").
+			Limit(int64(form.K))
+
+		if err := query.All(&rows); err != nil {
+			return firstApiError(err, e.BadRequestError("", err))
+		}
+
+		ids := make([]string, len(rows))
+		for i, row := range rows {
+			ids[i] = row.Id
+		}
+
+		var err error
+		found, err = app.FindRecordsByIds(collection, ids)
+		if err != nil {
+			return e.InternalServerError("Failed to load the records.", err)
+		}
+
+		return nil
+	})
 	if err != nil {
-		return e.InternalServerError("Failed to load the records.", err)
+		return firstApiError(err, e.BadRequestError("", err))
 	}
 
 	byId := make(map[string]*core.Record, len(found))

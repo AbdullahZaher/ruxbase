@@ -18,6 +18,25 @@ func bindSQLTableGateway(app core.App, rg *router.RouterGroup[*core.RequestEvent
 	subGroup.DELETE("/{table}/bulk", sqlTableBulkDelete)
 }
 
+// sqlTablePrincipal returns the request principal with a verified tenant.
+func sqlTablePrincipal(e *core.RequestEvent) (core.Principal, error) {
+	principal := PrincipalFromEvent(e)
+
+	// the X-Tenant-Id header of the auth records is client input
+	// (the service accounts are checked during their authentication)
+	tenantId := principal.TenantId()
+	if principal.Type() != core.PrincipalTypeUser || tenantId == "" {
+		return principal, nil
+	}
+
+	membership, err := e.App.GetTenantMembership(tenantId, principal.Id())
+	if err != nil || membership == nil || membership.Status != core.MembershipStatusActive {
+		return nil, e.ForbiddenError("Invalid or unauthorized tenant context.", err)
+	}
+
+	return principal, nil
+}
+
 func sqlTableQuery(e *core.RequestEvent) error {
 	tableName := e.Request.PathValue("table")
 	if err := core.ValidateExposedTableName(tableName); err != nil {
@@ -29,7 +48,10 @@ func sqlTableQuery(e *core.RequestEvent) error {
 	sort := strings.TrimSpace(e.Request.URL.Query().Get("sort"))
 	filter := strings.TrimSpace(e.Request.URL.Query().Get("filter"))
 
-	principal := PrincipalFromEvent(e)
+	principal, err := sqlTablePrincipal(e)
+	if err != nil {
+		return err
+	}
 
 	params := core.TableQueryParams{
 		Page:    page,
@@ -66,7 +88,10 @@ func sqlTableBulkInsert(e *core.RequestEvent) error {
 		return e.BadRequestError("Invalid bulk insert payload; expected JSON array of objects.", err)
 	}
 
-	principal := PrincipalFromEvent(e)
+	principal, err := sqlTablePrincipal(e)
+	if err != nil {
+		return err
+	}
 
 	res, err := e.App.BulkInsertExposedTable(principal, tableName, rows)
 	if err != nil {
@@ -101,7 +126,10 @@ func sqlTableBulkDelete(e *core.RequestEvent) error {
 		return e.BadRequestError("Invalid bulk delete payload; expected { \"ids\": [...] }.", err)
 	}
 
-	principal := PrincipalFromEvent(e)
+	principal, err := sqlTablePrincipal(e)
+	if err != nil {
+		return err
+	}
 
 	res, err := e.App.BulkDeleteExposedTable(principal, tableName, payload.Ids)
 	if err != nil {

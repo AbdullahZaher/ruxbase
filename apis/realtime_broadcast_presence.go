@@ -3,6 +3,7 @@ package apis
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -20,6 +21,8 @@ import (
 // as unscoped legacy events.
 const clusterTopicRealtimeEphemeralV2 = "rt_ephemeral_v2"
 const ephemeralPayloadLimit = 6000
+const maxPresenceStateBytes = 4 << 10
+const maxPresenceChannelsPerClient = 100
 
 // Serialize prospective presence snapshots and local mutation. This protects
 // only the local node; presence remains a node-local best-effort roster.
@@ -27,8 +30,8 @@ var ephemeralPresenceMu sync.Mutex
 
 func bindRealtimeBroadcastPresence(app core.App, rg *router.RouterGroup[*core.RequestEvent]) {
 	sub := rg.Group("/realtime")
-	sub.POST("/broadcast", realtimeBroadcast)
-	sub.POST("/presence", realtimePresence)
+	sub.POST("/broadcast", realtimeBroadcast).Bind(RequireAuth())
+	sub.POST("/presence", realtimePresence).Bind(RequireAuth())
 }
 
 type ephemeralEnvelope struct {
@@ -39,7 +42,7 @@ type ephemeralEnvelope struct {
 }
 
 func validEphemeralName(s string) bool {
-	return s != "" && len(s) <= 200 && !strings.ContainsAny(s, "\x00\r\n")
+	return s != "" && len(s) <= 128 && !strings.ContainsAny(s, "\x00\r\n")
 }
 
 func ephemeralTenant(e *core.RequestEvent) string {
@@ -55,7 +58,7 @@ func ephemeralSenderAllowed(e *core.RequestEvent, tenant string) bool {
 		return false
 	}
 	if e.Auth == nil {
-		return tenant == ""
+		return false
 	}
 	client := subscriptions.NewDefaultClient()
 	client.Set(RealtimeClientAuthKey, e.Auth)
@@ -105,7 +108,7 @@ func dispatchEphemeral(app core.App, event ephemeralEnvelope) {
 		Data: event.Data,
 	}
 	for _, client := range app.SubscriptionsBroker().Clients() {
-		if ephemeralClientAllowed(app, client, event.Tenant, topic, event.Kind == "presence") {
+		if ephemeralClientAllowed(app, client, event.Tenant, topic, true) {
 			client.Send(msg)
 		}
 	}
@@ -256,6 +259,19 @@ func realtimePresence(e *core.RequestEvent) error {
 	}
 	client, err := e.App.SubscriptionsBroker().ClientById(form.ClientId)
 	if err != nil {
+		// ruxbase: the owning node reauthenticates the forwarded request and
+		// enforces the exact connection/token binding before changing state.
+		if nodeId, ok := shouldForwardToClientNode(e, form.ClientId); ok {
+			body, marshalErr := json.Marshal(form)
+			if marshalErr != nil {
+				return e.InternalServerError("", marshalErr)
+			}
+			forwardErr := forwardRequest(e, nodeId, body, "application/json")
+			if errors.Is(forwardErr, errForwardTimeout) {
+				return e.NotFoundError("Missing or invalid client id.", forwardErr)
+			}
+			return forwardErr
+		}
 		return e.NotFoundError("Missing or invalid client id.", err)
 	}
 	mu := realtimeGetClientLock(client.Id())
@@ -278,6 +294,14 @@ func realtimePresence(e *core.RequestEvent) error {
 	}
 	var pending *core.PresenceSession
 	if form.Action == "track" {
+		rawState, err := json.Marshal(form.State)
+		if err != nil || len(rawState) > maxPresenceStateBytes {
+			return e.BadRequestError("Presence state too large or invalid", err)
+		}
+		tracked := e.App.Presence().SessionChannels(client.Id())
+		if _, exists := tracked[scope]; !exists && len(tracked) >= maxPresenceChannelsPerClient {
+			return e.BadRequestError("Too many presence channels for this client", nil)
+		}
 		pending = &core.PresenceSession{
 			SessionId:    form.ClientId,
 			UserId:       e.Auth.Id,

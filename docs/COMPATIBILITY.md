@@ -193,6 +193,25 @@ the API behaves as in PocketBase. Other differences:
   are enforced by the RLS policies (the main record query runs as
   `ruxbase_api`).
 
+### Tenant-scoped collections and legacy SQL authority
+
+Base collections can opt into tenant isolation with `tenantScoped`; their
+record APIs require an active tenant membership and scope reads and writes to
+that tenant (see [RLS.md](RLS.md#tenant-scoped-collections)). This is an
+additive collection contract. The upgrade intentionally changes the older
+`EnableTenantRLS` behavior for direct SQL clients: setting
+`ruxbase.tenant_id` alone no longer proves tenant membership. External user
+access requires a valid RLS token and active membership, and external grants
+are limited to exposed public columns. Trusted tokenless service access is
+limited to the verified application role and its tenant authority.
+
+Migration `1762600000_ruxbase_verified_tenant_authority.go` preserves existing
+rows but has no down migration because that would restore caller-controlled
+tenant authority. Plan a reviewed backup and coordinated application upgrade;
+stop all cluster nodes before switching versions, as described in
+[CLUSTER.md](CLUSTER.md#upgrades). Do not run an older node against the new
+tenant policies.
+
 The SQL console runs as the app connection role, so the policies don't apply to
 it (the same as the superusers bypass the API rules).
 
