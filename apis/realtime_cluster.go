@@ -2,7 +2,6 @@ package apis
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -17,7 +16,6 @@ import (
 	"github.com/AbdullahZaher/ruxbase/tools/inflector"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
-	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
 )
 
 // Realtime events between the app instances (nodes) that share the same database
@@ -107,57 +105,11 @@ func bindRealtimeClusterEvents(app core.App) {
 	})
 
 	app.Cluster().SubscribeData(clusterTopicRealtimeBroadcast, func(msg cluster.Message) {
-		if msg.NodeId == app.Cluster().NodeId() {
-			return // already handled locally
-		}
-
-		parts := strings.SplitN(msg.Payload, "|", 5)
-		if len(parts) == 5 {
-			channel := parts[0]
-			event := parts[1]
-			sender := parts[2]
-			tenantId := parts[3]
-			rawPayload := parts[4]
-			var payload any
-			_ = json.Unmarshal([]byte(rawPayload), &payload)
-
-			dataBytes, err := json.Marshal(map[string]any{
-				"event":   event,
-				"channel": channel,
-				"payload": payload,
-				"sender":  sender,
-			})
-			if err == nil {
-				topic := "broadcast:" + channel
-				eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
-				outMsg := subscriptions.Message{
-					Id:   eventId,
-					Name: topic,
-					Data: dataBytes,
-				}
-				_ = realtimeDispatchToTopic(app, topic, tenantId, outMsg)
-			}
-		}
+		realtimeReceiveClusterMessage(app, realtimeBroadcastTopicPrefix, msg)
 	})
 
 	app.Cluster().SubscribeData(clusterTopicRealtimePresence, func(msg cluster.Message) {
-		if msg.NodeId == app.Cluster().NodeId() {
-			return // already handled locally
-		}
-
-		parts := strings.SplitN(msg.Payload, "|", 2)
-		if len(parts) == 2 {
-			channel := parts[0]
-			dataBytes := []byte(parts[1])
-			topic := "presence:" + channel
-			eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
-			outMsg := subscriptions.Message{
-				Id:   eventId,
-				Name: topic,
-				Data: dataBytes,
-			}
-			_ = realtimeDispatchToTopic(app, topic, "", outMsg)
-		}
+		realtimeReceiveClusterMessage(app, realtimePresenceTopicPrefix, msg)
 	})
 
 	// the replication events (published by the replication leader, eg. the current node)
@@ -536,6 +488,14 @@ func realtimeCanAccessRecordSnapshot(
 ) bool {
 	if requestInfo.HasSuperuserAuth() {
 		return realtimeSnapshotMatchesFilter(app, record, snapshot, requestInfo)
+	}
+
+	// ruxbase: tenant isolation (see core/tenant_scope.go)
+	if record.Collection().IsTenantScoped() {
+		tenantId := core.RequestTenantId(app, requestInfo)
+		if tenantId == "" || record.GetString(core.TenantIdField) != tenantId {
+			return false
+		}
 	}
 
 	if accessRule == nil {

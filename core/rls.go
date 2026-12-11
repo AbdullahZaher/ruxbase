@@ -340,12 +340,57 @@ func (c *rlsCompiler) compile(collection *Collection) *RLSCollection {
 		result.Status = RLSCollectionPartial
 	}
 
+	// ruxbase: tenant isolation
+	sqlBuilder.WriteString(c.tenantSQL(collection))
+
 	result.Grants = c.grants(collection)
 	sqlBuilder.WriteString(result.Grants)
 
 	result.SQL = sqlBuilder.String()
 
 	return result
+}
+
+// The tenant isolation objects of a collection table.
+const (
+	rlsTenantPolicy      = "ruxbase_tenant"
+	rlsTenantScopePolicy = "ruxbase_tenant_scope"
+	rlsTenantTrigger     = "ruxbase_tenant_guard"
+)
+
+// tenantSQL returns the tenant isolation definitions of the collection table.
+// They are generated only when there is at least one tenant scoped collection.
+func (c *rlsCompiler) tenantSQL(collection *Collection) string {
+	if !slices.ContainsFunc(c.collections, (*Collection).IsTenantScoped) {
+		return ""
+	}
+
+	table := quoteRLSIdent(collection.Name)
+
+	// RunInTenantScope reads with the API role and enforces the rules in the app,
+	// so the role has to see the rows used by the rules and the relations
+	// (the restrictive policy below still limits the tenant scoped tables)
+	result := "CREATE POLICY " + rlsTenantScopePolicy + " ON " + table + " AS PERMISSIVE FOR SELECT TO " + RLSAPIRole +
+		" USING (COALESCE(current_setting('" + RLSTenantScopeSetting + "', true), '') = 'on');\n"
+
+	if !collection.IsTenantScoped() {
+		return result
+	}
+
+	match := quoteRLSIdent(TenantIdField) + " = (SELECT " + RLSSchema + ".tenant())"
+
+	return result +
+		"CREATE POLICY " + rlsTenantPolicy + " ON " + table + " AS RESTRICTIVE FOR ALL TO " + rlsRoles +
+		" USING (" + match + ") WITH CHECK (" + match + ");\n" +
+		"CREATE TRIGGER " + rlsTenantTrigger + " BEFORE INSERT OR UPDATE OR DELETE ON " + table +
+		" FOR EACH ROW EXECUTE FUNCTION " + RLSSchema + ".tenant_guard();\n"
+}
+
+// dropTenantRLSSQL removes the objects created by tenantSQL.
+func dropTenantRLSSQL(quotedTable string) string {
+	return "DROP POLICY IF EXISTS " + rlsTenantPolicy + " ON " + quotedTable + ";\n" +
+		"DROP POLICY IF EXISTS " + rlsTenantScopePolicy + " ON " + quotedTable + ";\n" +
+		"DROP TRIGGER IF EXISTS " + rlsTenantTrigger + " ON " + quotedTable + ";\n"
 }
 
 // grants returns the privileges of the RLS roles for the provided collection.
