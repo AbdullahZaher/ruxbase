@@ -490,6 +490,14 @@ func realtimeCanAccessRecordSnapshot(
 		return realtimeSnapshotMatchesFilter(app, record, snapshot, requestInfo)
 	}
 
+	// ruxbase: tenant isolation (see core/tenant_scope.go)
+	if record.Collection().IsTenantScoped() {
+		tenantId := core.RequestTenantId(app, requestInfo)
+		if tenantId == "" || record.GetString(core.TenantIdField) != tenantId {
+			return false
+		}
+	}
+
 	if accessRule == nil {
 		return false
 	}

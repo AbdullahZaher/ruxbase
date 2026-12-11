@@ -408,6 +408,9 @@ func (r *RecordFieldResolver) loadCollection(collectionNameOrId string) (*Collec
 }
 
 func (r *RecordFieldResolver) registerJoin(tableName string, tableAlias string, on dbx.Expression) error {
+	// ruxbase: tenant isolation of the joined records
+	on = r.withTenantRestriction(tableName, tableAlias, on)
+
 	newJoin := &search.Join{
 		TableName:  tableName,
 		TableAlias: tableAlias,
@@ -598,6 +601,38 @@ func splitModifier(combined string) (string, string, error) {
 	}
 
 	return "", "", fmt.Errorf("unknown modifier in %q", combined)
+}
+
+// withTenantRestriction adds to the join condition of a tenant scoped
+// collection the restriction to the tenant of the request (see TenantRestriction).
+//
+// It doesn't apply to the internal resolvers without request info and to the
+// RLS policies compilation (the database has its own tenant policy).
+func (r *RecordFieldResolver) withTenantRestriction(tableName string, tableAlias string, on dbx.Expression) dbx.Expression {
+	if r.rls != nil || r.requestInfo == nil || r.requestInfo.HasSuperuserAuth() {
+		return on
+	}
+
+	// the table name could be an expression, eg. a json function
+	if strings.ContainsAny(tableName, "( ") {
+		return on
+	}
+
+	collection, err := r.loadCollection(tableName)
+	if err != nil {
+		return on // not a collection
+	}
+
+	restriction := TenantRestriction(r.app, collection, r.requestInfo, tableAlias)
+	if restriction == nil {
+		return on
+	}
+
+	if on == nil {
+		return restriction
+	}
+
+	return dbx.And(on, restriction)
 }
 
 // joinOn returns the provided join condition or TRUE if it is nil

@@ -96,6 +96,32 @@ type BulkResult struct {
 	Ids      []string `json:"ids"`
 }
 
+// gatewayTenant returns the verified tenant of the principal for a tenant scoped
+// collection, or an empty id when no tenant restriction applies.
+//
+// It returns ErrTableAccessForbidden if the principal can't access the collection.
+func (app *BaseApp) gatewayTenant(principal Principal, tableName string) (string, error) {
+	if principal.Type() == PrincipalTypeSuperuser {
+		return "", nil
+	}
+
+	collection, err := app.FindCollectionByNameOrId(tableName)
+	if err != nil {
+		return "", ErrTableNotExposed
+	}
+
+	if !collection.IsTenantScoped() {
+		return "", nil
+	}
+
+	tenantId := principal.TenantId()
+	if principal.Type() != PrincipalTypeUser || tenantId == "" || !isActiveTenantMember(app, tenantId, principal.Id()) {
+		return "", ErrTableAccessForbidden
+	}
+
+	return tenantId, nil
+}
+
 // QueryExposedTable performs a safe, paginated, RLS-governed query against an exposed native table.
 func (app *BaseApp) QueryExposedTable(principal Principal, tableName string, queryParams TableQueryParams) (*TablePaginatedResult, error) {
 	if principal == nil {
@@ -169,6 +195,19 @@ func (app *BaseApp) QueryExposedTable(principal Principal, tableName string, que
 		return nil, err
 	}
 
+	// the rows of the tenant scoped collections are also limited by their tenant policy
+	// (a hidden column can't be referenced by the query of the RLS roles)
+	tenantId, err := app.gatewayTenant(principal, tableName)
+	if err != nil {
+		return nil, err
+	}
+	where := ""
+	whereParams := dbx.Params{}
+	if tenantId != "" && slices.Contains(allowedColumns, TenantIdField) {
+		where = " WHERE " + quoteRLSIdent(TenantIdField) + " = {:tenant}"
+		whereParams["tenant"] = tenantId
+	}
+
 	result := &TablePaginatedResult{
 		Page:    page,
 		PerPage: perPage,
@@ -202,9 +241,9 @@ func (app *BaseApp) QueryExposedTable(principal Principal, tableName string, que
 
 	err = runInTx(func(txApp App) error {
 		// Count total items
-		countQuery := fmt.Sprintf("SELECT COUNT(*) FROM %s", quotedTable)
+		countQuery := fmt.Sprintf("SELECT COUNT(*) FROM %s%s", quotedTable, where)
 		var total int
-		if err := txApp.DB().NewQuery(countQuery).Row(&total); err != nil {
+		if err := txApp.DB().NewQuery(countQuery).Bind(whereParams).Row(&total); err != nil {
 			return fmt.Errorf("failed to count rows: %w", err)
 		}
 
@@ -217,10 +256,10 @@ func (app *BaseApp) QueryExposedTable(principal Principal, tableName string, que
 
 		// Build SELECT query
 		sb := strings.Builder{}
-		fmt.Fprintf(&sb, "SELECT %s FROM %s%s", selectColumns, quotedTable, orderBy)
+		fmt.Fprintf(&sb, "SELECT %s FROM %s%s%s", selectColumns, quotedTable, where, orderBy)
 		fmt.Fprintf(&sb, " LIMIT %d OFFSET %d", perPage, offset)
 
-		rows, err := txApp.DB().NewQuery(sb.String()).Rows()
+		rows, err := txApp.DB().NewQuery(sb.String()).Bind(whereParams).Rows()
 		if err != nil {
 			return fmt.Errorf("failed to execute table query: %w", err)
 		}
@@ -304,6 +343,22 @@ func (app *BaseApp) BulkInsertExposedTable(principal Principal, tableName string
 					return nil, fmt.Errorf("unknown or read-only column %q", column)
 				}
 			}
+		}
+	}
+
+	tenantId, err := app.gatewayTenant(principal, tableName)
+	if err != nil {
+		return nil, err
+	}
+	if tenantId != "" {
+		for _, row := range rows {
+			if row == nil {
+				return nil, errors.New("invalid bulk row")
+			}
+			if value, ok := row[TenantIdField]; ok && value != "" && value != tenantId {
+				return nil, ErrTableAccessForbidden
+			}
+			row[TenantIdField] = tenantId
 		}
 	}
 
@@ -419,6 +474,11 @@ func (app *BaseApp) BulkDeleteExposedTable(principal Principal, tableName string
 		if err != nil || !collection.IsBase() {
 			return nil, ErrTableAccessForbidden
 		}
+	}
+
+	// the rows of the other tenants are not deletable because of the tenant policy
+	if _, err := app.gatewayTenant(principal, tableName); err != nil {
+		return nil, err
 	}
 
 	result := &BulkResult{

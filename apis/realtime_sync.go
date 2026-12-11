@@ -48,6 +48,17 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		return e.ForbiddenError("Only superusers can access this collection", nil)
 	}
 
+	reqInfo, err := e.RequestInfo()
+	if err != nil {
+		return e.BadRequestError("", err)
+	}
+
+	// ruxbase: tenant isolation
+	tenantId, err := requireRequestTenant(e, reqInfo, col)
+	if err != nil {
+		return err
+	}
+
 	sinceStr := strings.TrimSpace(e.Request.URL.Query().Get("since"))
 	var sinceTime time.Time
 	if sinceStr != "" {
@@ -66,21 +77,24 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		syncTimestamp = time.Now().UTC()
 	}
 
-	reqInfo, _ := e.RequestInfo()
-
 	// Query updated records
-	q := e.App.RecordQuery(col).Limit(500)
-	if col.Fields.GetByName("updated") != nil {
-		q.OrderBy("[[updated]] ASC")
-		if !sinceTime.IsZero() {
-			q.AndWhere(dbx.NewExp("[[updated]] >= {:since}", dbx.Params{"since": sinceTime.Format("2006-01-02 15:04:05.000Z07:00")}))
-		}
-	} else {
-		q.OrderBy("[[id]] ASC")
-	}
-
+	// (ruxbase: with the database tenant restrictions, see core.RunInTenantScope)
 	var rawRecords []*core.Record
-	if err := q.All(&rawRecords); err != nil {
+	err = core.RunInTenantScope(e.App, reqInfo, col, func(app core.App) error {
+		q := app.RecordQuery(col).Limit(500)
+		whereTenant(e.App, reqInfo, col, q) // ruxbase: tenant isolation
+		if col.Fields.GetByName("updated") != nil {
+			q.OrderBy("[[updated]] ASC")
+			if !sinceTime.IsZero() {
+				q.AndWhere(dbx.NewExp("[[updated]] >= {:since}", dbx.Params{"since": sinceTime.Format("2006-01-02 15:04:05.000Z07:00")}))
+			}
+		} else {
+			q.OrderBy("[[id]] ASC")
+		}
+
+		return q.All(&rawRecords)
+	})
+	if err != nil {
 		return e.InternalServerError("Failed to query records for sync", err)
 	}
 
@@ -102,16 +116,23 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		var rows []struct {
 			RecordId string `db:"record_id"`
 		}
-		_ = e.App.DB().NewQuery(`
+		query := `
 			SELECT DISTINCT [[record_id]]
 			FROM {{_realtime_events}}
 			WHERE [[collection_id]] = {:colId}
 			  AND [[op]] IN ('delete', 'd')
 			  AND [[created]] >= {:since}
-		`).Bind(dbx.Params{
+		`
+		params := dbx.Params{
 			"colId": col.Id,
 			"since": sinceTime,
-		}).All(&rows)
+		}
+		// ruxbase: only the deleted records of the request tenant
+		if tenantId != "" {
+			query += " AND [[snapshot]]->>'tenant_id' = {:tenant}"
+			params["tenant"] = tenantId
+		}
+		_ = e.App.DB().NewQuery(query).Bind(params).All(&rows)
 
 		for _, row := range rows {
 			deletedIds = append(deletedIds, row.RecordId)
@@ -159,6 +180,15 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 	col, err := e.App.FindCollectionByNameOrId(strings.TrimSpace(form.Collection))
 	if err != nil {
 		return e.NotFoundError("Collection not found", err)
+	}
+
+	// ruxbase: tenant isolation
+	requestInfo, err := e.RequestInfo()
+	if err != nil {
+		return e.BadRequestError("", err)
+	}
+	if _, err := requireRequestTenant(e, requestInfo, col); err != nil {
+		return err
 	}
 
 	var syncTimestamp time.Time
@@ -231,7 +261,15 @@ func applySyncMutation(e *core.RequestEvent, col *core.Collection, m syncMutatio
 
 	var existing *core.Record
 	if recordId != "" {
-		record, err := e.App.FindRecordById(col, recordId)
+		// ruxbase: the records of other tenants don't exist for the request
+		record, err := e.App.FindRecordById(col, recordId, func(q *dbx.SelectQuery) error {
+			requestInfo, err := e.RequestInfo()
+			if err != nil {
+				return err
+			}
+			whereTenant(e.App, requestInfo, col, q)
+			return nil
+		})
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			e.App.Logger().Warn("Failed to load a sync record", "error", err)
 			return reject("Failed to load the record")

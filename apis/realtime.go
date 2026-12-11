@@ -883,7 +883,8 @@ func realtimeRefreshClientAuth(app core.App, client subscriptions.Client) *core.
 func realtimeClientCanAccessTenant(app core.App, client subscriptions.Client, clientAuth *core.Record, record *core.Record) bool {
 	recordTenant := record.GetString(core.TenantIdField)
 	if recordTenant == "" {
-		return true
+		// ruxbase: a record without tenant of a tenant scoped collection is only for the superusers
+		return !record.Collection().IsTenantScoped() || (clientAuth != nil && clientAuth.IsSuperuser())
 	}
 	if clientAuth == nil {
 		return false // unauthenticated guest cannot access tenant-scoped records
@@ -921,6 +922,10 @@ func realtimeBuildRecordMessage(
 		Headers: options.Headers,
 		Auth:    clientAuth,
 	}
+
+	// ruxbase: check the tenant scoped records in the context of their tenant
+	// (the access still requires an active membership)
+	requestInfo = core.WithRecordTenant(requestInfo, record)
 
 	if !canAccess(record, requestInfo, rule) {
 		return subscriptions.Message{}, false

@@ -22,6 +22,8 @@ Milestone W03-04 establishes deterministic multi-tenant isolation across all dat
 ## 2. Relational & Schema Boundaries
 
 ### 2.1 Tenant-Bound Field & Constraints
+> The records API isolation is implemented by the `tenantScoped` collection option, which requires an existing `tenant_id` field and adds no foreign key: see [Tenant scoped collections](../RLS.md#tenant-scoped-collections). The `EnsureTenantCollection` Go helper adds the field, an index and the SQL role policies, but doesn't isolate the API.
+
 When a collection is designated as tenant-scoped:
 - The system automatically provisions and indexes a `tenant_id VARCHAR(15) REFERENCES _tenants(id) ON DELETE CASCADE` column.
 - Records inserted without an explicit `tenant_id` inherit the active session's `tenant_id`.

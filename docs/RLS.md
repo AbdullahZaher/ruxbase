@@ -175,7 +175,81 @@ filtering.
   table, and an RLS `UPDATE`/`DELETE` also requires the `SELECT` policy, which
   would change the API behavior.
 - The expand, the hooks and the realtime events are executed as the app
-  connection role.
+  connection role (see below for the expand with tenant scoped collections).
+
+## Tenant scoped collections
+
+A **base** collection can be isolated per tenant with its `tenantScoped` option
+(set it with the collections API or a migration; the dashboard has no toggle
+yet):
+
+```json
+{
+  "name": "projects",
+  "type": "base",
+  "tenantScoped": true,
+  "fields": [
+    { "name": "tenant_id", "type": "text", "max": 15 },
+    { "name": "doc", "type": "file", "protected": true }
+  ]
+}
+```
+
+It requires a `tenant_id` text field (that can't be replaced afterwards) and
+only protected file fields. **Fill `tenant_id` of the existing records first:**
+a record without it is visible only to the superusers.
+
+The tenants and memberships are in `_tenants` and `_tenant_memberships` (managed
+from Go, eg. `CreateTenant` and `AddTenantMember`). A non-superuser request must
+send in `X-Tenant-Id` an active tenant where its auth record is an active
+member, otherwise the records APIs of the collection return 403.
+
+- List, view, create, update, delete, vector search, sync and the SQL table
+  gateway read and write only that tenant. A record of another tenant is
+  reported as missing.
+- Create sets `tenant_id`. A different value is rejected and it can't be changed.
+- Relations, expand, filters and rules reach only the records of the request
+  tenant (none without the header). Linking a record of another tenant fails
+  with the same error as a missing record.
+- Protected files and realtime messages don't need the header: they require an
+  active membership in the tenant of the record.
+- The superusers are not restricted.
+- A public sign up can't reuse the id of an existing membership (eg. of a
+  deleted record).
+
+The isolation is enforced twice:
+
+1. the API adds the tenant condition to its queries and relation joins;
+2. PostgreSQL: the restrictive `ruxbase_tenant` policy verifies the membership
+   of the RLS token and applies to the API record reads and to the external
+   roles, and the `ruxbase_tenant_guard` trigger rejects the writes of another
+   tenant during an API create, update or delete of a scoped record.
+
+An external client also has to select the tenant in its transaction:
+`SELECT set_config('ruxbase.tenant_id', '<tenant id>', true)`.
+
+Once any collection is scoped, the record reads of the non-superusers for all
+non-system collections run in a transaction as `ruxbase_api` (the permissive
+`ruxbase_tenant_scope` policy lets it read the not scoped tables, whose rules
+are still checked by the API).
+
+Limitations:
+
+- The Go and JS code (hooks, custom routes, cron jobs) is trusted and not
+  restricted, except for the writes made during the API requests above.
+- The SQL RPC functions run with the app role and are not restricted.
+- Guests and service accounts get no scoped records.
+- The memberships are identified only by the record id, not by its auth
+  collection.
+- `tenant_id` has no foreign key to `_tenants`.
+- A cascade delete or relation cleanup started from a not scoped record can
+  reach the records of all tenants.
+- A create, update or delete rule that joins a view over scoped tables sees all
+  tenants.
+- API rules and views that read system collections can fail for the
+  non-superusers.
+- A rule of another collection that checks scoped records sees only the request
+  tenant, so a negated condition can pass without the header.
 
 ## Limitations
 
