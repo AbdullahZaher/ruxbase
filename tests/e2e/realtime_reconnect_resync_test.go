@@ -775,7 +775,25 @@ func TestRealtime_ReconnectDeleteWithSnapshotAuthorization(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cursorId := fmt.Sprintf("%d_delcursor0", time.Now().Add(-1*time.Second).UnixMilli())
+	// Isolate deletion authorization from the missing-create recovery path.
+	// The cursor names a real authorized anchor created after both records,
+	// so their historical creates are outside the replay window.
+	anchor := core.NewRecord(col)
+	anchor.Set(core.TenantIdField, tenantA.Id)
+	anchor.Set("label", "DELETE_REPLAY_ANCHOR")
+	if err := app.Save(anchor); err != nil {
+		t.Fatal(err)
+	}
+	var journalID string
+	var created time.Time
+	if err := app.DB().NewQuery(`
+		SELECT id, created FROM public._realtime_events
+		WHERE collection_id = {:collection} AND record_id = {:record}
+		  AND op = 'create' AND source = 'hooks'
+	`).Bind(map[string]any{"collection": col.Id, "record": anchor.Id}).Row(&journalID, &created); err != nil {
+		t.Fatal(err)
+	}
+	cursorId := fmt.Sprintf("%d_j.%s", created.UnixMilli(), journalID)
 
 	if err := app.Delete(recA); err != nil {
 		t.Fatal(err)

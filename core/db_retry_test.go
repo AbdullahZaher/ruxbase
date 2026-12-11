@@ -116,3 +116,42 @@ func TestSQLState(t *testing.T) {
 		}
 	}
 }
+
+func TestBaseLockRetryCachedPlanTxVsNonTx(t *testing.T) {
+	t.Parallel()
+
+	cachedPlanErr := &pgconn.PgError{Code: "0A000", Message: "cached plan must not change result type"}
+
+	// Non-transactional: 0A000 is retried and recovers when the next attempt succeeds.
+	var nonTxAttempts int
+	err := baseLockRetry(func(attempt int) error {
+		nonTxAttempts = attempt
+		if attempt == 1 {
+			return cachedPlanErr
+		}
+		return nil
+	}, 3)
+	if err != nil {
+		t.Fatalf("expected non-tx 0A000 to recover, got %v", err)
+	}
+	if nonTxAttempts != 2 {
+		t.Fatalf("expected 2 non-tx attempts, got %d", nonTxAttempts)
+	}
+
+	// Transactional: 0A000 aborts the tx, next attempt returns 25P02, and baseLockRetry
+	// returns the original 0A000 immediately without duplicating further attempts.
+	var txAttempts int
+	err = baseLockRetry(func(attempt int) error {
+		txAttempts = attempt
+		if attempt == 1 {
+			return cachedPlanErr
+		}
+		return &pgconn.PgError{Code: "25P02", Message: "current transaction is aborted"}
+	}, 5)
+	if !errors.Is(err, cachedPlanErr) {
+		t.Fatalf("expected original 0A000 error, got %v", err)
+	}
+	if txAttempts != 2 {
+		t.Fatalf("expected exactly 2 tx attempts (fail + 25P02 abort check), got %d", txAttempts)
+	}
+}

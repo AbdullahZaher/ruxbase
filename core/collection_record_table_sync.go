@@ -1,12 +1,14 @@
 package core
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
+	"github.com/AbdullahZaher/ruxbase/internal/syncjournal"
 	"github.com/AbdullahZaher/ruxbase/tools/dbutils"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
 )
@@ -23,6 +25,16 @@ func (app *BaseApp) SyncRecordTableSchema(newCollection *Collection, oldCollecti
 	}
 
 	txErr := app.RunInTransaction(func(txApp App) error {
+		// ruxbase: direct schema synchronization also requires detachment.
+		if err := syncjournal.GuardCollectionChange(context.Background(), txApp.DB(), newCollection.Id, newCollection.Name); err != nil {
+			return err
+		}
+		if oldCollection != nil && (oldCollection.Id != newCollection.Id || oldCollection.Name != newCollection.Name) {
+			if err := syncjournal.GuardCollectionChange(context.Background(), txApp.DB(), oldCollection.Id, oldCollection.Name); err != nil {
+				return err
+			}
+		}
+
 		// ruxbase: the first vector field creates the pgvector extension
 		if err := ensureVectorExtension(txApp, newCollection); err != nil {
 			return err

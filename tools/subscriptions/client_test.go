@@ -249,3 +249,30 @@ func TestSend(t *testing.T) {
 		}
 	}
 }
+
+// TestDefaultClientConcurrentSendAndDiscardIsRaceFree guards the ruxbase fix: Send used to send
+// outside the lock under which Discard closes the channel (run with -race).
+func TestDefaultClientConcurrentSendAndDiscardIsRaceFree(t *testing.T) {
+	for i := 0; i < 200; i++ {
+		c := subscriptions.NewDefaultClient()
+		var wg sync.WaitGroup
+		for s := 0; s < 4; s++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for j := 0; j < 50; j++ {
+					c.Send(subscriptions.Message{Name: "x"})
+				}
+			}()
+		}
+		go func() {
+			for range c.Channel() { // drain until closed
+			}
+		}()
+		c.Discard()
+		wg.Wait()
+		if !c.IsDiscarded() {
+			t.Fatal("client was not discarded")
+		}
+	}
+}

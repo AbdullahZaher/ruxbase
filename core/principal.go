@@ -7,11 +7,28 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"ganigeorgiev.com/pocketbase/dbx"
+	"github.com/AbdullahZaher/ruxbase/core/cluster"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
 )
+
+// systemTablesState memoizes once-per-lifecycle DDL verification for IAM, RBAC,
+// and Service Account system tables across an app and its transaction clones.
+// Flags are set ONLY after non-transactional commit and cleared on ClearBootstrap().
+type systemTablesState struct {
+	iamReady  atomic.Bool
+	rbacReady atomic.Bool
+	svcReady  atomic.Bool
+}
+
+func (s *systemTablesState) reset() {
+	s.iamReady.Store(false)
+	s.rbacReady.Store(false)
+	s.svcReady.Store(false)
+}
 
 // PrincipalType defines the category of an authenticated identity.
 type PrincipalType string
@@ -290,7 +307,18 @@ func PrincipalFromContext(ctx context.Context) (Principal, bool) {
 
 // EnsureIAMSystemTables initializes the _tenants and _tenant_memberships physical tables.
 func (app *BaseApp) EnsureIAMSystemTables() error {
-	return app.RunInTransaction(func(txApp App) error {
+	if app.systemTablesOnce != nil && app.systemTablesOnce.iamReady.Load() {
+		return nil
+	}
+	// PostgreSQL transaction locks serialize cold initialization across all nodes.
+	// Never hold a process mutex while waiting for a database transaction lock.
+
+	err := app.RunInTransaction(func(txApp App) error {
+		// ruxbase: serialize concurrent DDL across nodes/apps to prevent pg_type_typname_nsp_index races
+		if err := cluster.XactLock(txApp.NonconcurrentDB(), "iam:system_tables"); err != nil {
+			return err
+		}
+
 		// 1. Create _tenants table if not exists
 		_, err := txApp.NonconcurrentDB().NewQuery(`
 			CREATE TABLE IF NOT EXISTS _tenants (
@@ -330,6 +358,10 @@ func (app *BaseApp) EnsureIAMSystemTables() error {
 
 		return nil
 	})
+	if err == nil && app.systemTablesOnce != nil && !app.IsTransactional() {
+		app.systemTablesOnce.iamReady.Store(true)
+	}
+	return err
 }
 
 // CreateTenant creates a new organizational tenant.

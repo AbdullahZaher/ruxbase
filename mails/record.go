@@ -1,6 +1,7 @@
 package mails
 
 import (
+	"context"
 	"html"
 	"html/template"
 	"net/mail"
@@ -52,6 +53,14 @@ func SendRecordAuthAlert(app core.App, authRecord *core.Record, info string) err
 //
 // This method will also update the "sentTo" field of the related OTP record to the mail sent To address (if the OTP exists and not already assigned).
 func SendRecordOTP(app core.App, authRecord *core.Record, otpId string, pass string) error {
+	return SendRecordOTPContext(context.Background(), app, authRecord, otpId, pass)
+}
+
+// SendRecordOTPContext passes cancellation to supported mail transports.
+func SendRecordOTPContext(ctx context.Context, app core.App, authRecord *core.Record, otpId string, pass string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	mailClient := app.NewMailClient()
 
 	subject, body, err := resolveEmailTemplate(app, authRecord, authRecord.Collection().OTP.EmailTemplate, map[string]any{
@@ -83,7 +92,7 @@ func SendRecordOTP(app core.App, authRecord *core.Record, otpId string, pass str
 	}
 
 	return app.OnMailerRecordOTPSend().Trigger(event, func(e *core.MailerRecordEvent) error {
-		err := e.Mailer.Send(e.Message)
+		err := mailer.SendContext(ctx, e.Mailer, e.Message)
 		if err != nil {
 			return err
 		}
@@ -126,6 +135,14 @@ func SendRecordOTP(app core.App, authRecord *core.Record, otpId string, pass str
 
 // SendRecordPasswordReset sends a password reset request email to the specified auth record.
 func SendRecordPasswordReset(app core.App, authRecord *core.Record) error {
+	return SendRecordPasswordResetContext(context.Background(), app, authRecord)
+}
+
+// SendRecordPasswordResetContext passes cancellation to supported mail transports.
+func SendRecordPasswordResetContext(ctx context.Context, app core.App, authRecord *core.Record) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	token, tokenErr := authRecord.NewPasswordResetToken()
 	if tokenErr != nil {
 		return tokenErr
@@ -158,12 +175,20 @@ func SendRecordPasswordReset(app core.App, authRecord *core.Record) error {
 	event.Meta = map[string]any{"token": token}
 
 	return app.OnMailerRecordPasswordResetSend().Trigger(event, func(e *core.MailerRecordEvent) error {
-		return e.Mailer.Send(e.Message)
+		return mailer.SendContext(ctx, e.Mailer, e.Message)
 	})
 }
 
 // SendRecordVerification sends a verification request email to the specified auth record.
 func SendRecordVerification(app core.App, authRecord *core.Record) error {
+	return SendRecordVerificationContext(context.Background(), app, authRecord)
+}
+
+// SendRecordVerificationContext passes cancellation to supported mail transports.
+func SendRecordVerificationContext(ctx context.Context, app core.App, authRecord *core.Record) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	token, tokenErr := authRecord.NewVerificationToken()
 	if tokenErr != nil {
 		return tokenErr
@@ -196,7 +221,7 @@ func SendRecordVerification(app core.App, authRecord *core.Record) error {
 	event.Meta = map[string]any{"token": token}
 
 	return app.OnMailerRecordVerificationSend().Trigger(event, func(e *core.MailerRecordEvent) error {
-		return e.Mailer.Send(e.Message)
+		return mailer.SendContext(ctx, e.Mailer, e.Message)
 	})
 }
 

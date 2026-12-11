@@ -9,6 +9,13 @@
 #   7. Launches supervised systemd 168-hour soak service + backup & fault-injection timers.
 set -euo pipefail
 
+# The formal qualification profile (W11-05-FORMAL-REALTIME-V1) needs signed schema-V2 recovery evidence.
+# The compose/systemd wiring for it (private-key custody, a clean tooling checkout inside the soak-engine
+# container, and an external trust file path) is NOT provided yet; refuse to launch rather than run a
+# campaign that cannot qualify. See bench/soak/AUDIT10-SSE-RESYNC-CONTAINMENT.md ("Formal realtime closure").
+: "${SOAK_SSE_RECOVERY_TRUST_FILE:?SOAK_SSE_RECOVERY_TRUST_FILE is required by the formal qualification profile (external public trust file)}"
+: "${RUXBASE_SSE_RECOVERY_PRIVATE_KEY:?RUXBASE_SSE_RECOVERY_PRIVATE_KEY is required by the formal qualification profile}"
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 SOAK_ROOT="${SOAK_ROOT:-/srv/ruxbase-soak}"
@@ -90,13 +97,15 @@ wait "$PILOT_PID"
 cleanup_pilot_worker
 
 echo "[launch] Phase 6: Evaluating Pilot Exit Gate (reconcile + read-only A11 audit, exact 3600s minimum)..."
-"$SOAK_ROOT/soak" reconcile --evidence-dir="$EVIDENCE_ROOT/$PILOT_ID" --mode=pilot --required-seconds=3600
-"$SOAK_ROOT/soak" audit --evidence-dir="$EVIDENCE_ROOT/$PILOT_ID" --mode=pilot --required-seconds=3600
+"$SOAK_ROOT/soak" reconcile --evidence-dir="$EVIDENCE_ROOT/$PILOT_ID" --mode=pilot --required-seconds=3600 --sse-recovery-trust-file="$SOAK_SSE_RECOVERY_TRUST_FILE"
+"$SOAK_ROOT/soak" audit --evidence-dir="$EVIDENCE_ROOT/$PILOT_ID" --mode=pilot --required-seconds=3600 --sse-recovery-trust-file="$SOAK_SSE_RECOVERY_TRUST_FILE"
 
 echo "[launch] Phase 7: Freezing candidate provenance for $OFFICIAL_ID (verifying pilot PASS & deployed binary)..."
 "$SOAK_ROOT/soak" freeze \
   --campaign-id="$OFFICIAL_ID" \
   --pilot-dir="$EVIDENCE_ROOT/$PILOT_ID" \
+  --sse-recovery-trust-file="$SOAK_SSE_RECOVERY_TRUST_FILE" \
+  --require-sse-recovery-evidence \
   --evidence-dir="$EVIDENCE_ROOT" \
   --repo-dir="$REPO_ROOT" \
   --binary="$SOAK_ROOT/ruxbase-candidate-linux" \

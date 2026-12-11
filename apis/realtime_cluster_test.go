@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
@@ -65,7 +66,7 @@ func receiveRealtimeMessage(t *testing.T, client subscriptions.Client, timeout t
 	}
 }
 
-func expectRealtimeMessage(t *testing.T, client subscriptions.Client, action string, recordId string) {
+func expectRealtimeMessage(t *testing.T, client subscriptions.Client, action string, recordId string) subscriptions.Message {
 	t.Helper()
 
 	msg, ok := receiveRealtimeMessage(t, client, 5*time.Second)
@@ -81,6 +82,7 @@ func expectRealtimeMessage(t *testing.T, client subscriptions.Client, action str
 	if data.Action != action || data.Record["id"] != recordId {
 		t.Fatalf("Expected %s message for record %s, got %s", action, recordId, msg.Data)
 	}
+	return msg
 }
 
 func expectNoRealtimeMessage(t *testing.T, client subscriptions.Client) {
@@ -107,6 +109,18 @@ func TestRealtimeClusterRecordEvents(t *testing.T) {
 	restricted.Subscribe("demo3/*")
 	nodeA.SubscriptionsBroker().Register(restricted)
 
+	localClient := subscriptions.NewDefaultClient()
+	localClient.Subscribe("demo2/*")
+	nodeB.SubscriptionsBroker().Register(localClient)
+	checkSharedCursor := func(action, recordID string) {
+		t.Helper()
+		local := expectRealtimeMessage(t, localClient, action, recordID)
+		remote := expectRealtimeMessage(t, public, action, recordID)
+		if local.Id != remote.Id || !strings.Contains(local.Id, "_j.") {
+			t.Fatalf("%s must have one journal-backed cursor across nodes", action)
+		}
+	}
+
 	// create on node B
 	collection, err := nodeB.FindCollectionByNameOrId("demo2")
 	if err != nil {
@@ -117,20 +131,20 @@ func TestRealtimeClusterRecordEvents(t *testing.T) {
 	if err := nodeB.Save(record); err != nil {
 		t.Fatal(err)
 	}
-	expectRealtimeMessage(t, public, "create", record.Id)
+	checkSharedCursor("create", record.Id)
 
 	// update on node B
 	record.Set("title", "cluster_test_updated")
 	if err := nodeB.Save(record); err != nil {
 		t.Fatal(err)
 	}
-	expectRealtimeMessage(t, public, "update", record.Id)
+	checkSharedCursor("update", record.Id)
 
 	// delete on node B
 	if err := nodeB.Delete(record); err != nil {
 		t.Fatal(err)
 	}
-	expectRealtimeMessage(t, public, "delete", record.Id)
+	checkSharedCursor("delete", record.Id)
 
 	// no access
 	restrictedRecord, err := nodeB.FindRecordById("demo3", "mk5fmymtx4wsprk")
@@ -144,10 +158,6 @@ func TestRealtimeClusterRecordEvents(t *testing.T) {
 	expectNoRealtimeMessage(t, restricted)
 
 	// the events are not broadcasted twice to the clients of the node that changed the record
-	localClient := subscriptions.NewDefaultClient()
-	localClient.Subscribe("demo2/*")
-	nodeB.SubscriptionsBroker().Register(localClient)
-
 	record2 := core.NewRecord(collection)
 	record2.Set("title", "cluster_test2")
 	if err := nodeB.Save(record2); err != nil {
@@ -467,5 +477,37 @@ func TestRealtimeClusterRecreatedCollection(t *testing.T) {
 		expectRealtimeMessage(t, client, "delete", record.Id)
 
 		t.Logf("iteration %d completed", i)
+	}
+}
+
+func TestRealtimeClusterLiveDeliveryWithJournalFailure(t *testing.T) {
+	apps := newClusterTestApps(t, 2)
+	a, b := apps[0], apps[1]
+	client := subscriptions.NewDefaultClient()
+	client.Subscribe("demo2/*")
+	a.SubscriptionsBroker().Register(client)
+	defer a.SubscriptionsBroker().Unregister(client.Id())
+	// Inject a real write failure without blocking committed CRUD.
+	if _, err := b.DB().NewQuery("ALTER TABLE public._realtime_events ADD CONSTRAINT audit10_reject_hook_write CHECK (op NOT IN ('create', 'update')) NOT VALID").Execute(); err != nil {
+		t.Fatal(err)
+	}
+	col, err := b.FindCollectionByNameOrId("demo2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := core.NewRecord(col)
+	rec.Set("title", "audit10 live fallback")
+	if err := b.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	expectRealtimeMessage(t, client, "create", rec.Id)
+	rec.Set("title", "audit10 live fallback updated")
+	if err := b.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	expectRealtimeMessage(t, client, "update", rec.Id)
+	var count int
+	if err := b.DB().NewQuery("SELECT count(*) FROM public._realtime_events WHERE record_id = {:id}").Bind(dbx.Params{"id": rec.Id}).Row(&count); err != nil || count != 0 {
+		t.Fatalf("journal failure was not established: rows=%d err=%v", count, err)
 	}
 }

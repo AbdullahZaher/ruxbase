@@ -5,27 +5,20 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/AbdullahZaher/ruxbase/apis"
+	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
 )
 
 func TestRealtime_BroadcastEphemeralCrossNodes(t *testing.T) {
-	nodes := newClusterNodes(t, 2)
-	nodeA := nodes[0]
+	nodes, muxes := ephemeralNodes(t)
 	nodeB := nodes[1]
-
-	routerA, err := apis.NewRouter(nodeA)
-	if err != nil {
-		t.Fatalf("Failed to create routerA: %v", err)
-	}
-	muxA, err := routerA.BuildMux()
-	if err != nil {
-		t.Fatalf("Failed to build muxA: %v", err)
-	}
+	muxA := muxes[0]
 
 	// Register subscriber client on Node B
 	clientB := subscriptions.NewDefaultClient()
@@ -67,177 +60,283 @@ func TestRealtime_BroadcastEphemeralCrossNodes(t *testing.T) {
 	}
 }
 
-func TestRealtime_PresenceTrackingAndSync(t *testing.T) {
-	app, err := tests.NewTestApp()
+// Real authenticated fixture principals and tenant memberships, not forged
+// client tenant strings. The same database is shared by both cluster nodes.
+func ephemeralUser(t *testing.T, app core.App, email, tenant string) *core.Record {
+	t.Helper()
+	col, err := app.FindCollectionByNameOrId("users")
 	if err != nil {
-		t.Fatalf("Failed to initialize test app: %v", err)
+		t.Fatal(err)
 	}
-	defer app.Cleanup()
+	user := core.NewRecord(col)
+	user.SetEmail(email)
+	user.SetPassword("EphemeralFixture!2026")
+	user.SetVerified(true)
+	if err := app.Save(user); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.AddTenantMember(tenant, user.Id, core.RoleMember); err != nil {
+		t.Fatal(err)
+	}
+	return user
+}
 
-	router, err := apis.NewRouter(app)
+func ephemeralClient(t *testing.T, app core.App, user *core.Record, tenant, topic string) *subscriptions.DefaultClient {
+	t.Helper()
+	client := subscriptions.NewDefaultClient()
+	if user != nil {
+		client.Set(apis.RealtimeClientAuthKey, user)
+	}
+	client.Set(apis.RealtimeClientTenantKey, tenant)
+	client.Subscribe(topic)
+	app.SubscriptionsBroker().Register(client)
+	t.Cleanup(func() { app.SubscriptionsBroker().Unregister(client.Id()) })
+	return client
+}
+
+func ephemeralPost(t *testing.T, mux http.Handler, endpoint, tenant string, user *core.Record, body any, status int) *httptest.ResponseRecorder {
+	t.Helper()
+	raw, err := json.Marshal(body)
 	if err != nil {
-		t.Fatalf("Failed to create router: %v", err)
+		t.Fatal(err)
 	}
-	mux, err := router.BuildMux()
+	req := httptest.NewRequest(http.MethodPost, endpoint, bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	if tenant != "" {
+		req.Header.Set("X-Tenant-Id", tenant)
+	}
+	if user != nil {
+		token, err := user.NewAuthToken()
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", token)
+	}
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != status {
+		t.Fatalf("%s: expected %d, got %d: %s", endpoint, status, rec.Code, rec.Body.String())
+	}
+	return rec
+}
+
+// Each node binds exactly one router and one cluster handler set.
+func ephemeralNodes(t *testing.T) ([2]*tests.TestApp, [2]http.Handler) {
+	t.Helper()
+	var nodes [2]*tests.TestApp
+	var muxes [2]http.Handler
+	db, err := tests.NewFixturesTestDatabase()
 	if err != nil {
-		t.Fatalf("Failed to build mux: %v", err)
+		t.Fatal(err)
 	}
-
-	// Register client 1
-	client1 := subscriptions.NewDefaultClient()
-	app.SubscriptionsBroker().Register(client1)
-	defer app.SubscriptionsBroker().Unregister(client1.Id())
-	client1.Subscribe("presence:lobby")
-
-	// Client 1 tracks presence
-	trackBody1 := `{"channel": "lobby", "clientId": "` + client1.Id() + `", "action": "track", "state": {"cursor": [10, 20]}}`
-	req1 := httptest.NewRequest(http.MethodPost, "/api/realtime/presence", bytes.NewBufferString(trackBody1))
-	req1.Header.Set("Content-Type", "application/json")
-	rec1 := httptest.NewRecorder()
-	mux.ServeHTTP(rec1, req1)
-
-	if rec1.Code != http.StatusOK {
-		t.Fatalf("Expected HTTP 200 for presence track 1, got %d: %s", rec1.Code, rec1.Body.String())
+	t.Cleanup(func() { _ = tests.DropTestDatabase(db.Name) })
+	for i := range nodes {
+		app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+			DatabaseURL: db.URL,
+			ClusterMode: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(app.Cleanup)
+		router, err := apis.NewRouter(app)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mux, err := router.BuildMux()
+		if err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-app.Cluster().Ready():
+		case <-time.After(5 * time.Second):
+			t.Fatal("cluster not ready")
+		}
+		nodes[i], muxes[i] = app, mux
 	}
+	return nodes, muxes
+}
 
-	// Client 1 should receive sync event with 1 member
-	select {
-	case msg := <-client1.Channel():
-		if msg.Name != "presence:lobby" {
-			t.Fatalf("Expected presence:lobby, got %s", msg.Name)
-		}
-		var syncData struct {
-			Event    string `json:"event"`
-			Channel  string `json:"channel"`
-			Presence []struct {
-				SessionId string `json:"sessionId"`
-			} `json:"presence"`
-		}
-		if err := json.Unmarshal(msg.Data, &syncData); err != nil {
-			t.Fatalf("Failed to unmarshal presence msg: %v", err)
-		}
-		if len(syncData.Presence) != 1 || syncData.Presence[0].SessionId != client1.Id() {
-			t.Fatalf("Expected 1 presence session with client1 ID, got: %+v", syncData.Presence)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("Timeout waiting for presence sync 1")
+func ephemeralPresenceIDs(t *testing.T, raw []byte, tenant string, ids ...string) {
+	t.Helper()
+	var response struct {
+		Presence []core.PresenceSession `json:"presence"`
 	}
-
-	// Register client 2
-	client2 := subscriptions.NewDefaultClient()
-	app.SubscriptionsBroker().Register(client2)
-	client2.Subscribe("presence:lobby")
-
-	// Client 2 tracks presence
-	trackBody2 := `{"channel": "lobby", "clientId": "` + client2.Id() + `", "action": "track", "state": {"cursor": [50, 60]}}`
-	req2 := httptest.NewRequest(http.MethodPost, "/api/realtime/presence", bytes.NewBufferString(trackBody2))
-	req2.Header.Set("Content-Type", "application/json")
-	rec2 := httptest.NewRecorder()
-	mux.ServeHTTP(rec2, req2)
-
-	if rec2.Code != http.StatusOK {
-		t.Fatalf("Expected HTTP 200 for presence track 2, got %d: %s", rec2.Code, rec2.Body.String())
+	if err := json.Unmarshal(raw, &response); err != nil {
+		t.Fatal(err)
 	}
-
-	// Client 1 should receive sync event with 2 members
-	select {
-	case msg := <-client1.Channel():
-		var syncData struct {
-			Presence []struct {
-				SessionId string `json:"sessionId"`
-			} `json:"presence"`
-		}
-		_ = json.Unmarshal(msg.Data, &syncData)
-		if len(syncData.Presence) != 2 {
-			t.Fatalf("Expected 2 presence sessions, got: %d", len(syncData.Presence))
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("Timeout waiting for presence sync 2")
+	want := map[string]bool{}
+	for _, id := range ids {
+		want[id] = true
 	}
-
-	// Untrack client 2 via untrack action
-	untrackBody := `{"channel": "lobby", "clientId": "` + client2.Id() + `", "action": "untrack"}`
-	reqUntrack := httptest.NewRequest(http.MethodPost, "/api/realtime/presence", bytes.NewBufferString(untrackBody))
-	reqUntrack.Header.Set("Content-Type", "application/json")
-	recUntrack := httptest.NewRecorder()
-	mux.ServeHTTP(recUntrack, reqUntrack)
-
-	if recUntrack.Code != http.StatusOK {
-		t.Fatalf("Expected HTTP 200 for presence untrack, got %d: %s", recUntrack.Code, recUntrack.Body.String())
+	if len(response.Presence) != len(want) {
+		t.Fatalf("unexpected presence cardinality: %s", raw)
 	}
-
-	// Client 1 receives sync event with 1 member
-	select {
-	case msg := <-client1.Channel():
-		var syncData struct {
-			Presence []struct {
-				SessionId string `json:"sessionId"`
-			} `json:"presence"`
+	for _, session := range response.Presence {
+		if session.TenantId != tenant || !want[session.SessionId] {
+			t.Fatalf("foreign or duplicate presence: %s", raw)
 		}
-		_ = json.Unmarshal(msg.Data, &syncData)
-		if len(syncData.Presence) != 1 || syncData.Presence[0].SessionId != client1.Id() {
-			t.Fatalf("Expected 1 presence session after untrack, got: %+v", syncData.Presence)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("Timeout waiting for presence sync 3 (untrack)")
+		delete(want, session.SessionId)
 	}
 }
 
-func TestRealtime_BroadcastTenantIsolation(t *testing.T) {
-	app, err := tests.NewTestApp()
-	if err != nil {
-		t.Fatalf("Failed to initialize test app: %v", err)
-	}
-	defer app.Cleanup()
-
-	router, err := apis.NewRouter(app)
-	if err != nil {
-		t.Fatalf("Failed to create router: %v", err)
-	}
-	mux, err := router.BuildMux()
-	if err != nil {
-		t.Fatalf("Failed to build mux: %v", err)
-	}
-
-	clientA := subscriptions.NewDefaultClient()
-	clientA.Set(apis.RealtimeClientTenantKey, "tenant_alpha")
-	app.SubscriptionsBroker().Register(clientA)
-	defer app.SubscriptionsBroker().Unregister(clientA.Id())
-	clientA.Subscribe("broadcast:alerts")
-
-	clientB := subscriptions.NewDefaultClient()
-	clientB.Set(apis.RealtimeClientTenantKey, "tenant_beta")
-	app.SubscriptionsBroker().Register(clientB)
-	defer app.SubscriptionsBroker().Unregister(clientB.Id())
-	clientB.Subscribe("broadcast:alerts")
-
-	// Broadcast sent to tenant_alpha
-	broadcastBody := `{"channel": "alerts", "event": "warning", "payload": {"msg": "alpha only"}}`
-	req := httptest.NewRequest(http.MethodPost, "/api/realtime/broadcast", bytes.NewBufferString(broadcastBody))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Tenant-Id", "tenant_alpha")
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("Expected HTTP 200, got %d: %s", rec.Code, rec.Body.String())
-	}
-
-	// Client A should receive
+func ephemeralReceive(t *testing.T, client subscriptions.Client, topic string) subscriptions.Message {
+	t.Helper()
 	select {
-	case msg := <-clientA.Channel():
-		if msg.Name != "broadcast:alerts" {
-			t.Fatalf("Expected broadcast:alerts, got %s", msg.Name)
+	case msg := <-client.Channel():
+		if msg.Name != topic {
+			t.Fatalf("unexpected topic %s", msg.Name)
 		}
-	case <-time.After(1 * time.Second):
-		t.Fatal("Client A did not receive tenant broadcast")
+		return msg
+	case <-time.After(5 * time.Second):
+		t.Fatalf("missing %s", topic)
+		return subscriptions.Message{}
+	}
+}
+
+func TestRealtime_PresenceTrackingAndSync(t *testing.T) {
+	nodes, muxes := ephemeralNodes(t)
+	a, b := nodes[0], nodes[1]
+	ma, mb := muxes[0], muxes[1]
+	alpha, err := a.CreateTenant("Presence Alpha", "presence-alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	beta, err := a.CreateTenant("Presence Beta", "presence-beta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := ephemeralUser(t, a, "presence-alpha@example.test", alpha.Id)
+	v := ephemeralUser(t, a, "presence-second@example.test", alpha.Id)
+	w := ephemeralUser(t, a, "presence-beta@example.test", beta.Id)
+	const topic = "presence:lobby"
+	c1 := ephemeralClient(t, a, u, alpha.Id, topic)
+	c2 := ephemeralClient(t, a, v, alpha.Id, topic)
+	remote := ephemeralClient(t, b, u, alpha.Id, topic)
+	foreign := ephemeralClient(t, b, w, beta.Id, topic)
+	guest := ephemeralClient(t, a, nil, "", topic)
+	track := func(id, action string) map[string]any {
+		return map[string]any{"channel": "lobby", "clientId": id, "action": action, "state": map[string]any{"cursor": 1}}
+	}
+	post := func(mux http.Handler, tenant string, user *core.Record, client *subscriptions.DefaultClient, action string, status int) *httptest.ResponseRecorder {
+		return ephemeralPost(t, mux, "/api/realtime/presence", tenant, user, track(client.Id(), action), status)
+	}
+	post(ma, alpha.Id, nil, c1, "track", http.StatusForbidden)
+	post(ma, alpha.Id, v, c1, "track", http.StatusForbidden)
+	post(ma, alpha.Id, w, c1, "track", http.StatusForbidden)
+	rec := post(ma, alpha.Id, u, c1, "track", http.StatusOK)
+	ephemeralPresenceIDs(t, rec.Body.Bytes(), alpha.Id, c1.Id())
+	for _, c := range []*subscriptions.DefaultClient{c1, c2, remote} {
+		ephemeralPresenceIDs(t, ephemeralReceive(t, c, topic).Data, alpha.Id, c1.Id())
+	}
+	expectNoClientMessage(t, foreign, 200*time.Millisecond)
+	expectNoClientMessage(t, guest, 200*time.Millisecond)
+
+	rec = post(mb, beta.Id, w, foreign, "track", http.StatusOK)
+	ephemeralPresenceIDs(t, rec.Body.Bytes(), beta.Id, foreign.Id())
+	ephemeralPresenceIDs(t, ephemeralReceive(t, foreign, topic).Data, beta.Id, foreign.Id())
+	expectNoClientMessage(t, remote, 200*time.Millisecond)
+	expectNoClientMessage(t, c1, 200*time.Millisecond)
+
+	rec = post(ma, alpha.Id, v, c2, "track", http.StatusOK)
+	ephemeralPresenceIDs(t, rec.Body.Bytes(), alpha.Id, c1.Id(), c2.Id())
+	for _, c := range []*subscriptions.DefaultClient{c1, c2, remote} {
+		ephemeralPresenceIDs(t, ephemeralReceive(t, c, topic).Data, alpha.Id, c1.Id(), c2.Id())
+	}
+	post(ma, alpha.Id, u, c2, "untrack", http.StatusForbidden)
+	rec = post(ma, alpha.Id, v, c2, "untrack", http.StatusOK)
+	ephemeralPresenceIDs(t, rec.Body.Bytes(), alpha.Id, c1.Id())
+	for _, c := range []*subscriptions.DefaultClient{c1, c2, remote} {
+		ephemeralPresenceIDs(t, ephemeralReceive(t, c, topic).Data, alpha.Id, c1.Id())
+	}
+	expectNoClientMessage(t, foreign, 200*time.Millisecond)
+
+	// Reject an oversized replacement before mutating the existing roster.
+	oversized := track(c1.Id(), "track")
+	oversized["state"] = map[string]any{"oversized": strings.Repeat("x", 7000)}
+	ephemeralPost(t, ma, "/api/realtime/presence", alpha.Id, u, oversized, http.StatusBadRequest)
+	expectNoClientMessage(t, c1, 200*time.Millisecond)
+	expectNoClientMessage(t, remote, 200*time.Millisecond)
+	stored := a.Presence().ListForTenant(alpha.Id+"\x00lobby", alpha.Id)
+	if len(stored) != 1 || stored[0].SessionId != c1.Id() || stored[0].State["oversized"] != nil || stored[0].OwnerBinding == "" {
+		t.Fatal("rejected oversized request changed the roster")
+	}
+	encoded, err := json.Marshal(stored)
+	if err != nil || bytes.Contains(encoded, []byte(stored[0].OwnerBinding)) {
+		t.Fatal("private owner binding was serialized")
 	}
 
-	// Client B should NOT receive (isolated by tenant)
-	select {
-	case msg := <-clientB.Channel():
-		t.Fatalf("Tenant isolation violation: client B received tenant A's broadcast: %s", msg.Data)
-	case <-time.After(200 * time.Millisecond):
-		// Success: client B did not receive tenant A's broadcast
+	// A rotated auth generation must not resurrect the prior presence
+	// state after a valid subscription reauthentication.
+	rotated, err := a.FindRecordById("users", u.Id)
+	if err != nil {
+		t.Fatal(err)
 	}
+	rotated.RefreshTokenKey()
+	if err := a.Save(rotated); err != nil {
+		t.Fatal(err)
+	}
+	ephemeralPost(t, ma, "/api/realtime", alpha.Id, rotated, map[string]any{
+		"clientId": c1.Id(), "subscriptions": []string{topic},
+	}, http.StatusNoContent)
+	rec = post(ma, alpha.Id, v, c2, "track", http.StatusOK)
+	ephemeralPresenceIDs(t, rec.Body.Bytes(), alpha.Id, c2.Id())
+	for _, c := range []*subscriptions.DefaultClient{c1, c2} {
+		ephemeralPresenceIDs(t, ephemeralReceive(t, c, topic).Data, alpha.Id, c2.Id())
+	}
+	// The reauthenticated client can explicitly track a new state.
+	rec = post(ma, alpha.Id, rotated, c1, "track", http.StatusOK)
+	ephemeralPresenceIDs(t, rec.Body.Bytes(), alpha.Id, c1.Id(), c2.Id())
+}
+
+func TestRealtime_BroadcastTenantIsolation(t *testing.T) {
+	nodes, muxes := ephemeralNodes(t)
+	a, b := nodes[0], nodes[1]
+	mux := muxes[0]
+	alpha, err := a.CreateTenant("Broadcast Alpha", "broadcast-alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	beta, err := a.CreateTenant("Broadcast Beta", "broadcast-beta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender := ephemeralUser(t, a, "broadcast-sender@example.test", alpha.Id)
+	receiver := ephemeralUser(t, a, "broadcast-receiver@example.test", alpha.Id)
+	other := ephemeralUser(t, a, "broadcast-other@example.test", beta.Id)
+	const topic = "broadcast:alerts"
+	own := ephemeralClient(t, b, receiver, alpha.Id, topic)
+	foreign := ephemeralClient(t, b, other, beta.Id, topic)
+	guest := ephemeralClient(t, b, nil, "", topic)
+	unbound := ephemeralClient(t, b, receiver, "", topic)
+	body := map[string]any{"channel": "alerts", "event": "warning", "payload": map[string]any{"msg": "alpha only"}}
+	post := func(tenant string, user *core.Record, status int) {
+		ephemeralPost(t, mux, "/api/realtime/broadcast", tenant, user, body, status)
+	}
+	post(alpha.Id, nil, http.StatusForbidden)
+	post(alpha.Id, other, http.StatusForbidden)
+	post(alpha.Id, sender, http.StatusOK)
+	ephemeralReceive(t, own, topic)
+	for _, c := range []*subscriptions.DefaultClient{foreign, guest, unbound} {
+		expectNoClientMessage(t, c, 200*time.Millisecond)
+	}
+	if err := a.RemoveTenantMember(alpha.Id, receiver.Id); err != nil {
+		t.Fatal(err)
+	}
+	post(alpha.Id, sender, http.StatusOK)
+	expectNoClientMessage(t, own, 300*time.Millisecond)
+	// Re-grant membership then rotate the token before the next remote delivery.
+	if _, err := a.AddTenantMember(alpha.Id, receiver.Id, core.RoleMember); err != nil {
+		t.Fatal(err)
+	}
+	rotated, err := a.FindRecordById("users", receiver.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotated.RefreshTokenKey()
+	if err := a.Save(rotated); err != nil {
+		t.Fatal(err)
+	}
+	post(alpha.Id, sender, http.StatusOK)
+	expectNoClientMessage(t, own, 300*time.Millisecond)
 }

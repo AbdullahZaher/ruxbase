@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -480,6 +481,11 @@ func safeHTTPClient() *http.Client {
 	}
 }
 
+var (
+	oauth2AvatarFixturesMu sync.RWMutex
+	oauth2AvatarFixtures   = map[string]func() (*http.Response, error){}
+)
+
 // safeFileFromURL downloads the file from the specified url (using safeHTTPClient)
 // and creates a new filesystem.File value from its content (limited to DefaultMaxBodySize).
 //
@@ -490,9 +496,17 @@ func safeFileFromURL(ctx context.Context, url string) (*filesystem.File, error) 
 		return nil, err
 	}
 
-	client := safeHTTPClient()
+	oauth2AvatarFixturesMu.RLock()
+	fixtureFn := oauth2AvatarFixtures[url]
+	oauth2AvatarFixturesMu.RUnlock()
 
-	res, err := client.Do(req)
+	var res *http.Response
+	if fixtureFn != nil {
+		res, err = fixtureFn()
+	} else {
+		client := safeHTTPClient()
+		res, err = client.Do(req)
+	}
 	if err != nil {
 		return nil, err
 	}

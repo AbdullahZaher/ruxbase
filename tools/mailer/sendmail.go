@@ -2,18 +2,20 @@ package mailer
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"mime"
 	"net/http"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/AbdullahZaher/ruxbase/tools/hook"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
 )
 
-var _ Mailer = (*Sendmail)(nil)
+var _ ContextMailer = (*Sendmail)(nil)
 
 // Sendmail implements [mailer.Mailer] interface and defines a mail
 // client that sends emails via the "sendmail" *nix command.
@@ -33,16 +35,26 @@ func (c *Sendmail) OnSend() *hook.Hook[*SendEvent] {
 
 // Send implements [mailer.Mailer] interface.
 func (c *Sendmail) Send(m *Message) error {
-	if c.onSend != nil {
-		return c.onSend.Trigger(&SendEvent{Message: m}, func(e *SendEvent) error {
-			return c.send(e.Message)
-		})
-	}
-
-	return c.send(m)
+	return c.SendContext(context.Background(), m)
 }
 
-func (c *Sendmail) send(m *Message) error {
+// SendContext preserves send hooks and cancels the sendmail subprocess.
+func (c *Sendmail) SendContext(ctx context.Context, m *Message) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if c.onSend != nil {
+		return c.onSend.Trigger(&SendEvent{Message: m}, func(e *SendEvent) error {
+			return c.send(ctx, e.Message)
+		})
+	}
+	return c.send(ctx, m)
+}
+
+func (c *Sendmail) send(ctx context.Context, m *Message) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	toAddresses := addressesToStrings(m.To, false)
 
 	headers := make(http.Header)
@@ -104,10 +116,20 @@ func (c *Sendmail) send(m *Message) error {
 	}
 	// ---
 
-	sendmail := exec.Command(cmdPath, "-i", "-t")
-	sendmail.Stdin = &buffer
+	return runSendmail(ctx, cmdPath, &buffer)
+}
 
-	return sendmail.Run()
+func runSendmail(ctx context.Context, cmdPath string, buffer *bytes.Buffer) error {
+	sendmail := exec.CommandContext(ctx, cmdPath, "-i", "-t")
+	sendmail.Stdin = buffer
+	if ctx.Done() != nil {
+		sendmail.WaitDelay = time.Second
+	}
+	err := sendmail.Run()
+	if err != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return err
 }
 
 func findSendmailPath() (string, error) {

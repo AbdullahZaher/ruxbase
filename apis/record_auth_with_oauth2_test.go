@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/AbdullahZaher/ruxbase/tools/auth"
@@ -52,6 +53,8 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 	}))
 	defer localServer.Close()
 
+	// ruxbase: preserve the upstream golden response URL; the exact-URL
+	// fixture registered by the avatar scenario serves it without network access.
 	externalImageURL := "https://pocketbase.io/images/logo.svg"
 
 	scenarios := []tests.ApiScenario{
@@ -1388,6 +1391,13 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 				}
 			}`),
 			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
+				restoreFixture := apis.RegisterOAuth2AvatarFixtureForTest(
+					externalImageURL,
+					"image/svg+xml",
+					`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>`,
+				)
+				t.Cleanup(restoreFixture)
+
 				usersCol, err := app.FindCollectionByNameOrId("users")
 				if err != nil {
 					t.Fatal(err)

@@ -1,6 +1,7 @@
 package apis_test
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -126,6 +127,16 @@ func TestRecordRequestPasswordReset(t *testing.T) {
 			ExpectedStatus:  400,
 			ExpectedEvents:  map[string]int{"OnRecordRequestPasswordResetRequest": 1},
 			ExpectedContent: []string{"TX_ERROR"},
+			AfterTestFunc: func(t testing.TB, app *tests.TestApp, res *http.Response) {
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				if err := app.AwaitBackgroundTasks(ctx); err != nil {
+					t.Fatal(err)
+				}
+				if app.TestMailer.TotalSend() != 0 {
+					t.Fatal("authentication email was sent for a rolled-back request")
+				}
+			},
 		},
 
 		// rate limit checks
