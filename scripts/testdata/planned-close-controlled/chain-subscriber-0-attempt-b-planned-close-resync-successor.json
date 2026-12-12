@@ -1,0 +1,227 @@
+{
+ "connection": "attempt-b-planned-close-resync-successor",
+ "connections": [
+  {
+   "clientReportedId": "server-a",
+   "clientConnectionId": "attempt-a",
+   "clientCommittedCursor": "1796851781000_j.rt.r1",
+   "Observation": {
+    "version": 0,
+    "clientId": "server-a",
+    "principalId": "principal",
+    "tenantId": "tenant",
+    "bound": true,
+    "bindCount": 1,
+    "bindJournal": {
+     "created": "2026-12-09 21:29:40.000000+00",
+     "id": "rt.r0",
+     "xid": "92700"
+    },
+    "replay": null,
+    "frames": [
+     {
+      "seq": 1,
+      "sseId": "cid-a",
+      "name": "PB_CONNECT",
+      "origin": "control",
+      "enqueued": true,
+      "written": true,
+      "writeSeq": 1
+     },
+     {
+      "seq": 2,
+      "sseId": "1796851781000_j.rt.r1",
+      "name": "col/*",
+      "origin": "live",
+      "collectionId": "col",
+      "recordId": "rec-rt.r1",
+      "op": "create",
+      "enqueued": true,
+      "written": true,
+      "writeSeq": 2
+     },
+     {
+      "seq": 3,
+      "sseId": "1796851782000_j.rt.r2",
+      "name": "col/*",
+      "origin": "live",
+      "collectionId": "col",
+      "recordId": "rec-rt.r2",
+      "op": "create",
+      "enqueued": true,
+      "written": true,
+      "writeSeq": 3
+     }
+    ],
+    "closed": true,
+    "truncated": false,
+    "journalAtClose": {
+     "created": "2026-12-09 21:29:42.000000+00",
+     "id": "rt.r2",
+     "xid": "92702"
+    }
+   },
+   "Client": [
+    {
+     "SSEID": "cid-a",
+     "Name": "PB_CONNECT",
+     "RecordID": "",
+     "Action": "",
+     "Version": "",
+     "Digest": ""
+    },
+    {
+     "SSEID": "1796851781000_j.rt.r1",
+     "Name": "col/*",
+     "RecordID": "rec-rt.r1",
+     "Action": "create",
+     "Version": "",
+     "Digest": ""
+    }
+   ],
+   "Generation": 0,
+   "PlannedClose": true
+  },
+  {
+   "clientReportedId": "server-b",
+   "clientConnectionId": "attempt-b",
+   "clientRequestedCursor": "1796851781000_j.rt.r1",
+   "Observation": {
+    "version": 0,
+    "clientId": "",
+    "bound": false,
+    "bindCount": 0,
+    "bindJournal": {
+     "created": "",
+     "id": ""
+    },
+    "replay": null,
+    "frames": null,
+    "closed": false,
+    "truncated": false,
+    "journalAtClose": {
+     "created": "",
+     "id": ""
+    }
+   },
+   "Client": [
+    {
+     "SSEID": "cid-b",
+     "Name": "PB_CONNECT",
+     "RecordID": "",
+     "Action": "",
+     "Version": "",
+     "Digest": ""
+    },
+    {
+     "SSEID": "",
+     "Name": "PB_RESYNC_REQUIRED",
+     "RecordID": "",
+     "Action": "",
+     "Version": "",
+     "Digest": ""
+    }
+   ],
+   "Generation": 1,
+   "PlannedClose": false
+  }
+ ],
+ "diagnosticJournalHead": {
+  "created": "",
+  "id": ""
+ },
+ "journal": [
+  {
+   "Row": {
+    "Created": "2026-12-09 21:29:40.000000+00",
+    "Xid": "92700",
+    "ID": "rt.r0",
+    "CollectionID": "col",
+    "RecordID": "rec-rt.r0",
+    "Op": "create"
+   },
+   "Authz": {
+    "Known": true,
+    "Allowed": true,
+    "RecordGone": false
+   }
+  },
+  {
+   "Row": {
+    "Created": "2026-12-09 21:29:41.000000+00",
+    "Xid": "92701",
+    "ID": "rt.r1",
+    "CollectionID": "col",
+    "RecordID": "rec-rt.r1",
+    "Op": "create"
+   },
+   "Authz": {
+    "Known": true,
+    "Allowed": true,
+    "RecordGone": false
+   }
+  },
+  {
+   "Row": {
+    "Created": "2026-12-09 21:29:42.000000+00",
+    "Xid": "92702",
+    "ID": "rt.r2",
+    "CollectionID": "col",
+    "RecordID": "rec-rt.r2",
+    "Op": "create"
+   },
+   "Authz": {
+    "Known": true,
+    "Allowed": true,
+    "RecordGone": false
+   }
+  }
+ ],
+ "journalScope": "connection_bounds",
+ "principal": "principal",
+ "report": {
+  "Verdict": "gap",
+  "Reasons": [
+   "gap: connection 0: frame 1796851782000_j.rt.r2 was written but never confirmed by the client and stays unresolved: there is no successor to replay the event",
+   "gap: 1 authorized journal row(s) for col|rec-rt.r2|create have no delivered frame (journal rt.r2)"
+  ],
+  "Connections": 1,
+  "ReplayWindows": 0,
+  "ReplayFrames": 0,
+  "LiveFrames": 2,
+  "UnconfirmedTail": 1,
+  "MissingRows": [
+   {
+    "Created": "2026-12-09 21:29:42.000000+00",
+    "Xid": "92702",
+    "ID": "rt.r2",
+    "CollectionID": "col",
+    "RecordID": "rec-rt.r2",
+    "Op": "create"
+   }
+  ],
+  "ExplainedMissing": 0,
+  "UnexplainedMissing": 1,
+  "InventorySHA256": "dd43136c10a631e5c9724e9fd775e7aa055bede7d2c81618a42b19368c948991",
+  "ReplayCredit": false,
+  "ConnectionCloseGaps": [
+   {
+    "Connection": 0,
+    "SSEID": "1796851782000_j.rt.r2",
+    "Topic": "col/*",
+    "JournalID": "rt.r2",
+    "CollectionID": "col",
+    "RecordID": "rec-rt.r2",
+    "Op": "create",
+    "Generation": 0,
+    "Written": true,
+    "Disposition": "unresolved",
+    "ResolvedBy": -1,
+    "Reason": "there is no successor to replay the event"
+   }
+  ],
+  "Notes": null
+ },
+ "subscriber": 0,
+ "tenant": "tenant"
+}

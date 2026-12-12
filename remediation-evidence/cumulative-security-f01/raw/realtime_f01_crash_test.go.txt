@@ -1,0 +1,109 @@
+package apis_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/AbdullahZaher/ruxbase/apis"
+	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tests"
+	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
+)
+
+// This temporary regression reproduces the confirmed recovery-contract defect.
+// The successful API response is live-delivered with an unbacked cursor while
+// both journal and durable-gap writes fail. Losing the writer's node-local
+// pending state then makes a reconnecting reader accept the missing history.
+func TestS4CrashBeforeGapFlushReproducesSilentResumeAcceptance(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	public := ""
+	collection := core.NewBaseCollection("s4_crash_gap")
+	collection.ListRule = &public
+	collection.CreateRule = &public
+	collection.Fields.Add(&core.TextField{Name: "title"})
+	if err := app.Save(collection); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := app.DB().NewQuery(fmt.Sprintf(`
+		ALTER TABLE public._realtime_events
+		ADD CONSTRAINT reject_s4_journal_%s CHECK (collection_id <> '%s');
+		ALTER TABLE public._realtime_replay_gaps
+		ADD CONSTRAINT reject_s4_gap_%s CHECK (collection_id <> '%s');
+	`, collection.Id, collection.Id, collection.Id, collection.Id)).Execute(); err != nil {
+		t.Fatal(err)
+	}
+
+	client := subscriptions.NewDefaultClient()
+	client.Subscribe(collection.Name + "/*")
+	app.SubscriptionsBroker().Register(client)
+	defer app.SubscriptionsBroker().Unregister(client.Id())
+
+	request := httptest.NewRequest(http.MethodPost,
+		"/api/collections/"+collection.Name+"/records",
+		bytes.NewBufferString(`{"title":"acknowledged despite journal failure"}`),
+	)
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+	if response.Code < 200 || response.Code >= 300 {
+		t.Fatalf("mutation was not acknowledged: status=%d body=%s", response.Code, response.Body.String())
+	}
+	var created struct {
+		Id string `json:"id"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &created); err != nil || created.Id == "" {
+		t.Fatalf("missing acknowledged record identity: record=%+v err=%v", created, err)
+	}
+
+	select {
+	case event := <-client.Channel():
+		if !strings.Contains(event.Id, "_j.missing.") {
+			t.Fatalf("expected a cursor without journal backing, got %q", event.Id)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("acknowledged mutation was not live-delivered")
+	}
+
+	var journalRows, gapRows int
+	if err := app.DB().NewQuery("SELECT count(*) FROM public._realtime_events WHERE collection_id = {:c}").Bind(map[string]any{"c": collection.Id}).Row(&journalRows); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.DB().NewQuery("SELECT count(*) FROM public._realtime_replay_gaps WHERE collection_id = {:c}").Bind(map[string]any{"c": collection.Id}).Row(&gapRows); err != nil {
+		t.Fatal(err)
+	}
+	if journalRows != 0 || gapRows != 0 {
+		t.Fatalf("fault injection did not remove both durable witnesses: journal=%d gaps=%d", journalRows, gapRows)
+	}
+
+	pending, available, err := apis.RealtimeCrashGapAcceptanceForTest(app, collection.Id, time.Now().Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !pending {
+		t.Fatal("writer did not hold the failed gap in node-local memory")
+	}
+	if available {
+		t.Errorf("reconnect accepted history after the writer's volatile gap state was lost")
+	}
+}

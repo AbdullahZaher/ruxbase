@@ -105,6 +105,9 @@ func (api *fileApi) download(e *core.RequestEvent) error {
 		return e.NotFoundError("", nil)
 	}
 
+	// the request info of the file token (set only for the protected files)
+	var fileRequestInfo *core.RequestInfo
+
 	// check whether the request is authorized to view the protected file
 	if fileField.Protected {
 		originalRequestInfo, err := e.RequestInfo()
@@ -129,7 +132,10 @@ func (api *fileApi) download(e *core.RequestEvent) error {
 		requestInfo.Context = core.RequestInfoContextProtectedFile
 		requestInfo.Auth = authRecord
 
-		if ok, _ := e.App.CanAccessRecord(record, &requestInfo, record.Collection().ViewRule); !ok {
+		fileRequestInfo = &requestInfo
+
+		// ruxbase: the tenant scoped records require a membership in their tenant
+		if ok, _ := e.App.CanAccessRecord(record, core.WithRecordTenant(fileRequestInfo, record), record.Collection().ViewRule); !ok {
 			return e.NotFoundError("", errors.New("insufficient permissions to access the file resource"))
 		}
 	}
@@ -142,6 +148,19 @@ func (api *fileApi) download(e *core.RequestEvent) error {
 		if err != nil {
 			return e.NotFoundError("", fmt.Errorf("failed to fetch view file field record: %w", err))
 		}
+
+		// ruxbase: tenant isolation of the original record of the view
+		if fileRecord.Collection().IsTenantScoped() {
+			ok := false
+			if fileRequestInfo != nil {
+				info := core.WithRecordTenant(fileRequestInfo, fileRecord)
+				ok = info.HasSuperuserAuth() || core.RequestTenantId(e.App, info) != ""
+			}
+			if !ok {
+				return e.NotFoundError("", errors.New("insufficient permissions to access the file resource"))
+			}
+		}
+
 		baseFilesPath = fileRecord.BaseFilesPath()
 	}
 

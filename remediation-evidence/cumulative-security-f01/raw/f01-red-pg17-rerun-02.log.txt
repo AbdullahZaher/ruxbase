@@ -1,0 +1,61 @@
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /scratch/pgdata ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+waiting for server to start....2026-12-11 21:34:08.920 UTC [23] LOG:  starting PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-11 21:34:08.920 UTC [23] LOG:  listening on IPv4 address "127.0.0.1", port 5432
+2026-12-11 21:34:08.920 UTC [23] LOG:  listening on Unix socket "/tmp/.s.PGSQL.5432"
+2026-12-11 21:34:08.921 UTC [26] LOG:  database system was shut down at 2026-12-11 21:34:08 UTC
+2026-12-11 21:34:08.923 UTC [23] LOG:  database system is ready to accept connections
+ done
+server started
+CREATE EXTENSION
+CREATE EXTENSION
+=== RUN   TestS4CrashBeforeGapFlushReproducesSilentResumeAcceptance
+2026-12-11 21:34:09.272 UTC [47] ERROR:  new row for relation "_realtime_events" violates check constraint "reject_s4_journal_pbc_3750687363"
+2026-12-11 21:34:09.272 UTC [47] DETAIL:  Failing row contains (rt.0ago41hdfwlm3z98h1g0rmoq, hooks, create, pbc_3750687363, 8d7td82whpxnxrb, null, 2026-12-11 21:34:09.272782+00, 805).
+2026-12-11 21:34:09.272 UTC [47] STATEMENT:  
+			INSERT INTO "_realtime_events" ("id", "source", "op", "collection_id", "record_id", "snapshot")
+			VALUES ($1, $2, $3, $4, $5, $6::jsonb)
+			RETURNING "id", "created", "commit_xid"::text AS "xid_text"
+		
+2026-12-11 21:34:09.273 UTC [47] ERROR:  new row for relation "_realtime_replay_gaps" violates check constraint "reject_s4_gap_pbc_3750687363"
+2026-12-11 21:34:09.273 UTC [47] DETAIL:  Failing row contains (pbc_3750687363, 2026-12-11 21:34:09.272903+00).
+2026-12-11 21:34:09.273 UTC [47] STATEMENT:  
+			INSERT INTO public._realtime_replay_gaps (collection_id, gap_at)
+			VALUES ($1, $2)
+			ON CONFLICT (collection_id) DO UPDATE
+			SET gap_at = greatest(_realtime_replay_gaps.gap_at, EXCLUDED.gap_at)
+		
+2026-12-11 21:34:09.273 UTC [47] ERROR:  new row for relation "_realtime_replay_gaps" violates check constraint "reject_s4_gap_pbc_3750687363"
+2026-12-11 21:34:09.273 UTC [47] DETAIL:  Failing row contains (pbc_3750687363, 2026-12-11 21:34:09.272903+00).
+2026-12-11 21:34:09.273 UTC [47] STATEMENT:  
+			INSERT INTO public._realtime_replay_gaps (collection_id, gap_at)
+			VALUES ($1, $2)
+			ON CONFLICT (collection_id) DO UPDATE
+			SET gap_at = greatest(_realtime_replay_gaps.gap_at, EXCLUDED.gap_at)
+		
+    realtime_f01_crash_test.go:107: reconnect accepted history after the writer's volatile gap state was lost
+2026-12-11 21:34:09.277 UTC [24] LOG:  checkpoint starting: immediate force wait
+2026-12-11 21:34:09.286 UTC [24] LOG:  checkpoint complete: wrote 2062 buffers (12.6%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.008 s, sync=0.002 s, total=0.010 s; sync files=860, longest=0.001 s, average=0.000 s; distance=16216 kB, estimate=16216 kB; lsn=0/24D6DE0, redo lsn=0/24D6D88
+--- FAIL: TestS4CrashBeforeGapFlushReproducesSilentResumeAcceptance (0.22s)
+FAIL
+2026-12-11 21:34:09.292 UTC [23] LOG:  received immediate shutdown request
+waiting for server to shut down....2026-12-11 21:34:09.299 UTC [23] LOG:  database system is shut down
+ done
+server stopped

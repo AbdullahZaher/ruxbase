@@ -1,0 +1,184 @@
+name: audit10 sse containment
+on:
+  pull_request:
+    paths:
+      - 'bench/soak/**'
+      - 'apis/realtime*.go'
+      - 'tools/subscriptions/**'
+      - '.github/workflows/audit10-sse-containment.yml'
+permissions:
+  contents: read
+jobs:
+  containment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.x'
+      - name: Verify exact candidate and formatting
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD 'HEAD^{tree}' > containment-identity.txt
+          gofmt -l bench/soak apis/realtime.go apis/realtime_observer.go apis/realtime_observer_test.go apis/realtime_observer_bench_test.go tools/subscriptions | tee containment-gofmt.txt
+          test ! -s containment-gofmt.txt
+      - name: Targeted race regression tests (diagnostic only)
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -timeout 5m -json -run '^(TestAudit10ResyncDoesNotCompleteWithoutBaseline|TestM07A02_SSEPoolObservabilityBackoffAndReplayCoverage|TestM07A02_SSECoverageGatesFailClosed)$' ./bench/soak/internal/journeys ./bench/soak/internal/verifier > containment-tests.jsonl
+          jq -es '
+            ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Action == "pass" and .Test == "TestAudit10ResyncDoesNotCompleteWithoutBaseline")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestM07A02_SSEPoolObservabilityBackoffAndReplayCoverage")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestM07A02_SSECoverageGatesFailClosed")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 2
+          ' containment-tests.jsonl
+      - name: Mandatory recovery evidence and ledger capacity race tests
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -timeout 5m -json -run '^(TestMandatorySSERecoveryEvidenceNeverYieldsFormalSuccessWhenAbsentOrInvalid|TestMandatorySSERecoveryEvidenceGate|TestReconciliationReportMarksEvidenceRole|TestReconcileSSERecoveryEvidenceExhaustedPrefixIsIncompleteAndNotAcceptable|TestSSEPoolRepeatedResyncFloodExhaustsOnlyTheDiagnostic|TestMandatorySSERecoveryEvidenceRequiresExternalTrustInputs)$' ./bench/soak/internal/verifier ./bench/soak/internal/journeys ./bench/soak/cmd/soak > containment-mandatory.jsonl
+          jq -es '
+            ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Action == "pass" and .Test != null and (.Test | contains("/") | not))] | length) == 6
+            and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 3
+          ' containment-mandatory.jsonl
+      - name: Formal profile, continuity and V2 evidence race tests
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -timeout 10m -json -run '^(TestFormalProfile|TestMandatoryFlag|TestV2|TestRestartContinuity|TestStaleButAncestor|TestProcessContinuity|TestInterruptedLedger|TestMandatorySSE|TestReconciliationReportMarksEvidenceRole)' ./bench/soak/internal/verifier > containment-formal.jsonl
+          jq -es '
+            ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Action == "pass" and .Test == "TestFormalProfileCannotBeDowngraded")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestRestartContinuityFailsClosed")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestV2PositiveCreditComesOnlyFromSignedReconciledOutcomes")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 1
+          ' containment-formal.jsonl
+      - name: Sender race, observer bounds and capacity tests
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -timeout 5m -run '^(TestDefaultClientConcurrentSendAndDiscardIsRaceFree)$' ./tools/subscriptions
+          go test -race -count=1 -timeout 5m -run '^(TestRealtimeObserverWorstCaseMemoryIsBounded)$' ./apis
+          go test -race -count=1 -timeout 5m -run '^(TestSSERecoveryEvidenceCapacityCoversApprovedWorkload|TestSSERecoveryEvidenceExhaustionFailsClosedAndLeavesValidPrefix)$' ./bench/soak/internal/state
+      - name: Independent fixture baseline component race tests
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -timeout 2m -json ./bench/soak/internal/recovery > containment-fixture.jsonl
+          jq -es '
+            ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Action == "pass" and .Test == "TestFixtureOraclePagination")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFixtureOracleMutationBoundary")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestMachineGenerationFencing")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestMachineDiagnosticVerification")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 1
+          ' containment-fixture.jsonl
+      - name: State and checkpoint race tests
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -timeout 5m -json ./bench/soak/internal/state > containment-state.jsonl
+          jq -es '([.[] | select(.Action == "pass" and .Test == null)] | length) == 1 and ([.[] | select(.Action == "fail")] | length) == 0' containment-state.jsonl
+      - name: Retry deadline and fault-lab evidence regressions
+        run: |
+          set -euo pipefail
+          bash -n scripts/audit10-fault-lab.sh
+          bash -n scripts/audit10-upgrade-check.sh
+          go test -race -count=1 -timeout 5m -json -run '^(TestRealtimeReadRetryBudgetSurvivesSuccessfulReadPhase|TestFaultlabRejectsUnadjudicatedDuplicate|TestFaultlabSSERequiresCompleteFrameAndAcknowledgedBind|TestFaultlabProxyPreservesInterruptedResponse|TestFaultlabProxyPreservesAmbiguousMutation|TestFaultlabReadStreamJoinsCanceledBind)$' ./apis ./bench/soak/cmd/faultlab > containment-faultlab.jsonl
+          jq -es '
+            ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Action == "pass" and .Test == "TestRealtimeReadRetryBudgetSurvivesSuccessfulReadPhase")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabRejectsUnadjudicatedDuplicate")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabSSERequiresCompleteFrameAndAcknowledgedBind")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabProxyPreservesInterruptedResponse")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabProxyPreservesAmbiguousMutation")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabReadStreamJoinsCanceledBind")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 2
+          ' containment-faultlab.jsonl
+      - name: Independent observation identity and invalid cursor regressions
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -timeout 2m -json -run '^(TestObservationRejectsWrongIdentityOrVersion|TestObservationDoesNotFollowRedirect|TestFaultlabInvalidFrameCannotAdvanceCursor|TestFaultlabBindCommitsOnlyAcknowledgedFrames)$' ./bench/soak/internal/sseevidence ./bench/soak/cmd/faultlab > containment-observation-identity.jsonl
+          jq -es '
+            ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Action == "pass" and .Test == "TestObservationRejectsWrongIdentityOrVersion")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestObservationDoesNotFollowRedirect")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabInvalidFrameCannotAdvanceCursor")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabBindCommitsOnlyAcknowledgedFrames")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 2
+          ' containment-observation-identity.jsonl
+      - name: Independent retained journal and receipt diagnostics
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -timeout 2m -json -run '^(TestDiagnosticJournalUsesIndependentHeadNotMissingClose|TestDiagnosticJournalRejectsMissingHead|TestFaultlabReceiptMismatchClassification|TestDiagnosticCrashSuccessorHandoff|TestDiagnosticCrashSuccessorRejectsNonmatchingHandoff|TestDiagnosticCrashResyncSuccessorPreserved|TestDiagnosticCrashResyncSuccessorRejectsAmbiguity|TestFaultlabAttemptHistoryRetainsFailedConnects|TestFaultlabBaselineRejectsInvalidInventory|TestFaultlabUnbackedMarkerSurvivesLaterReceipt|TestFormalScopeChangeFencesPreviousRecovery|TestSSECaptureFailureMarkerCannotBeOverwritten|TestFormalDrainRequiresStableIndependentHead|TestFormalRecoveryRetainsPendingGenerationAfterFailure|TestSSEPoolBindAndResyncEvidenceOrdering)$' ./bench/soak/internal/journeys ./bench/soak/cmd/faultlab > containment-diagnostic-journal.jsonl
+          jq -es '
+            ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Action == "pass" and .Test == "TestDiagnosticJournalUsesIndependentHeadNotMissingClose")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestDiagnosticJournalRejectsMissingHead")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabReceiptMismatchClassification")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestDiagnosticCrashSuccessorHandoff")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestDiagnosticCrashSuccessorRejectsNonmatchingHandoff")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestDiagnosticCrashResyncSuccessorPreserved")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestDiagnosticCrashResyncSuccessorRejectsAmbiguity")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabAttemptHistoryRetainsFailedConnects")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabBaselineRejectsInvalidInventory")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFaultlabUnbackedMarkerSurvivesLaterReceipt")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFormalScopeChangeFencesPreviousRecovery")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestSSECaptureFailureMarkerCannotBeOverwritten")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFormalDrainRequiresStableIndependentHead")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestFormalRecoveryRetainsPendingGenerationAfterFailure")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestSSEPoolBindAndResyncEvidenceOrdering")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 2
+          ' containment-diagnostic-journal.jsonl
+      - name: Planned-close connection gap invalidation regressions
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -timeout 3m -json -run '^(TestPlannedCloseResyncBindsCloseGapToInvalidation|TestPlannedCloseResyncLinkRejectsNonmatchingHandoff|TestPlannedCloseResyncCompleteDeliveryHasNoGapOrLink|TestPlannedCloseTerminalGapWithoutSuccessorIsNotInvalidated|TestPlannedCloseResyncWithoutDeferredPredecessorHasNoLink|TestV2PlannedCloseGapInvalidatedWithVerifiedStateRecovery|TestV2PlannedCloseGapOutcomesStayDistinct|TestV2PlannedCloseGapLinkRejectsContradictions|TestV2HistoryGapDigestIsRejectedOutsideAnUnresolvedPlannedCloseReport|TestV2DuplicateRecoveryOutcomeOnOneConnectionIsRejected|TestV2StateRecoveryHistoryLink)$' ./bench/soak/internal/journeys ./bench/soak/internal/verifier > containment-planned-close-gap.jsonl
+          jq -es '
+            ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Action == "pass" and .Test == "TestPlannedCloseResyncBindsCloseGapToInvalidation")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestPlannedCloseResyncLinkRejectsNonmatchingHandoff")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestPlannedCloseResyncCompleteDeliveryHasNoGapOrLink")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestPlannedCloseTerminalGapWithoutSuccessorIsNotInvalidated")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestPlannedCloseResyncWithoutDeferredPredecessorHasNoLink")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestV2PlannedCloseGapInvalidatedWithVerifiedStateRecovery")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestV2PlannedCloseGapOutcomesStayDistinct")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestV2PlannedCloseGapLinkRejectsContradictions")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestV2HistoryGapDigestIsRejectedOutsideAnUnresolvedPlannedCloseReport")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestV2DuplicateRecoveryOutcomeOnOneConnectionIsRejected")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestV2StateRecoveryHistoryLink")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 2
+          ' containment-planned-close-gap.jsonl
+      - name: Independent archive prefix verifier regressions
+        run: |
+          set -euo pipefail
+          python3 -B scripts/test_verify_audit10_observer_archive.py
+          python3 -B scripts/test_verify_audit10_archive_lifecycle.py
+          python3 -B scripts/test_compare_audit10_archive_chains.py
+          python3 -B scripts/test_verify_audit10_s2_replay.py
+          bash -n scripts/audit10-fault-lab.sh
+          bash -n scripts/audit10-hosted-fault-lab.sh
+      - name: Qualification archive crash and capacity regressions
+        run: |
+          set -euo pipefail
+          gofmt -l apis/realtime_observer_archive.go apis/realtime_observer_archive_test.go | tee containment-archive-gofmt.txt
+          test ! -s containment-archive-gofmt.txt
+          go test -race -count=1 -timeout 2m -json -run '^TestRealtimeObserverArchive(ProcessCrash|CapacityFailureIsSticky|FailureTruncatesObservation)$' ./apis > containment-archive.jsonl
+          jq -es '
+            ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Action == "pass" and .Test == "TestRealtimeObserverArchiveProcessCrash")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestRealtimeObserverArchiveCapacityFailureIsSticky")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == "TestRealtimeObserverArchiveFailureTruncatesObservation")] | length) == 1
+            and ([.[] | select(.Action == "pass" and .Test == null)] | length) == 1
+          ' containment-archive.jsonl
+      - name: Preserve diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: audit10-sse-containment-diagnostic
+          path: containment-*
+          if-no-files-found: warn

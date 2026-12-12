@@ -1,0 +1,39 @@
+waiting for server to start.... done
+server started
+CREATE ROLE
+CREATE DATABASE
+CREATE EXTENSION
+CREATE EXTENSION
+=== RUN   TestRealtimeAtomicCaptureLocalCacheReplacementBounded
+--- PASS: TestRealtimeAtomicCaptureLocalCacheReplacementBounded (0.00s)
+=== RUN   TestRealtimeAtomicCaptureRestoresDatabaseValues
+--- PASS: TestRealtimeAtomicCaptureRestoresDatabaseValues (0.00s)
+=== RUN   TestRealtimeAtomicCaptureSurvivesWriterLossWithoutPublication
+--- PASS: TestRealtimeAtomicCaptureSurvivesWriterLossWithoutPublication (0.21s)
+=== RUN   TestRealtimeAtomicCaptureFailureRollsBackSourceMutation
+--- PASS: TestRealtimeAtomicCaptureFailureRollsBackSourceMutation (0.19s)
+=== RUN   TestRealtimeAtomicCaptureTransactionAndSavepointRollback
+--- PASS: TestRealtimeAtomicCaptureTransactionAndSavepointRollback (0.20s)
+=== RUN   TestRealtimeAtomicCaptureOutOfOrderCommitsRespectHorizon
+--- PASS: TestRealtimeAtomicCaptureOutOfOrderCommitsRespectHorizon (0.21s)
+=== RUN   TestRealtimeAtomicCaptureBulkAndNativeCascade
+--- PASS: TestRealtimeAtomicCaptureBulkAndNativeCascade (0.19s)
+=== RUN   TestRealtimeAtomicCaptureUnhookedSQLConnectedAndReconnect
+--- PASS: TestRealtimeAtomicCaptureUnhookedSQLConnectedAndReconnect (0.97s)
+=== RUN   TestRealtimeAtomicCaptureRetentionStartsAfterCommitDiscovery
+--- PASS: TestRealtimeAtomicCaptureRetentionStartsAfterCommitDiscovery (0.22s)
+=== RUN   TestRealtimeAtomicCapturePostgreSQLImmediateCrash
+--- PASS: TestRealtimeAtomicCapturePostgreSQLImmediateCrash (0.62s)
+=== RUN   TestRealtimeAtomicCaptureLostCommitAcknowledgement
+--- PASS: TestRealtimeAtomicCaptureLostCommitAcknowledgement (0.20s)
+=== RUN   TestRealtimeAtomicCaptureLateCommitLegacyDelta
+=== RUN   TestRealtimeAtomicCaptureLateCommitLegacyDelta/observation_delayed=false
+=== RUN   TestRealtimeAtomicCaptureLateCommitLegacyDelta/observation_delayed=true
+--- PASS: TestRealtimeAtomicCaptureLateCommitLegacyDelta (0.41s)
+    --- PASS: TestRealtimeAtomicCaptureLateCommitLegacyDelta/observation_delayed=false (0.20s)
+    --- PASS: TestRealtimeAtomicCaptureLateCommitLegacyDelta/observation_delayed=true (0.21s)
+=== RUN   TestRealtimeAtomicCapturePendingTimestampRecovery
+--- PASS: TestRealtimeAtomicCapturePendingTimestampRecovery (0.21s)
+=== RUN   TestRealtimeAtomicCaptureIdleBacklogDrainsInBoundedBatches
+--- PASS: TestRealtimeAtomicCaptureIdleBacklogDrainsInBoundedBatches (0.25s)
+PASS

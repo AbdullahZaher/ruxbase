@@ -1,0 +1,108 @@
+name: audit10 disposable preflight
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit10-vps-diagnostics.sh'
+      - 'scripts/audit10-fault-lab.sh'
+      - 'scripts/audit10-upgrade-check.sh'
+      - 'scripts/audit10-hosted-fault-lab.sh'
+      - 'bench/soak/cmd/faultlab/**'
+      - 'scripts/*audit10*vps*'
+      - 'apis/realtime*.go'
+      - 'core/sync_journal_*test.go'
+      - '.github/workflows/audit10-vps-preflight.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: [17, 18]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.x'
+      - name: Verify runner syntax and negative cases
+        run: |
+          bash -n scripts/audit10-vps-diagnostics.sh
+          python3 scripts/test_verify_audit10_vps_evidence.py
+          python3 scripts/test_audit10_vps_runner.py
+      - name: Run complete preflight on disposable hosted runner
+        env:
+          AUDIT10_DISPOSABLE_HOST: YES
+          AUDIT10_PROFILE: preflight
+        run: |
+          bash scripts/audit10-vps-diagnostics.sh "$(git rev-parse HEAD)" ${{ matrix.postgres }}
+      - name: Preserve diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: audit10-preflight-pg${{ matrix.postgres }}
+          path: ~/audit10-vps-pg${{ matrix.postgres }}.*
+          if-no-files-found: warn
+
+  fault-lab:
+    # The extended diagnostic is bounded to the current remediation PR.
+    if: github.event.pull_request.number == 82 && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: [17, 18]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.x'
+      - name: Reject external Docker and preserve admission diagnostics
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PG_MAJOR: ${{ matrix.postgres }}
+        run: |
+          set -euo pipefail
+          temp=$(mktemp -d)
+          trap 'rm -rf "$temp"' EXIT
+          if RUNNER_TEMP="$temp" DOCKER_HOST=tcp://127.0.0.1:1 bash scripts/audit10-hosted-fault-lab.sh "$EXPECTED_HEAD" "$BASE_SHA" "$PG_MAJOR"; then
+            echo "external Docker override was accepted" >&2
+            exit 1
+          fi
+          dir="$temp/audit10-faultlab-pg$PG_MAJOR/export"
+          grep -Fx 'phase=docker' "$dir/status.txt"
+          grep -Fx 'exit=1' "$dir/status.txt"
+          grep -F 'external Docker endpoint overrides are forbidden' "$dir/admission-error.txt"
+          (cd "$dir" && sha256sum --strict -c EXPORT-SHA256SUMS.txt)
+      - name: Exact-head disposable fault and upgrade diagnostics
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PG_MAJOR: ${{ matrix.postgres }}
+        run: |
+          set -euo pipefail
+          bash -n scripts/audit10-hosted-fault-lab.sh
+          bash -n scripts/audit10-fault-lab.sh
+          bash -n scripts/audit10-upgrade-check.sh
+          bash scripts/audit10-hosted-fault-lab.sh "$EXPECTED_HEAD" "$BASE_SHA" "$PG_MAJOR"
+      - name: Preserve structured non-qualifying evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: audit10-faultlab-pg${{ matrix.postgres }}
+          path: ${{ runner.temp }}/audit10-faultlab-pg${{ matrix.postgres }}/export/
+          if-no-files-found: error

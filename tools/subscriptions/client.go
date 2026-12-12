@@ -292,19 +292,24 @@ func (c *DefaultClient) IsDiscarded() bool {
 
 // Send sends the specified message to the client's channel (if not discarded).
 func (c *DefaultClient) Send(m Message) {
-	if c.IsDiscarded() {
-		return
-	}
+	c.TrySend(m) // ruxbase: default clients expose admission without changing Client
+}
 
-	// "gracefully" handle panics since channel close is not blocking and could cause races
-	defer func() {
-		recover()
-	}()
+// TrySend reports queue admission, not network delivery.
+func (c *DefaultClient) TrySend(m Message) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.isDiscarded {
+		return false
+	}
 
 	select {
 	case c.channel <- m:
+		return true
 	default:
-		// slow consumer backpressure: channel buffer is full, discard client cleanly
-		c.Discard()
+		// Do not let another producer advance the queue after this gap.
+		close(c.channel)
+		c.isDiscarded = true
+		return false
 	}
 }

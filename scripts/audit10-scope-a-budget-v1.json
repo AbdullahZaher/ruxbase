@@ -1,0 +1,40 @@
+{
+  "id": "AUDIT10-SCOPE-A-BUDGET-V1-PROPOSED",
+  "state": "PROPOSED",
+  "scope": "restricted-identifier-visibility",
+  "candidate": "8283d8efc5bd34673616a92b9ab5699aa5304d24",
+  "candidate_tree": "8f99383e38fac57059eca29c10b77398fc3a57ad",
+  "baseline": "80fdc2be8cd00cbc3ccab199bed691284ce72285",
+  "baseline_tree": "5c9abd0fb561339c6854edbb6f9f72978856552c",
+  "majors": [
+    17,
+    18
+  ],
+  "runs_per_major": 3,
+  "transactions": 16384,
+  "events": 2048,
+  "pairs_per_major": 6,
+  "minimum_pairs_within": 5,
+  "limits": {
+    "B02_min_tps_ratio": 0.75,
+    "B03_max_p99_ratio": 2,
+    "B03_max_p99_us": {
+      "1": 20000,
+      "8": 50000
+    },
+    "B04_max_cpu_ratio": 1.5,
+    "B05_max_wal_ratio": 2.5,
+    "B06_min_events_s": 50,
+    "B06_max_p95_us": 25000,
+    "B06_max_p99_us": 50000,
+    "B10_max_ms": 30000,
+    "B11_max_ms": 60000
+  },
+  "required_unmeasured": [
+    "B07_network_sse",
+    "B08_http_visibility",
+    "B09_host_time_series",
+    "B12_backup_restore",
+    "B13_capacity_and_retention"
+  ]
+}

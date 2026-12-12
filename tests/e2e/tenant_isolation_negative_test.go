@@ -28,6 +28,12 @@ func TestNegativeIsolation_APIsAndDirectQueries(t *testing.T) {
 
 	// Create tenant-bound collection "accounts"
 	coll := core.NewBaseCollection("accounts")
+	// This trusted owner-session SQL fixture needs explicit collection-derived
+	// permissions; the tenant policy must still limit it to the selected tenant.
+	publicRule := ""
+	coll.ListRule = &publicRule
+	coll.UpdateRule = &publicRule
+	coll.DeleteRule = &publicRule
 	coll.Fields.Add(&core.TextField{Name: "account_number", Required: true})
 	coll.Fields.Add(&core.TextField{Name: "balance", Required: true})
 	if err := testApp.Save(coll); err != nil {
@@ -144,6 +150,9 @@ func TestNegativeIsolation_VectorSearch(t *testing.T) {
 
 	// Create collection with VectorField
 	coll := core.NewBaseCollection("documents")
+	// A public list rule grants read access; tenant RLS scopes its rows below.
+	publicListRule := ""
+	coll.ListRule = &publicListRule
 	coll.Fields.Add(&core.TextField{Name: "title", Required: true})
 	coll.Fields.Add(&core.VectorField{
 		Name:       "embedding",
@@ -219,6 +228,12 @@ func TestNegativeIsolation_JobsAndBatchUpdates(t *testing.T) {
 	}
 
 	coll := core.NewBaseCollection("tasks")
+	// The worker fixture gets only collection-derived read/update permissions;
+	// the tenant RLS policy still limits the affected rows.
+	publicListRule := ""
+	publicUpdateRule := ""
+	coll.ListRule = &publicListRule
+	coll.UpdateRule = &publicUpdateRule
 	coll.Fields.Add(&core.TextField{Name: "task_name", Required: true})
 	coll.Fields.Add(&core.TextField{Name: "status", Required: true})
 	if err := testApp.Save(coll); err != nil {
@@ -299,6 +314,9 @@ func TestNegativeIsolation_BackupExportAndUnscopedFailClosed(t *testing.T) {
 	}
 
 	coll := core.NewBaseCollection("invoices")
+	// The trusted export transaction has explicit collection-derived read access.
+	publicListRule := ""
+	coll.ListRule = &publicListRule
 	coll.Fields.Add(&core.TextField{Name: "amount", Required: true})
 	if err := testApp.Save(coll); err != nil {
 		t.Fatalf("Failed to save coll: %v", err)

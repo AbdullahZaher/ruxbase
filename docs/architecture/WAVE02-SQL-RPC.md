@@ -37,4 +37,8 @@ The `access_rule` on an exposed RPC function maps directly to Ruxbase collection
 - **`nil` (Default):** Superuser Only. Anonymous or regular authenticated users receive `403 Forbidden` (or `401 Unauthorized`).
 - **`""` (Empty string):** Public Access. Anyone (including anonymous callers) may invoke the function.
 - **`@request.auth.id != ""`:** Authenticated Only. Requires a valid user token.
-- **Custom Rule Expressions:** Evaluated against `@request.auth.*` claims using Ruxbase's rule evaluation engine.
+- **Custom Rule Expressions:** Evaluated against `@request.auth.*`, `@request.body.*` (the function arguments) and `@collection.*` using the same engine as the collection rules. `@request.headers.*` and `@request.query.*` are not supported. A rule that can't be evaluated is refused when the function is exposed and denies the call at execution.
+
+A non-empty rule always requires authentication and the expression must match, otherwise the call fails with `403 Forbidden`. Superusers are not restricted by the rules.
+
+The exposed functions run with the application database role, so the row level security policies of the collections don't apply inside them. The function itself has to restrict the rows that it reads or changes.

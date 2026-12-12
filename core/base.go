@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -186,6 +187,8 @@ type BaseApp struct {
 	cluster             *cluster.Cluster
 	dataDB              dbx.Builder          // the main data pool (it is not replaced in the transaction app clones)
 	clusterFingerprints *clusterFingerprints // shared with the transaction app clones
+	systemTablesOnce    *systemTablesState   // ruxbase: memoizes once-per-lifecycle IAM/RBAC/service-account DDL checks
+	bgTasks             *bgTaskScope         // ruxbase: atomic admission & drain scope for background request tasks
 	logger              *slog.Logger
 	logPrinter          func(*logger.Log) // ruxbase: per-app printer for isolated tests
 	concurrentDB        dbx.Builder
@@ -204,6 +207,7 @@ type BaseApp struct {
 	onBackupRestore  *hook.Hook[*BackupEvent]
 
 	// db model hooks
+	internalModelHooks        []*hook.Handler[*ModelEvent]
 	onModelValidate           *hook.Hook[*ModelEvent]
 	onModelCreate             *hook.Hook[*ModelEvent]
 	onModelCreateExecute      *hook.Hook[*ModelEvent]
@@ -327,6 +331,8 @@ func NewBaseApp(config BaseAppConfig) *BaseApp {
 		presence:            NewPresenceManager(),
 		config:              &config,
 		clusterFingerprints: &clusterFingerprints{},
+		systemTablesOnce:    &systemTablesState{},
+		bgTasks:             newBgTaskScope(),
 		modules:             newModuleRegistry(),
 	}
 
@@ -574,6 +580,12 @@ func (app *BaseApp) Bootstrap() error {
 			return err
 		}
 
+		if app.bgTasks != nil {
+			if err := app.bgTasks.reopen(); err != nil {
+				return err
+			}
+		}
+
 		// ensure that data dir exist
 		if err := os.MkdirAll(app.DataDir(), os.ModePerm); err != nil {
 			return err
@@ -663,6 +675,10 @@ func (app *BaseApp) ClearBootstrap() error {
 		return app.clearPreparedBootstrap()
 	}
 
+	// Drain before any shutdown hook can release resources.
+	if err := app.WaitBackgroundTasks(); err != nil {
+		return err
+	}
 	if !app.IsBootstrapped() {
 		return nil
 	}
@@ -689,6 +705,9 @@ func (app *BaseApp) ClearBootstrap() error {
 		app.cluster.StopReplication()
 		app.cluster.Stop()
 		app.clusterFingerprints.reset()
+		if app.systemTablesOnce != nil {
+			app.systemTablesOnce.reset()
+		}
 		app.dataDB = nil
 
 		dbs := []*dbx.Builder{
@@ -723,6 +742,144 @@ func (app *BaseApp) ClearBootstrap() error {
 
 		return nil
 	})
+}
+
+type bgTaskScope struct {
+	mu      sync.Mutex
+	closing bool
+	active  int
+	drained chan struct{}
+	idle    chan struct{}
+	ctx     context.Context
+	cancel  context.CancelFunc
+}
+
+func newBgTaskScope() *bgTaskScope {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &bgTaskScope{
+		ctx:    ctx,
+		cancel: cancel,
+	}
+}
+
+func (s *bgTaskScope) reopen() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.active != 0 {
+		return errors.New("cannot reopen background tasks while previous tasks are active")
+	}
+	if s.cancel != nil {
+		s.cancel()
+	}
+	s.ctx, s.cancel = context.WithCancel(context.Background())
+	s.closing = false
+	s.drained = nil
+	return nil
+}
+
+const maxBackgroundTasks = 32
+
+func (s *bgTaskScope) admit(fn func(ctx context.Context)) bool {
+	s.mu.Lock()
+	// ruxbase: cap tracked work per application to bound resource use.
+	if s.closing || s.active >= maxBackgroundTasks {
+		s.mu.Unlock()
+		return false
+	}
+	taskCtx := s.ctx
+	if s.active == 0 {
+		s.idle = make(chan struct{})
+	}
+	s.active++
+	s.mu.Unlock()
+
+	routine.FireAndForget(func() {
+		defer func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.active--
+			if s.active == 0 {
+				close(s.idle)
+				if s.closing {
+					close(s.drained)
+				}
+			}
+		}()
+		fn(taskCtx)
+	})
+	return true
+}
+
+func (s *bgTaskScope) drain(timeout, gracePeriod time.Duration) error {
+	s.mu.Lock()
+	if !s.closing {
+		s.closing = true
+		s.drained = make(chan struct{})
+		if s.active == 0 {
+			close(s.drained)
+		}
+	}
+	done, cancel := s.drained, s.cancel
+	s.mu.Unlock()
+
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-done:
+		cancel()
+		return nil
+	case <-timer.C:
+		cancel()
+	}
+
+	grace := time.NewTimer(gracePeriod)
+	defer grace.Stop()
+	select {
+	case <-done:
+		return nil
+	case <-grace.C:
+		return errors.New("background tasks did not drain; application resources remain open")
+	}
+}
+
+// AwaitBackgroundTasks waits for the current busy period without closing
+// admission. This is an observation method, not a teardown boundary.
+func (app *BaseApp) AwaitBackgroundTasks(ctx context.Context) error {
+	if app.bgTasks == nil {
+		return nil
+	}
+	s := app.bgTasks
+	s.mu.Lock()
+	if s.active == 0 {
+		s.mu.Unlock()
+		return nil
+	}
+	done := s.idle
+	s.mu.Unlock()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// RunBackgroundTask atomically admits and runs fn in a tracked background goroutine
+// unless ClearBootstrap/shutdown has already begun, returning false if rejected.
+func (app *BaseApp) RunBackgroundTask(fn func(ctx context.Context)) bool {
+	if fn == nil || app.bgTasks == nil {
+		return false
+	}
+	return app.bgTasks.admit(fn)
+}
+
+// WaitBackgroundTasks closes admission and waits for all admitted tasks.
+// On timeout, resources must remain open and admission must remain closed.
+func (app *BaseApp) WaitBackgroundTasks() error {
+	if app.bgTasks != nil {
+		return app.bgTasks.drain(15*time.Second, 2*time.Second)
+	}
+	return nil
 }
 
 // DB returns the default app data.db builder instance.
@@ -921,15 +1078,16 @@ func (app *BaseApp) NewMailClient() mailer.Mailer {
 	var client mailer.Mailer
 
 	// init mailer client
-	if app.Settings().SMTP.Enabled {
+	smtp := app.Settings().smtpConfig()
+	if smtp.Enabled {
 		client = &mailer.SMTPClient{
-			Host:       app.Settings().SMTP.Host,
-			Port:       app.Settings().SMTP.Port,
-			Username:   app.Settings().SMTP.Username,
-			Password:   app.Settings().SMTP.Password,
-			TLS:        app.Settings().SMTP.TLS,
-			AuthMethod: app.Settings().SMTP.AuthMethod,
-			LocalName:  app.Settings().SMTP.LocalName,
+			Host:       smtp.Host,
+			Port:       smtp.Port,
+			Username:   smtp.Username,
+			Password:   smtp.Password,
+			TLS:        smtp.TLS,
+			AuthMethod: smtp.AuthMethod,
+			LocalName:  smtp.LocalName,
 		}
 	} else {
 		client = &mailer.Sendmail{}
@@ -1766,23 +1924,88 @@ func (app *BaseApp) initLogger() error {
 	}
 
 	var stopped atomic.Bool
+	var writeMu sync.Mutex
+	var activeWrites int
+	var writesDrained chan struct{}
+	var stopOnce sync.Once
 
 	duration := 3 * time.Second
 	ticker := time.NewTicker(duration)
 
-	done := make(chan struct{}, 1)
+	done := make(chan struct{})
+	tickerDone := make(chan struct{})
+
+	writeLogsBatch := func(txApp App, batch []*Log) error {
+		const chunkSize = 200
+		for start := 0; start < len(batch); start += chunkSize {
+			end := start + chunkSize
+			if end > len(batch) {
+				end = len(batch)
+			}
+			chunk := batch[start:end]
+
+			var valuesSQL strings.Builder
+			params := dbx.Params{}
+			for i, model := range chunk {
+				data, err := model.DBExport(txApp)
+				if err != nil {
+					return err
+				}
+				if _, ok := data[idColumn]; !ok {
+					data[idColumn] = model.PK()
+				}
+				if cast.ToString(data[idColumn]) == "" {
+					return errors.New("empty primary key is not allowed when using the DBExporter interface")
+				}
+				if i > 0 {
+					valuesSQL.WriteByte(',')
+				}
+				suffix := strconv.Itoa(i)
+				valuesSQL.WriteString("({:id" + suffix + "},{:created" + suffix + "},{:level" + suffix + "},{:message" + suffix + "},{:data" + suffix + "})")
+				params["id"+suffix] = data["id"]
+				params["created"+suffix] = data["created"]
+				params["level"+suffix] = data["level"]
+				params["message"+suffix] = data["message"]
+				params["data"+suffix] = data["data"]
+			}
+
+			q := txApp.AuxNonconcurrentDB().NewQuery(
+				"INSERT INTO {{" + LogsTableName + "}} ([[id]], [[created]], [[level]], [[message]], [[data]]) VALUES " + valuesSQL.String(),
+			).Bind(params)
+
+			if err := baseLockRetry(func(attempt int) error {
+				_, err := q.Execute()
+				return err
+			}, defaultMaxLockRetries); err != nil {
+				return err
+			}
+
+			for _, model := range chunk {
+				model.MarkAsNotNew()
+			}
+		}
+
+		return nil
+	}
 
 	runLogsWrite := func(logs []*logger.Log) {
-		if !app.IsBootstrapped() || app.Settings().logsConfig().MaxDays == 0 {
+		if !app.IsBootstrapped() || app.Settings().logsConfig().MaxDays == 0 || len(logs) == 0 {
 			return
 		}
 
-		// write the accumulated logs
-		//
-		// note: based on several local tests there is no
-		// significant performance difference between small number
-		// of separate write queries vs 1 big INSERT
-		app.AuxRunInTransaction(func(txApp App) error {
+		// ruxbase: batch-insert logs in one multi-row INSERT per chunk when none of
+		// the three sequential hook checks (OnModelValidate, OnModelCreate,
+		// OnModelCreateExecute) finds an applicable "_logs" handler other than
+		// verified internal Collection/Record pointers. Hook registry locks are
+		// never held across DB transactions or user callbacks; any applicable
+		// hook registered before runLogsWrite begins is guaranteed to be observed.
+		logTags := []string{LogsTableName}
+		useFastBatch := !app.OnModelValidate().HasApplicableHandlersExcludingPtrs(logTags, app.internalModelHooks...) &&
+			!app.OnModelCreate().HasApplicableHandlersExcludingPtrs(logTags, app.internalModelHooks...) &&
+			!app.OnModelCreateExecute().HasApplicableHandlersExcludingPtrs(logTags, app.internalModelHooks...)
+
+		err := app.AuxRunInTransaction(func(txApp App) error {
+			models := make([]*Log, 0, len(logs))
 			for _, l := range logs {
 				// ruxbase: post-commit hooks must retain each saved log's identity.
 				model := &Log{}
@@ -1792,14 +2015,68 @@ func (app *BaseApp) initLogger() error {
 				model.Message = l.Message
 				model.Data = l.Data
 				model.Created, _ = types.ParseDateTime(l.Time)
-
-				if err := txApp.AuxSave(model); err != nil {
-					log.Println("Failed to write log", model, err)
-				}
+				models = append(models, model)
 			}
 
-			return nil
+			if !useFastBatch {
+				for _, model := range models {
+					if err := txApp.AuxSave(model); err != nil {
+						log.Println("Failed to write log", model, err)
+					}
+				}
+				return nil
+			}
+
+			if txBaseApp, ok := txApp.(*BaseApp); ok && txBaseApp.txInfo != nil {
+				txBaseApp.txInfo.OnComplete(func(txErr error) error {
+					rootApp := txBaseApp.rootNonTransactionalApp()
+					if txErr != nil {
+						var hookErrs []error
+						for _, model := range models {
+							model.MarkAsNew()
+							if rootApp.OnModelAfterCreateError().Length() > 0 {
+								errEvent := &ModelErrorEvent{
+									ModelEvent: ModelEvent{
+										App:     rootApp,
+										Context: context.Background(),
+										Type:    ModelEventTypeCreate,
+										Model:   model,
+									},
+									Error: txErr,
+								}
+								if err := rootApp.OnModelAfterCreateError().Trigger(errEvent); err != nil {
+									hookErrs = append(hookErrs, err)
+								}
+							}
+						}
+						return errors.Join(hookErrs...)
+					}
+
+					if rootApp.OnModelAfterCreateSuccess().Length() == 0 {
+						return nil
+					}
+
+					var hookErrs []error
+					for _, model := range models {
+						event := &ModelEvent{
+							App:     rootApp,
+							Context: context.Background(),
+							Type:    ModelEventTypeCreate,
+							Model:   model,
+						}
+						if err := rootApp.OnModelAfterCreateSuccess().Trigger(event); err != nil {
+							hookErrs = append(hookErrs, err)
+						}
+					}
+					return errors.Join(hookErrs...)
+				})
+			}
+
+			return writeLogsBatch(txApp, models)
 		})
+		if err != nil {
+			log.Println("Failed to write logs batch", err)
+		}
 	}
 
 	handler := logger.NewBatchHandler(logger.BatchOptions{
@@ -1832,7 +2109,30 @@ func (app *BaseApp) initLogger() error {
 			if shouldBlock {
 				runLogsWrite(logs)
 			} else {
-				routine.FireAndForget(func() { runLogsWrite(logs) })
+				writeMu.Lock()
+				if stopped.Load() {
+					writeMu.Unlock()
+					return nil
+				}
+				activeWrites++
+				writeMu.Unlock()
+
+				routine.FireAndForget(func() {
+					defer func() {
+						writeMu.Lock()
+						activeWrites--
+						var ch chan struct{}
+						if activeWrites == 0 && writesDrained != nil {
+							ch = writesDrained
+							writesDrained = nil
+						}
+						writeMu.Unlock()
+						if ch != nil {
+							close(ch)
+						}
+					}()
+					runLogsWrite(logs)
+				})
 			}
 
 			return nil
@@ -1840,6 +2140,7 @@ func (app *BaseApp) initLogger() error {
 	})
 
 	routine.FireAndForget(func() {
+		defer close(tickerDone)
 		ctx := context.Background()
 
 		for {
@@ -1858,18 +2159,36 @@ func (app *BaseApp) initLogger() error {
 	app.OnBootstrapClear().Bind(&hook.Handler[*BootstrapEvent]{
 		Id: "__pbAppLoggerFlushBeforeStop__",
 		Func: func(e *BootstrapEvent) error {
+			// ruxbase: serialize stopped.Store(true) under writeMu so no WriteFunc
+			// can pass stopped.Load() without already having incremented activeWrites.
+			stopOnce.Do(func() {
+				writeMu.Lock()
+				stopped.Store(true)
+				writeMu.Unlock()
+				ticker.Stop()
+				close(done)
+			})
+			<-tickerDone
+
 			// extra precaution in case the hook was manually triggered while inside aux db transaction
 			_, isTx := e.App.AuxNonconcurrentDB().(*dbx.Tx)
 			ctx := context.WithValue(context.Background(), logger.BlockKey, !isTx)
 			handler.WriteAll(ctx)
 
-			stopped.Store(true)
-			ticker.Stop()
-
-			// don't block in case the hook is triggered more than once
-			select {
-			case done <- struct{}{}:
-			default:
+			// ruxbase: drain in-flight background log writes before ClearBootstrap closes DB pools
+			if !isTx {
+				writeMu.Lock()
+				var drainCh chan struct{}
+				if activeWrites > 0 {
+					if writesDrained == nil {
+						writesDrained = make(chan struct{})
+					}
+					drainCh = writesDrained
+				}
+				writeMu.Unlock()
+				if drainCh != nil {
+					<-drainCh
+				}
 			}
 
 			return e.Next()
@@ -1920,7 +2239,7 @@ func (app *BaseApp) initLogger() error {
 
 	// cleanup old logs
 	app.Cron().Add("__pbLogsCleanup__", "0 */6 * * *", func() {
-		deleteErr := app.DeleteOldLogs(time.Now().AddDate(0, 0, -1*app.Settings().Logs.MaxDays))
+		deleteErr := app.DeleteOldLogs(time.Now().AddDate(0, 0, -1*app.Settings().logsConfig().MaxDays))
 		if deleteErr != nil {
 			app.Logger().Warn("Failed to delete old logs", "error", deleteErr)
 		}

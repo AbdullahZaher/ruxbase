@@ -55,7 +55,7 @@ type Record struct {
 const systemHookIdRecord = "__pbRecordSystemHook__"
 
 func (app *BaseApp) registerRecordHooks() {
-	app.OnModelValidate().Bind(&hook.Handler[*ModelEvent]{
+	hValidate := &hook.Handler[*ModelEvent]{
 		Id: systemHookIdRecord,
 		Func: func(me *ModelEvent) error {
 			if re, ok := newRecordEventFromModelEvent(me); ok {
@@ -71,9 +71,11 @@ func (app *BaseApp) registerRecordHooks() {
 			return me.Next()
 		},
 		Priority: -99,
-	})
+	}
+	app.OnModelValidate().Bind(hValidate)
+	app.internalModelHooks = append(app.internalModelHooks, hValidate)
 
-	app.OnModelCreate().Bind(&hook.Handler[*ModelEvent]{
+	hCreate := &hook.Handler[*ModelEvent]{
 		Id: systemHookIdRecord,
 		Func: func(me *ModelEvent) error {
 			if re, ok := newRecordEventFromModelEvent(me); ok {
@@ -89,9 +91,11 @@ func (app *BaseApp) registerRecordHooks() {
 			return me.Next()
 		},
 		Priority: -99,
-	})
+	}
+	app.OnModelCreate().Bind(hCreate)
+	app.internalModelHooks = append(app.internalModelHooks, hCreate)
 
-	app.OnModelCreateExecute().Bind(&hook.Handler[*ModelEvent]{
+	hCreateExec := &hook.Handler[*ModelEvent]{
 		Id: systemHookIdRecord,
 		Func: func(me *ModelEvent) error {
 			if re, ok := newRecordEventFromModelEvent(me); ok {
@@ -107,7 +111,9 @@ func (app *BaseApp) registerRecordHooks() {
 			return me.Next()
 		},
 		Priority: -99,
-	})
+	}
+	app.OnModelCreateExecute().Bind(hCreateExec)
+	app.internalModelHooks = append(app.internalModelHooks, hCreateExec)
 
 	app.OnModelAfterCreateSuccess().Bind(&hook.Handler[*ModelEvent]{
 		Id: systemHookIdRecord,

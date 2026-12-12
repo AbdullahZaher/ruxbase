@@ -16,6 +16,10 @@ OUT="test-output.jsonl"
 go test -count=1 -p 4 -timeout 20m -json ./... > "$OUT"
 test_status=$?
 
+if ! bash scripts/check-recovered-panics.sh "$OUT"; then
+  test_status=1
+fi
+
 # Publish the bounded same-role checkout measurement, not connection data.
 jq -r 'select(.Action == "output" and .Test == "TestRestrictedIdentityAdmissionPostgreSQL") | .Output' "$OUT" |
   grep 'M01_CHECKOUT samples=' || true

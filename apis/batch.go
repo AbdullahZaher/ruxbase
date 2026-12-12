@@ -292,7 +292,8 @@ func processInternalRequest(
 		return nil, err
 	}
 
-	r, err := http.NewRequest(strings.ToUpper(ir.Method), ir.URL, buf)
+	// ruxbase: inherit the enclosing request cancellation and deadline.
+	r, err := http.NewRequestWithContext(baseEvent.Request.Context(), strings.ToUpper(ir.Method), ir.URL, buf)
 	if err != nil {
 		return nil, err
 	}

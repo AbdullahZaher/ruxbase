@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"encoding/json/v2"
 	"fmt"
 	"slices"
@@ -8,6 +9,7 @@ import (
 	"strings"
 
 	"ganigeorgiev.com/pocketbase/dbx"
+	"github.com/AbdullahZaher/ruxbase/internal/syncjournal"
 	"github.com/AbdullahZaher/ruxbase/tools/dbutils"
 	"github.com/AbdullahZaher/ruxbase/tools/hook"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
@@ -32,7 +34,7 @@ const systemHookIdCollection = "__pbCollectionSystemHook__"
 const defaultLowercaseRecordIdPattern = "^[a-z0-9]+$"
 
 func (app *BaseApp) registerCollectionHooks() {
-	app.OnModelValidate().Bind(&hook.Handler[*ModelEvent]{
+	hValidate := &hook.Handler[*ModelEvent]{
 		Id: systemHookIdCollection,
 		Func: func(me *ModelEvent) error {
 			if ce, ok := newCollectionEventFromModelEvent(me); ok {
@@ -48,9 +50,11 @@ func (app *BaseApp) registerCollectionHooks() {
 			return me.Next()
 		},
 		Priority: -99,
-	})
+	}
+	app.OnModelValidate().Bind(hValidate)
+	app.internalModelHooks = append(app.internalModelHooks, hValidate)
 
-	app.OnModelCreate().Bind(&hook.Handler[*ModelEvent]{
+	hCreate := &hook.Handler[*ModelEvent]{
 		Id: systemHookIdCollection,
 		Func: func(me *ModelEvent) error {
 			if ce, ok := newCollectionEventFromModelEvent(me); ok {
@@ -66,9 +70,11 @@ func (app *BaseApp) registerCollectionHooks() {
 			return me.Next()
 		},
 		Priority: -99,
-	})
+	}
+	app.OnModelCreate().Bind(hCreate)
+	app.internalModelHooks = append(app.internalModelHooks, hCreate)
 
-	app.OnModelCreateExecute().Bind(&hook.Handler[*ModelEvent]{
+	hCreateExec := &hook.Handler[*ModelEvent]{
 		Id: systemHookIdCollection,
 		Func: func(me *ModelEvent) error {
 			if ce, ok := newCollectionEventFromModelEvent(me); ok {
@@ -84,7 +90,9 @@ func (app *BaseApp) registerCollectionHooks() {
 			return me.Next()
 		},
 		Priority: -99,
-	})
+	}
+	app.OnModelCreateExecute().Bind(hCreateExec)
+	app.internalModelHooks = append(app.internalModelHooks, hCreateExec)
 
 	app.OnModelAfterCreateSuccess().Bind(&hook.Handler[*ModelEvent]{
 		Id: systemHookIdCollection,
@@ -384,6 +392,7 @@ type Collection struct {
 	baseCollection
 	collectionAuthOptions
 	collectionViewOptions
+	collectionBaseOptions // ruxbase: tenant scoped option
 }
 
 // NewCollection initializes and returns a new Collection model with the specified type and name.
@@ -487,6 +496,12 @@ func (m *Collection) IsView() bool {
 	return m.Type == CollectionTypeView
 }
 
+// ruxbase: IsTenantScoped reports whether the records of the collection
+// are isolated by their tenant.
+func (m *Collection) IsTenantScoped() bool {
+	return m.IsBase() && m.TenantScoped
+}
+
 // IntegrityChecks toggles the current collection integrity checks (ex. checking references on delete).
 func (m *Collection) IntegrityChecks(enable bool) {
 	m.disableIntegrityChecks = !enable
@@ -513,6 +528,8 @@ func (m *Collection) unmarshalRawOptions() error {
 		return json.Unmarshal(raw, &m.collectionViewOptions)
 	case CollectionTypeAuth:
 		return json.Unmarshal(raw, &m.collectionAuthOptions)
+	case CollectionTypeBase: // ruxbase: tenant scoped option
+		return json.Unmarshal(raw, &m.collectionBaseOptions)
 	}
 
 	return nil
@@ -586,7 +603,13 @@ func (m Collection) MarshalJSON() ([]byte, error) {
 
 		return json.Marshal(alias, json.Deterministic(true))
 	default:
-		return json.Marshal(m.baseCollection, json.Deterministic(true))
+		// ruxbase: the base options are omitted when they have their zero value
+		alias := struct {
+			baseCollection
+			collectionBaseOptions
+		}{m.baseCollection, m.collectionBaseOptions}
+
+		return json.Marshal(alias, json.Deterministic(true))
 	}
 }
 
@@ -627,6 +650,14 @@ func (m *Collection) DBExport(app App) (map[string]any, error) {
 			result["options"] = raw
 		} else {
 			return nil, err
+		}
+	case CollectionTypeBase: // ruxbase: tenant scoped option
+		if m.TenantScoped {
+			if raw, err := types.ParseJSONRaw(m.collectionBaseOptions); err == nil {
+				result["options"] = raw
+			} else {
+				return nil, err
+			}
 		}
 	}
 
@@ -717,6 +748,11 @@ func onCollectionDeleteExecute(e *CollectionEvent) error {
 	// ruxbase: the table locks are waited at most CollectionDDLLockTimeout
 	txErr := e.App.RunInTransaction(withDDLLockTimeout(func(txApp App) error {
 		e.App = txApp
+
+		// ruxbase: captured collections must be detached before destructive DDL.
+		if err := syncjournal.GuardCollectionChange(context.Background(), txApp.DB(), e.Collection.Id, e.Collection.Name); err != nil {
+			return err
+		}
 
 		// delete the related view or records table
 		if e.Collection.IsView() {
@@ -885,6 +921,11 @@ func onCollectionSaveExecute(e *CollectionEvent) error {
 	txErr := e.App.RunInTransaction(withDDLLockTimeout(func(txApp App) error {
 		e.App = txApp
 
+		// ruxbase: protect registered capture relations and collection identity.
+		if err := syncjournal.GuardCollectionChange(context.Background(), txApp.DB(), e.Collection.Id, e.Collection.Name); err != nil {
+			return err
+		}
+
 		isView := e.Collection.IsView()
 
 		// ensures that the view collection shema is properly loaded
@@ -925,6 +966,21 @@ func onCollectionSaveExecute(e *CollectionEvent) error {
 		// save the Collection model
 		if err := e.Next(); err != nil {
 			return err
+		}
+
+		// ruxbase: the tenant tables are needed by the tenant scoped collections
+		if e.Collection.IsTenantScoped() {
+			if err := e.App.EnsureIAMSystemTables(); err != nil {
+				return err
+			}
+		}
+
+		// ruxbase: the tenant policy depends on the tenant_id column that could be removed
+		if oldCollection != nil && oldCollection.IsTenantScoped() && !e.Collection.IsTenantScoped() {
+			_, err := e.App.DB().NewQuery(dropTenantRLSSQL(quoteRLSIdent(oldCollection.Name))).Execute()
+			if err != nil {
+				return err
+			}
 		}
 
 		// sync the changes with the related records table

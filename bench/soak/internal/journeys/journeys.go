@@ -8,12 +8,14 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	cryptorand "crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"math/rand/v2"
 	"mime/multipart"
@@ -26,7 +28,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/recovery"
 	"github.com/AbdullahZaher/ruxbase/bench/soak/internal/state"
+	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -38,13 +42,14 @@ const (
 	SyntheticUserPassword = "SoakSyntheticUser!2026"
 )
 
-// SyntheticUser represents an authenticated synthetic tenant user.
+// SyntheticUser represents an authenticated synthetic tenant user with verified active membership.
 type SyntheticUser struct {
-	TenantID string `json:"tenantId"`
-	UserID   string `json:"userId"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	Token    string `json:"token"`
+	TenantID   string `json:"tenantId"`
+	TenantSlug string `json:"tenantSlug,omitempty"`
+	UserID     string `json:"userId"`
+	Email      string `json:"email"`
+	Password   string `json:"password"`
+	Token      string `json:"token"`
 }
 
 // Fixtures holds active staging synthetic tenant/user tokens and seed record IDs.
@@ -53,9 +58,41 @@ type Fixtures struct {
 	SuperuserEmail string            `json:"superuserEmail"`
 	SuperuserPass  string            `json:"-"`
 	SuperuserToken string            `json:"-"`
+	TenantIDs      []string          `json:"tenantIds,omitempty"`
 	Users          []SyntheticUser   `json:"users"`
 	SeedIDsByTen   map[string]string `json:"seedIdsByTenant"`
 	VectorDims     int               `json:"vectorDims"`
+}
+
+// TenantMembershipProvisioner provisions canonical organizational tenants and active memberships
+// via Ruxbase's core IAM domain services (implemented directly by core.App).
+type TenantMembershipProvisioner interface {
+	EnsureIAMSystemTables() error
+	GetTenant(idOrSlug string) (*core.Tenant, error)
+	CreateTenant(name, slug string) (*core.Tenant, error)
+	AddTenantMember(tenantId, userId, role string) (*core.TenantMembership, error)
+	GetTenantMembership(tenantId, userId string) (*core.TenantMembership, error)
+}
+
+// NewCoreTenantProvisioner opens a lightweight bootstrapped core.BaseApp against the staging
+// restricted ruxbase_app DSN to provision canonical tenants and memberships without bypassing IAM.
+func NewCoreTenantProvisioner(dbURL, dataDir string) (TenantMembershipProvisioner, func(), error) {
+	if strings.TrimSpace(dbURL) == "" {
+		return nil, nil, errors.New("database URL is required for canonical tenant membership provisioning")
+	}
+	app := core.NewBaseApp(core.BaseAppConfig{
+		DatabaseURL:      dbURL,
+		DataDir:          dataDir,
+		DataMaxOpenConns: 4,
+		AuxMaxOpenConns:  2,
+	})
+	if err := app.Bootstrap(); err != nil {
+		return nil, nil, fmt.Errorf("bootstrap core IAM provisioner: %w", err)
+	}
+	cleanup := func() {
+		_ = app.ClearBootstrap()
+	}
+	return app, cleanup, nil
 }
 
 // OpKind categorizes every executed customer operation.
@@ -76,27 +113,31 @@ const (
 
 // OpOutcome distinguishes HTTP requests, mutations, journeys, no-ops, and failure attribution.
 type OpOutcome struct {
-	Kind               OpKind
-	StatusCode         int
-	Latency            time.Duration
-	HTTPAttempted      int
-	HTTPSucceeded      int
-	MutationsAttempted int
-	MutationsCommitted int
-	NoOpSkipped        int
-	AppFailure         bool
-	GenFailure         bool
-	LedgerPersistErr   bool
-	Timeout            bool
-	TransportErr       bool
-	CrossTenantChk     bool
-	CrossTenantLk      bool
-	Leak               *state.LeakEvidence
-	IntegrityErr       bool
-	Err                error
+	Kind                OpKind
+	StatusCode          int
+	Latency             time.Duration
+	HTTPAttempted       int
+	HTTPSucceeded       int
+	MutationsAttempted  int
+	MutationsCommitted  int
+	NoOpSkipped         int
+	AppFailure          bool
+	GenFailure          bool
+	LedgerPersistErr    bool
+	Timeout             bool
+	TransportErr        bool
+	ExpectedAuthDenial  bool
+	ExpectedAuthDenials int
+	CrossTenantChk      bool
+	CrossTenantLk       bool
+	Leak                *state.LeakEvidence
+	IntegrityErr        bool
+	Err                 error
 }
 
-// ClassifyHTTPErrorClass categorizes a failed operation into a distinct HTTP/transport failure class.
+// ClassifyHTTPErrorClass categorizes an operation outcome into a distinct HTTP/transport/security class.
+// Expected negative-test authorization denials are separated as "expected_auth_denial" and are
+// NEVER counted as unexpected application 4xx defects.
 func ClassifyHTTPErrorClass(out OpOutcome) string {
 	if out.Timeout {
 		return "timeout"
@@ -104,14 +145,27 @@ func ClassifyHTTPErrorClass(out OpOutcome) string {
 	if out.TransportErr {
 		return "transport"
 	}
+	if out.GenFailure {
+		return "gen_failure"
+	}
+	if out.ExpectedAuthDenial && !out.AppFailure && !out.CrossTenantLk && !out.IntegrityErr && out.Err == nil {
+		return "expected_auth_denial"
+	}
 	if out.StatusCode == http.StatusTooManyRequests {
 		return "429"
 	}
 	if out.StatusCode >= 500 && out.StatusCode < 600 {
 		return "5xx"
 	}
+	if out.StatusCode == http.StatusUnauthorized || out.StatusCode == http.StatusForbidden {
+		if out.AppFailure || out.Err != nil {
+			return "unexpected_auth_4xx"
+		}
+	}
 	if out.StatusCode >= 400 && out.StatusCode < 500 {
-		return "4xx"
+		if out.AppFailure || out.Err != nil {
+			return "unexpected_client_4xx"
+		}
 	}
 	if out.AppFailure {
 		return "app_other"
@@ -198,12 +252,19 @@ func AuthSuperuser(ctx context.Context, client *http.Client, baseURL, email, pas
 	return resp.Token, nil
 }
 
-// EnsureFixtures idempotently creates the staging synthetic collections, tenants, users,
-// and seed records without wiping prior campaign data if resuming.
-func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmail, superPass string, tenantCount int) (*Fixtures, error) {
+// EnsureFixtures idempotently creates the staging synthetic collections, canonical tenants,
+// active tenant memberships, synthetic users, and seed records without wiping prior campaign data.
+// It fails closed if provisioner is nil or if any canonical tenant/membership reconciliation fails.
+func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmail, superPass string, tenantCount int, provisioner TenantMembershipProvisioner) (*Fixtures, error) {
 	baseURL = strings.TrimRight(baseURL, "/")
 	if tenantCount <= 0 {
 		tenantCount = DefaultTenantCount
+	}
+	if provisioner == nil {
+		return nil, errors.New("tenant membership provisioner is required to create canonical active tenant memberships")
+	}
+	if err := provisioner.EnsureIAMSystemTables(); err != nil {
+		return nil, fmt.Errorf("ensure IAM system tables: %w", err)
 	}
 	token, err := AuthSuperuser(ctx, client, baseURL, superEmail, superPass)
 	if err != nil {
@@ -271,6 +332,7 @@ func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmai
 			"indexes": []string{
 				"CREATE INDEX idx_soak_items_tenant_seq ON soak_items (tenant_id, seq DESC)",
 				"CREATE INDEX idx_soak_items_tenant_cat ON soak_items (tenant_id, category)",
+				"CREATE INDEX idx_soak_items_tenant_updated ON soak_items (tenant_id, updated ASC)",
 				"CREATE INDEX idx_soak_items_op_id ON soak_items (op_id)",
 			},
 		})
@@ -305,11 +367,26 @@ func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmai
 		}
 	}
 
-	// 4. Create or authenticate synthetic multi-tenant users
+	// 4. Create canonical tenants, synthetic multi-tenant users, and active tenant memberships
+	tenantIDs := make([]string, 0, tenantCount)
 	users := make([]SyntheticUser, 0, tenantCount*UsersPerTenant)
 	seedIDs := make(map[string]string, tenantCount)
 	for t := range tenantCount {
-		tid := fmt.Sprintf("soak_tenant_%02d", t)
+		slug := fmt.Sprintf("soak_tenant_%02d", t)
+		tenantName := fmt.Sprintf("Soak Tenant %02d", t)
+		tenant, tErr := provisioner.GetTenant(slug)
+		if errors.Is(tErr, core.ErrTenantNotFound) {
+			tenant, tErr = provisioner.CreateTenant(tenantName, slug)
+		}
+		if tErr != nil || tenant == nil || tenant.Id == "" {
+			return nil, fmt.Errorf("provision canonical tenant %s: %w", slug, tErr)
+		}
+		if tenant.Status != core.TenantStatusActive {
+			return nil, fmt.Errorf("canonical tenant %s (%s) is not active (status=%s)", slug, tenant.Id, tenant.Status)
+		}
+		tid := tenant.Id
+		tenantIDs = append(tenantIDs, tid)
+
 		for u := range UsersPerTenant {
 			email := fmt.Sprintf("soak_t%02d_u%02d@staging.invalid", t, u)
 			stCreate, bodyCreate, errCreate := DoJSON(ctx, client, http.MethodPost, baseURL+"/api/collections/users/records", token, map[string]any{
@@ -325,34 +402,74 @@ func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmai
 			if stCreate != http.StatusOK && !strings.Contains(string(bodyCreate), "validation_not_unique") {
 				return nil, fmt.Errorf("create synthetic user %s: status=%d body=%s", email, stCreate, string(bodyCreate))
 			}
-			st, body, err := DoJSON(ctx, client, http.MethodPost, baseURL+"/api/collections/users/auth-with-password", "", map[string]string{
-				"identity": email,
-				"password": SyntheticUserPassword,
-			})
-			if err != nil || st != http.StatusOK {
-				return nil, fmt.Errorf("auth synthetic user %s: status=%d err=%v", email, st, err)
+
+			authUser := func() (string, string, string, error) {
+				st, body, err := DoJSON(ctx, client, http.MethodPost, baseURL+"/api/collections/users/auth-with-password", "", map[string]string{
+					"identity": email,
+					"password": SyntheticUserPassword,
+				})
+				if err != nil || st != http.StatusOK {
+					return "", "", "", fmt.Errorf("auth synthetic user %s: status=%d err=%v", email, st, err)
+				}
+				var resp struct {
+					Token  string `json:"token"`
+					Record struct {
+						ID       string `json:"id"`
+						TenantID string `json:"tenant_id"`
+					} `json:"record"`
+				}
+				if err := json.Unmarshal(body, &resp); err != nil || resp.Token == "" || resp.Record.ID == "" {
+					return "", "", "", fmt.Errorf("decode user %s auth response: %w", email, err)
+				}
+				return resp.Token, resp.Record.ID, resp.Record.TenantID, nil
 			}
-			var resp struct {
-				Token  string `json:"token"`
-				Record struct {
-					ID       string `json:"id"`
-					TenantID string `json:"tenant_id"`
-				} `json:"record"`
+
+			userToken, userID, currentTenantID, err := authUser()
+			if err != nil {
+				return nil, err
 			}
-			if err := json.Unmarshal(body, &resp); err != nil || resp.Token == "" {
-				return nil, fmt.Errorf("decode user %s auth response: %w", email, err)
-			}
-			if resp.Record.TenantID != tid {
-				_, _, _ = DoJSON(ctx, client, http.MethodPatch, baseURL+"/api/collections/users/records/"+resp.Record.ID, token, map[string]any{
+			if currentTenantID != tid {
+				stPatch, bodyPatch, errPatch := DoJSON(ctx, client, http.MethodPatch, baseURL+"/api/collections/users/records/"+userID, token, map[string]any{
 					"tenant_id": tid,
 				})
+				if errPatch != nil || stPatch != http.StatusOK {
+					return nil, fmt.Errorf("reconcile tenant_id for synthetic user %s (%s): status=%d err=%v body=%s", email, userID, stPatch, errPatch, string(bodyPatch))
+				}
+				// Re-authenticate after identity reconciliation so credentials and record state match canonical tenant ID.
+				userToken, userID, currentTenantID, err = authUser()
+				if err != nil {
+					return nil, fmt.Errorf("re-authenticate reconciled user %s: %w", email, err)
+				}
+				if currentTenantID != tid {
+					return nil, fmt.Errorf("user %s (%s) tenant_id reconciliation mismatch: got %q want %q", email, userID, currentTenantID, tid)
+				}
 			}
+
+			// Idempotently provision and verify active canonical tenant membership (required by Realtime /api/realtime).
+			mem, mErr := provisioner.GetTenantMembership(tid, userID)
+			if errors.Is(mErr, core.ErrMembershipNotFound) {
+				mem, mErr = provisioner.AddTenantMember(tid, userID, core.RoleMember)
+			}
+			if mErr != nil || mem == nil {
+				return nil, fmt.Errorf("provision active tenant membership for user %s (%s) in tenant %s (%s): %w", email, userID, slug, tid, mErr)
+			}
+			if mem.TenantId != tid || mem.UserId != userID || mem.Status != core.MembershipStatusActive {
+				return nil, fmt.Errorf("invalid tenant membership for user %s (%s) in tenant %s (%s): got tenant=%q user=%q status=%q",
+					email, userID, slug, tid, mem.TenantId, mem.UserId, mem.Status)
+			}
+			// Re-verify persisted membership through canonical GetTenantMembership lookup.
+			verifiedMem, vErr := provisioner.GetTenantMembership(tid, userID)
+			if vErr != nil || verifiedMem == nil || verifiedMem.Status != core.MembershipStatusActive {
+				return nil, fmt.Errorf("verify persisted active membership for user %s (%s) in tenant %s: %w", email, userID, tid, vErr)
+			}
+
 			users = append(users, SyntheticUser{
-				TenantID: tid,
-				UserID:   resp.Record.ID,
-				Email:    email,
-				Password: SyntheticUserPassword,
-				Token:    resp.Token,
+				TenantID:   tid,
+				TenantSlug: slug,
+				UserID:     userID,
+				Email:      email,
+				Password:   SyntheticUserPassword,
+				Token:      userToken,
 			})
 		}
 
@@ -371,7 +488,7 @@ func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmai
 		}
 		if seedIDs[tid] == "" {
 			seedOp := fmt.Sprintf("seed-%s", tid)
-			seedTitle := fmt.Sprintf("Baseline Seed %s", tid)
+			seedTitle := fmt.Sprintf("Baseline Seed %s", slug)
 			st, body, err := DoJSON(ctx, client, http.MethodPost, baseURL+"/api/collections/"+SoakItemsCollection+"/records", primary.Token, map[string]any{
 				"tenant_id": tid,
 				"owner":     primary.UserID,
@@ -394,7 +511,7 @@ func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmai
 			}
 			_, _, _ = DoJSON(ctx, client, http.MethodPost, baseURL+"/api/collections/"+SoakVectorsCollection+"/records", primary.Token, map[string]any{
 				"tenant_id": tid,
-				"label":     "seed_" + tid,
+				"label":     "seed_" + slug,
 				"embedding": MakeVector(t+1, vecDims),
 			})
 		}
@@ -404,6 +521,7 @@ func EnsureFixtures(ctx context.Context, client *http.Client, baseURL, superEmai
 		SuperuserEmail: superEmail,
 		SuperuserPass:  superPass,
 		SuperuserToken: token,
+		TenantIDs:      tenantIDs,
 		Users:          users,
 		SeedIDsByTen:   seedIDs,
 		VectorDims:     vecDims,
@@ -868,6 +986,7 @@ func (r *Runner) runCrossTenantNegative(ctx context.Context, caller SyntheticUse
 	t0 := time.Now()
 	httpAtt := 0
 	httpOK := 0
+	expectedDenials := 0
 	if foreignID != "" {
 		httpAtt++
 		st, _, err := DoJSON(ctx, r.client, http.MethodGet, r.baseURL+"/api/collections/"+SoakItemsCollection+"/records/"+foreignID, caller.Token, nil)
@@ -895,6 +1014,7 @@ func (r *Runner) runCrossTenantNegative(ctx context.Context, caller SyntheticUse
 			return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, AppFailure: true, Err: fmt.Errorf("cross-tenant get unexpected status=%d", st)}
 		}
 		httpOK++
+		expectedDenials++
 	}
 	httpAtt++
 	st, _, err := DoJSON(ctx, r.client, http.MethodPost, r.baseURL+"/api/collections/"+SoakItemsCollection+"/records", caller.Token, map[string]any{
@@ -924,7 +1044,17 @@ func (r *Runner) runCrossTenantNegative(ctx context.Context, caller SyntheticUse
 		return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, HTTPSucceeded: httpOK, AppFailure: true, Err: fmt.Errorf("cross-tenant write unexpected status=%d", st)}
 	}
 	httpOK++
-	return OpOutcome{Kind: OpCrossTenantDeny, StatusCode: st, Latency: time.Since(t0), HTTPAttempted: httpAtt, HTTPSucceeded: httpOK, CrossTenantChk: true}
+	expectedDenials++
+	return OpOutcome{
+		Kind:                OpCrossTenantDeny,
+		StatusCode:          st,
+		Latency:             time.Since(t0),
+		HTTPAttempted:       httpAtt,
+		HTTPSucceeded:       httpOK,
+		CrossTenantChk:      true,
+		ExpectedAuthDenial:  true,
+		ExpectedAuthDenials: expectedDenials,
+	}
 }
 
 func (r *Runner) runFileStorageJourney(ctx context.Context, u SyntheticUser) OpOutcome {
@@ -1095,21 +1225,319 @@ func RunExplainProbe(ctx context.Context, pool *pgxpool.Pool, tenantID string) (
 	return plan, rows.Err()
 }
 
-// SSEPool maintains persistent multi-tenant SSE subscriptions with periodic reconnects
-// and cross-tenant event isolation checks (Journey D).
+// SSESnapshot holds secret-free cumulative SSE observability counters and per-subscriber/tenant coverage breakdowns.
+type SSESnapshot struct {
+	ConnAttempts                 int64            `json:"connAttempts"`
+	ConnSuccess                  int64            `json:"connSuccess"`
+	SubSuccess                   int64            `json:"subSuccess"`
+	DistinctSubscribersBound     int              `json:"distinctSubscribersBound"`
+	DistinctSubscribersDeliv     int              `json:"distinctSubscribersDelivered"`
+	DistinctTenantsDeliv         int              `json:"distinctTenantsDelivered"`
+	ActiveClients                int64            `json:"activeSubscribedClients"`
+	SubFailures                  int64            `json:"subFailures"`
+	SubFailuresByClass           map[string]int64 `json:"subFailuresByClass,omitempty"`
+	DisconnectCauses             map[string]int64 `json:"disconnectCauses,omitempty"`
+	Reconnects                   int64            `json:"reconnectAttempts"`
+	PlannedReconnects            int64            `json:"plannedReconnects"`
+	PlannedReconnectOverlap      int64            `json:"plannedReconnectOverlap"`
+	UnexpectedReconnects         int64            `json:"unexpectedReconnects"`
+	EventsRecv                   int64            `json:"eventsRecv"`
+	ReplayEventsRecv             int64            `json:"replayEventsRecv"`
+	ResyncRequests               int64            `json:"resyncRequests"`
+	ResyncCompleted              int64            `json:"resyncCompleted"`
+	RecoveryEvidenceMode         string           `json:"recoveryEvidenceMode"`
+	UnknownOriginEvents          int64            `json:"unknownOriginEvents"`
+	EventsDuringRecovery         int64            `json:"eventsDuringRecovery"`
+	OutstandingResync            int64            `json:"outstandingResync"`
+	DuplicateEvents              int64            `json:"duplicateEvents"`
+	MalformedEvents              int64            `json:"malformedEvents"`
+	ConsecutiveAuthErrors        int64            `json:"consecutiveAuthErrors"`
+	RecoveryEvidenceEnabled      bool             `json:"recoveryEvidenceEnabled,omitempty"`
+	RecoveryEvidenceFailed       bool             `json:"recoveryEvidenceFailed,omitempty"`
+	RecoveryEvidenceFinalized    bool             `json:"recoveryEvidenceFinalized,omitempty"`
+	RecoveryEvidenceFailureClass string           `json:"recoveryEvidenceFailureClass,omitempty"`
+}
+
+// SSEPool maintains persistent multi-tenant SSE subscriptions with periodic planned reconnects,
+// cursor reconnect attempts, secret-free observability, and cross-tenant event isolation checks (Journey D).
 type SSEPool struct {
 	baseURL  string
 	fixtures *Fixtures
 	client   *http.Client
 	count    int
 
-	ActiveClients atomic.Int64
-	EventsRecv    atomic.Int64
-	Reconnects    atomic.Int64
-	Leaks         atomic.Int64
+	// PlannedReconnectBaseTTL controls per-subscriber planned reconnect rotation (default 5m + stagger).
+	PlannedReconnectBaseTTL time.Duration
+	// BackoffBase controls initial exponential retry backoff (default 1s; capped at 15s).
+	BackoffBase time.Duration
+	BackoffMax  time.Duration
+
+	ConnAttempts            atomic.Int64
+	ConnSuccess             atomic.Int64
+	SubSuccess              atomic.Int64
+	ActiveClients           atomic.Int64 // ONLY authenticated, subscribed clients (after POST 204)
+	SubFailures             atomic.Int64
+	Reconnects              atomic.Int64
+	PlannedReconnects       atomic.Int64
+	PlannedReconnectOverlap atomic.Int64
+	UnexpectedReconnects    atomic.Int64
+	EventsRecv              atomic.Int64 // ONLY valid application record events (excludes control messages)
+	ReplayEventsRecv        atomic.Int64
+	ResyncRequests          atomic.Int64
+	ResyncCompleted         atomic.Int64
+	EventsDuringRecovery    atomic.Int64
+	DuplicateEvents         atomic.Int64
+	MalformedEvents         atomic.Int64
+	ConsecutiveAuthErrors   atomic.Int64
+	Leaks                   atomic.Int64
+
+	diagMu               sync.Mutex
+	subFailuresByClass   map[string]int64
+	disconnectCauses     map[string]int64
+	boundSubscribers     map[int]bool
+	deliveredSubscribers map[int]bool
+	deliveredTenants     map[string]bool
 
 	leakMu     sync.Mutex
 	leakEvents []state.LeakEvidence
+
+	evidenceEnabled              atomic.Bool
+	evidenceMu                   sync.Mutex
+	evidenceIdentity             state.SSERecoveryEvidenceIdentity
+	evidenceProcess              string
+	evidenceRecorder             func(state.SSERecoveryEvidenceEvent) error
+	evidenceOracleProvider       func(SyntheticUser) (*recovery.FixtureOracle, int, bool)
+	formalSource                 SSEEvidenceSource
+	evidenceRunStarted           bool
+	evidenceFailed               bool
+	evidenceErr                  error
+	evidenceFailureClass         string
+	evidenceFinalized            bool
+	evidenceFinalizedSubscribers map[int]bool
+	cursorMu                     sync.Mutex
+	cursors                      map[int]RestoredCursor
+	restoredCursors              map[int]RestoredCursor
+}
+
+// SSERecoveryOracleProvider returns an independently planned oracle only for a
+// caller-controlled fixture. Ordinary soak callers leave it unset.
+type SSERecoveryOracleProvider func(SyntheticUser) (*recovery.FixtureOracle, int, bool)
+
+// ConfigureSSERecoveryEvidence explicitly enables secret-free lifecycle recording.
+// The recorder owns signing and durable persistence; no signing key is retained by SSEPool.
+func (p *SSEPool) ConfigureSSERecoveryEvidence(
+	identity state.SSERecoveryEvidenceIdentity,
+	processInstance string,
+	recorder func(state.SSERecoveryEvidenceEvent) error,
+	oracleProvider SSERecoveryOracleProvider,
+) error {
+	p.evidenceMu.Lock()
+	defer p.evidenceMu.Unlock()
+	if p.evidenceRunStarted {
+		return errors.New("cannot configure SSE recovery evidence after pool start")
+	}
+	if recorder == nil || processInstance == "" || identity.CampaignID == "" {
+		return errors.New("SSE recovery evidence requires identity, process instance, and recorder")
+	}
+	p.evidenceIdentity = identity
+	p.evidenceProcess = processInstance
+	p.evidenceRecorder = recorder
+	p.evidenceOracleProvider = oracleProvider
+	p.evidenceFinalizedSubscribers = make(map[int]bool)
+	p.evidenceEnabled.Store(true)
+	return nil
+}
+
+// SSERecoveryEvidenceError returns the in-process error that made diagnostic
+// evidence incomplete. It is never serialized into the evidence ledger.
+func (p *SSEPool) SSERecoveryEvidenceError() error {
+	p.evidenceMu.Lock()
+	defer p.evidenceMu.Unlock()
+	return p.evidenceErr
+}
+
+func (p *SSEPool) recordRecoveryEvidence(
+	idx int,
+	user SyntheticUser,
+	connectionID string,
+	generation uint64,
+	eventType string,
+	outcome string,
+	failureClass string,
+	baselineSHA256 string,
+) error {
+	if !p.evidenceEnabled.Load() {
+		return nil
+	}
+	p.evidenceMu.Lock()
+	defer p.evidenceMu.Unlock()
+	if p.evidenceFailed {
+		return p.evidenceErr
+	}
+	event := state.SSERecoveryEvidenceEvent{
+		EventType:       eventType,
+		Identity:        p.evidenceIdentity,
+		SubscriberID:    fmt.Sprintf("subscriber-%d", idx),
+		PrincipalID:     user.UserID,
+		TenantID:        user.TenantID,
+		ProcessInstance: p.evidenceProcess,
+		ConnectionID:    connectionID,
+		Generation:      generation,
+		Outcome:         outcome,
+		FailureClass:    failureClass,
+		BaselineSHA256:  baselineSHA256,
+	}
+	if err := p.evidenceRecorder(event); err != nil {
+		p.evidenceFailed = true
+		p.evidenceErr = err
+		p.evidenceFailureClass = "persistence"
+		return err
+	}
+	return nil
+}
+
+func (p *SSEPool) failRecoveryEvidence(err error, class string) {
+	if err == nil || !p.evidenceEnabled.Load() {
+		return
+	}
+	p.evidenceMu.Lock()
+	defer p.evidenceMu.Unlock()
+	if !p.evidenceFailed {
+		p.evidenceFailed = true
+		p.evidenceErr = err
+		switch class {
+		case "transport", "authorization", "baseline_mismatch", "canceled", "timeout", "persistence", "other":
+			p.evidenceFailureClass = class
+		default:
+			p.evidenceFailureClass = "other"
+		}
+	}
+}
+
+func (p *SSEPool) finishRecoveryEvidence() {
+	if !p.evidenceEnabled.Load() {
+		return
+	}
+	p.evidenceMu.Lock()
+	defer p.evidenceMu.Unlock()
+	p.evidenceFinalized = !p.evidenceFailed && len(p.evidenceFinalizedSubscribers) == p.count
+}
+
+// Snapshot returns a secret-free copy of all SSE diagnostic counters and breakdowns.
+func (p *SSEPool) Snapshot() SSESnapshot {
+	p.diagMu.Lock()
+	subByClass := make(map[string]int64, len(p.subFailuresByClass))
+	for k, v := range p.subFailuresByClass {
+		subByClass[k] = v
+	}
+	discByCause := make(map[string]int64, len(p.disconnectCauses))
+	for k, v := range p.disconnectCauses {
+		discByCause[k] = v
+	}
+	distBound := len(p.boundSubscribers)
+	distDeliv := len(p.deliveredSubscribers)
+	distTenants := len(p.deliveredTenants)
+	p.diagMu.Unlock()
+
+	p.evidenceMu.Lock()
+	evidenceEnabled := p.evidenceEnabled.Load()
+	evidenceFailed := p.evidenceFailed
+	evidenceFinalized := p.evidenceFinalized
+	evidenceFailureClass := p.evidenceFailureClass
+	p.evidenceMu.Unlock()
+
+	// Read recovery-event count before total delivery to avoid an inverted concurrent sample.
+	duringRecovery := p.EventsDuringRecovery.Load()
+	events := p.EventsRecv.Load()
+	requests := p.ResyncRequests.Load()
+	return SSESnapshot{
+		ConnAttempts:                 p.ConnAttempts.Load(),
+		ConnSuccess:                  p.ConnSuccess.Load(),
+		SubSuccess:                   p.SubSuccess.Load(),
+		DistinctSubscribersBound:     distBound,
+		DistinctSubscribersDeliv:     distDeliv,
+		DistinctTenantsDeliv:         distTenants,
+		ActiveClients:                p.ActiveClients.Load(),
+		SubFailures:                  p.SubFailures.Load(),
+		SubFailuresByClass:           subByClass,
+		DisconnectCauses:             discByCause,
+		Reconnects:                   p.Reconnects.Load(),
+		PlannedReconnects:            p.PlannedReconnects.Load(),
+		PlannedReconnectOverlap:      p.PlannedReconnectOverlap.Load(),
+		UnexpectedReconnects:         p.UnexpectedReconnects.Load(),
+		EventsRecv:                   events,
+		ReplayEventsRecv:             p.ReplayEventsRecv.Load(),
+		ResyncRequests:               requests,
+		ResyncCompleted:              p.ResyncCompleted.Load(),
+		RecoveryEvidenceMode:         state.SSERecoveryEvidenceContainmentV1,
+		UnknownOriginEvents:          events,
+		EventsDuringRecovery:         duringRecovery,
+		OutstandingResync:            requests,
+		DuplicateEvents:              p.DuplicateEvents.Load(),
+		MalformedEvents:              p.MalformedEvents.Load(),
+		ConsecutiveAuthErrors:        p.ConsecutiveAuthErrors.Load(),
+		RecoveryEvidenceEnabled:      evidenceEnabled,
+		RecoveryEvidenceFailed:       evidenceFailed,
+		RecoveryEvidenceFinalized:    evidenceFinalized,
+		RecoveryEvidenceFailureClass: evidenceFailureClass,
+	}
+}
+
+func (p *SSEPool) recordSubscriberBound(idx int) {
+	p.diagMu.Lock()
+	p.boundSubscribers[idx] = true
+	p.diagMu.Unlock()
+}
+
+func (p *SSEPool) recordSubscriberDelivered(idx int, tenantID string) {
+	p.diagMu.Lock()
+	p.deliveredSubscribers[idx] = true
+	if tenantID != "" {
+		p.deliveredTenants[tenantID] = true
+	}
+	p.diagMu.Unlock()
+}
+
+func (p *SSEPool) recordSubFailure(class string) {
+	p.SubFailures.Add(1)
+	p.diagMu.Lock()
+	p.subFailuresByClass[class]++
+	p.diagMu.Unlock()
+}
+
+func (p *SSEPool) recordDisconnect(cause string) {
+	p.diagMu.Lock()
+	p.disconnectCauses[cause]++
+	p.diagMu.Unlock()
+}
+
+func classifySSESubFailure(status int, err error) (class string, isAuthFailure bool) {
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return "timeout", false
+		}
+		var ne net.Error
+		if errors.As(err, &ne) && ne.Timeout() {
+			return "timeout", false
+		}
+		return "transport_error", false
+	}
+	switch {
+	case status == http.StatusUnauthorized:
+		return "401_unauthorized", true
+	case status == http.StatusForbidden:
+		return "403_forbidden", true
+	case status == http.StatusNotFound:
+		return "404_client_not_found", false
+	case status == http.StatusTooManyRequests:
+		return "429_rate_limited", false
+	case status >= 500:
+		return "5xx_server_error", false
+	case status >= 400:
+		return "other_4xx", false
+	default:
+		return fmt.Sprintf("unexpected_status_%d", status), false
+	}
 }
 
 // DrainLeaks returns and clears accumulated secret-free SSE leak evidence records.
@@ -1139,15 +1567,26 @@ func NewSSEPool(baseURL string, fixtures *Fixtures, count int) *SSEPool {
 		count = 8
 	}
 	return &SSEPool{
-		baseURL:  strings.TrimRight(baseURL, "/"),
-		fixtures: fixtures,
-		client:   NewHTTPClient(15 * time.Second),
-		count:    count,
+		baseURL:                 strings.TrimRight(baseURL, "/"),
+		fixtures:                fixtures,
+		client:                  NewHTTPClient(15 * time.Second),
+		count:                   count,
+		PlannedReconnectBaseTTL: 5 * time.Minute,
+		BackoffBase:             1 * time.Second,
+		BackoffMax:              15 * time.Second,
+		subFailuresByClass:      make(map[string]int64),
+		disconnectCauses:        make(map[string]int64),
+		boundSubscribers:        make(map[int]bool),
+		deliveredSubscribers:    make(map[int]bool),
+		deliveredTenants:        make(map[string]bool),
 	}
 }
 
 // Run launches persistent SSE subscribers until ctx is canceled.
 func (p *SSEPool) Run(ctx context.Context) {
+	p.evidenceMu.Lock()
+	p.evidenceRunStarted = true
+	p.evidenceMu.Unlock()
 	var wg sync.WaitGroup
 	for i := range p.count {
 		wg.Add(1)
@@ -1157,11 +1596,148 @@ func (p *SSEPool) Run(ctx context.Context) {
 		}(i)
 	}
 	wg.Wait()
+	p.finishRecoveryEvidence()
+}
+
+func newSSERecoveryConnectionID() (string, error) {
+	var raw [16]byte
+	if _, err := cryptorand.Read(raw[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(raw[:]), nil
+}
+
+func recoveryEvidenceFailureClass(status int, err error) string {
+	if errors.Is(err, context.Canceled) {
+		return "canceled"
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "timeout"
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return "timeout"
+	}
+	if err != nil {
+		return "transport"
+	}
+	if status == http.StatusUnauthorized || status == http.StatusForbidden {
+		return "authorization"
+	}
+	return "other"
+}
+
+func (p *SSEPool) nextBackoff(failures int) time.Duration {
+	base := p.BackoffBase
+	if base <= 0 {
+		base = time.Second
+	}
+	capDur := p.BackoffMax
+	if capDur <= 0 {
+		capDur = 15 * time.Second
+	}
+	if failures <= 0 {
+		return base
+	}
+	shift := min(failures-1, 6)
+	d := base << shift
+	if d > capDur || d <= 0 {
+		d = capDur
+	}
+	return d
+}
+
+// RestoredCursor is a replay cursor restored from verified durable state. It is used only while the
+// subscriber's principal and tenant are unchanged.
+type RestoredCursor struct {
+	PrincipalID string
+	TenantID    string
+	LastEventID string
+}
+
+// RestoreCursors installs verified restored cursors; it must be called before Run.
+func (p *SSEPool) RestoreCursors(restored map[int]RestoredCursor) {
+	p.cursorMu.Lock()
+	defer p.cursorMu.Unlock()
+	p.restoredCursors = restored
+}
+
+// CursorSnapshot returns the last client-confirmed replay cursor and scope of each subscriber.
+func (p *SSEPool) CursorSnapshot() map[int]RestoredCursor {
+	p.cursorMu.Lock()
+	defer p.cursorMu.Unlock()
+	out := make(map[int]RestoredCursor, len(p.cursors))
+	for k, v := range p.cursors {
+		out[k] = v
+	}
+	return out
+}
+
+func (p *SSEPool) setCursor(idx int, id string, user SyntheticUser) {
+	p.cursorMu.Lock()
+	defer p.cursorMu.Unlock()
+	if p.cursors == nil {
+		p.cursors = make(map[int]RestoredCursor)
+	}
+	p.cursors[idx] = RestoredCursor{PrincipalID: user.UserID, TenantID: user.TenantID, LastEventID: id}
+}
+
+func (p *SSEPool) restoredCursor(idx int, user SyntheticUser) string {
+	p.cursorMu.Lock()
+	defer p.cursorMu.Unlock()
+	if r, ok := p.restoredCursors[idx]; ok && r.PrincipalID == user.UserID && r.TenantID == user.TenantID {
+		delete(p.restoredCursors, idx) // consumed once; a later reset must not reuse it
+		return r.LastEventID
+	}
+	return ""
+}
+
+// A capture-failure marker is a non-resumable boundary. Retain it until
+// the server explicitly requires a baseline; a later normal frame cannot
+// turn the unbacked history into a verified replay cursor.
+func pinSSECaptureFailure(marker, candidate string) string {
+	if marker != "" {
+		return marker
+	}
+	_, suffix, _ := strings.Cut(candidate, "_j.")
+	if strings.HasPrefix(suffix, "missing.") {
+		return candidate
+	}
+	return ""
 }
 
 func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 	lastEventID := ""
+	restoreOnce := true
+	consecFailures := 0
+	// Ordinary soak uses the generation fence without invoking diagnostic Verify.
+	// Formal recovery remains outstanding until a continuous boundary is proven.
+	var recoveryMachine recovery.Machine
+	var evidenceGeneration atomic.Uint64
+	lastEvidenceUser := SyntheticUser{}
+	lastEvidenceConnection := ""
+	hasEvidenceConnection := false
+	formalState := &formalSubscriberState{}
+	defer func() {
+		if !p.evidenceEnabled.Load() || !hasEvidenceConnection {
+			return
+		}
+		p.formalFinalize(idx, formalState)
+		if evidenceGeneration.Load() > 0 && recoveryMachine.Snapshot().Pending {
+			_ = p.recordRecoveryEvidence(idx, lastEvidenceUser, lastEvidenceConnection, evidenceGeneration.Load(),
+				state.SSERecoveryEvidenceUnresolved, "unresolved", "", "")
+		}
+		if err := p.recordRecoveryEvidence(idx, lastEvidenceUser, lastEvidenceConnection, evidenceGeneration.Load(),
+			state.SSERecoveryEvidenceFinalized, "ok", "", ""); err == nil {
+			p.evidenceMu.Lock()
+			p.evidenceFinalizedSubscribers[idx] = true
+			p.evidenceMu.Unlock()
+		}
+	}()
+	seenEventIDs := make(map[string]struct{})
 	streamClient := &http.Client{Transport: p.client.Transport}
+	successfulConnections := 0
+	var scopeGenerationFloor uint64
 	for ctx.Err() == nil {
 		p.fixtures.mu.RLock()
 		if len(p.fixtures.Users) == 0 {
@@ -1173,113 +1749,518 @@ func (p *SSEPool) runSubscriber(ctx context.Context, idx int) {
 				continue
 			}
 		}
-		user := p.fixtures.Users[idx%len(p.fixtures.Users)]
+		// Spread subscribers evenly across distinct tenants when count <= len(Users).
+		userIdx := (idx * UsersPerTenant) % len(p.fixtures.Users)
+		if idx >= len(p.fixtures.Users)/UsersPerTenant && UsersPerTenant > 0 {
+			userIdx = idx % len(p.fixtures.Users)
+		}
+		user := p.fixtures.Users[userIdx]
 		p.fixtures.mu.RUnlock()
+		if restoreOnce {
+			restoreOnce = false
+			if cursor := p.restoredCursor(idx, user); cursor != "" {
+				lastEventID = cursor // verified durable state: resume replay from the confirmed cursor
+				p.setCursor(idx, cursor, user)
+			}
+		}
 
-		connTTL := time.Duration(15+idx%10) * time.Minute
+		baseTTL := p.PlannedReconnectBaseTTL
+		if baseTTL <= 0 {
+			baseTTL = 5 * time.Minute
+		}
+		connTTL := baseTTL + time.Duration(idx%4)*(baseTTL/5)
 		connCtx, connCancel := context.WithTimeout(ctx, connTTL)
+		scope := recovery.Scope{Principal: user.UserID, Tenant: user.TenantID, Token: user.Token}
+		session, scopeChanged := recoveryMachine.Connect(connCtx, scope)
+		if scopeChanged {
+			p.resetFormalScope(idx, formalState)
+			scopeGenerationFloor = recoveryMachine.Snapshot().Generation
+			recoveryMachine.RetirePreviousScope(session)
+			lastEventID = ""
+			p.setCursor(idx, "", user)
+			clear(seenEventIDs)
+		}
+		connectionID := ""
+		if p.evidenceEnabled.Load() {
+			var idErr error
+			connectionID, idErr = newSSERecoveryConnectionID()
+			if idErr != nil {
+				p.failRecoveryEvidence(idErr, "other")
+			} else {
+				lastEvidenceUser = user
+				lastEvidenceConnection = connectionID
+				hasEvidenceConnection = true
+				initialGeneration := recoveryMachine.Snapshot().Generation
+				if initialGeneration <= scopeGenerationFloor {
+					initialGeneration = 0
+				}
+				evidenceGeneration.Store(initialGeneration)
+				_ = p.recordRecoveryEvidence(idx, user, connectionID, initialGeneration,
+					state.SSERecoveryEvidenceConnectionAttempted, "", "", "")
+			}
+		}
 		req, err := http.NewRequestWithContext(connCtx, http.MethodGet, p.baseURL+"/api/realtime", nil)
 		if err != nil {
+			// Unreachable with a validated base URL; keep the attempt terminal anyway.
+			_ = p.recordRecoveryEvidence(idx, user, connectionID, evidenceGeneration.Load(),
+				state.SSERecoveryEvidenceConnectionFailed, "failed", "other", "")
 			connCancel()
+			recoveryMachine.Disconnect(session)
 			return
 		}
-		if lastEventID != "" {
+		if !recoveryMachine.Snapshot().Pending && lastEventID != "" {
 			req.Header.Set("Last-Event-ID", lastEventID)
 		}
+
+		p.ConnAttempts.Add(1)
 		resp, err := streamClient.Do(req)
-		if err != nil || resp.StatusCode != http.StatusOK {
+		if err != nil || resp == nil || resp.StatusCode != http.StatusOK {
+			status := 0
+			if resp != nil {
+				status = resp.StatusCode
+			}
+			failureClass := recoveryEvidenceFailureClass(status, err)
+			outcome := "failed"
+			failureEvent := state.SSERecoveryEvidenceConnectionFailed
+			switch failureClass {
+			case "timeout":
+				outcome = "timeout"
+				failureEvent = state.SSERecoveryEvidenceTimedOut
+			case "canceled":
+				outcome = "canceled"
+				failureEvent = state.SSERecoveryEvidenceCanceled
+			}
+			_ = p.recordRecoveryEvidence(idx, user, connectionID, evidenceGeneration.Load(),
+				failureEvent, outcome, failureClass, "")
 			if resp != nil {
 				_ = resp.Body.Close()
 			}
 			connCancel()
+			if evidenceGeneration.Load() > 0 && recoveryMachine.Snapshot().Pending {
+				_ = p.recordRecoveryEvidence(idx, user, connectionID, evidenceGeneration.Load(),
+					state.SSERecoveryEvidenceUnresolved, "unresolved", "", "")
+			}
+			recoveryMachine.Disconnect(session)
+			consecFailures++
+			p.recordDisconnect("connect_failed")
+			formalState.diagnosticPredecessor = nil
+			p.formalFinalize(idx, formalState)
 			p.Reconnects.Add(1)
+			p.UnexpectedReconnects.Add(1)
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(3 * time.Second):
+			case <-time.After(p.nextBackoff(consecFailures)):
 				continue
 			}
 		}
+		p.ConnSuccess.Add(1)
+		connectedEvent := state.SSERecoveryEvidenceConnected
+		if successfulConnections > 0 {
+			connectedEvent = state.SSERecoveryEvidenceReconnected
+		}
+		successfulConnections++
+		_ = p.recordRecoveryEvidence(idx, user, connectionID, evidenceGeneration.Load(), connectedEvent, "ok", "", "")
 
-		p.ActiveClients.Add(1)
+		var fc *formalCapture
+		if p.formalEnabled() {
+			cursor := req.Header.Get("Last-Event-ID")
+			fc = &formalCapture{usedCursor: cursor != "", requestedCursor: cursor}
+		}
+		const maxSSEFrame = 512 * 1024
 		scanner := bufio.NewScanner(resp.Body)
-		scanner.Buffer(make([]byte, 32*1024), 512*1024)
-		subscribed := false
-		var curEvent, curID string
+		scanner.Buffer(make([]byte, 32*1024), maxSSEFrame)
+		var subscribed atomic.Bool
+		var subFailed atomic.Bool
+		subIssued := false
+		var subWG sync.WaitGroup
+		var verifyWG sync.WaitGroup
+		// Serialize bind acknowledgment with resync generation publication.
+		// The ledger must declare a generation before any event references it.
+		var recoveryTransitionMu sync.Mutex
+		var verifyMu sync.Mutex
+		verifyStarted := make(map[uint64]bool)
+		var pendingEvent, pendingID string
+		var bindPendingCursor, captureFailureMarker string
+		var cursorBlocked bool
+		var pendingData strings.Builder
+		var frameErr error
+		var discMu sync.Mutex
+		disconnectCause := ""
+		setDisconnectCause := func(c string) {
+			discMu.Lock()
+			if disconnectCause == "" {
+				disconnectCause = c
+			}
+			discMu.Unlock()
+		}
+		tryVerify := func() {
+			if !p.evidenceEnabled.Load() || !subscribed.Load() {
+				return
+			}
+			p.evidenceMu.Lock()
+			oracleProvider := p.evidenceOracleProvider
+			p.evidenceMu.Unlock()
+			if oracleProvider == nil {
+				return
+			}
+			snapshot := recoveryMachine.Snapshot()
+			if !snapshot.Pending || snapshot.Generation == 0 {
+				return
+			}
+			generation := snapshot.Generation
+			verifyMu.Lock()
+			if verifyStarted[generation] {
+				verifyMu.Unlock()
+				return
+			}
+			verifyStarted[generation] = true
+			verifyMu.Unlock()
+			oracle, perPage, ok := oracleProvider(user)
+			if !ok || oracle == nil || perPage <= 0 {
+				return
+			}
+			verifyWG.Add(1)
+			go func() {
+				defer verifyWG.Done()
+				if err := p.recordRecoveryEvidence(idx, user, connectionID, generation,
+					state.SSERecoveryEvidenceVerificationStarted, "", "", ""); err != nil {
+					return
+				}
+				diagnostic, verifyErr := recoveryMachine.Verify(connCtx, session, oracle, p.client, p.baseURL, perPage)
+				outcome, failureClass, baselineHash := "ok", "", ""
+				if verifyErr != nil {
+					outcome = "failed"
+					failureClass = recoveryEvidenceFailureClass(0, verifyErr)
+				} else if raw, marshalErr := json.Marshal(diagnostic.Baseline); marshalErr == nil {
+					sum := sha256.Sum256(raw)
+					baselineHash = hex.EncodeToString(sum[:])
+				} else {
+					outcome = "failed"
+					failureClass = "other"
+				}
+				_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
+					state.SSERecoveryEvidenceVerificationResult, outcome, failureClass, baselineHash)
+				switch failureClass {
+				case "canceled":
+					_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
+						state.SSERecoveryEvidenceCanceled, "canceled", failureClass, "")
+				case "timeout":
+					_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
+						state.SSERecoveryEvidenceTimedOut, "timeout", failureClass, "")
+				}
+			}()
+		}
+
 		for scanner.Scan() {
+			if subFailed.Load() {
+				break
+			}
+
 			line := scanner.Text()
-			if line == "" {
-				curEvent = ""
-				curID = ""
+			if line != "" {
+				field, value, _ := strings.Cut(line, ":")
+				value = strings.TrimPrefix(value, " ")
+				switch field {
+				case "id":
+					pendingID = value
+				case "event":
+					pendingEvent = value
+				case "data":
+					if pendingData.Len()+len(value)+1 > maxSSEFrame {
+						frameErr = errors.New("SSE frame exceeds size limit")
+					} else {
+						pendingData.WriteString(value)
+						pendingData.WriteByte('\n')
+					}
+				}
+				if frameErr != nil {
+					p.MalformedEvents.Add(1)
+					break
+				}
 				continue
 			}
-			if strings.HasPrefix(line, "id:") {
-				curID = strings.TrimSpace(strings.TrimPrefix(line, "id:"))
+			// A complete data line at EOF is not a received SSE event without its blank terminator.
+			curEvent, curID := pendingEvent, pendingID
+			pendingEvent, pendingID = "", ""
+			if pendingData.Len() == 0 {
 				continue
 			}
-			if strings.HasPrefix(line, "event:") {
-				curEvent = strings.TrimSpace(strings.TrimPrefix(line, "event:"))
-				continue
+			payload := pendingData.String()
+			pendingData.Reset()
+			if fc != nil {
+				fc.add(curID, curEvent, strings.TrimSuffix(payload, "\n"))
 			}
-			if !strings.HasPrefix(line, "data:") {
-				continue
-			}
-			payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-			if curEvent == "PB_CONNECT" && !subscribed {
+			if curEvent == "PB_CONNECT" && !subIssued {
 				var d struct {
 					ClientId string `json:"clientId"`
 				}
 				if json.Unmarshal([]byte(payload), &d) == nil && d.ClientId != "" {
-					subStatus, _, subErr := DoJSON(connCtx, p.client, http.MethodPost, p.baseURL+"/api/realtime", user.Token, map[string]any{
-						"clientId":      d.ClientId,
-						"subscriptions": []string{SoakItemsCollection},
-					})
-					if subErr != nil || subStatus != http.StatusNoContent {
-						break
-					}
-					subscribed = true
+					subIssued = true
+					clientID := d.ClientId
+					// Issue POST /api/realtime concurrently so server replay events written during
+					// subscription binding can be drained without TCP buffer deadlock, and so
+					// ActiveClients / subscription rejection are reflected immediately.
+					subWG.Add(1)
+					go func() {
+						defer subWG.Done()
+						st, _, sErr := DoJSON(connCtx, p.client, http.MethodPost, p.baseURL+"/api/realtime", user.Token, map[string]any{
+							"clientId":      clientID,
+							"subscriptions": []string{SoakItemsCollection},
+						})
+						if sErr != nil || st != http.StatusNoContent {
+							class, isAuth := classifySSESubFailure(st, sErr)
+							p.recordSubFailure(class)
+							if isAuth {
+								p.ConsecutiveAuthErrors.Add(1)
+							}
+							recoveryMachine.Invalidate(session)
+							subFailed.Store(true)
+							setDisconnectCause("subscription_rejected")
+							connCancel()
+							return
+						}
+						// A response from an already canceled session must
+						// not acknowledge provisional frames in that session.
+						recoveryTransitionMu.Lock()
+						defer recoveryTransitionMu.Unlock()
+						if !recoveryMachine.Acknowledge(session) {
+							subFailed.Store(true)
+							setDisconnectCause("subscription_rejected")
+							connCancel()
+							return
+						}
+						if subscribed.CompareAndSwap(false, true) {
+							_ = p.recordRecoveryEvidence(idx, user, connectionID, evidenceGeneration.Load(),
+								state.SSERecoveryEvidenceSubscribed, "ok", "", "")
+							p.ConsecutiveAuthErrors.Store(0)
+							p.SubSuccess.Add(1)
+							p.ActiveClients.Add(1)
+							p.recordSubscriberBound(idx)
+							if fc != nil {
+								fc.subscribed = true
+								if formalState.recoveryGen != 0 && !fc.usedCursor {
+									// The recovery baseline is read only after the bind response.
+									fc.startBaseline(connCtx, p.client, p.baseURL, user.Token)
+								}
+							}
+							tryVerify()
+						}
+					}()
+				} else {
+					p.recordSubFailure("pb_connect_missing")
+					subFailed.Store(true)
+					setDisconnectCause("subscription_rejected")
+					connCancel()
+					break
 				}
 				continue
 			}
 			if curEvent == "PB_RESYNC_REQUIRED" {
-				lastEventID = ""
+				log.Printf("[soak] SSE subscriber-%d: the server required a resynchronization (cursor sent %q): %s", idx, req.Header.Get("Last-Event-ID"), strings.TrimSpace(payload))
+				recoveryTransitionMu.Lock()
+				if recoveryMachine.Require(session) {
+					p.ResyncRequests.Add(1)
+					generation := recoveryMachine.Snapshot().Generation
+					// A repeated control frame supersedes the previous generation;
+					// close it explicitly so finalization can account for it.
+					if previous := evidenceGeneration.Load(); previous > 0 && previous != generation {
+						_ = p.recordRecoveryEvidence(idx, user, connectionID, previous,
+							state.SSERecoveryEvidenceUnresolved, "unresolved", "", "")
+					}
+					_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
+						state.SSERecoveryEvidenceResyncRequired, "", "", "")
+					evidenceGeneration.Store(generation)
+					tryVerify()
+				}
+				recoveryTransitionMu.Unlock()
+				lastEventID, bindPendingCursor, captureFailureMarker = "", "", ""
+				p.setCursor(idx, "", user)
+				if fc != nil {
+					// Formal recovery runs on a fresh connection without a replay cursor.
+					fc.resync = true
+					setDisconnectCause("resync_recovery")
+					connCancel()
+				}
 				continue
 			}
+			if curEvent == "PB_CONNECT" || strings.HasPrefix(curEvent, "PB_") {
+				continue
+			}
+
+			// Count ONLY valid application record events (never control messages or malformed frames).
 			var evt struct {
+				Action string `json:"action"`
 				Record struct {
 					ID       string `json:"id"`
 					TenantID string `json:"tenant_id"`
 				} `json:"record"`
 			}
-			if json.Unmarshal([]byte(payload), &evt) == nil {
-				p.EventsRecv.Add(1)
-				if curID != "" {
-					lastEventID = curID
+			if uErr := json.Unmarshal([]byte(payload), &evt); uErr != nil ||
+				(evt.Action != "create" && evt.Action != "update" && evt.Action != "delete") ||
+				evt.Record.ID == "" || curEvent != SoakItemsCollection || (fc != nil && (curID == "" || evt.Record.TenantID == "")) {
+				p.MalformedEvents.Add(1)
+				cursorBlocked = true
+				if fc != nil {
+					fc.truncated = true // this connection cannot establish formal coverage
+					frameErr = errors.New("invalid application SSE frame")
+					connCancel()
+					break
 				}
-				if evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
-					p.recordLeak(state.LeakEvidence{
-						TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
-						Channel:        "sse",
-						Operation:      "sse_event",
-						Collection:     SoakItemsCollection,
-						Event:          curEvent,
-						EventID:        curID,
-						ExpectedTenant: user.TenantID,
-						ActualTenant:   evt.Record.TenantID,
-						RecordID:       evt.Record.ID,
-					})
+				continue
+			}
+			if curID != "" {
+				if _, dup := seenEventIDs[curID]; dup {
+					p.DuplicateEvents.Add(1)
+				} else {
+					if len(seenEventIDs) >= 2000 {
+						clear(seenEventIDs)
+					}
+					seenEventIDs[curID] = struct{}{}
+				}
+			}
+			p.EventsRecv.Add(1)
+			p.recordSubscriberDelivered(idx, evt.Record.TenantID)
+			// The wire record frame has no trustworthy replay/live discriminator.
+			// All such frames are unknown-origin delivery, not verified replay.
+			duringRecovery := recoveryMachine.Observe(session)
+			if duringRecovery {
+				p.EventsDuringRecovery.Add(1)
+			}
+			// The stream can deliver before the subscribe POST returns. Keep those
+			// frames, but never advance a cursor on an unacknowledged binding.
+			if evt.Record.TenantID != "" && evt.Record.TenantID != user.TenantID {
+				p.recordLeak(state.LeakEvidence{
+					TimestampUTC:   time.Now().UTC().Format(time.RFC3339Nano),
+					Channel:        "sse",
+					Operation:      "sse_event",
+					Collection:     SoakItemsCollection,
+					Event:          curEvent,
+					EventID:        curID,
+					ExpectedTenant: user.TenantID,
+					ActualTenant:   evt.Record.TenantID,
+					RecordID:       evt.Record.ID,
+				})
+				cursorBlocked = true
+				if fc != nil {
+					fc.truncated = true
+					frameErr = errors.New("application SSE frame outside subscriber tenant")
+					connCancel()
+					break
+				}
+			}
+			if !duringRecovery && !cursorBlocked && curID != "" {
+				captureFailureMarker = pinSSECaptureFailure(captureFailureMarker, curID)
+				if captureFailureMarker != "" {
+					curID = captureFailureMarker
+				}
+				if subscribed.Load() {
+					lastEventID, bindPendingCursor = curID, ""
+					p.setCursor(idx, curID, user)
+					if captureFailureMarker != "" {
+						setDisconnectCause("journal_capture_missing")
+						connCancel()
+						break
+					}
+				} else {
+					bindPendingCursor = curID
 				}
 			}
 		}
+
+		scanErr := errors.Join(frameErr, scanner.Err())
 		_ = resp.Body.Close()
-		p.ActiveClients.Add(-1)
+		planned := ctx.Err() == nil && errors.Is(connCtx.Err(), context.DeadlineExceeded) && !subFailed.Load() && subscribed.Load()
 		connCancel()
+		recoveryMachine.Disconnect(session)
+		subWG.Wait()
+		verifyWG.Wait()
+		if subscribed.Load() && bindPendingCursor != "" {
+			lastEventID = bindPendingCursor
+			p.setCursor(idx, lastEventID, user)
+		}
+		generation := evidenceGeneration.Load()
+		if generation > 0 && recoveryMachine.Snapshot().Pending {
+			_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
+				state.SSERecoveryEvidenceUnresolved, "unresolved", "", "")
+		}
+		if subscribed.Load() {
+			p.ActiveClients.Add(-1)
+			consecFailures = 0
+		}
+
+		discMu.Lock()
+		cause := disconnectCause
+		discMu.Unlock()
+		if cause == "" {
+			switch {
+			case ctx.Err() != nil:
+				cause = "context_canceled"
+			case planned:
+				cause = "planned_ttl_reconnect"
+			case !subIssued:
+				p.recordSubFailure("pb_connect_missing")
+				cause = "subscription_rejected"
+			case scanErr != nil:
+				cause = "stream_read_error"
+			default:
+				cause = "stream_eof"
+			}
+		}
+		p.recordDisconnect(cause)
+		disconnectOutcome, disconnectClass := "ok", ""
+		if ctx.Err() != nil {
+			_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
+				state.SSERecoveryEvidenceCanceled, "canceled", "canceled", "")
+		} else if !planned && scanErr != nil {
+			// The connection was established before this read failure, so its
+			// terminal event must be a failure-classified disconnect rather than
+			// a second connect attempt.
+			disconnectClass = recoveryEvidenceFailureClass(0, scanErr)
+			disconnectOutcome = "failed"
+			switch disconnectClass {
+			case "timeout":
+				disconnectOutcome = "timeout"
+			case "canceled":
+				disconnectOutcome = "canceled"
+			}
+		}
+		_ = p.recordRecoveryEvidence(idx, user, connectionID, generation,
+			state.SSERecoveryEvidenceDisconnected, disconnectOutcome, disconnectClass, "")
+		if fc != nil {
+			fc.committedCursor = lastEventID
+		}
+		p.formalConnectionEnded(idx, user, connectionID, generation, planned, fc, formalState)
+		if proof := formalState.resume; proof != nil {
+			formalState.resume = nil
+			if cursor, ok := recoveryMachine.CompleteFormal(formalState.recoveryGen, scope, *proof); ok {
+				formalState.recoveryGen = 0
+				lastEventID = cursor
+				p.setCursor(idx, cursor, user)
+			}
+		}
+
 		if ctx.Err() == nil {
 			p.Reconnects.Add(1)
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(1 * time.Second):
+			if planned {
+				p.PlannedReconnects.Add(1)
+				if p.ActiveClients.Load() > 0 {
+					p.PlannedReconnectOverlap.Add(1)
+				}
+				// Brief pause before planned reconnect so writes occur during disconnect to exercise Last-Event-ID replay.
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(1 * time.Second):
+				}
+			} else {
+				consecFailures++
+				p.UnexpectedReconnects.Add(1)
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(p.nextBackoff(consecFailures)):
+				}
 			}
 		}
 	}

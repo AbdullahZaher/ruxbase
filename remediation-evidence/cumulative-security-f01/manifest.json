@@ -1,0 +1,1446 @@
+{
+  "status": "application engineering checkpoint; independent certification and required CI pending",
+  "date": "2026-12-12",
+  "timezone": "Asia/Riyadh",
+  "qualificationPass": false,
+  "production": "NO-GO",
+  "targeted_vps_readiness": "NOT READY",
+  "execution": "offline target execution; disposable local databases only; no VPS",
+  "pinned_inputs": {
+    "protected_main": "73c17a053978cf78bea5bfc7d0ea1c12cb93697b",
+    "pr82_application": "e117b75eba46ef29b2797dd24d5e2c6f32878329",
+    "pr82_historical_certification": "c528e0df8a78e8f6d0c8c28c5112ec6691afca56",
+    "pr87": "fc02bf5b73e07f92f0b6ff56045e74805f8be832",
+    "pr88": "269a1e79ce111c84002312101d779b712f14db0c",
+    "pr89": "f6e3b8a3b35f43b5535bd6aeb4185a2147723175",
+    "integration_checkpoint": "a81cdb6c6e1b015d0307f665d72be8685e27c4ad"
+  },
+  "source_base": "a81cdb6c6e1b015d0307f665d72be8685e27c4ad",
+  "source_base_tree": "457358a5caa077aa96a715ee84cbaf4676a3737d",
+  "source_files_sha256": {
+    ".github/workflows/ci.yml": "849bb973dfbc9306ac85e2a9b237a50e31644deab73946ebe99878bb6b67373c",
+    "apis/realtime.go": "88ebf21e39aa10e8b7dcc2b129f525e55293a4d574a44fa92234945b8a1be7c9",
+    "apis/realtime_atomic_cache_test.go": "3a862991de7a8902081ef8c38b3771a618176ae0ebf69c3b03746a259cf669c8",
+    "apis/realtime_atomic_capture_test.go": "975a6a00cede760cdd07c6fcd7ed5a3307e5760c81e6ded9a007b45f047ab406",
+    "apis/realtime_cluster.go": "b0cbd94be86d768a4953df0228c417823fb2f8881df46d788e0beaad28d3badc",
+    "apis/realtime_cluster_test.go": "8fd16fe76a559441f34ce6195665b0ce7ebf6ea10cb272ea7221587c308a9468",
+    "apis/realtime_durability.go": "33ff2ff711ce00412a6139afeb35f06eefc7819e4baef1a1712d678c2ab32367",
+    "apis/realtime_frontier.go": "ef5a657a7172c9899fc0716b9461be5ac1ab10fc564b1a69e6deee2d17effcfa",
+    "apis/realtime_matched_fanout_test.go": "9980ace7b27f11eaf5dbc6f5787ddffb1ce91b0e4f012902a4d9160d0b4b6cf8",
+    "apis/realtime_observer_test.go": "77d8ef70ffa015f030f0e1faf75e3bb5c916a9d55e67ebe3b2963a16976d082d",
+    "apis/realtime_stall_test.go": "ef8f6bc33b0634050e189447a1e8760625076791d1e7cfbb2846950d1320247f",
+    "apis/realtime_sync.go": "b2eabfdd350941dc9c007a8f34228fe9d9d4a9b21849fbbb70513ae572280893",
+    "apis/realtime_test.go": "f00d31ed803d1733df4e79fd4f5f1873a4909383ce12ac58473e22752dee9946",
+    "core/cluster/maintenance.go": "f6b296c7dbdeb58176f103fc7c9d79ea5eb501c840ad60a22cdc8318e59d0c3f",
+    "core/collection_record_table_sync.go": "8e2ed784175c7226739c7ec34584204e6690a52009a556fdff7814d6a369f3ad",
+    "core/realtime_capture.go": "884f7e1e6c410fd9a7e3e836db4ecea05081be641f92845e5b35a0cd1d3050c0",
+    "docs/COMPATIBILITY.md": "3b9a9d751c3e9fd870bf81a3692c7db936547d70e61213956432227c79170812",
+    "docs/REALTIME.md": "c59afd336c9b06f92f129be46723b0a8960b95fa40e5f55d876d861d5bc417bb",
+    "docs/contracts/reference.json": "574d392a7c4faa233d120f9488f311be36c484006a69e2657ffbebe274fd0e14",
+    "migrations/1762700000_ruxbase_atomic_realtime_capture.go": "40d453abf239c4b04a50f0d36731ca378a4326f24072edda284007b76516b03f",
+    "plugins/jsvm/internal/types/generated/types.d.ts": "66353268a009cba6cf9bbe28c2b9d0a0a4fca508671b57ab250bbf78cedb7c9b",
+    "tests/e2e/realtime_capture_migration_test.go": "f4206a874762a3476d0a52341cbbe7015a01b86b48e38db284d3fcb8f567385a",
+    "tests/e2e/realtime_durability_test.go": "8a11cecdb9ad1f3fba2b1015e7d71d3b5c100de7f2e04940ce44865b9a78cea4",
+    "tests/e2e/replication_test.go": "3b972d075f6b1c14a80e9b8b72cb0a971bbe2d3d582850a464d735948c32d28a",
+    "tests/prepared_fixture.go": "ddf6218e7a8e180c93a480b1813d3de8905ae4315d683058dd52efd33ad25f7a"
+  },
+  "preservation": "All failed logs and reruns retained in scratch; key raw evidence copied unchanged below raw/. Local-only artifacts remain at recorded paths. Historical certification files are unchanged.",
+  "artifacts": [
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/api-authz-e2e-build-rerun01.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/api-authz-e2e-build.log",
+      "bytes": 392,
+      "sha256": "a43d60cb94b84ad821dbca7d4fbee12418784aaa0de86a8e34bc8dfce3d2ada2"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/api-authz-e2e.test",
+      "bytes": 47317326,
+      "sha256": "d79a6b6ff8be39ba9588465a81a342522dcd90503286080bfe62b9afc58d55e2"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/apis-build.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/apis-pg17-rerun-01.log",
+      "bytes": 6797,
+      "sha256": "8082ea9b98213930fd63b64e1a7275371578c4166e6d49ac33e262e9a0042d23"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/apis-pg18-rerun-01.log",
+      "bytes": 6855,
+      "sha256": "676703147cf4b5cde41059139d5ad99d922639576642f5e625f2b0a65c909a14"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/apis.test",
+      "bytes": 50860415,
+      "sha256": "659d4cd4c9ee4a4182374e651c6102c8d4cf4b82ec4d36232ca8f8f79954b908"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/authz-pg17-rerun-01.log",
+      "bytes": 6615,
+      "sha256": "f327a81c9f3423a80bb747ba4b897925ae3291b466e4646c24ce46e4e7f0f3f9"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/authz-pg17-rerun-02.log",
+      "bytes": 10129,
+      "sha256": "d60f39c137c27ecd6010a6b56e462a11b7735134156a0033191aed413c59e001"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/authz-pg18-rerun-01.log",
+      "bytes": 7041,
+      "sha256": "28efb6a441f0d0b4b38b26e0093453da6cc52076455c1fefb4d6c27245548713"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/authz-pg18-rerun-02.log",
+      "bytes": 10522,
+      "sha256": "1a9c472e3675ca968b3ea99de63e1bbe4911b66c72539638cd4aa5019f95472d"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/build-f01.sh",
+      "bytes": 664,
+      "sha256": "5f3f7e1ee2884020cd116c05c9b554a4d18c3492e63e40e3fdd6684d2af4d2f9"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/candidate-build-rerun-01.log",
+      "bytes": 222,
+      "sha256": "ac1740071dd4e465d134d028a0c08ce187c701ca4c8a9cd648a8f643458db868"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/candidate-build-rerun-02.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/e2e-build.log",
+      "bytes": 280,
+      "sha256": "4cb4e6451159d08f44e1fb2993a0d4ffa5be683e68e663180704cecb341d979c"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/e2e-full-build-final-darwin.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/e2e-full-build-final-linux.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/e2e-full-build-rerun.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/e2e-full-darwin-arm64.test",
+      "bytes": 51885858,
+      "sha256": "7838351d725ad49f171205e8e4922e154f60daf2f1fd85881e94783a9d537e67"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/e2e-full-linux-arm64.test",
+      "bytes": 50214972,
+      "sha256": "bf9be8d7bf8afaafeda48f556b2796c0e1b097d83e649ecea33e91ac972ff7ca"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/e2e-full-pg17-final.log",
+      "bytes": 38624,
+      "sha256": "4974aabf0d79759c744be7ce115fb7432f29334848b85b22264e4326b3e1dbc0"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/e2e-full-pg17-rerun-02.log",
+      "bytes": 38952,
+      "sha256": "df575c22f8e8908e561d813c558eb80ee8e3e8ae167c3fbbfb633b6268bbbf6d"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/e2e-full-pg17-rerun-03.log",
+      "bytes": 39183,
+      "sha256": "694603025ab54cdb7d8717cd16844060db3a5632573d6033a5157e43b7325c5d"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/e2e-full-pg17.log",
+      "bytes": 39521,
+      "sha256": "aff6241e2353f057e68b32ee4bf069fc10edccfc2b7e25bacf8c4095bd46a308"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/e2e-full-pg18-final.log",
+      "bytes": 38625,
+      "sha256": "4a9fb93a275599f507dc1ea4e1b658536654cd20801512e1b881ce158f1c88a7"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-pg17-final.log",
+      "bytes": 28438,
+      "sha256": "60fe188f2aafe0e55e2cfc779ed92ffbde59dee944822194ab81912d30010347"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-pg17-rerun-02.log",
+      "bytes": 164532,
+      "sha256": "eda26cf72aa5f289cb6eb0f1da44d02f0bd5aeb9601652767b35b19581487ae2"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-pg18-final.log",
+      "bytes": 164434,
+      "sha256": "ff2d2f8925c7d0d5be97ece8d4f32c4cfe6521bd5935010b6a3f52471b36a88e"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-runner17.sh",
+      "bytes": 1475,
+      "sha256": "d9b32b751e2effe871fd93963096018757bd968fc424f38e6e4abaf449ea04eb"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-runner18.sh",
+      "bytes": 1475,
+      "sha256": "eaccb9752d5974d7221d9b86d57c169b9b3db7410b68f40a8576c169d2138225"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-strict-control-pg17-01.log",
+      "bytes": 163390,
+      "sha256": "3acf2577034a2a88032df2bad6b7ff674f74502716baaf43ab6f8a8db80ac124"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-strict-pg17-cache-final.log",
+      "bytes": 165383,
+      "sha256": "4e4b127b5fc16206a18f5cba50a056624fdc32045955383e2bbb9826f386e08a"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-strict-pg17-fastpath.log",
+      "bytes": 165245,
+      "sha256": "d997f4aa340caae7b85dff37efc471b6c536d247b9dba33cba558d45bef593ce"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-strict-pg17-final.log",
+      "bytes": 165475,
+      "sha256": "b15b276b4d018041bf066f670434d5de7fa02de3be6104f78b8becdba02008fe"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-strict-pg17-observation.log",
+      "bytes": 164872,
+      "sha256": "60e92e3c9eb9ca6cef3ab0b5e4688097e0d7354128651fd88feded4cfbe73753"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-strict-pg18-cache-final.log",
+      "bytes": 165793,
+      "sha256": "9441d61147b76194607ec934baa6965733cde786533777bff38803df09f61edb"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-strict-pg18-fastpath.log",
+      "bytes": 164934,
+      "sha256": "074119c2c42e5c3c188b160a63e4095102d7d13c1d997a629dc0844c442ed075"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-strict-pg18-final.log",
+      "bytes": 165642,
+      "sha256": "6ca21c16a447a90acf3e7ff155eefe31af397989bed82de6fb25f4c50235c42f"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-strict-runner17.sh",
+      "bytes": 1499,
+      "sha256": "88db390433148283865c2ce214e695b4e2e3a025ffb96cb422edf43eaa6b37a1"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-allapis-strict-runner18.sh",
+      "bytes": 1499,
+      "sha256": "bfa642b5633b9659b2ecee1a315b9cfad7a6b6c5cb5a080728617c80ba86dd51"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-api-strict-final17.log",
+      "bytes": 165445,
+      "sha256": "d41850f616d2b5a95fe6ba87c37bbdeb22a4e94bd18b33020731a48671041f3f"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-api-strict-final18.log",
+      "bytes": 165444,
+      "sha256": "82374c0e53e81aaca49ec867e38d380dccd54460922df6f67994327befe79b72"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-apis-build-01.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-apis-build-02.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-apis-build-03.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-apis-build-04.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-apis-build-05.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-apis-build-06.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-apis-build-07.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-apis-build-fastpath-02.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-apis-build-fastpath-03.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-apis-build-fastpath.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-apis-build-final.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-apis-linux.test",
+      "bytes": 50868732,
+      "sha256": "8a0515d2745b21587c4918ec362ccefc27c4e9e912d8db165f849baa72a4f247"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-apis.test",
+      "bytes": 50869364,
+      "sha256": "8bc5aa5589517e2c4074e2e8e17d73d7b2c1e9781e7aa9d3a591bb7b2fccdb8b"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-build-01.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-pg17-01.log",
+      "bytes": 959,
+      "sha256": "4cae5a7fa71dfc2416734bedfa540dda899941fa72132619d11a936860d7ab4a"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-pg17-02.log",
+      "bytes": 959,
+      "sha256": "28d684bdd52d6a3865e525f064e802c46f2e838c632ab63925b296d45c397b57"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-pg17-04.log",
+      "bytes": 1436,
+      "sha256": "1f2b94cf17d4ed90d96d07fe71be5ee5ddc7148a6a78a5604c86810475e211e1"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-pg17-05.log",
+      "bytes": 1237,
+      "sha256": "5c0eb321e44a10778924ad937c4c9a5bf49fb9bbb514da7c36b7952ebfd92c6d"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-pg17-06.log",
+      "bytes": 1367,
+      "sha256": "4908cef9da456eb78e2f974ff75ff949ac32d2fcb7179b72b9d3264de35051ad"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-pg17-final.log",
+      "bytes": 1367,
+      "sha256": "e0dba29e0ab16e6c86760c9ae587708950e37c95ef0c207ae3084efb0c156c16"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-pg18-01.log",
+      "bytes": 959,
+      "sha256": "e09a31ee134ed77372cc4ad2cb9c448c51f75066af00f9adfe0cee63224ea807"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-pg18-03.log",
+      "bytes": 1543,
+      "sha256": "439493643b7ce3c30fcba0947efe76a8ed411444eae21c5c044ceb89b7148333"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-pg18-05.log",
+      "bytes": 1237,
+      "sha256": "2dee36dd2c79596d8fc4f530c28c8d800c317e516cad49cfe626854506bf4792"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-pg18-06.log",
+      "bytes": 1367,
+      "sha256": "4510dfaf6ba0b260f206125fbc1918a0f88a502362efd92755cce29c5d7b1cc2"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-pg18-final.log",
+      "bytes": 1367,
+      "sha256": "7a39b5dd34fea89524555c9338a94ef3832b102b0a5f2eb33954274e657c1680"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-runner17.sh",
+      "bytes": 1210,
+      "sha256": "e9b113dfbfb4a51d0de37bb732ead48bb25177f817d768b3802ad3434f3643f9"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-atomic-runner18.sh",
+      "bytes": 1210,
+      "sha256": "8453653297b83866502cc052c1ca2479e7dfb33a4d33b351c5892e42a5c70887"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-build-all-01.log",
+      "bytes": 1408,
+      "sha256": "d16b582ad7f70a15b7a28f03e8afc0dac5dd73197664ee62b7f39b4aaea21b91"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-build-all-02.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-candidate-binary-build.log",
+      "bytes": 13,
+      "sha256": "9fa3b6ead7afc298499f30c5b70014c78b6686a8269611537606fa5a7c02b6a2"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-control-apis.test",
+      "bytes": 50861687,
+      "sha256": "6f835504c78988175c947b2d250ab9816390141dc5051f4e59c0b6f9e17866f4"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-control-build.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-core-build-02.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-core-build-03.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-core-build.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-core-pg17-01.log",
+      "bytes": 893595,
+      "sha256": "86e4e295ce28ebc6dbb45e7ad0414002ff8806f061fe19aa26f3ff1a4a99905e"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-core-pg17-02.log",
+      "bytes": 898572,
+      "sha256": "bbec84c5cfb4c5ebd67661aab2de881a082c0e3979604acf954a7cbfa172bf25"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-core-pg18-final.log",
+      "bytes": 899032,
+      "sha256": "c0fc83a7719a046890c184b3e997ae95d3c70bd389ec4a7904467683bbf00984"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-core-prepared-pg17-03.log",
+      "bytes": 898801,
+      "sha256": "072565b2748c62776e73d9bffe2ac8053234aabeedb8510bfb415830abd1e3f3"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-core-runner17.sh",
+      "bytes": 1277,
+      "sha256": "81b441450b51def8ec34267bc8bfdb21467266e8c3a26bce7f47c23e2f2ecb1e"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-core-runner18.sh",
+      "bytes": 1277,
+      "sha256": "7db802627559793e51fd6be4f8138b9d91a5862b2da246cb8f39f2a64de1f1c3"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-core.test",
+      "bytes": 50885653,
+      "sha256": "38b6c70977175f57d5bee4e528810dd56e9cb7e5d83bf3ea5562de69309b2e04"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-crash-runner17.sh",
+      "bytes": 1257,
+      "sha256": "9e00c1aeb6685ee7db8a27d3e1ec874fa3d5645cb603abccf50bd7562c80db9e"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-crash-runner18.sh",
+      "bytes": 1257,
+      "sha256": "745ff7187772c0df7e39d82801f867a99e90d93be0a27dc966d21a0ebd85659c"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-e2e-build-01.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-e2e-build-02.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-e2e-build-03.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-e2e-build-04.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-e2e-build-evidence.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-e2e-build-fastpath.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-e2e-build-final.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-e2e-pg17-01.log",
+      "bytes": 39788,
+      "sha256": "afb9c9a537100df521a6e972e5fe226f7f6ad2358997161001a37b4a22b0cb75"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-e2e-pg17-02.log",
+      "bytes": 39245,
+      "sha256": "f3a1a3f07d52020f78c39a27e97da59871036ef1a42a991a0eaf5efe43f07087"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-e2e-pg17-03.log",
+      "bytes": 39273,
+      "sha256": "a8c14fa22a8e40f751bdbbcc3968e01e97887e704a8973282996b53819378bb6"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-e2e-pg17-final.log",
+      "bytes": 39275,
+      "sha256": "6e5bd73304fba1bbaf4ede8e99d7333ba3a1afe4d8cbad935824f1f389a01cd2"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-e2e-pg18-02.log",
+      "bytes": 39272,
+      "sha256": "a1559200e535727457f91bf3419ac626553e697ab7188f8f062535bcb427006f"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-e2e-pg18-final.log",
+      "bytes": 39274,
+      "sha256": "f0934ce6d7b70377caf3f78b3125e6c491f633131bbfd7d94d8c11b64762b685"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-final-apis.test",
+      "bytes": 51011825,
+      "sha256": "5f1553ccfa0fbadda0ea0aeb1a91a671efe2577202b183470799b5d4e82a3333"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-final-build-apis-02.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-final-build-apis-03.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-final-build-apis.log",
+      "bytes": 154,
+      "sha256": "e86cf35e7387f11d2d0cb32928be0f2f6e055bb043ffb3058662e1c01b474364"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-final-e2e.test",
+      "bytes": 50283230,
+      "sha256": "eeb59d4d58c1e3df0e28939ff7e7435cd0ac902583b44a764ec121a013c98d4a"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-final-focused-pg17-02.log",
+      "bytes": 3094,
+      "sha256": "c4f5a9dc0552cd3070e16c8114bfa481d039a403d33e6cfc6a72b882bcb8e72d"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-host-race.sh",
+      "bytes": 1563,
+      "sha256": "7db749886a3e1d25d8b97ebcc838ea669dcd0a201030be47c895a5a6f5fa6e28"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-jstypes-generation-01.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-legacy-late-commit-green-pg17-01.log",
+      "bytes": 241,
+      "sha256": "aa88ffc9266f8f18f0b8fe55eaa7e7933f9a6cfe0d2a205ceedcf903a7c2999f"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-legacy-late-commit-red-pg17-02.log",
+      "bytes": 309,
+      "sha256": "73d4299d8e1752c3498557a7e9e697c6e581de6bffe42526b826117bd977d27e"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-legacy-late-commit-red-pg17-03.log",
+      "bytes": 466,
+      "sha256": "5093f07e5ce396282700c154bed0abca76ed1f2dbd50befbb45a12d7f2111fb4"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-legacy-late-commit-red-pg17.log",
+      "bytes": 321,
+      "sha256": "8788a31405d7ba68b1fe69ff0f09aa2366a63babc109ce825841e9c7ac5a0421"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-legacy-probe-apis.test",
+      "bytes": 50944431,
+      "sha256": "c5b47eabad80de035fd7ec35e59ab1eaf41a90140a49e7f1e97b36ac7caaec7d"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-legacy-probe-build-02.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-legacy-probe-build-03.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-legacy-probe-build.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-migration-pg17-01.log",
+      "bytes": 954,
+      "sha256": "d64beca72221a10454c86f4f82ad29fa0e9e89954a738200b013112a805f7fd7"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-migration-pg17-final.log",
+      "bytes": 771,
+      "sha256": "eb459721e05ff99684973446fbd7dad8488476dd908ecec1578477d5e21db5ba"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-migration-pg18-final.log",
+      "bytes": 771,
+      "sha256": "75d82c784f6c5f7b07ef7790b11a7eee3e01a8cc2b79b7eb98a0f40f728722b7"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-observation-build-01.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-observation-build-02.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-observation-build-03.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-observation-build-04.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-observation-build-05.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-observation-build-06.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-observation-build-07.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-observation-build-08.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-observation-build-09.log",
+      "bytes": 154,
+      "sha256": "e86cf35e7387f11d2d0cb32928be0f2f6e055bb043ffb3058662e1c01b474364"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-observation-focused-pg17-01.log",
+      "bytes": 373,
+      "sha256": "189195aa436dfa16bec0dd65ce7a75aa74c7d6f5a4b40693c608ca7e85645a7d"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-observation-focused-pg17-02.log",
+      "bytes": 2470,
+      "sha256": "8019053dde052d340b83efcca1d4eea895a824a4bd2eccc07b1d8204f9ab1450"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-observation-focused-pg17-03.log",
+      "bytes": 2470,
+      "sha256": "2255ef065364c43b1cb7f5810e619eaca19992b061d26167292bc5b7b5676778"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-apis-before-fastpath.test",
+      "bytes": 50939222,
+      "sha256": "24952242f72a63daaacd6bf285b2dc467131f1c006019591c9220b0d93f97d03"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-apis.test",
+      "bytes": 51011825,
+      "sha256": "5f1553ccfa0fbadda0ea0aeb1a91a671efe2577202b183470799b5d4e82a3333"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-build-02.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-build.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-final-pg17-candidate-1-02.log",
+      "bytes": 880,
+      "sha256": "5e3ab05106e420ebbbb9984e3f6621911efcecea29a79b15df37cb1bb5171a76"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-final-pg17-candidate-1.log",
+      "bytes": 175,
+      "sha256": "b81fa4e8cb828c5beb14836804e01f6f248fb4253eb354876ef7815e9813e595"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-final-pg17-candidate-2-02.log",
+      "bytes": 880,
+      "sha256": "1b5be1f00e51f36d86be3df0b9e36f5349977cf9896b1681195a188a209282ba"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-final-pg17-candidate-3-02.log",
+      "bytes": 875,
+      "sha256": "8119fb3014285ac52828a3358868ecf15de8d01d6dacec2974d84559a09052b1"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-final-pg17-control-1.log",
+      "bytes": 875,
+      "sha256": "d409fde3e479e5091d36426c49cfed20070d84d3b82309729fed31d5d671ecc0"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-final-pg17-control-2.log",
+      "bytes": 874,
+      "sha256": "aac6acbdb68dcb39190beba6eb8c28b5a6979c5b657323395fe18057b4ec22ea"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-final-pg17-control-3.log",
+      "bytes": 873,
+      "sha256": "30f49aa530d104dee83f20b069988afb9f18ffa27d4161d36e0090b7ac4b9164"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-final-pg18-candidate-1-02.log",
+      "bytes": 874,
+      "sha256": "a4e0eff19806cbbfad8de4e819af9d82c90c4f2ff02f4a841a32e4d68384812a"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-final-pg18-candidate-1.log",
+      "bytes": 175,
+      "sha256": "b81fa4e8cb828c5beb14836804e01f6f248fb4253eb354876ef7815e9813e595"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-final-pg18-candidate-2-02.log",
+      "bytes": 874,
+      "sha256": "f3736b6888b97e345b0df8edea40f46f23502369475e4aea65845cf78dabeaed"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-final-pg18-candidate-3-02.log",
+      "bytes": 875,
+      "sha256": "3d58bf5df8bc59494a5ba64e5f6d8c0bb464d2ddeec99198465d51d6132e9038"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-final-pg18-control-1.log",
+      "bytes": 875,
+      "sha256": "e4f2f6191fd212676ada34591a0b05aba5426d60b40639fe6bf43d712bf78f89"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-final-pg18-control-2.log",
+      "bytes": 873,
+      "sha256": "7a8c17de4fc81d9915a1836e642bb28c2cc3de842469f1948d52f438b05a62f0"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-final-pg18-control-3.log",
+      "bytes": 875,
+      "sha256": "a73e8524eb87cea1cff1bf07bba0cf2d3e522d04c4970b02aa46eea7ce84f643"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-pg17-candidate-02.log",
+      "bytes": 868,
+      "sha256": "e01949e4f96e3b83ee55bf1152c460f7452d4e9d25e51a2510d0151bb9c20448"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-pg17-control-01.log",
+      "bytes": 607,
+      "sha256": "89bbcc622d819fac99f7c0923fdb53388632f5857b8acf483929cdf0fede4ab5"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-pg17-control-02.log",
+      "bytes": 868,
+      "sha256": "d324693dc8062984d3b64da6531da5be7eaa96f5c2f8becc7a91acc2ab8a6a88"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-pg18-candidate-02.log",
+      "bytes": 868,
+      "sha256": "90165ae540bc00fd2fa696d8e8ca8792d26aced0effccd452797e6413240185e"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-pg18-control-02.log",
+      "bytes": 869,
+      "sha256": "537f5ecabc7a3eccb8674760279e8883b99d306389d8fdde4cd26b0fb213584f"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-runner17.sh",
+      "bytes": 1700,
+      "sha256": "89a7924f617321502f441155e3a25c83715535d53696eefee1d567f954d0d8cb"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-runner18.sh",
+      "bytes": 1700,
+      "sha256": "1cff6a54dd3f961f11d4d52069f7dcfa2904ebed1cea1ca8f99c169a15eef371"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-sequential-pg17-candidate-1.log",
+      "bytes": 880,
+      "sha256": "5880343c152129b380d30f783d3169b6f0d1a8ab7a4e1bc39d7564820e271462"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-sequential-pg17-candidate-2.log",
+      "bytes": 880,
+      "sha256": "cd119a60436524d923f748ad84e484cf676ebe7b66aac08620980a6001f6eb0f"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-sequential-pg17-candidate-3.log",
+      "bytes": 880,
+      "sha256": "2b05e137a503e71123fbe2531fbfcb429090316f1365823c03936adcae2aa4a5"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-sequential-pg17-control-1.log",
+      "bytes": 875,
+      "sha256": "c7848129626cf6abc2c6423d4bd9165e32b583c23d5c175fc06ea251607e84d7"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-sequential-pg17-control-2.log",
+      "bytes": 881,
+      "sha256": "b5a5e536fb79698e743e01328fcf2a92b98454118a3a57c0b0f39a25a514ec90"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-sequential-pg17-control-3.log",
+      "bytes": 881,
+      "sha256": "b5132a7ef0016e1b0f09ecd7cbc30458b5187e5a7f5a0e067e264ad3d5962dbb"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-sequential-pg18-candidate-1.log",
+      "bytes": 875,
+      "sha256": "79488a78fc8288e1338226f3adac067e0ddf378ae04c96fd610b2b075fd8f7d2"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-sequential-pg18-candidate-2.log",
+      "bytes": 875,
+      "sha256": "c78f1cfc22934504e58e00ed47edc38f0c3cd7cc5bd2ff33ec4f535f5165b207"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-sequential-pg18-candidate-3.log",
+      "bytes": 874,
+      "sha256": "ce5dd92e99b19d607e366fb40e2ce15fd96c15fea4d40130d1183e9970016ac9"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-sequential-pg18-control-1.log",
+      "bytes": 874,
+      "sha256": "9b6394e1bdabf9e5f903d0451a34fc8243c1ea7bf1c98b472ddab6accef168ac"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-sequential-pg18-control-2.log",
+      "bytes": 872,
+      "sha256": "6776b34275ba43f700d7c147d4dd31baad4c45ce53a4344ccbe919844782eacd"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-perf-sequential-pg18-control-3.log",
+      "bytes": 874,
+      "sha256": "64e813b3eabcc2a242cf6e17a9cb4782c430668d3e9d83a705f753281c5b2ce5"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-atomic-pg18-01.log",
+      "bytes": 82,
+      "sha256": "8a1e6a538dedb60978ecde8fab1e9e4f7a72335ae42b47b222229543d895c143"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-atomic-pg18-02.log",
+      "bytes": 373,
+      "sha256": "eaebdb75d1519f164f35b428e20cd13fdd7caa6ac42680ed81ca3e08d0ddafb7"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-atomic-pg18-03.log",
+      "bytes": 722,
+      "sha256": "5db2c841424f6ed2e7f7ba3d5d8d6cab580ede87347d583fca46f75f5da11c4e"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-final-pg17-02.log",
+      "bytes": 2324,
+      "sha256": "5cd9707005c6f865ab62c6860d962b8d54280dd69f76fae0dd2be829adfb3707"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-final-pg17.log",
+      "bytes": 69,
+      "sha256": "73fddcad478dac3f6a57a50f630cd7ca61401da18d59b76b829de4c04c9267e4"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-final-pg18-02.log",
+      "bytes": 2324,
+      "sha256": "016cb388183531aaa1d0eda78402f64d7caa12a88630031c021dc6db03cf9566"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-final-pg18.log",
+      "bytes": 69,
+      "sha256": "73fddcad478dac3f6a57a50f630cd7ca61401da18d59b76b829de4c04c9267e4"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-proxy-pg17-02.log",
+      "bytes": 1313,
+      "sha256": "6ec8afc9e355d9621c0bee9d848ac2e0afce888d4590fc89ace55f769945974f"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-proxy-pg17-final.log",
+      "bytes": 1449,
+      "sha256": "ed1a6c93b60d92d37c56cb5672e63d35dc3d707fc1aeedbe685c0b4d7ae16437"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-proxy-pg18-01.log",
+      "bytes": 1988,
+      "sha256": "88cf592add9742114ce42411652782d33b3fb3fe36e6e7b4ad53f9b44d07e978"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-proxy-pg18-02.log",
+      "bytes": 1313,
+      "sha256": "38959d90071bf1fcf54f713693ab08bfc954c820f98279efc3c4d79791494a20"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-proxy-pg18-final.log",
+      "bytes": 1449,
+      "sha256": "1963b146028597ee7e52f10c4428a103f26680a85ebfe58ed7a10cfb49ea82a0"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-proxy.py",
+      "bytes": 4395,
+      "sha256": "66f0cf90785a039cf9adb783833b47ae93d55baad64778fb4735660e2c91ebdd"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-proxy17.sb",
+      "bytes": 1107,
+      "sha256": "5c139474aa37021f8760db2f731d444fc9c8a0edaadba10318237392fcb3e617"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-proxy18.sb",
+      "bytes": 1107,
+      "sha256": "933d6466688819d6b04813c40a95ac9f26826b8c9170901bf532311d7562b25c"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-queue-01.log",
+      "bytes": 50,
+      "sha256": "dd1e725827eab6e9a1f394a423f9798a05d4aeffd3bb5a1fbb42e50e0629811a"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-unix.sb",
+      "bytes": 1128,
+      "sha256": "9f7e535804145519cdd1d4895f0272e18c5d55898f79c2e5e4c14cf74ffc5e0f"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-verified-pg17.log",
+      "bytes": 2324,
+      "sha256": "91743f7ac24a6f3d64db50e2c32740fc9e88fcc93c4156192ad7ce2ecddbc2f3"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-race-verified-pg18.log",
+      "bytes": 2324,
+      "sha256": "2135e94e8c1a138cc570b27f7e6dd8ed07ba75f1bf453999560ec6dbbf237c35"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-realtime-pg17-02.log",
+      "bytes": 20661,
+      "sha256": "b2e10aa7273ec702efa6821347f23c1f70e05e5bf38057221ff51bf1e3bc364c"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-realtime-pg17-03.log",
+      "bytes": 20791,
+      "sha256": "34400d9899fc5f66b0dbc4e6f302f354e0b4bf23776767ecccc4d0a83308303e"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-realtime-pg18-01.log",
+      "bytes": 19117,
+      "sha256": "45ef0f632b1d35a03b4288aa80fc67a32b50692bb084a79a3b5966500fb82923"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-realtime-pg18-03.log",
+      "bytes": 20660,
+      "sha256": "7c845f087fe8beb0097ae2971e69160f4880408fa66c360349f9ed59e3367e7f"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-realtime-pg18-final.log",
+      "bytes": 20790,
+      "sha256": "c0d053abe825507c4d9aa8c5292592ee2f22906225cf192a053cbd9395a3783c"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-red-build-rerun-01.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-red-build.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-red-pg17-rerun-01.log",
+      "bytes": 3804,
+      "sha256": "b16a111ac6b03bccea70cf02f34deba97240ff8e3a7dfd1042ff8b14ef35421c"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-red-pg17-rerun-02.log",
+      "bytes": 3795,
+      "sha256": "dd6d96aaf877019fa42c7959b87fcfc1c6f567527188fc0700d28579e0b80bbb"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-red-pg17.log",
+      "bytes": 3804,
+      "sha256": "b16a111ac6b03bccea70cf02f34deba97240ff8e3a7dfd1042ff8b14ef35421c"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-red.test",
+      "bytes": 50684387,
+      "sha256": "129d0aa94670bad5daacbe3ae271c3a00486298293c48bc94aba543f94e2550c"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-reference-final.log",
+      "bytes": 27,
+      "sha256": "a52eef340e4780781f080603211ee6bd7f5c1e726279fac59ae6f03ad5c8e9ee"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-reference-verification.log",
+      "bytes": 27,
+      "sha256": "a52eef340e4780781f080603211ee6bd7f5c1e726279fac59ae6f03ad5c8e9ee"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-resolve-strict-candidate-01.log",
+      "bytes": 621,
+      "sha256": "a073a28e0a949919b353d0e8f7ca905d0582b0edd9ba205d05c910279575d893"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-resolve-strict-control-01.log",
+      "bytes": 621,
+      "sha256": "9646c605fb8223a29c7ef8c8bac5981821874b72eb9c548009968233ed59c2c8"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-strict-pg17-01.log",
+      "bytes": 39274,
+      "sha256": "fad540a7bc8bbbd37164feb07478936ed7ffd2e02ae06a05bf1e33f311b93bc8"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-strict-pg17-final.log",
+      "bytes": 39274,
+      "sha256": "43cada27715012029c5bfb7bc16dbad59b7086fed2b27ab934be5db65a560711"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-strict-pg18-01.log",
+      "bytes": 39275,
+      "sha256": "155e0c46ba20161c32a96f28064ac7c1d63ec0624eda4ca8c512727a3f81c5c4"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-strict-pg18-final.log",
+      "bytes": 39275,
+      "sha256": "ce5ee3433f06b091157b9f4d987e91af5643ee069cda8c3af26e201179b08e78"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-strict-runner17.sh",
+      "bytes": 1245,
+      "sha256": "ad5375693b4d361ba7b4c7fa1c64e4aa9998853f6f749f45aa8d0c25bd124185"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-strict-runner18.sh",
+      "bytes": 1245,
+      "sha256": "3de5a5af5b491558a5aa93b90ab08c5e9278b261c1b393da63963712aeee7f64"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-api-ordinary17.log",
+      "bytes": 165446,
+      "sha256": "13a24b767fd577bd7555e58828de4c82e932815ecf36b9df8dacc45a561fc6eb"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-api-ordinary18.log",
+      "bytes": 165493,
+      "sha256": "99648e57959617f7f4583a13316995bc60ffc494764c2ac72c1e228c085e62e8"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-api-strict17.log",
+      "bytes": 165494,
+      "sha256": "7ba5cf72eda425fb5a69868511fc0151bd82f4554bda067fbf1ab88ca5739ed9"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-api-strict18.log",
+      "bytes": 165494,
+      "sha256": "d34c24b3ab3640a49745c19116e4a2d37647235668e2740e38fd484f6baf0766"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-atomic17.log",
+      "bytes": 2377,
+      "sha256": "005e93f567127fddab5a13e55598b086e1b915720400a927b01bb068fb3ee63e"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-atomic18.log",
+      "bytes": 2377,
+      "sha256": "a7f6306f9df80e134b028a7575162d1464a6d71108cebccd6787c66a760699e4"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-build-all.log",
+      "bytes": 13,
+      "sha256": "9fa3b6ead7afc298499f30c5b70014c78b6686a8269611537606fa5a7c02b6a2"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-build-core-02.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-build-core.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-build-e2e-02.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-build-e2e.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-core17.log",
+      "bytes": 898787,
+      "sha256": "4c17eae207e09aaf8fbb269d8356f161b6a66d867864038298d16d6f1ae1c2a9"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-core18.log",
+      "bytes": 898764,
+      "sha256": "8452f3828ec84621a8dadb35b8b14af3bc84e3882d20495d11866d4d8141e733"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-e2e-strict17.log",
+      "bytes": 39275,
+      "sha256": "7677e4ad1aca66de6513d7c4686f0c733c767e51af24a38bb998524b11b0ab1a"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-e2e-strict18.log",
+      "bytes": 39271,
+      "sha256": "b318739f19d4dc4230d5bb47ef5382f7a3e46a4eee61dc36899f95254f88e059"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-e2e17.log",
+      "bytes": 39275,
+      "sha256": "f62dfde7fcc23f1e2efe0d03d03ebffa9544fa819753c96cfa6cf0bd58dcfaf0"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-e2e18.log",
+      "bytes": 39274,
+      "sha256": "be0f80fe46b178a73c6600d658319eed11405f37d05484236543dcecc32044db"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-reference-02.log",
+      "bytes": 7035,
+      "sha256": "434e123ab2d2acf9aa2c27b156069c509468e5cab04a829f1c36b44d2cc1286a"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-reference.log",
+      "bytes": 187,
+      "sha256": "7cd01571301fba6c3e041ccb852acf9be082068bb716ddcf64d6e84d82b42c41"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-sql-patterns.log",
+      "bytes": 25,
+      "sha256": "38262f35804b77023c48e09bb4a188c8e108defc8e645a554b4beb3e404ff097"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-verified-vet.log",
+      "bytes": 13,
+      "sha256": "9fa3b6ead7afc298499f30c5b70014c78b6686a8269611537606fa5a7c02b6a2"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-vet-01.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-visibility-apis.test",
+      "bytes": 50943294,
+      "sha256": "eb9b349c0796a025c37f3d93bee6cd6e3834a9b536831b3f4f96ea7c349ff4a6"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-visibility-build-01.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-visibility-build-02.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f02-red-build.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f02-red.test",
+      "bytes": 50678870,
+      "sha256": "cfda05aad6a1e61d046243e4cf034c80ee1da87100d9dedba3cf360935582e44"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/full-e2e-runner.sh",
+      "bytes": 1221,
+      "sha256": "8e62b342fe46dca68dec5ee5e9cb0fcd854fda648d78563a39eeea326fdf076a"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/full-e2e-runner18.sh",
+      "bytes": 1221,
+      "sha256": "6f9952e9bfb94a171efec19d694806db819f1bc5dbb086f697b810edd3889302"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/go-sandbox.sb",
+      "bytes": 957,
+      "sha256": "a61ebd2905706854fd20353276a299bdc920df6f92fa2ca192300a7a35e83197"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/node-reference.sb",
+      "bytes": 582,
+      "sha256": "b9bc32b20aee24187a141455aad39c4287eddcc153ea40f2c682a7cb0ce26b9c"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-allapis-17.sh",
+      "bytes": 821,
+      "sha256": "e09aab9eab8378ebf0d45d4f9791da4704447f890cf29af80934727025e18f08"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-allapis-18.sh",
+      "bytes": 821,
+      "sha256": "91afe2ec83c4c611c703465faf76923fbfc413cc303ca0cf8ff56073dec48b85"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-allapis-strict-17.sh",
+      "bytes": 828,
+      "sha256": "124ea062d1eeec8796402bf5c23cc93aa781389af68eaef891987e5f1871f509"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-allapis-strict-18.sh",
+      "bytes": 828,
+      "sha256": "8de73d3080dc8f9d7abff2bc8af977f56f3f5bc76b23b91d0da44e6e1f8f62cf"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-allapis-strict-control17.sh",
+      "bytes": 992,
+      "sha256": "c99df4d6bca55c1bf0782c65dcb7890afd755b7b0369edfeac5b5590504fd105"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-atomic-17.sh",
+      "bytes": 856,
+      "sha256": "05c82c4240336d0e253304ac93fb06de1c5b410c1d2ee4cc338e45fac7d4e3d1"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-atomic-18.sh",
+      "bytes": 856,
+      "sha256": "d5955620d28632ec9d6724a92716bd6fb519d5ceb5b129572b45b73d872196a7"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-core-17.sh",
+      "bytes": 812,
+      "sha256": "88dd3a4a1eabaf4e2f4ae68dd0b463ea5e7b52f58fd7904ba6828f8598fa783c"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-core-18.sh",
+      "bytes": 812,
+      "sha256": "a74604d095f14e2f16b89086ed55a6d16cd984dff1020aa0aa52240760fc7297"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-e2e-17.sh",
+      "bytes": 815,
+      "sha256": "47621ffa3150c4d1081209d6f655311e11f051105be1d5f85d30de3ea78e66ec"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-e2e-18.sh",
+      "bytes": 817,
+      "sha256": "78264c84b5059dac2612a3754e175bafaf5df9de162051dbdedb8e525660a78f"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-legacy-green-17.sh",
+      "bytes": 884,
+      "sha256": "69fdbf030b584342d5eff4ff24e2962b92b48433052057151a8cf006358d7654"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-legacy-probe-17.sh",
+      "bytes": 886,
+      "sha256": "7f8bfdb1cae5834694adc51ed22f74652e65d5b1b8bec44f1922058d6d0b3f08"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-migration-final-17.sh",
+      "bytes": 894,
+      "sha256": "ebc314aafc86c3892a47ded8943d648ca1a960e2f5c5fdf46cef999c730a46e0"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-migration-final-18.sh",
+      "bytes": 896,
+      "sha256": "f4a32ce1c7a7a3c1780c421f27059b23801775997992939831ccfdcac5f1b170"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-observation-focused17.sh",
+      "bytes": 944,
+      "sha256": "504046684332d8b537fc74a18394d58bb94b2a07e8d7abc6a219f48148a77f7a"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-perf-17-candidate.sh",
+      "bytes": 869,
+      "sha256": "8bb1d47b4034848752b97da2174dd9779b689ab6d2c6f1627e30f1ea94f08fa9"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-perf-17-control.sh",
+      "bytes": 1034,
+      "sha256": "da93bae2c70c2384be6a82ceda339cba3bf757dac58a91c28e001227ca2fc29c"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-perf-18-candidate.sh",
+      "bytes": 869,
+      "sha256": "eca3fa7536ed345408e8898e351fe63446f78c152a8e389916dfb8856a7392e2"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-perf-18-control.sh",
+      "bytes": 1034,
+      "sha256": "506d7d3449cc577db20ab5484ca1c4b61f8d18d12278701ef3cc1711991d5fca"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-realtime-17.sh",
+      "bytes": 844,
+      "sha256": "0b8fad7e83fac5405fa6b4c7ce538bb4226c70c993fe150550dfaf2f3b76ff44"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-realtime-18.sh",
+      "bytes": 844,
+      "sha256": "4ac495a7e44bad8df3f8686940939cd576debb12d4fee594bf5c7b897dd98572"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-resolve-candidate.sh",
+      "bytes": 1030,
+      "sha256": "b290cbcf17613237b6d4c059f3687f9cc4180d885a99d5691360fbafa885449f"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-resolve-control.sh",
+      "bytes": 1032,
+      "sha256": "6bfc85cc8c080687bdbe50eb1b7667e48133d0fb4c5a90f02764d543cb666f60"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-strict-17.sh",
+      "bytes": 819,
+      "sha256": "fe3ff701d40270ce89c370d2a0ed85754924607c7763611e16d9ec1f6b3e67b2"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/run-f01-strict-18.sh",
+      "bytes": 819,
+      "sha256": "bec9807b26d991cfff72f3ed0bbae990f52c6c122b4384925ae28de5f1e47463"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/starters-node26-final.log",
+      "bytes": 201,
+      "sha256": "e5f0174c94b086636062a5e4db635b56ae8c6fc3e820c10eaead3bac10e87ff7"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/starters-node26-rerun.log",
+      "bytes": 382,
+      "sha256": "d5dd2d4a305885409fd52de1505486fb271e6913a6bf69a781b86495c3aa6385"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/starters-node26.log",
+      "bytes": 374,
+      "sha256": "b2b6d41f2e755f7ad19239e3078855efa08e291fdcb0c2e626d27f22c81fbd1e"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/tenancy-e2e-build.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/tenancy-e2e.test",
+      "bytes": 47322388,
+      "sha256": "cb744d8afb8862ecc65377a61e8f5202b719e78010b69082246bc2385b237ed1"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/tenancy-pg17-rerun-01.log",
+      "bytes": 12662,
+      "sha256": "3367ee12cccb2b4bb46e383d72af3123784ea7e4dd803815057ad53633f9250f"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/tenancy-pg17-rerun-02.log",
+      "bytes": 15095,
+      "sha256": "e9a307387dd296d5a643496d6b8d2f24eb3f2926b7c2bad14b925364ecb93f48"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/tenancy-pg18-rerun-02.log",
+      "bytes": 15555,
+      "sha256": "6d959e22721beaede654aeff48aa287cf530490c83910d531b5caa9bbfdb208b"
+    },
+    {
+      "path": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/f01-candidate-linux-arm64",
+      "bytes": 49636291,
+      "sha256": "4c48d0ecc06f5a3e6388a677110e5387b504651a274d27059ba45f1448215900"
+    },
+    {
+      "path": "/Users/abdullahzaher/ruxbase-a11-offline-evidence-99d12ce/remediation-evidence/vps-validation/TARGETED-S4-CAUSAL-REPORT.md",
+      "bytes": 8453,
+      "sha256": "f82087a19bc0ce9869418a276a07835e947ded19065b40a2f456b575dafa9f37"
+    }
+  ],
+  "committed_evidence_sha256": {
+    "remediation-evidence/cumulative-security-f01/REPORT.md": "77b26d8901d7d795d066e131792d0b810d9e881b7d44c140e5215f4c2cdb2634",
+    "remediation-evidence/cumulative-security-f01/performance.json": "f02e788b0b8642ce0326b38e8d552f081fc02a98171ef30eacab99519b3074a1",
+    "remediation-evidence/cumulative-security-f01/raw/f01-legacy-late-commit-red-pg17-03.log.txt": "5093f07e5ce396282700c154bed0abca76ed1f2dbd50befbb45a12d7f2111fb4",
+    "remediation-evidence/cumulative-security-f01/raw/f01-migration-pg17-final.log.txt": "eb459721e05ff99684973446fbd7dad8488476dd908ecec1578477d5e21db5ba",
+    "remediation-evidence/cumulative-security-f01/raw/f01-migration-pg18-final.log.txt": "75d82c784f6c5f7b07ef7790b11a7eee3e01a8cc2b79b7eb98a0f40f728722b7",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg17-candidate-1.log.txt": "5880343c152129b380d30f783d3169b6f0d1a8ab7a4e1bc39d7564820e271462",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg17-candidate-2.log.txt": "cd119a60436524d923f748ad84e484cf676ebe7b66aac08620980a6001f6eb0f",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg17-candidate-3.log.txt": "2b05e137a503e71123fbe2531fbfcb429090316f1365823c03936adcae2aa4a5",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg17-control-1.log.txt": "c7848129626cf6abc2c6423d4bd9165e32b583c23d5c175fc06ea251607e84d7",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg17-control-2.log.txt": "b5a5e536fb79698e743e01328fcf2a92b98454118a3a57c0b0f39a25a514ec90",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg17-control-3.log.txt": "b5132a7ef0016e1b0f09ecd7cbc30458b5187e5a7f5a0e067e264ad3d5962dbb",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg18-candidate-1.log.txt": "79488a78fc8288e1338226f3adac067e0ddf378ae04c96fd610b2b075fd8f7d2",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg18-candidate-2.log.txt": "c78f1cfc22934504e58e00ed47edc38f0c3cd7cc5bd2ff33ec4f535f5165b207",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg18-candidate-3.log.txt": "ce5dd92e99b19d607e366fb40e2ce15fd96c15fea4d40130d1183e9970016ac9",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg18-control-1.log.txt": "9b6394e1bdabf9e5f903d0451a34fc8243c1ea7bf1c98b472ddab6accef168ac",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg18-control-2.log.txt": "6776b34275ba43f700d7c147d4dd31baad4c45ce53a4344ccbe919844782eacd",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg18-control-3.log.txt": "64e813b3eabcc2a242cf6e17a9cb4782c430668d3e9d83a705f753281c5b2ce5",
+    "remediation-evidence/cumulative-security-f01/raw/f01-race-final-pg17-02.log.txt": "5cd9707005c6f865ab62c6860d962b8d54280dd69f76fae0dd2be829adfb3707",
+    "remediation-evidence/cumulative-security-f01/raw/f01-race-final-pg18-02.log.txt": "016cb388183531aaa1d0eda78402f64d7caa12a88630031c021dc6db03cf9566",
+    "remediation-evidence/cumulative-security-f01/raw/f01-red-pg17-rerun-02.log.txt": "dd6d96aaf877019fa42c7959b87fcfc1c6f567527188fc0700d28579e0b80bbb",
+    "remediation-evidence/cumulative-security-f01/raw/f01-verified-atomic17.log.txt": "005e93f567127fddab5a13e55598b086e1b915720400a927b01bb068fb3ee63e",
+    "remediation-evidence/cumulative-security-f01/raw/f01-verified-atomic18.log.txt": "a7f6306f9df80e134b028a7575162d1464a6d71108cebccd6787c66a760699e4",
+    "remediation-evidence/cumulative-security-f01/raw/realtime_f01_crash_test.go.txt": "361619d4fec1340b5b3ac706abc2686dc94d3b1b1a297ed6e089974928b926ae",
+    "remediation-evidence/cumulative-security-f01/verification-matrix.json": "caee12c303136699d3d764ae159ab0867ca79ec2f34c5439df3a52440a088d5b"
+  }
+}

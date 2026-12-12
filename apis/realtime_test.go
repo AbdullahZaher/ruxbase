@@ -1246,24 +1246,35 @@ func TestRealtimeRecordResolve(t *testing.T) {
 				defer wg.Done()
 
 				timeout := time.After(250 * time.Millisecond)
+				// ruxbase: a closed discarded channel is always ready. Disable
+				// it after draining so collection does not spin and starve delivery.
+				ch0, ch1, ch2, ch3 := client0.Channel(), client1.Channel(), client2.Channel(), client3.Channel()
 
 				for {
 					select {
-					case e, ok := <-client0.Channel():
+					case e, ok := <-ch0:
 						if ok {
 							notify(client0.Id(), e.Data)
+						} else {
+							ch0 = nil
 						}
-					case e, ok := <-client1.Channel():
+					case e, ok := <-ch1:
 						if ok {
 							notify(client1.Id(), e.Data)
+						} else {
+							ch1 = nil
 						}
-					case e, ok := <-client2.Channel():
+					case e, ok := <-ch2:
 						if ok {
 							notify(client2.Id(), e.Data)
+						} else {
+							ch2 = nil
 						}
-					case e, ok := <-client3.Channel():
+					case e, ok := <-ch3:
 						if ok {
 							notify(client3.Id(), e.Data)
+						} else {
+							ch3 = nil
 						}
 					case <-timeout:
 						return

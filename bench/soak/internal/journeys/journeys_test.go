@@ -162,9 +162,15 @@ func TestClassifyHTTPErrorClassAndSSELeakSeparation(t *testing.T) {
 	}{
 		{"timeout", OpOutcome{Timeout: true, AppFailure: true}, "timeout"},
 		{"transport", OpOutcome{TransportErr: true, AppFailure: true}, "transport"},
+		{"gen_failure", OpOutcome{GenFailure: true}, "gen_failure"},
+		{"expected_auth_denial", OpOutcome{Kind: OpCrossTenantDeny, StatusCode: http.StatusForbidden, ExpectedAuthDenial: true, ExpectedAuthDenials: 2}, "expected_auth_denial"},
+		{"expected_not_found_denial", OpOutcome{Kind: OpCrossTenantDeny, StatusCode: http.StatusNotFound, ExpectedAuthDenial: true, ExpectedAuthDenials: 1}, "expected_auth_denial"},
 		{"429", OpOutcome{StatusCode: http.StatusTooManyRequests, AppFailure: true}, "429"},
 		{"503", OpOutcome{StatusCode: http.StatusServiceUnavailable, AppFailure: true}, "5xx"},
-		{"403", OpOutcome{StatusCode: http.StatusForbidden, AppFailure: true}, "4xx"},
+		{"unexpected_401_auth", OpOutcome{StatusCode: http.StatusUnauthorized, AppFailure: true}, "unexpected_auth_4xx"},
+		{"unexpected_403_auth", OpOutcome{StatusCode: http.StatusForbidden, AppFailure: true}, "unexpected_auth_4xx"},
+		{"unexpected_400_client", OpOutcome{StatusCode: http.StatusBadRequest, AppFailure: true}, "unexpected_client_4xx"},
+		{"unexpected_404_client", OpOutcome{StatusCode: http.StatusNotFound, AppFailure: true}, "unexpected_client_4xx"},
 		{"app_other", OpOutcome{AppFailure: true}, "app_other"},
 		{"ok", OpOutcome{}, ""},
 	}
@@ -172,6 +178,23 @@ func TestClassifyHTTPErrorClassAndSSELeakSeparation(t *testing.T) {
 		if got := ClassifyHTTPErrorClass(tc.out); got != tc.want {
 			t.Fatalf("%s: ClassifyHTTPErrorClass() = %q, want %q", tc.name, got, tc.want)
 		}
+	}
+
+	// Verify clean negative cross-tenant test returns ExpectedAuthDenial=true and is NEVER classified as unexpected 4xx.
+	denialSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	denialRunner := NewRunner(denialSrv.Client(), denialSrv.URL, &Fixtures{
+		Users: []SyntheticUser{{TenantID: "t0", UserID: "u0", Token: "tok0"}},
+	}, nil)
+	denialOut := denialRunner.runCrossTenantNegative(context.Background(), SyntheticUser{TenantID: "t0", UserID: "u0", Token: "tok0"}, "t1", "rec1")
+	denialSrv.Close()
+	if !denialOut.ExpectedAuthDenial || denialOut.ExpectedAuthDenials != 2 || denialOut.AppFailure || ClassifyHTTPErrorClass(denialOut) != "expected_auth_denial" {
+		t.Fatalf("expected clean cross-tenant denial to classify as expected_auth_denial with count=2, got %+v class=%q", denialOut, ClassifyHTTPErrorClass(denialOut))
 	}
 
 	pool := NewSSEPool("http://127.0.0.1:0", &Fixtures{}, 1)

@@ -56,6 +56,7 @@ func TestSQLQueryGateway_ExposedTableQueries(t *testing.T) {
 	}
 
 	// Expose table with ListRule requiring authenticated user
+	// Expose the table with a ListRule requiring an authenticated user.
 	authRule := "@request.auth.id != ''"
 	_, err = app.ExposeNativeTable(core.ExposeTableOptions{
 		TableName:      "native_products",
@@ -301,7 +302,9 @@ func TestSQLQueryGateway_TenantIsolation(t *testing.T) {
 		t.Fatalf("Failed to enable tenant RLS: %v", err)
 	}
 
-	authRule := "@request.auth.id != ''"
+	// Service accounts have no user record for conditional auth rules; their
+	// persisted scopes and verified tenant supply the authorization boundary.
+	authRule := ""
 	_, err = app.ExposeNativeTable(core.ExposeTableOptions{
 		TableName:      "tenant_scoped_notes",
 		CollectionName: "tenant_scoped_notes",
@@ -314,7 +317,8 @@ func TestSQLQueryGateway_TenantIsolation(t *testing.T) {
 	}
 
 	// Create service accounts for both tenants
-	_, rawKeyA, err := app.CreateServiceAccount("svc-a", tenantA.Id, "Scope A", []string{"*"}, nil, nil)
+	serviceScopes := []string{"records:read", "records:write"}
+	_, rawKeyA, err := app.CreateServiceAccount("svc-a", tenantA.Id, "Scope A", serviceScopes, nil, nil)
 	if err != nil {
 		t.Fatalf("Failed to create svc A: %v", err)
 	}
@@ -323,7 +327,7 @@ func TestSQLQueryGateway_TenantIsolation(t *testing.T) {
 		t.Fatalf("Failed to authenticate principal A: %v", err)
 	}
 
-	_, rawKeyB, err := app.CreateServiceAccount("svc-b", tenantB.Id, "Scope B", []string{"*"}, nil, nil)
+	_, rawKeyB, err := app.CreateServiceAccount("svc-b", tenantB.Id, "Scope B", serviceScopes, nil, nil)
 	if err != nil {
 		t.Fatalf("Failed to create svc B: %v", err)
 	}

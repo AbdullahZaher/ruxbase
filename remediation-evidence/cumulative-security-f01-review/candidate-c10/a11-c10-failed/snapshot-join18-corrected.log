@@ -1,0 +1,11 @@
+waiting for server to start.... done
+server started
+CREATE ROLE
+CREATE DATABASE
+CREATE EXTENSION
+CREATE EXTENSION
+=== RUN   TestA11SnapshotJoinedAuthorityErrorStopsCursor
+    a11_snapshot_join_test.go:25: positive authorization=true; joined lookup interrupted=true; received=[second-cursor]; discarded=false
+    a11_snapshot_join_test.go:27: snapshot relation authorization uncertainty did not stop the stream before later cursor delivery
+--- FAIL: TestA11SnapshotJoinedAuthorityErrorStopsCursor (0.53s)
+FAIL

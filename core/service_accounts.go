@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
+	"github.com/AbdullahZaher/ruxbase/core/cluster"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
 )
@@ -62,7 +63,18 @@ func (s *ServiceAccount) TableName() string {
 
 // EnsureServiceAccountsSystemTable initializes the _service_accounts physical table.
 func (app *BaseApp) EnsureServiceAccountsSystemTable() error {
-	return app.RunInTransaction(func(txApp App) error {
+	if app.systemTablesOnce != nil && app.systemTablesOnce.svcReady.Load() {
+		return nil
+	}
+	// PostgreSQL transaction locks serialize cold initialization across all nodes.
+	// Never hold a process mutex while waiting for a database transaction lock.
+
+	err := app.RunInTransaction(func(txApp App) error {
+		// ruxbase: serialize concurrent DDL across nodes/apps to prevent pg_type_typname_nsp_index races
+		if err := cluster.XactLock(txApp.NonconcurrentDB(), "svc:system_tables"); err != nil {
+			return err
+		}
+
 		_, err := txApp.NonconcurrentDB().NewQuery(`
 			CREATE TABLE IF NOT EXISTS _service_accounts (
 				id VARCHAR(15) PRIMARY KEY,
@@ -88,6 +100,10 @@ func (app *BaseApp) EnsureServiceAccountsSystemTable() error {
 		}
 		return nil
 	})
+	if err == nil && app.systemTablesOnce != nil && !app.IsTransactional() {
+		app.systemTablesOnce.svcReady.Store(true)
+	}
+	return err
 }
 
 // generateServiceKey generates a new prefixed raw API key and its SHA-256 hash.

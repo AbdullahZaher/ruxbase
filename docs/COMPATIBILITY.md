@@ -193,6 +193,25 @@ the API behaves as in PocketBase. Other differences:
   are enforced by the RLS policies (the main record query runs as
   `ruxbase_api`).
 
+### Tenant-scoped collections and legacy SQL authority
+
+Base collections can opt into tenant isolation with `tenantScoped`; their
+record APIs require an active tenant membership and scope reads and writes to
+that tenant (see [RLS.md](RLS.md#tenant-scoped-collections)). This is an
+additive collection contract. The upgrade intentionally changes the older
+`EnableTenantRLS` behavior for direct SQL clients: setting
+`ruxbase.tenant_id` alone no longer proves tenant membership. External user
+access requires a valid RLS token and active membership, and external grants
+are limited to exposed public columns. Trusted tokenless service access is
+limited to the verified application role and its tenant authority.
+
+Migration `1762600000_ruxbase_verified_tenant_authority.go` preserves existing
+rows but has no down migration because that would restore caller-controlled
+tenant authority. Plan a reviewed backup and coordinated application upgrade;
+stop all cluster nodes before switching versions, as described in
+[CLUSTER.md](CLUSTER.md#upgrades). Do not run an older node against the new
+tenant policies.
+
 The SQL console runs as the app connection role, so the policies don't apply to
 it (the same as the superusers bypass the API rules).
 
@@ -255,3 +274,74 @@ available and adds the `ready` object to the data (see
 - The logs SQLite `VACUUM` and `PRAGMA wal_checkpoint(TRUNCATE)` cleanup (PocketBase `v0.42.0`+#7854 / `v0.42.3`); PostgreSQL autovacuum handles `_logs` tuple reclamation while `CountLogs` remains available.
 - The `update` command (the self-update from the PocketBase releases). Update
   ruxbase with a new release binary or Docker image.
+
+
+### Ruxbase-specific offline sync safety
+
+The Ruxbase offline sync extension is intentionally fail-closed: an over-limit
+delta returns HTTP 409 without advancing the timestamp, tenant-scoped sync
+requires active membership, and mutation authorization uses the ordinary
+CRUD pipeline. Non-superuser conflict responses omit the optional `current`
+payload; use the normal view API to retrieve authorized record contents. See
+[REALTIME.md](REALTIME.md#offline-sync-safety-boundaries). This does not change
+the PocketBase CRUD route response contracts.
+
+Offline sync rejects future timestamps and missing delete targets; missing
+and inaccessible mutation targets use the same rejection result. Tenant
+lifecycle checks and record enrichment apply to sync. These restrictions
+affect the Ruxbase-specific extension, not ordinary CRUD golden responses.
+
+### Atomic realtime capture
+
+The cumulative F01 correction installs transactional row triggers on base and
+Auth collection tables. Collection DML now fails if its realtime journal insert
+fails; it cannot succeed with only a volatile replay-gap marker. Go/JS model
+writes, API/sync/batch operations, SQL Gateway/RPC collection DML, native bulk
+writes and cascades all use that same journal. SQL RPC remains subject to its
+existing trusted-function boundary; capture does not grant SQL privileges.
+Standalone hooks nodes discover all committed collection journal rows, including
+SQL writes without an application publication callback.
+
+Capture uses the existing logged journal, xid horizon and cursor fences.
+A sequence orders rows only within a transaction, never as a commit-order proof.
+Snapshots are internal and remain inaccessible to external SQL roles. Capture
+journal lock waits are bounded to 15 seconds; failure rolls back the statement.
+Collection-table TRUNCATE is rejected because it cannot produce the required
+row events. Tables not exposed as collections and view definitions remain outside
+row-event capture. Trusted owners must not disable triggers or modify internal
+journal objects. Delivery remains at least once, with existing replay bounds.
+
+The forward migration takes collection DDL locks, preserves data and history,
+and deliberately rejects generic downgrade. Stop all application nodes before
+migrating; use a reviewed backup/recovery plan for rollback. Replay retention for
+captured rows starts when maintenance first observes a committed row, preventing
+an old transaction-start timestamp from immediately deleting fresh history.
+
+Legacy timestamp deltas and replay use the journal's first post-commit
+observation time. Unobserved captures are included conservatively within the
+existing response bounds, so a transaction that starts before a baseline and
+commits afterward cannot disappear from its next delta. A delayed observation
+can repeat a change; consumers must retain the existing idempotent reconciliation
+behavior. Overflow and unverifiable history still require resynchronization.
+The existing per-node frontier observes captures in bounded batches, including
+when no subscribers are connected; no per-subscriber polling is introduced.
+Exact journal cursors continue to use the xid horizon and original journal key.
+Their existing timestamp-age limits still apply to long-held transactions.
+
+The follow-up retention-fence migration extends the existing logged collection
+recovery registry. Expired capture deletion and its highest pruned journal
+position commit atomically. A node reads this fence after loading its journal
+batch, so pruning cannot silently let a lagging connected stream advance across
+missing history. Affected record subscriptions receive `PB_RESYNC_REQUIRED` and
+close; fresh bindings record the already-pruned baseline. Exact replay checks
+the journal position, while timestamp recovery checks the pruned observation
+time. This retains bounded payload history and one recovery marker per affected
+collection, rather than retaining pending payloads without a bound. The marker
+is conservative at collection scope when that history is unavailable.
+
+Snapshot rule/filter, current-record replay, tenant-authority lookup, manage-rule
+and enrichment failures now remain errors through realtime delivery. A failed
+database lookup closes the uncertain stream before a later cursor can hide a
+skipped event. Definite authorization denials remain denials; legacy tenant
+helper signatures remain fail closed. These corrections do not close historical
+R05 or A11 findings without fresh independent evidence.

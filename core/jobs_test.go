@@ -12,6 +12,7 @@ import (
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
+	"github.com/AbdullahZaher/ruxbase/tools/types"
 )
 
 func TestJobsManager_OutboxConcurrency(t *testing.T) {
@@ -347,22 +348,70 @@ func TestJobsManager_Outbox_LongRunningWithHeartbeatRenewal(t *testing.T) {
 		t.Fatalf("PublishOutbox failed: %v", err)
 	}
 
-	const lease = 250 * time.Millisecond
-	const renewEvery = 75 * time.Millisecond
+	const lease = 600 * time.Millisecond
+	const renewEvery = 100 * time.Millisecond
 
 	claimedCh := make(chan struct{})
+	renewedCh := make(chan struct{})
 	releaseCh := make(chan struct{})
+	var releaseOnce sync.Once
+	closeRelease := func() {
+		releaseOnce.Do(func() { close(releaseCh) })
+	}
+
+	var renewCount atomic.Int32
+	var claimedAt time.Time
+	var claimedMu sync.Mutex
+	var prevRenewed types.DateTime
+
+	core.SetOutboxFaultHooksForTest(jm, &core.OutboxFaultHooksForTest{
+		AfterRenew: func(evt *core.OutboxEvent, refreshedUntil types.DateTime) {
+			n := renewCount.Add(1)
+			claimedMu.Lock()
+			elapsed := time.Since(claimedAt)
+			advanced := prevRenewed.IsZero() || refreshedUntil.Time().After(prevRenewed.Time())
+			if advanced {
+				prevRenewed = refreshedUntil
+			}
+			claimedMu.Unlock()
+			if n >= 3 && advanced && elapsed > 2*lease {
+				select {
+				case <-renewedCh:
+				default:
+					close(renewedCh)
+				}
+			}
+		},
+	})
+	defer core.SetOutboxFaultHooksForTest(jm, nil)
+
 	resCh := make(chan struct {
 		n   int
 		err error
 	}, 1)
 
+	workerDone := make(chan struct{})
+	workerCtx, cancelWorker := context.WithCancel(context.Background())
+	defer func() {
+		cancelWorker()
+		closeRelease()
+		select {
+		case <-workerDone:
+		case <-time.After(5 * time.Second):
+			t.Error("outbox worker did not stop before test cleanup")
+		}
+	}()
+
 	go func() {
-		n, err := jm.ProcessPendingOutboxWithOptions(context.Background(), core.OutboxProcessOptions{
+		defer close(workerDone)
+		n, err := jm.ProcessPendingOutboxWithOptions(workerCtx, core.OutboxProcessOptions{
 			Limit:         1,
 			LeaseDuration: lease,
 			RenewInterval: renewEvery,
 		}, func(ctx context.Context, e *core.OutboxEvent) error {
+			claimedMu.Lock()
+			claimedAt = time.Now()
+			claimedMu.Unlock()
 			close(claimedCh)
 			select {
 			case <-releaseCh:
@@ -377,10 +426,18 @@ func TestJobsManager_Outbox_LongRunningWithHeartbeatRenewal(t *testing.T) {
 		}{n: n, err: err}
 	}()
 
-	<-claimedCh
+	select {
+	case <-claimedCh:
+	case <-time.After(10 * time.Second):
+		t.Fatal("timed out waiting for Worker 1 to claim event")
+	}
 
-	// Wait longer than 2x the original 250ms lease (550ms); heartbeat must keep the lease alive
-	time.Sleep(550 * time.Millisecond)
+	// Wait deterministically until >2x original lease has elapsed AND >=3 DB-backed renewals succeeded
+	select {
+	case <-renewedCh:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("timed out waiting for DB-backed heartbeat renewals (count=%d)", renewCount.Load())
+	}
 
 	// Worker 2 attempts to claim after >2x original lease -> MUST NOT steal because heartbeat renewed it!
 	n2, err := jm.ProcessPendingOutboxWithLease(1, lease, func(e *core.OutboxEvent) error {
@@ -391,10 +448,14 @@ func TestJobsManager_Outbox_LongRunningWithHeartbeatRenewal(t *testing.T) {
 		t.Fatalf("expected Worker 2 to claim 0 events while heartbeat active, got n=%d err=%v", n2, err)
 	}
 
-	close(releaseCh)
-	res := <-resCh
-	if res.err != nil || res.n != 1 {
-		t.Fatalf("expected Worker 1 to succeed with n=1 err=nil, got n=%d err=%v", res.n, res.err)
+	closeRelease()
+	select {
+	case res := <-resCh:
+		if res.err != nil || res.n != 1 {
+			t.Fatalf("expected Worker 1 to succeed with n=1 err=nil, got n=%d err=%v", res.n, res.err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("timed out waiting for Worker 1 completion")
 	}
 }
 

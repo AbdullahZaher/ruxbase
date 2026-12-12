@@ -8,6 +8,7 @@ import (
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
+	"github.com/AbdullahZaher/ruxbase/tools/types"
 )
 
 func TestTenantOwnership_SchemaAndRLSEnforcement(t *testing.T) {
@@ -29,6 +30,10 @@ func TestTenantOwnership_SchemaAndRLSEnforcement(t *testing.T) {
 
 	// 2. Create a collection "projects" and bind it to tenant RLS
 	projectsColl := core.NewBaseCollection("projects")
+	// Explicit exposure grants replace the removed blanket EnableTenantRLS grants.
+	// The tenant isolation and mismatched-insert denial assertions stay unchanged.
+	projectsColl.ListRule = types.Pointer("")
+	projectsColl.CreateRule = types.Pointer("")
 	projectsColl.Fields.Add(&core.TextField{
 		Name:     "title",
 		Required: true,

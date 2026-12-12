@@ -2,6 +2,7 @@ package subscriptions
 
 import (
 	"fmt"
+	"sync/atomic"
 
 	"github.com/AbdullahZaher/ruxbase/tools/list"
 	"github.com/AbdullahZaher/ruxbase/tools/store"
@@ -10,6 +11,20 @@ import (
 // Broker defines a struct for managing subscriptions clients.
 type Broker struct {
 	store *store.Store[string, Client]
+
+	// ruxbase: called with the client id right before a client is discarded and removed.
+	unregisterHook atomic.Pointer[func(clientId string)]
+}
+
+// SetUnregisterHook registers a function that runs right before Unregister discards a client, while
+// the client can still receive messages. It lets the realtime qualification observer take the exact
+// delivery boundary of a connection (what was owed to it) before it stops receiving.
+func (b *Broker) SetUnregisterHook(fn func(clientId string)) {
+	if fn == nil {
+		b.unregisterHook.Store(nil)
+		return
+	}
+	b.unregisterHook.Store(&fn)
 }
 
 // NewBroker initializes and returns a new Broker instance.
@@ -59,6 +74,9 @@ func (b *Broker) Unregister(clientId string) {
 	client := b.store.Get(clientId)
 	if client == nil {
 		return
+	}
+	if hook := b.unregisterHook.Load(); hook != nil {
+		(*hook)(clientId)
 	}
 	client.Discard()
 	b.store.Remove(clientId)

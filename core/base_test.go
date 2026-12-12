@@ -295,9 +295,16 @@ func TestBaseAppLoggerWrites(t *testing.T) {
 	}
 
 	t.Run("disabled logs retention", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			app.Settings().Logs.MaxDays = 0
+		settings, err := app.Settings().Clone()
+		if err != nil {
+			t.Fatal(err)
+		}
+		settings.Logs.MaxDays = 0
+		if err := app.Save(settings); err != nil {
+			t.Fatal(err)
+		}
 
+		synctest.Test(t, func(t *testing.T) {
 			for i := 0; i < logsThreshold+1; i++ {
 				app.Logger().Error("test")
 			}
@@ -310,9 +317,16 @@ func TestBaseAppLoggerWrites(t *testing.T) {
 	})
 
 	t.Run("test batch logs writes", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			app.Settings().Logs.MaxDays = 2
+		settings, err := app.Settings().Clone()
+		if err != nil {
+			t.Fatal(err)
+		}
+		settings.Logs.MaxDays = 2
+		if err := app.Save(settings); err != nil {
+			t.Fatal(err)
+		}
 
+		synctest.Test(t, func(t *testing.T) {
 			for i := 0; i < logsThreshold-1; i++ {
 				app.Logger().Error("test")
 			}
@@ -354,8 +368,12 @@ func TestBaseAppLoggerWritesAwaited(t *testing.T) {
 	}
 
 	// enable logs persistence
-	app.Settings().Logs.MaxDays = 1
-	err = app.Save(app.Settings())
+	settings, err := app.Settings().Clone()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings.Logs.MaxDays = 1
+	err = app.Save(settings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +415,8 @@ func TestBaseAppLoggerWritesAwaited(t *testing.T) {
 	})
 
 	t.Run("batch flush inside aux transaction shouldn't hang", func(t *testing.T) {
-		timeout := time.After(1 * time.Second)
+		// ruxbase: allow sufficient headroom for 200-row PostgreSQL batch write under -race and parallel load
+		timeout := time.After(10 * time.Second)
 		done := make(chan struct{})
 		totalCreated := 0
 

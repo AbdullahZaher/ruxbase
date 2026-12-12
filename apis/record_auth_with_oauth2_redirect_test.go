@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
@@ -87,7 +86,8 @@ func TestRecordAuthWithOAuth2Redirect(t *testing.T) {
 				app.SubscriptionsBroker().Register(client)
 			}
 
-			ctx, cancelFunc := context.WithTimeout(context.Background(), 100*time.Millisecond)
+			ctx, cancelFunc := context.WithCancel(context.Background())
+			t.Cleanup(cancelFunc)
 
 			// add to the app store so that it can be cancelled manually after test completion
 			app.Store().Set("cancelFunc", cancelFunc)

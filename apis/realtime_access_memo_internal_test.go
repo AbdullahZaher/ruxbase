@@ -1,6 +1,7 @@
 package apis
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/AbdullahZaher/ruxbase/core"
@@ -24,9 +25,9 @@ func TestMemoizeRealtimeGuestAccessCheck(t *testing.T) {
 	ruleB := "status = 'draft'"
 
 	calls := 0
-	canAccess := memoizeRealtimeGuestAccessCheck(func(record *core.Record, requestInfo *core.RequestInfo, rule *string) bool {
+	canAccess := memoizeRealtimeGuestAccessCheck(func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
 		calls++
-		return record.Id == "r1"
+		return record.Id == "r1", nil
 	})
 
 	guest := func(filter string) *core.RequestInfo {
@@ -59,11 +60,36 @@ func TestMemoizeRealtimeGuestAccessCheck(t *testing.T) {
 	}
 
 	for _, s := range scenarios {
-		if result := canAccess(s.record, s.requestInfo, s.rule); result != s.expected {
+		if result, err := canAccess(s.record, s.requestInfo, s.rule); err != nil || result != s.expected {
 			t.Fatalf("[%s] Expected %v, got %v", s.name, s.expected, result)
 		}
 		if calls != s.expectedCalls {
 			t.Fatalf("[%s] Expected %d calls, got %d", s.name, s.expectedCalls, calls)
 		}
+	}
+}
+
+func TestMemoizeRealtimeGuestAccessCheckNeverCachesAFailedCheck(t *testing.T) {
+	collection := core.NewBaseCollection("demo")
+	record := core.NewRecord(collection)
+	record.Id = "r1"
+	rule := "status = 'public'"
+	guest := &core.RequestInfo{Method: "GET", Query: map[string]string{}, Headers: map[string]string{}}
+
+	calls := 0
+	failing := true
+	canAccess := memoizeRealtimeGuestAccessCheck(func(*core.Record, *core.RequestInfo, *string) (bool, error) {
+		calls++
+		if failing {
+			return false, errors.New("connection reset")
+		}
+		return true, nil
+	})
+	if ok, err := canAccess(record, guest, &rule); err == nil || ok {
+		t.Fatalf("a failed check must surface its error, got ok=%v err=%v", ok, err)
+	}
+	failing = false
+	if ok, err := canAccess(record, guest, &rule); err != nil || !ok || calls != 2 {
+		t.Fatalf("a failed check must not be reused for the next guest: ok=%v err=%v calls=%d", ok, err, calls)
 	}
 }

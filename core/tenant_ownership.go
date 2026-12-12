@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
 )
 
@@ -18,41 +19,89 @@ const (
 	TenantIdField = "tenant_id"
 )
 
+const (
+	tenantIsolationPolicy = "tenant_isolation_policy"
+	tenantSessionPolicy   = "tenant_session_policy"
+)
+
 // EnableTenantRLS enables Row-Level Security on the specified table,
-// installing the tenant_isolation_policy for strict SQL-level tenant isolation.
+// installing the tenant policies for SQL-level tenant isolation.
 func (app *BaseApp) EnableTenantRLS(tableName string) error {
 	quotedTable := quoteRLSIdent(tableName)
 
-	query := fmt.Sprintf(`
-		GRANT SELECT, INSERT, UPDATE, DELETE ON %s TO %s, %s, %s;
-		ALTER TABLE %s ENABLE ROW LEVEL SECURITY;
-		DROP POLICY IF EXISTS tenant_isolation_policy ON %s;
-		CREATE POLICY tenant_isolation_policy ON %s
-			FOR ALL
-			TO %s, %s, %s
-			USING (tenant_id = NULLIF(current_setting('%s', true), ''))
-			WITH CHECK (tenant_id = NULLIF(current_setting('%s', true), ''));
-	`, quotedTable, RLSAnonRole, RLSAuthenticatedRole, RLSAPIRole,
-		quotedTable, quotedTable, quotedTable,
-		RLSAnonRole, RLSAuthenticatedRole, RLSAPIRole,
-		RLSTenantSetting, RLSTenantSetting)
-
-	_, err := app.NonconcurrentDB().NewQuery(query).Execute()
-	if err != nil {
-		return fmt.Errorf("failed to enable tenant RLS on table %s: %w", tableName, err)
-	}
-
-	return nil
+	// ruxbase: remove old table-wide grants atomically, then restore only the
+	// collection-derived column privileges. Unexposed native tables retain no
+	// external privileges until their explicit collection exposure.
+	return app.RunInTransaction(func(txApp App) error {
+		query := fmt.Sprintf("REVOKE ALL ON TABLE %s FROM %s, %s, %s; ALTER TABLE %s ENABLE ROW LEVEL SECURITY;", quotedTable, RLSAnonRole, RLSAuthenticatedRole, RLSAPIRole, quotedTable)
+		if _, err := txApp.DB().NewQuery(query + tenantPoliciesSQL(quotedTable)).Execute(); err != nil {
+			return fmt.Errorf("failed to enable tenant RLS on table %s: %w", tableName, err)
+		}
+		return syncRLSPolicies(txApp, true)
+	})
 }
 
-// DisableTenantRLS drops the tenant isolation policy and disables RLS on the table.
+// tenantPoliciesSQL returns the definition of the tenant policies of a table.
+//
+// The restrictive policy requires a verified auth membership. Tokenless access
+// is confined to a trusted database session owned by the table owner (the app's
+// server-side scoped transactions), never a restricted external SQL login.
+func tenantPoliciesSQL(quotedTable string) string {
+	trusted := "current_user = " + quoteRLSLiteral(RLSAuthenticatedRole) + " AND session_user = pg_get_userbyid((SELECT relowner FROM pg_class WHERE oid = " + quoteRLSLiteral(quotedTable) + "::regclass))"
+	session := "tenant_id = NULLIF(current_setting('" + RLSTenantSetting + "', true), '') AND COALESCE(current_setting('" + RLSTokenSetting + "', true), '') = '' AND " + trusted
+	match := "(tenant_id = (SELECT " + RLSSchema + ".tenant()) OR (" + session + "))"
+
+	return fmt.Sprintf(`
+		DROP POLICY IF EXISTS %[1]s ON %[3]s;
+		DROP POLICY IF EXISTS %[2]s ON %[3]s;
+		CREATE POLICY %[1]s ON %[3]s AS RESTRICTIVE FOR ALL TO %[4]s, %[5]s, %[6]s
+			USING (%[7]s) WITH CHECK (%[7]s);
+		CREATE POLICY %[2]s ON %[3]s AS PERMISSIVE FOR ALL TO %[5]s
+			USING (%[8]s) WITH CHECK (%[8]s);
+	`, tenantIsolationPolicy, tenantSessionPolicy, quotedTable,
+		RLSAnonRole, RLSAuthenticatedRole, RLSAPIRole,
+		match, session)
+}
+
+// UpgradeTenantRLSPolicies replaces the permissive tenant_isolation_policy of
+// the previous versions (it was OR-ed with the collection rules).
+func UpgradeTenantRLSPolicies(app App) error {
+	// Install verified tenant functions before replacing legacy policies.
+	if err := InstallRLS(app); err != nil {
+		return err
+	}
+	schema, err := currentSchema(app)
+	if err != nil {
+		return err
+	}
+
+	var tables []string
+	err = app.DB().NewQuery(`
+		SELECT tablename FROM pg_policies
+		WHERE schemaname = {:schema} AND policyname = {:policy}
+	`).Bind(dbx.Params{"schema": schema, "policy": tenantIsolationPolicy}).Column(&tables)
+	if err != nil {
+		return err
+	}
+
+	for _, table := range tables {
+		if _, err := app.DB().NewQuery("REVOKE ALL ON TABLE " + quoteRLSIdent(table) + " FROM " + rlsRoles + ";" + tenantPoliciesSQL(quoteRLSIdent(table))).Execute(); err != nil {
+			return fmt.Errorf("failed to upgrade the tenant policies of table %s: %w", table, err)
+		}
+	}
+
+	return syncRLSPolicies(app, true)
+}
+
+// DisableTenantRLS drops the tenant policies and disables RLS on the table.
 func (app *BaseApp) DisableTenantRLS(tableName string) error {
 	quotedTable := quoteRLSIdent(tableName)
 
 	query := fmt.Sprintf(`
-		DROP POLICY IF EXISTS tenant_isolation_policy ON %s;
+		DROP POLICY IF EXISTS %s ON %s;
+		DROP POLICY IF EXISTS %s ON %s;
 		ALTER TABLE %s DISABLE ROW LEVEL SECURITY;
-	`, quotedTable, quotedTable)
+	`, tenantIsolationPolicy, quotedTable, tenantSessionPolicy, quotedTable, quotedTable)
 
 	_, err := app.NonconcurrentDB().NewQuery(query).Execute()
 	if err != nil {

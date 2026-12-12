@@ -255,6 +255,13 @@ func (scenario *ApiScenario) test(t testing.TB) {
 		// @todo consider removing in favour of synctest.Wait()
 		if scenario.Delay > 0 {
 			time.Sleep(scenario.Delay)
+			// ruxbase: observe background work without closing admission.
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			err := testApp.AwaitBackgroundTasks(ctx)
+			cancel()
+			if err != nil {
+				t.Fatal(err)
+			}
 		}
 
 		if len(scenario.ExpectedContent) == 0 && len(scenario.NotExpectedContent) == 0 {

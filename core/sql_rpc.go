@@ -1,15 +1,23 @@
 package core
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core/cluster"
+	"github.com/AbdullahZaher/ruxbase/tools/search"
+	"github.com/AbdullahZaher/ruxbase/tools/security"
 )
+
+// ErrRPCAccessDenied is returned when the access rule of an exposed function
+// doesn't allow the call.
+var ErrRPCAccessDenied = errors.New("unauthorized: the function access rule doesn't allow the call")
 
 const DefaultRPCFunctionsTable = "_rpc_functions"
 
@@ -206,6 +214,64 @@ func parseRPCParameters(fn *RPCFunction) {
 	}
 }
 
+// newRPCRuleRequestInfo returns the request data available to the function access rules.
+func newRPCRuleRequestInfo(args map[string]any, authRecord *Record) *RequestInfo {
+	return &RequestInfo{
+		Context: RequestInfoContextDefault,
+		Method:  http.MethodPost,
+		Query:   map[string]string{},
+		Headers: map[string]string{},
+		Body:    args,
+		Auth:    authRecord,
+	}
+}
+
+// matchRPCAccessRule evaluates a function access rule with the same syntax and
+// semantics as the collection API rules.
+//
+// The functions aren't related to a collection, so the rule is resolved against
+// a single row virtual table that has only an "id" column.
+func (app *BaseApp) matchRPCAccessRule(rule string, requestInfo *RequestInfo) (bool, error) {
+	virtual := NewBaseCollection("__rpc_rule__" + security.PseudorandomString(6))
+
+	query := app.ConcurrentDB().Select("(1)").
+		PreFragment(fmt.Sprintf("WITH {{%s}} as (SELECT ''::text AS [[id]])", virtual.Name)).
+		From(virtual.Name)
+
+	resolver := NewRecordFieldResolver(app, virtual, requestInfo, true)
+
+	expr, err := search.FilterData(rule).BuildExpr(resolver)
+	if err != nil {
+		return false, err
+	}
+
+	if err := resolver.UpdateQuery(query); err != nil {
+		return false, err
+	}
+
+	var exists int
+	err = query.AndWhere(expr).Limit(1).Row(&exists)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+
+	return exists > 0, nil
+}
+
+// validateRPCAccessRule checks that the access rule can be evaluated.
+func (app *BaseApp) validateRPCAccessRule(rule string) error {
+	// the rules are evaluated only with the auth record and the function arguments
+	for _, unsupported := range []string{"@request.headers", "@request.query"} {
+		if strings.Contains(rule, unsupported) {
+			return fmt.Errorf("%s is not supported in function access rules", unsupported)
+		}
+	}
+
+	_, err := app.matchRPCAccessRule(rule, newRPCRuleRequestInfo(map[string]any{}, nil))
+
+	return err
+}
+
 // ExposeRPCFunction registers a function in the exposure ledger with an access rule.
 func (app *BaseApp) ExposeRPCFunction(opts ExposeFunctionOptions) (*RPCFunction, error) {
 	if DangerousBuiltinFunctions[strings.ToLower(opts.FunctionName)] {
@@ -219,6 +285,12 @@ func (app *BaseApp) ExposeRPCFunction(opts ExposeFunctionOptions) (*RPCFunction,
 
 	if fn.SecurityDefiner && (opts.AccessRule != nil && *opts.AccessRule == "") && !opts.AllowSecurityDefiner {
 		return nil, fmt.Errorf("security violation: function %q is SECURITY DEFINER and cannot be exposed publicly without explicit AllowSecurityDefiner opt-in", fn.Name)
+	}
+
+	if opts.AccessRule != nil && *opts.AccessRule != "" {
+		if err := app.validateRPCAccessRule(*opts.AccessRule); err != nil {
+			return nil, fmt.Errorf("invalid access rule: %w", err)
+		}
 	}
 
 	schema := opts.Schema
@@ -298,6 +370,16 @@ func (app *BaseApp) ExecuteRPC(name string, args map[string]any, authRecord *Rec
 			// Requires authentication
 			if authRecord == nil {
 				return nil, errors.New("unauthorized: authentication required to execute this function")
+			}
+
+			if !authRecord.IsSuperuser() {
+				allowed, err := app.matchRPCAccessRule(*fn.AccessRule, newRPCRuleRequestInfo(args, authRecord))
+				if err != nil {
+					return nil, fmt.Errorf("%w: %w", ErrRPCAccessDenied, err)
+				}
+				if !allowed {
+					return nil, ErrRPCAccessDenied
+				}
 			}
 		}
 	}

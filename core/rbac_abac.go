@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"ganigeorgiev.com/pocketbase/dbx"
+	"github.com/AbdullahZaher/ruxbase/core/cluster"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
 )
@@ -100,11 +101,21 @@ func DefaultSystemRoles() map[string][]string {
 
 // EnsureRBACSystemTables initializes the _roles physical table and default system roles.
 func (app *BaseApp) EnsureRBACSystemTables() error {
+	if app.systemTablesOnce != nil && app.systemTablesOnce.rbacReady.Load() {
+		return nil
+	}
 	if err := app.EnsureIAMSystemTables(); err != nil {
 		return err
 	}
+	// PostgreSQL transaction locks serialize cold initialization across all nodes.
+	// Never hold a process mutex while waiting for a database transaction lock.
 
-	return app.RunInTransaction(func(txApp App) error {
+	err := app.RunInTransaction(func(txApp App) error {
+		// ruxbase: serialize concurrent DDL across nodes/apps to prevent pg_type_typname_nsp_index races
+		if err := cluster.XactLock(txApp.NonconcurrentDB(), "rbac:system_tables"); err != nil {
+			return err
+		}
+
 		_, err := txApp.NonconcurrentDB().NewQuery(`
 			CREATE TABLE IF NOT EXISTS _roles (
 				id VARCHAR(15) PRIMARY KEY,
@@ -153,6 +164,10 @@ func (app *BaseApp) EnsureRBACSystemTables() error {
 
 		return nil
 	})
+	if err == nil && app.systemTablesOnce != nil && !app.IsTransactional() {
+		app.systemTablesOnce.rbacReady.Store(true)
+	}
+	return err
 }
 
 // CreateRole creates a new custom role within a tenant.

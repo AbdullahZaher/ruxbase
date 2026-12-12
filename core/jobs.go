@@ -116,6 +116,7 @@ type outboxFaultHooks struct {
 	beforeClaim    func() error
 	afterClaim     func(events []*OutboxEvent) error
 	beforeRenew    func(evt *OutboxEvent) error
+	afterRenew     func(evt *OutboxEvent, refreshedUntil types.DateTime)
 	beforeMarkPub  func(evt *OutboxEvent) error
 	afterMarkPub   func(evt *OutboxEvent, affected int64) error
 	beforeMarkFail func(evt *OutboxEvent) error
@@ -828,6 +829,9 @@ func (jm *JobsManager) renewOutboxLease(ctx context.Context, evt *OutboxEvent, l
 			return types.DateTime{}, ErrOutboxLeaseLost
 		}
 		return types.DateTime{}, err
+	}
+	if hooks := jm.getOutboxFaultHooks(); hooks != nil && hooks.afterRenew != nil {
+		hooks.afterRenew(evt, refreshed)
 	}
 	return refreshed, nil
 }

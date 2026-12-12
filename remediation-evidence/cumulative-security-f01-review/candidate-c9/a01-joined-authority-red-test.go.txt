@@ -1,0 +1,49 @@
+package apis_test
+
+import (
+	"net/url"
+	"testing"
+
+	"github.com/AbdullahZaher/ruxbase/apis"
+	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
+	"github.com/AbdullahZaher/ruxbase/tools/types"
+)
+
+func TestRealtimeTenantJoinAuthorityFailureStopsConnectedStream(t *testing.T) {
+	app, scopedCollection, user, _, _, fault := tenantAuthorityFixture(t, "create", "allowed", false)
+	target, err := app.FindRecordById(scopedCollection, "anchor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenantID := target.GetString(core.TenantIdField)
+
+	sourceCollection := core.NewBaseCollection("tenant_join_authority_sources")
+	sourceCollection.Fields.Add(&core.RelationField{Name: "target", CollectionId: scopedCollection.Id, MaxSelect: 1})
+	sourceCollection.ListRule = types.Pointer("target.tenant_id = '" + tenantID + "'")
+	if err := app.Save(sourceCollection); err != nil {
+		t.Fatal(err)
+	}
+	source := core.NewRecord(sourceCollection)
+	source.Id = "source000001abc"
+	source.Set("target", target.Id)
+	if err := app.Save(source); err != nil {
+		t.Fatal(err)
+	}
+
+	client := subscriptions.NewDefaultClient()
+	t.Cleanup(client.Discard)
+	topic := sourceCollection.Name + "/*?options=" + url.QueryEscape(`{"headers":{"X-Tenant-Id":"`+tenantID+`"}}`)
+	client.Subscribe(topic)
+	client.Set(apis.RealtimeClientAuthKey, user)
+	fault.probe = false
+	fault.failed.Store(false)
+	fault.armed.Store(true)
+
+	if err := apis.RealtimeCurrentRecordForTest(app, source, "join-error-cursor", client); err != nil {
+		t.Fatal(err)
+	}
+	if !fault.failed.Load() || !client.IsDiscarded() || len(snapshotAccessReceived(client)) != 0 {
+		t.Fatalf("uncertain joined authorization must discard before cursor delivery: injected=%v discarded=%v", fault.failed.Load(), client.IsDiscarded())
+	}
+}

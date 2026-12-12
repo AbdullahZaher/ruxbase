@@ -65,6 +65,46 @@ func TestHookLength(t *testing.T) {
 	}
 }
 
+func TestHookHasApplicableHandlersExcludingPtrs(t *testing.T) {
+	mainHook := &Hook[*mockTagsEvent]{}
+	taggedAll := NewTaggedHook(mainHook)
+	taggedPosts := NewTaggedHook(mainHook, "posts")
+	taggedLogs := NewTaggedHook(mainHook, "_logs")
+
+	if taggedAll.HasApplicableHandlersExcludingPtrs([]string{"_logs"}) {
+		t.Fatal("Expected false for empty hook")
+	}
+
+	sysHandler := &Handler[*mockTagsEvent]{Id: "__pbCollectionSystemHook__", Func: func(e *mockTagsEvent) error { return e.Next() }}
+	taggedAll.Bind(sysHandler)
+	if taggedAll.HasApplicableHandlersExcludingPtrs([]string{"_logs"}, sysHandler) {
+		t.Fatal("Expected false when only excluded system pointer is registered")
+	}
+
+	// Colliding string ID with a different Handler pointer must NOT be excluded.
+	colliding := &Handler[*mockTagsEvent]{Id: "__pbCollectionSystemHook__", Func: func(e *mockTagsEvent) error { return e.Next() }}
+	taggedAll.Bind(colliding)
+	if !taggedAll.HasApplicableHandlersExcludingPtrs([]string{"_logs"}, sysHandler) {
+		t.Fatal("Expected true when handler with colliding ID has different pointer")
+	}
+	taggedAll.Unbind(colliding.Id)
+
+	// Re-bind sysHandler and test tag applicability.
+	taggedAll.Bind(sysHandler)
+	postsID := taggedPosts.BindFunc(func(e *mockTagsEvent) error { return e.Next() })
+	if taggedAll.HasApplicableHandlersExcludingPtrs([]string{"_logs"}, sysHandler) {
+		t.Fatal("Expected false when custom handler is tagged only for 'posts'")
+	}
+
+	logsID := taggedLogs.BindFunc(func(e *mockTagsEvent) error { return e.Next() })
+	if !taggedAll.HasApplicableHandlersExcludingPtrs([]string{"_logs"}, sysHandler) {
+		t.Fatal("Expected true when custom handler is tagged for '_logs'")
+	}
+
+	taggedLogs.Unbind(logsID)
+	taggedPosts.Unbind(postsID)
+}
+
 func TestHookUnbind(t *testing.T) {
 	h := Hook[*Event]{}
 

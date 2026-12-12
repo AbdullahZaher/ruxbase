@@ -31,6 +31,16 @@ Ruxbase implements secure, ephemeral **Broadcast** and **Presence** natively wit
 
 ## 2. API & Topic Specifications
 
+### Authorization
+
+- Publishing (`POST /api/realtime/broadcast` and `POST /api/realtime/presence`) requires authentication.
+- Only authenticated realtime connections receive the `broadcast:` and `presence:` events.
+- The events are scoped to the tenant (the `X-Tenant-Id` header or the auth record tenant), which requires an active membership. A connection receives only the events of its own tenant, and the connections without a tenant only the events without one.
+- The presence `clientId` must be a realtime connection with the same authorization as the request (subscribe with `POST /api/realtime` first).
+- Limits: channel and event names up to 128 characters, presence state up to 4 KB, up to 100 presence channels per connection. In cluster mode a broadcast message that doesn't fit in a `NOTIFY` payload (7000 bytes) is refused.
+
+There is no per channel authorization: every authenticated user of a tenant can publish to and subscribe to any of its channels.
+
 ### 2.1 Ephemeral Broadcast Protocol
 - **Subscription Topic:** `broadcast:<channel_name>`
 - **Publish Endpoint:** `POST /api/realtime/broadcast`

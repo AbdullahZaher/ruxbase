@@ -227,8 +227,72 @@ func InstallRLS(txApp App) error {
 		END
 		$ruxbase$;
 
+		-- tenant returns the ruxbase.tenant_id setting only if the auth record
+		-- of the token is an active member of that active tenant, otherwise NULL
+		-- (the setting alone is not trusted because any role can change it).
+		CREATE OR REPLACE FUNCTION ` + RLSSchema + `.tenant() RETURNS text
+		LANGUAGE plpgsql STABLE SECURITY DEFINER
+		SET search_path = ` + searchPath + ` AS $ruxbase$
+		DECLARE
+			requested text := NULLIF(current_setting('` + RLSTenantSetting + `', true), '');
+			member text;
+		BEGIN
+			IF requested IS NULL THEN
+				RETURN NULL;
+			END IF;
+
+			member := ` + RLSSchema + `.auth() ->> 'id';
+			IF member IS NULL THEN
+				RETURN NULL;
+			END IF;
+
+			IF EXISTS (
+				SELECT 1 FROM ` + quoteRLSIdent(schema) + `._tenant_memberships m
+				JOIN ` + quoteRLSIdent(schema) + `._tenants t ON t.id = m.tenant_id
+				WHERE m.tenant_id = requested AND m.user_id = member
+					AND m.status = 'active' AND t.status = 'active'
+			) THEN
+				RETURN requested;
+			END IF;
+
+			RETURN NULL;
+		END
+		$ruxbase$;
+
+		-- tenant_guard rejects the writes of another tenant while the
+		-- ruxbase.tenant_guard setting is set (see core.RunWithTenantWriteGuard).
+		CREATE OR REPLACE FUNCTION ` + RLSSchema + `.tenant_guard() RETURNS trigger
+		LANGUAGE plpgsql
+		SET search_path = pg_catalog, pg_temp AS $ruxbase$
+		DECLARE
+			guard text := NULLIF(current_setting('` + RLSTenantGuardSetting + `', true), '');
+		BEGIN
+			IF guard = '` + TenantWriteGuardDenyAll + `' THEN
+				RAISE EXCEPTION 'unscoped delete cannot change tenant scoped records' USING ERRCODE = '42501';
+			END IF;
+			IF guard IS NOT NULL THEN
+				IF TG_OP <> 'INSERT' THEN
+					IF OLD.tenant_id IS DISTINCT FROM guard THEN
+						RAISE EXCEPTION 'cross-tenant write rejected' USING ERRCODE = '42501';
+					END IF;
+				END IF;
+				IF TG_OP <> 'DELETE' THEN
+					IF NEW.tenant_id IS DISTINCT FROM guard THEN
+						RAISE EXCEPTION 'cross-tenant write rejected' USING ERRCODE = '42501';
+					END IF;
+				END IF;
+			END IF;
+
+			IF TG_OP = 'DELETE' THEN
+				RETURN OLD;
+			END IF;
+
+			RETURN NEW;
+		END
+		$ruxbase$;
+
 		REVOKE ALL ON ALL FUNCTIONS IN SCHEMA ` + RLSSchema + ` FROM PUBLIC;
-		GRANT EXECUTE ON FUNCTION ` + RLSSchema + `.auth(), ` + RLSSchema + `.set_claims(text, boolean) TO ` + roles + `;
+		GRANT EXECUTE ON FUNCTION ` + RLSSchema + `.auth(), ` + RLSSchema + `.set_claims(text, boolean), ` + RLSSchema + `.tenant() TO ` + roles + `;
 	`).Execute()
 	if err != nil {
 		return fmt.Errorf("failed to create the ruxbase RLS functions: %w", err)
@@ -296,6 +360,7 @@ func UninstallRLS(txApp App) error {
 			for _, rule := range []string{RLSRuleList, RLSRuleView, RLSRuleCreate, RLSRuleUpdate, RLSRuleDelete} {
 				b.WriteString("DROP POLICY IF EXISTS " + quoteRLSIdent(rlsPolicyName(rule)) + " ON " + table + ";\n")
 			}
+			b.WriteString(dropTenantRLSSQL(table))
 			b.WriteString("ALTER TABLE " + table + " DISABLE ROW LEVEL SECURITY;\n")
 		}
 		b.WriteString("REVOKE ALL ON TABLE " + table + " FROM " + rlsRoles + ";\n")
@@ -423,6 +488,7 @@ func applyRLSDefinition(txApp App, collection *Collection, functions []string, d
 		for _, rule := range []string{RLSRuleList, RLSRuleView, RLSRuleCreate, RLSRuleUpdate, RLSRuleDelete} {
 			drop.WriteString("DROP POLICY IF EXISTS " + quoteRLSIdent(rlsPolicyName(rule)) + " ON " + table + ";\n")
 		}
+		drop.WriteString(dropTenantRLSSQL(table))
 	} else {
 		// ruxbase: ensure security_invoker = true so that queries on views enforce
 		// underlying base table RLS policies and privileges as the invoking role.

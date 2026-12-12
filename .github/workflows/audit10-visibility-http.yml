@@ -1,0 +1,82 @@
+name: audit10 visibility http smoke
+on:
+  pull_request:
+    paths:
+      - 'tests/e2e/audit10_visibility_http_test.go'
+      - '.github/workflows/audit10-visibility-http.yml'
+permissions:
+  contents: read
+jobs:
+  visibility-http:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: [17, 18]
+        strict: ['false', 'true']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.x'
+      - name: Start dedicated disposable database
+        env:
+          PG_MAJOR: ${{ matrix.postgres }}
+        run: |
+          set -euo pipefail
+          image="pgvector/pgvector:0.8.7-pg${PG_MAJOR}-trixie"
+          case "$PG_MAJOR" in
+            17) expected=sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7 ;;
+            18) expected=sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa ;;
+            *) exit 1 ;;
+          esac
+          docker pull "$image"
+          test "$(docker image inspect --format '{{.Id}}' "$image")" = "$expected"
+          docker run --pull=never -d --name audit10-visibility-db -p 127.0.0.1::5432 \
+            -e POSTGRES_PASSWORD=ci-sse-disposable "$expected" \
+            postgres -c wal_level=logical -c fsync=on -c synchronous_commit=on -c full_page_writes=on
+          for i in $(seq 1 90); do
+            docker exec audit10-visibility-db pg_isready -h 127.0.0.1 -U postgres -q && break
+            sleep 1
+          done
+          docker exec audit10-visibility-db pg_isready -h 127.0.0.1 -U postgres -q
+          docker exec -i audit10-visibility-db psql -X -U postgres -v ON_ERROR_STOP=1 \
+            -v app_password=ci-sse-app < scripts/ci-db-setup.sql
+          endpoint=$(docker port audit10-visibility-db 5432/tcp)
+          [[ "$endpoint" =~ ^127\.0\.0\.1:[0-9]+$ ]]
+          echo "RUXBASE_TEST_URL=postgres://ruxbase_app:ci-sse-app@$endpoint/ruxbase_test?sslmode=disable" >> "$GITHUB_ENV"
+      - name: Exercise scoped HTTP pull and acknowledgment
+        env:
+          AUDIT10_DISPOSABLE_HOST: 'YES'
+          RUXBASE_AUDIT10_VISIBILITY_PROFILE: smoke
+          RUXBASE_RLS_STRICT: ${{ matrix.strict }}
+        run: |
+          set -euo pipefail
+          go test -race -count=1 -timeout 5m -json -run '^TestAudit10VisibilityHTTP$' ./tests/e2e > visibility-http.jsonl
+          bash scripts/check-recovered-panics.sh visibility-http.jsonl
+          jq -e -s '
+            ([.[] | select(.Package == "github.com/AbdullahZaher/ruxbase/tests/e2e" and .Test == "TestAudit10VisibilityHTTP" and .Action == "pass")] | length) == 1
+            and ([.[] | select(.Package == "github.com/AbdullahZaher/ruxbase/tests/e2e" and .Test == null and .Action == "pass")] | length) == 1
+            and ([.[] | select(.Action == "fail" or .Action == "skip")] | length) == 0
+            and ([.[] | select(.Test == "TestAudit10VisibilityHTTP" and .Action == "output" and (.Output | contains("audit10_visibility_http_window ")))] | length) == 2
+            and ([.[] | select(.Test == "TestAudit10VisibilityHTTP" and .Action == "output" and (.Output | contains("audit10_visibility_http_observation profile=smoke strict=${{ matrix.strict }} windows=2 cycles=16 scheduled_seconds=8 principals=4 tenants=2 ids_per_principal=5000 nodes=2 journal_rows=10032 expected_denials=5 unexpected=0")))] | length) == 1
+            and ([.[] | select(.Test == "TestAudit10VisibilityHTTP" and .Action == "output" and (.Output | contains("audit10_visibility_http_sample ")))] | length) == 16
+          ' visibility-http.jsonl
+          jq -r 'select(.Action == "output" and (.Output | contains("audit10_visibility_http_"))) | .Output' visibility-http.jsonl
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: audit10-visibility-http-pg${{ matrix.postgres }}-strict-${{ matrix.strict }}
+          path: visibility-http.jsonl
+          if-no-files-found: warn
+      - name: Remove disposable database
+        if: always()
+        run: |
+          if docker container inspect audit10-visibility-db >/dev/null 2>&1; then
+            docker rm -f -v audit10-visibility-db
+          fi

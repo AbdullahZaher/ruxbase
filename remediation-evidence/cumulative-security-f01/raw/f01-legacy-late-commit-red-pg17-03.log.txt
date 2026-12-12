@@ -1,0 +1,10 @@
+waiting for server to start.... done
+server started
+CREATE ROLE
+CREATE DATABASE
+CREATE EXTENSION
+CREATE EXTENSION
+=== RUN   TestRealtimeAtomicCaptureLateCommitLegacyDelta
+    realtime_atomic_capture_test.go:431: late committed deletion silently crossed timestamp baseline: status=200 body={"collection":"atomic_realtime_records","syncedAt":"2026-12-11T23:18:29.31527Z","records":[],"deleted":[]}
+--- FAIL: TestRealtimeAtomicCaptureLateCommitLegacyDelta (0.20s)
+FAIL

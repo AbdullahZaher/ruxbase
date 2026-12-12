@@ -10,7 +10,17 @@ import (
 // ruxbase: the guests realtime access checks of a record broadcast are executed once
 // for the same inputs (instead of one query per subscribed guest with a non-public rule).
 
-type realtimeAccessCheck func(record *core.Record, requestInfo *core.RequestInfo, rule *string) bool
+// realtimeAccessCheck decides whether one client may receive a record event.
+// A non-nil error means the decision could not be made (the database failed):
+// it is never a denial, and the caller must not let the client move past the event.
+type realtimeAccessCheck func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error)
+
+// realtimeAccessFromBool adapts an access check that reports no database failure.
+func realtimeAccessFromBool(check func(record *core.Record, requestInfo *core.RequestInfo, rule *string) bool) realtimeAccessCheck {
+	return func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
+		return check(record, requestInfo, rule), nil
+	}
+}
 
 // memoizeRealtimeGuestAccessCheck wraps canAccess so that its result is reused for
 // the guests with the same subscription query and headers, the same rule and record.
@@ -21,7 +31,7 @@ func memoizeRealtimeGuestAccessCheck(canAccess realtimeAccessCheck) realtimeAcce
 	var mu sync.Mutex
 	results := map[string]bool{}
 
-	return func(record *core.Record, requestInfo *core.RequestInfo, rule *string) bool {
+	return func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
 		if requestInfo.Auth != nil {
 			return canAccess(record, requestInfo, rule)
 		}
@@ -35,18 +45,21 @@ func memoizeRealtimeGuestAccessCheck(canAccess realtimeAccessCheck) realtimeAcce
 		result, ok := results[key]
 		mu.Unlock()
 		if ok {
-			return result
+			return result, nil
 		}
 
 		// note: a concurrent check with the same key could be executed twice
 		// (it has the same result, so it is not worth blocking the other checks)
-		result = canAccess(record, requestInfo, rule)
+		result, err := canAccess(record, requestInfo, rule)
+		if err != nil {
+			return false, err // a failed check is not a result: never share it
+		}
 
 		mu.Lock()
 		results[key] = result
 		mu.Unlock()
 
-		return result
+		return result, nil
 	}
 }
 

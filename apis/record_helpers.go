@@ -380,10 +380,13 @@ func expandFetch(app core.App, originalRequestInfo *core.RequestInfo) core.Expan
 	requestInfoPtr.Context = core.RequestInfoContextExpand
 
 	return func(relCollection *core.Collection, relIds []string) ([]*core.Record, error) {
-		records, findErr := app.FindRecordsByIds(relCollection.Id, relIds, func(q *dbx.SelectQuery) error {
+		ruleFunc := func(q *dbx.SelectQuery) error {
 			if requestInfoPtr.Auth != nil && requestInfoPtr.Auth.IsSuperuser() {
 				return nil // superusers can access everything
 			}
+
+			// ruxbase: tenant isolation
+			whereTenant(app, requestInfoPtr, relCollection, q)
 
 			if relCollection.ViewRule == nil {
 				return fmt.Errorf("only superusers can view collection %q records", relCollection.Name)
@@ -406,6 +409,14 @@ func expandFetch(app core.App, originalRequestInfo *core.RequestInfo) core.Expan
 			}
 
 			return nil
+		}
+
+		// ruxbase: with the database tenant restrictions (see core.RunInTenantScope)
+		var records []*core.Record
+		findErr := core.RunInTenantScope(app, requestInfoPtr, relCollection, func(scopedApp core.App) error {
+			var err error
+			records, err = scopedApp.FindRecordsByIds(relCollection, relIds, ruleFunc)
+			return err
 		})
 		if findErr != nil {
 			return nil, findErr

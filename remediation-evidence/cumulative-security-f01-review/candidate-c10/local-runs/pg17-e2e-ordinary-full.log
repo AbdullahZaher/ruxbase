@@ -1,0 +1,710 @@
+waiting for server to start.... done
+server started
+CREATE ROLE
+CREATE DATABASE
+CREATE EXTENSION
+CREATE EXTENSION
+=== RUN   TestAdminBypassRejection
+=== RUN   TestAdminBypassRejection/Guest_List_admin_vault_->_403
+=== RUN   TestAdminBypassRejection/Guest_View_admin_vault_->_403
+=== RUN   TestAdminBypassRejection/Guest_Create_admin_vault_->_403
+=== RUN   TestAdminBypassRejection/Guest_Update_admin_vault_->_403
+=== RUN   TestAdminBypassRejection/Guest_Delete_admin_vault_->_403
+=== RUN   TestAdminBypassRejection/User_List_admin_vault_->_403
+=== RUN   TestAdminBypassRejection/User_View_admin_vault_->_403
+=== RUN   TestAdminBypassRejection/Superuser_View_admin_vault_->_200
+--- PASS: TestAdminBypassRejection (0.24s)
+    --- PASS: TestAdminBypassRejection/Guest_List_admin_vault_->_403 (0.00s)
+    --- PASS: TestAdminBypassRejection/Guest_View_admin_vault_->_403 (0.00s)
+    --- PASS: TestAdminBypassRejection/Guest_Create_admin_vault_->_403 (0.00s)
+    --- PASS: TestAdminBypassRejection/Guest_Update_admin_vault_->_403 (0.00s)
+    --- PASS: TestAdminBypassRejection/Guest_Delete_admin_vault_->_403 (0.00s)
+    --- PASS: TestAdminBypassRejection/User_List_admin_vault_->_403 (0.00s)
+    --- PASS: TestAdminBypassRejection/User_View_admin_vault_->_403 (0.00s)
+    --- PASS: TestAdminBypassRejection/Superuser_View_admin_vault_->_200 (0.00s)
+=== RUN   TestSystemTableDirectAccessRejection
+=== RUN   TestSystemTableDirectAccessRejection/Anon__superusers
+=== RUN   TestSystemTableDirectAccessRejection/Auth__superusers
+=== RUN   TestSystemTableDirectAccessRejection/Anon__collections
+=== RUN   TestSystemTableDirectAccessRejection/Auth__collections
+=== RUN   TestSystemTableDirectAccessRejection/Anon__params
+=== RUN   TestSystemTableDirectAccessRejection/Auth__params
+=== RUN   TestSystemTableDirectAccessRejection/Anon__externalAuths
+=== RUN   TestSystemTableDirectAccessRejection/Auth__externalAuths
+--- PASS: TestSystemTableDirectAccessRejection (0.03s)
+    --- PASS: TestSystemTableDirectAccessRejection/Anon__superusers (0.00s)
+    --- PASS: TestSystemTableDirectAccessRejection/Auth__superusers (0.00s)
+    --- PASS: TestSystemTableDirectAccessRejection/Anon__collections (0.00s)
+    --- PASS: TestSystemTableDirectAccessRejection/Auth__collections (0.00s)
+    --- PASS: TestSystemTableDirectAccessRejection/Anon__params (0.00s)
+    --- PASS: TestSystemTableDirectAccessRejection/Auth__params (0.00s)
+    --- PASS: TestSystemTableDirectAccessRejection/Anon__externalAuths (0.00s)
+    --- PASS: TestSystemTableDirectAccessRejection/Auth__externalAuths (0.00s)
+=== RUN   TestCrossTenantIsolationMatrix
+=== RUN   TestCrossTenantIsolationMatrix/Tenant_B_List_only_returns_Item_B
+=== RUN   TestCrossTenantIsolationMatrix/Tenant_B_View_Item_A_->_404_Not_Found
+=== RUN   TestCrossTenantIsolationMatrix/Tenant_B_Update_Item_A_->_404_Not_Found
+=== RUN   TestCrossTenantIsolationMatrix/Tenant_B_Delete_Item_A_->_404_Not_Found
+=== RUN   TestCrossTenantIsolationMatrix/Tenant_B_Spoofed_Create_for_Tenant_A_->_400_BadRequest
+--- PASS: TestCrossTenantIsolationMatrix (0.07s)
+    --- PASS: TestCrossTenantIsolationMatrix/Tenant_B_List_only_returns_Item_B (0.00s)
+    --- PASS: TestCrossTenantIsolationMatrix/Tenant_B_View_Item_A_->_404_Not_Found (0.00s)
+    --- PASS: TestCrossTenantIsolationMatrix/Tenant_B_Update_Item_A_->_404_Not_Found (0.00s)
+    --- PASS: TestCrossTenantIsolationMatrix/Tenant_B_Delete_Item_A_->_404_Not_Found (0.00s)
+    --- PASS: TestCrossTenantIsolationMatrix/Tenant_B_Spoofed_Create_for_Tenant_A_->_400_BadRequest (0.00s)
+=== RUN   TestUnsupportedPolicyConditionsFailClosed
+--- PASS: TestUnsupportedPolicyConditionsFailClosed (0.05s)
+=== RUN   TestForgedIdentityRejection
+=== RUN   TestForgedIdentityRejection/Malformed_token_->_401
+=== RUN   TestForgedIdentityRejection/Random_noise_token_->_401
+--- PASS: TestForgedIdentityRejection (0.04s)
+    --- PASS: TestForgedIdentityRejection/Malformed_token_->_401 (0.00s)
+    --- PASS: TestForgedIdentityRejection/Random_noise_token_->_401 (0.00s)
+=== RUN   TestBackupAndRestore
+--- PASS: TestBackupAndRestore (0.30s)
+=== RUN   TestBootstrapOnEmptyDatabase
+--- PASS: TestBootstrapOnEmptyDatabase (0.27s)
+=== RUN   TestClusterRealtime
+=== PAUSE TestClusterRealtime
+=== RUN   TestClusterCollectionsSync
+=== PAUSE TestClusterCollectionsSync
+=== RUN   TestClusterCron
+=== PAUSE TestClusterCron
+=== RUN   TestClusterRateLimit
+=== PAUSE TestClusterRateLimit
+=== RUN   TestClusterConcurrentBootstrap
+=== PAUSE TestClusterConcurrentBootstrap
+=== RUN   TestMCPDisabled
+--- PASS: TestMCPDisabled (0.04s)
+=== RUN   TestMCPUnauthorized
+--- PASS: TestMCPUnauthorized (0.03s)
+=== RUN   TestMCPTools
+--- PASS: TestMCPTools (0.16s)
+=== RUN   TestReplicationDirectChanges
+=== PAUSE TestReplicationDirectChanges
+=== RUN   TestReplicationLeaderFailover
+=== PAUSE TestReplicationLeaderFailover
+=== RUN   TestReplicationLatency
+=== PAUSE TestReplicationLatency
+=== RUN   TestReplicationFallbackWithoutReplicationRole
+=== PAUSE TestReplicationFallbackWithoutReplicationRole
+=== RUN   TestDedicatedWALStreaming
+    replication_test.go:524: disposable dedicated WAL fixture not configured
+--- SKIP: TestDedicatedWALStreaming (0.00s)
+=== RUN   TestRLSRoles
+--- PASS: TestRLSRoles (0.03s)
+=== RUN   TestRLSOwnerRule
+--- PASS: TestRLSOwnerRule (0.09s)
+=== RUN   TestRLSViewRuleNotExternal
+--- PASS: TestRLSViewRuleNotExternal (0.12s)
+=== RUN   TestRLSRejectedTokens
+--- PASS: TestRLSRejectedTokens (3.61s)
+=== RUN   TestRLSRelationRule
+--- PASS: TestRLSRelationRule (0.11s)
+=== RUN   TestRLSUntranslatableRuleDenies
+--- PASS: TestRLSUntranslatableRuleDenies (0.10s)
+=== RUN   TestRLSPrivileges
+=== RUN   TestRLSPrivileges/hidden_column
+=== RUN   TestRLSPrivileges/system_table__params
+=== RUN   TestRLSPrivileges/system_table__collections
+=== RUN   TestRLSPrivileges/system_table__realtime_events
+=== RUN   TestRLSPrivileges/system_collection__superusers
+=== RUN   TestRLSPrivileges/auth_collection_email
+=== RUN   TestRLSPrivileges/auth_collection_password
+=== RUN   TestRLSPrivileges/auth_collection_write
+--- PASS: TestRLSPrivileges (0.09s)
+    --- PASS: TestRLSPrivileges/hidden_column (0.00s)
+    --- PASS: TestRLSPrivileges/system_table__params (0.00s)
+    --- PASS: TestRLSPrivileges/system_table__collections (0.00s)
+    --- PASS: TestRLSPrivileges/system_table__realtime_events (0.00s)
+    --- PASS: TestRLSPrivileges/system_collection__superusers (0.00s)
+    --- PASS: TestRLSPrivileges/auth_collection_email (0.00s)
+    --- PASS: TestRLSPrivileges/auth_collection_password (0.00s)
+    --- PASS: TestRLSPrivileges/auth_collection_write (0.00s)
+=== RUN   TestRLSWrites
+--- PASS: TestRLSWrites (0.09s)
+=== RUN   TestRLSStrictMode
+=== RUN   TestRLSStrictMode/strict=false
+=== RUN   TestRLSStrictMode/strict=true
+--- PASS: TestRLSStrictMode (0.11s)
+    --- PASS: TestRLSStrictMode/strict=false (0.06s)
+    --- PASS: TestRLSStrictMode/strict=true (0.06s)
+=== RUN   TestFullTextSearch
+--- PASS: TestFullTextSearch (0.06s)
+=== RUN   TestVectorSearch
+--- PASS: TestVectorSearch (0.06s)
+=== RUN   TestAI_ScopedAgentDiscoveryLeastPrivilegeAndCrossTenantNegatives
+--- PASS: TestAI_ScopedAgentDiscoveryLeastPrivilegeAndCrossTenantNegatives (0.11s)
+=== RUN   TestAI_HumanApprovalWorkflowAndReplayBypassPrevention
+--- PASS: TestAI_HumanApprovalWorkflowAndReplayBypassPrevention (0.04s)
+=== RUN   TestAI_KnowledgeRAGCrossTenantIsolation
+--- PASS: TestAI_KnowledgeRAGCrossTenantIsolation (0.08s)
+=== RUN   TestPlugins_VersionedLifecycleCompatibilityAndIsolation
+--- PASS: TestPlugins_VersionedLifecycleCompatibilityAndIsolation (0.04s)
+=== RUN   TestAPIError_DomainMappings
+=== RUN   TestAPIError_DomainMappings/Tenant_Access_Denied
+=== RUN   TestAPIError_DomainMappings/Tenant_Suspended
+=== RUN   TestAPIError_DomainMappings/Tenant_Not_Found
+=== RUN   TestAPIError_DomainMappings/Cross_Tenant_Relation_Forbidden
+=== RUN   TestAPIError_DomainMappings/Tenant_Mismatch
+=== RUN   TestAPIError_DomainMappings/Tenant_File_Access_Denied
+=== RUN   TestAPIError_DomainMappings/Service_Account_Expired
+=== RUN   TestAPIError_DomainMappings/Service_Account_Revoked
+=== RUN   TestAPIError_DomainMappings/Role_Not_Found
+--- PASS: TestAPIError_DomainMappings (0.00s)
+    --- PASS: TestAPIError_DomainMappings/Tenant_Access_Denied (0.00s)
+    --- PASS: TestAPIError_DomainMappings/Tenant_Suspended (0.00s)
+    --- PASS: TestAPIError_DomainMappings/Tenant_Not_Found (0.00s)
+    --- PASS: TestAPIError_DomainMappings/Cross_Tenant_Relation_Forbidden (0.00s)
+    --- PASS: TestAPIError_DomainMappings/Tenant_Mismatch (0.00s)
+    --- PASS: TestAPIError_DomainMappings/Tenant_File_Access_Denied (0.00s)
+    --- PASS: TestAPIError_DomainMappings/Service_Account_Expired (0.00s)
+    --- PASS: TestAPIError_DomainMappings/Service_Account_Revoked (0.00s)
+    --- PASS: TestAPIError_DomainMappings/Role_Not_Found (0.00s)
+=== RUN   TestAPIError_SQLSTATEMappings
+=== RUN   TestAPIError_SQLSTATEMappings/RLS_Policy_Violation_(42501)
+=== RUN   TestAPIError_SQLSTATEMappings/Unique_Constraint_Violation_(23505)
+=== RUN   TestAPIError_SQLSTATEMappings/Foreign_Key_Violation_(23503)
+=== RUN   TestAPIError_SQLSTATEMappings/Check_Constraint_Violation_(23514)
+=== RUN   TestAPIError_SQLSTATEMappings/Undefined_Table_(42P01)
+--- PASS: TestAPIError_SQLSTATEMappings (0.00s)
+    --- PASS: TestAPIError_SQLSTATEMappings/RLS_Policy_Violation_(42501) (0.00s)
+    --- PASS: TestAPIError_SQLSTATEMappings/Unique_Constraint_Violation_(23505) (0.00s)
+    --- PASS: TestAPIError_SQLSTATEMappings/Foreign_Key_Violation_(23503) (0.00s)
+    --- PASS: TestAPIError_SQLSTATEMappings/Check_Constraint_Violation_(23514) (0.00s)
+    --- PASS: TestAPIError_SQLSTATEMappings/Undefined_Table_(42P01) (0.00s)
+=== RUN   TestAPIError_CredentialSanitization
+--- PASS: TestAPIError_CredentialSanitization (0.00s)
+=== RUN   TestAPIError_ServiceAccountPrincipalResolution
+--- PASS: TestAPIError_ServiceAccountPrincipalResolution (0.03s)
+=== RUN   TestAudit10ScopeABackupRestore
+    audit10_backup_restore_test.go:28: opt-in isolated restore diagnostic
+--- SKIP: TestAudit10ScopeABackupRestore (0.00s)
+=== RUN   TestAudit10LifecycleRowAdmission
+--- PASS: TestAudit10LifecycleRowAdmission (0.00s)
+=== RUN   TestAudit10CapacityAccounting
+    audit10_capacity_test.go:125: opt-in capacity diagnostic
+--- SKIP: TestAudit10CapacityAccounting (0.00s)
+=== RUN   TestAudit10NetworkSSE
+    audit10_network_sse_test.go:68: opt-in network SSE diagnostic
+--- SKIP: TestAudit10NetworkSSE (0.00s)
+=== RUN   TestAudit10RuntimeCounter
+--- PASS: TestAudit10RuntimeCounter (0.00s)
+=== RUN   TestAudit10VisibilityHTTP
+    audit10_visibility_http_test.go:84: opt-in visibility HTTP diagnostic
+--- SKIP: TestAudit10VisibilityHTTP (0.00s)
+=== RUN   TestCLI_CheckCommand
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "Database Connectivity",
+      "passed": true,
+      "detail": "Connection alive and responsive"
+    },
+    {
+      "name": "PostgreSQL Compatibility (\u003e= 17.0)",
+      "passed": true,
+      "detail": "Server version num is 170012 (PostgreSQL 17+)"
+    },
+    {
+      "name": "pgvector Extension",
+      "passed": true,
+      "detail": "pgvector extension is installed and available"
+    },
+    {
+      "name": "Schema Migrations",
+      "passed": true,
+      "detail": "20 migrations recorded in _migrations"
+    },
+    {
+      "name": "Data Directory",
+      "passed": true,
+      "detail": "Configured data directory: /tmp/pb_test_2714479905"
+    }
+  ]
+}
+--- PASS: TestCLI_CheckCommand (0.13s)
+=== RUN   TestCLI_DeployCommand
+{
+  "platformRequirements": [
+    "External PostgreSQL 17 or 18 instance with SSL enabled (dev embedded Postgres is for local dev only)",
+    "pgvector extension enabled for semantic search and embedding vectors",
+    "Linux AMD64 or ARM64 container runtime with non-root execution user (UID 10001)",
+    "Reverse proxy (Nginx, Caddy, Traefik, or AWS ALB) terminating TLS with HTTP/2 or HTTP/3"
+  ],
+  "securityChecklist": [
+    "Set --dev=false in all production environments",
+    "Provide a dedicated 32-character RUXBASE_ENCRYPTION_KEY",
+    "Never connect the runtime as superuser 'postgres' (use least-privilege 'ruxbase_app')",
+    "Run 'ruxbase-role-check' before admitting new serving instances",
+    "Keep backup storage on encrypted S3 or local volume with daily snapshot schedules"
+  ],
+  "databaseRoles": {
+    "ruxbase_app": "Runtime pool identity: DML only (SELECT, INSERT, UPDATE, DELETE); cannot alter schema or grant roles",
+    "ruxbase_migrator": "Offline migration identity: DDL authority (CREATE, ALTER, DROP) executed strictly during deploy gates",
+    "ruxbase_provisioner": "Database DBA bootstrap identity: creates database, schemas, and extensions"
+  },
+  "recommendedEnv": {
+    "DATABASE_URL": "postgres://ruxbase_app:***@postgres-host:5432/ruxbase?sslmode=verify-full",
+    "RUXBASE_ENCRYPTION_KEY": "\u003c32_character_random_hex_secret\u003e",
+    "RUXBASE_MAX_IDLE_CONNS": "10",
+    "RUXBASE_MAX_OPEN_CONNS": "50"
+  }
+}
+--- PASS: TestCLI_DeployCommand (0.04s)
+=== RUN   TestCLI_InitCommand
+{
+  "directory": "/tmp/ruxbase_init_test_1069896314",
+  "dataDir": "/tmp/ruxbase_init_test_1069896314/ruxbase_data",
+  "created": [
+    "/tmp/ruxbase_init_test_1069896314/ruxbase_data",
+    "/tmp/ruxbase_init_test_1069896314/.env.example"
+  ],
+  "starters": [
+    "react: React + Vite + Tailwind CSS starter with PocketBase SDK client",
+    "nextjs: Next.js App Router (React 19) starter with server/client auth session helpers"
+  ],
+  "nextActions": [
+    "Start local PostgreSQL: docker compose -f docker-compose.dev.yml up -d",
+    "Run preflight checks: ruxbase check",
+    "Create frontend starter: node scripts/create-ruxbase-app.mjs react my-app",
+    "Start server in dev mode: ruxbase serve --dev"
+  ]
+}
+--- PASS: TestCLI_InitCommand (0.03s)
+=== RUN   TestClusterPolicyRevocation_ConnectedPropagation
+--- PASS: TestClusterPolicyRevocation_ConnectedPropagation (0.19s)
+=== RUN   TestClusterPolicyRevocation_RLSZeroStalenessUnderStaleAppCache
+--- PASS: TestClusterPolicyRevocation_RLSZeroStalenessUnderStaleAppCache (0.29s)
+=== RUN   TestClusterPolicyRevocation_PartitionedNodeFailClosed
+--- PASS: TestClusterPolicyRevocation_PartitionedNodeFailClosed (0.18s)
+=== RUN   TestClusterPolicyRevocation_ReconnectResyncConvergence
+--- PASS: TestClusterPolicyRevocation_ReconnectResyncConvergence (0.19s)
+=== RUN   TestClusterPolicyRevocation_AuthTokenKeyRevocation
+--- PASS: TestClusterPolicyRevocation_AuthTokenKeyRevocation (0.16s)
+=== RUN   TestCumulativeTenant_UnscopedDeletionCannotMutateScopedRecords
+=== RUN   TestCumulativeTenant_UnscopedDeletionCannotMutateScopedRecords/indirect=false/cascade=false
+=== RUN   TestCumulativeTenant_UnscopedDeletionCannotMutateScopedRecords/indirect=false/cascade=true
+=== RUN   TestCumulativeTenant_UnscopedDeletionCannotMutateScopedRecords/indirect=true/cascade=false
+=== RUN   TestCumulativeTenant_UnscopedDeletionCannotMutateScopedRecords/indirect=true/cascade=true
+--- PASS: TestCumulativeTenant_UnscopedDeletionCannotMutateScopedRecords (0.80s)
+    --- PASS: TestCumulativeTenant_UnscopedDeletionCannotMutateScopedRecords/indirect=false/cascade=false (0.19s)
+    --- PASS: TestCumulativeTenant_UnscopedDeletionCannotMutateScopedRecords/indirect=false/cascade=true (0.19s)
+    --- PASS: TestCumulativeTenant_UnscopedDeletionCannotMutateScopedRecords/indirect=true/cascade=false (0.21s)
+    --- PASS: TestCumulativeTenant_UnscopedDeletionCannotMutateScopedRecords/indirect=true/cascade=true (0.21s)
+=== RUN   TestCumulativeTenant_LegacyAnonymousCannotClaimTenantAndServiceNeedsScope
+--- PASS: TestCumulativeTenant_LegacyAnonymousCannotClaimTenantAndServiceNeedsScope (0.10s)
+=== RUN   TestCumulativeTenant_ExternalLoginCannotClaimLegacyTenant
+--- PASS: TestCumulativeTenant_ExternalLoginCannotClaimLegacyTenant (0.12s)
+=== RUN   TestCumulativeTenant_OwnerSessionAnonymousRoleCannotClaimTenant
+--- PASS: TestCumulativeTenant_OwnerSessionAnonymousRoleCannotClaimTenant (0.07s)
+=== RUN   TestDeveloperJourney_FullLifecycle
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "Database Connectivity",
+      "passed": true,
+      "detail": "Connection alive and responsive"
+    },
+    {
+      "name": "PostgreSQL Compatibility (\u003e= 17.0)",
+      "passed": true,
+      "detail": "Server version num is 170012 (PostgreSQL 17+)"
+    },
+    {
+      "name": "pgvector Extension",
+      "passed": true,
+      "detail": "pgvector extension is installed and available"
+    },
+    {
+      "name": "Schema Migrations",
+      "passed": true,
+      "detail": "20 migrations recorded in _migrations"
+    },
+    {
+      "name": "Data Directory",
+      "passed": true,
+      "detail": "Configured data directory: /tmp/pb_test_1590618814"
+    }
+  ]
+}
+--- PASS: TestDeveloperJourney_FullLifecycle (0.11s)
+=== RUN   TestDurableJobs_TransactionalEnqueueRollbackAndCommit
+--- PASS: TestDurableJobs_TransactionalEnqueueRollbackAndCommit (0.03s)
+=== RUN   TestDurableJobs_LeasedWorkerExecutionAndIdempotency
+--- PASS: TestDurableJobs_LeasedWorkerExecutionAndIdempotency (0.03s)
+=== RUN   TestDurableJobs_ExponentialBackoffAndDeadLetterQueue
+--- PASS: TestDurableJobs_ExponentialBackoffAndDeadLetterQueue (0.04s)
+=== RUN   TestDurableJobs_CrashRecoveryAndLeaseReclamation
+--- PASS: TestDurableJobs_CrashRecoveryAndLeaseReclamation (0.03s)
+=== RUN   TestDurableJobs_SignedWebhookDeliveryWithHMAC
+--- PASS: TestDurableJobs_SignedWebhookDeliveryWithHMAC (0.03s)
+=== RUN   TestDurableResilience_PoisonMessageIsolation
+--- PASS: TestDurableResilience_PoisonMessageIsolation (0.03s)
+=== RUN   TestDurableResilience_ConcurrentWorkerLeaseContention
+--- PASS: TestDurableResilience_ConcurrentWorkerLeaseContention (0.04s)
+=== RUN   TestDurableResilience_TransactionalOutboxRollbackIsolation
+--- PASS: TestDurableResilience_TransactionalOutboxRollbackIsolation (0.03s)
+=== RUN   TestDurableResilience_ParallelIdempotencyDeduplication
+--- PASS: TestDurableResilience_ParallelIdempotencyDeduplication (0.14s)
+=== RUN   TestDurableWorkflows_SequentialExecutionAndContextChaining
+--- PASS: TestDurableWorkflows_SequentialExecutionAndContextChaining (0.04s)
+=== RUN   TestDurableWorkflows_ConditionalBranchingAndSkipping
+--- PASS: TestDurableWorkflows_ConditionalBranchingAndSkipping (0.04s)
+=== RUN   TestDurableWorkflows_FailureBranchingAndCompensation
+--- PASS: TestDurableWorkflows_FailureBranchingAndCompensation (0.03s)
+=== RUN   TestNativeForeignKeys_EnforcedAtEngineLevel
+--- PASS: TestNativeForeignKeys_EnforcedAtEngineLevel (0.06s)
+=== RUN   TestNativeForeignKeys_CascadeDeletion
+--- PASS: TestNativeForeignKeys_CascadeDeletion (0.07s)
+=== RUN   TestCompositeKey_IntrospectionAndQuery
+--- PASS: TestCompositeKey_IntrospectionAndQuery (0.05s)
+=== RUN   TestFunctions_IsolatedExecutionAndSecretsBoundary
+--- PASS: TestFunctions_IsolatedExecutionAndSecretsBoundary (0.04s)
+=== RUN   TestFunctions_ExecutionTimeoutAndMaliciousLoopContainment
+--- PASS: TestFunctions_ExecutionTimeoutAndMaliciousLoopContainment (1.03s)
+=== RUN   TestIAM_TenantLifecycleAndStatus
+--- PASS: TestIAM_TenantLifecycleAndStatus (0.03s)
+=== RUN   TestIAM_UserPrincipalAndMemberships
+--- PASS: TestIAM_UserPrincipalAndMemberships (0.04s)
+=== RUN   TestIAM_ServicePrincipalAndScopeBoundaries
+--- PASS: TestIAM_ServicePrincipalAndScopeBoundaries (0.03s)
+=== RUN   TestIAM_SuperuserAndAnonymousBoundaries
+--- PASS: TestIAM_SuperuserAndAnonymousBoundaries (0.03s)
+=== RUN   TestReviewedIndexes_CreationIntrospectionAndDrop
+--- PASS: TestReviewedIndexes_CreationIntrospectionAndDrop (0.03s)
+=== RUN   TestPostgreSQLExtensions_WhitelistAndLifecycle
+--- PASS: TestPostgreSQLExtensions_WhitelistAndLifecycle (0.03s)
+=== RUN   TestDeclarativePartitioning_IntrospectionAndRouting
+--- PASS: TestDeclarativePartitioning_IntrospectionAndRouting (0.05s)
+=== RUN   TestVersionedMigrationPlan_ExecutionAndRevert
+--- PASS: TestVersionedMigrationPlan_ExecutionAndRevert (0.03s)
+=== RUN   TestMigrationIntegrity_TamperDetection
+--- PASS: TestMigrationIntegrity_TamperDetection (0.03s)
+=== RUN   TestSchemaDrift_DetectionAndClassification
+--- PASS: TestSchemaDrift_DetectionAndClassification (0.08s)
+=== RUN   TestExactNumeric_IntrospectionAndValidation
+--- PASS: TestExactNumeric_IntrospectionAndValidation (0.05s)
+=== RUN   TestNativeTimestamps_RoundtripAndUTC
+--- PASS: TestNativeTimestamps_RoundtripAndUTC (0.05s)
+=== RUN   TestGeneratedColumns_CatalogIntrospectionAndComputation
+--- PASS: TestGeneratedColumns_CatalogIntrospectionAndComputation (0.05s)
+=== RUN   TestOnlineSchemaEvolution_CompleteFourPhaseLifecycle
+--- PASS: TestOnlineSchemaEvolution_CompleteFourPhaseLifecycle (0.04s)
+=== RUN   TestOnlineSchemaEvolution_BoundedLockTimeoutEnforcement
+--- PASS: TestOnlineSchemaEvolution_BoundedLockTimeoutEnforcement (0.24s)
+=== RUN   TestOpenAPIContract_SchemaValidation
+    openapi_contract_test.go:67: Failed to read openapi.json: open /docs/contracts/openapi.json: no such file or directory
+--- FAIL: TestOpenAPIContract_SchemaValidation (0.00s)
+=== RUN   TestOpenAPIContract_NoUndocumentedPrivilegeExposure
+    openapi_contract_test.go:116: Failed to read openapi.json: open /docs/contracts/openapi.json: no such file or directory
+--- FAIL: TestOpenAPIContract_NoUndocumentedPrivilegeExposure (0.00s)
+=== RUN   TestOpenAPIContract_RouteCoverageAndInventory
+    openapi_contract_test.go:221: Failed to read openapi.json: open /docs/contracts/openapi.json: no such file or directory
+--- FAIL: TestOpenAPIContract_RouteCoverageAndInventory (0.00s)
+=== RUN   TestOps_ObservabilityMetricsCapacityAndAlertsSecurity
+--- PASS: TestOps_ObservabilityMetricsCapacityAndAlertsSecurity (0.06s)
+=== RUN   TestOps_ReleaseBlockersAndStorageCorruptionDetection
+--- PASS: TestOps_ReleaseBlockersAndStorageCorruptionDetection (0.04s)
+=== RUN   TestOps_PrivateSelfHostedInstallerDryRun
+    ops_reliability_test.go:239: Installer dry-run failed: exit status 127
+        Output: bash: ../../scripts/install-selfhosted.sh: No such file or directory
+--- FAIL: TestOps_PrivateSelfHostedInstallerDryRun (0.00s)
+=== RUN   TestRBAC_SystemRolesAndDefaults
+--- PASS: TestRBAC_SystemRolesAndDefaults (0.04s)
+=== RUN   TestRBAC_CustomTenantRoles
+--- PASS: TestRBAC_CustomTenantRoles (0.04s)
+=== RUN   TestRBAC_EvaluateAccessBoundaries
+--- PASS: TestRBAC_EvaluateAccessBoundaries (0.18s)
+=== RUN   TestABAC_ContextualEvaluation
+--- PASS: TestABAC_ContextualEvaluation (0.23s)
+=== RUN   TestRealtimeAuth_InstantTokenRevocationAcrossNodes
+--- PASS: TestRealtimeAuth_InstantTokenRevocationAcrossNodes (1.42s)
+=== RUN   TestRealtimeAuth_UserDeletionAcrossNodes
+--- PASS: TestRealtimeAuth_UserDeletionAcrossNodes (1.34s)
+=== RUN   TestRealtimeAuth_TenantIsolationAcrossNodes
+--- PASS: TestRealtimeAuth_TenantIsolationAcrossNodes (1.11s)
+=== RUN   TestRealtimeAuth_RuleChangeRevokesAccess
+--- PASS: TestRealtimeAuth_RuleChangeRevokesAccess (1.34s)
+=== RUN   TestRealtimeAuth_RecordUpdateViolatingRuleDropsDelivery
+--- PASS: TestRealtimeAuth_RecordUpdateViolatingRuleDropsDelivery (1.12s)
+=== RUN   TestRealtime_BroadcastEphemeralCrossNodes
+--- PASS: TestRealtime_BroadcastEphemeralCrossNodes (0.12s)
+=== RUN   TestRealtime_PresenceTrackingAndSync
+--- PASS: TestRealtime_PresenceTrackingAndSync (1.67s)
+=== RUN   TestRealtime_BroadcastTenantIsolation
+--- PASS: TestRealtime_BroadcastTenantIsolation (1.46s)
+=== RUN   TestRealtime_PresenceForwardedWithCurrentOwnership
+--- PASS: TestRealtime_PresenceForwardedWithCurrentOwnership (0.18s)
+=== RUN   TestRealtime_EphemeralTenantSuspensionAndCredentialDeletion
+--- PASS: TestRealtime_EphemeralTenantSuspensionAndCredentialDeletion (0.79s)
+=== RUN   TestRealtimeCapture_MigrationFailureRollsBackAndRecovers
+=== RUN   TestRealtimeCapture_MigrationFailureRollsBackAndRecovers/populated=false
+=== RUN   TestRealtimeCapture_MigrationFailureRollsBackAndRecovers/populated=true
+--- PASS: TestRealtimeCapture_MigrationFailureRollsBackAndRecovers (0.16s)
+    --- PASS: TestRealtimeCapture_MigrationFailureRollsBackAndRecovers/populated=false (0.09s)
+    --- PASS: TestRealtimeCapture_MigrationFailureRollsBackAndRecovers/populated=true (0.07s)
+=== RUN   TestCumulativeTenant_PolicyMigrationFailureRollsBackAndRecovers
+--- PASS: TestCumulativeTenant_PolicyMigrationFailureRollsBackAndRecovers (0.09s)
+=== RUN   TestRealtime_DurableReplayGapAcrossNodes
+--- PASS: TestRealtime_DurableReplayGapAcrossNodes (0.37s)
+=== RUN   TestRealtime_ExactCursorRecoveryAfterHTTPNodeInterruption
+--- PASS: TestRealtime_ExactCursorRecoveryAfterHTTPNodeInterruption (0.69s)
+=== RUN   TestRealtime_ScopedDeleteReceiptAcrossNodes
+--- PASS: TestRealtime_ScopedDeleteReceiptAcrossNodes (0.21s)
+=== RUN   TestRealtime_ConcurrentDeleteReceiptAcrossNodes
+--- PASS: TestRealtime_ConcurrentDeleteReceiptAcrossNodes (0.14s)
+=== RUN   TestRealtime_RollbackEmitsNoEvents
+--- PASS: TestRealtime_RollbackEmitsNoEvents (0.27s)
+=== RUN   TestRealtime_CommittedTransactionEmitsInOrder
+--- PASS: TestRealtime_CommittedTransactionEmitsInOrder (0.07s)
+=== RUN   TestRealtime_ClusterDeduplication
+--- PASS: TestRealtime_ClusterDeduplication (0.00s)
+=== RUN   TestRealtime_DuplicateEventFilteringAcrossFailover
+=== PAUSE TestRealtime_DuplicateEventFilteringAcrossFailover
+=== RUN   TestRealtime_ClusterListenReconnectUnderDisconnect
+--- PASS: TestRealtime_ClusterListenReconnectUnderDisconnect (0.65s)
+=== RUN   TestRealtime_AdvisoryLockLeaderHandover
+--- PASS: TestRealtime_AdvisoryLockLeaderHandover (0.08s)
+=== RUN   TestRealtime_EventFilteringByTopicAndNode
+--- PASS: TestRealtime_EventFilteringByTopicAndNode (0.59s)
+=== RUN   TestRealtime_ConcurrentWritersAndNodeInterruptionsRecoverEveryRowOnce
+--- PASS: TestRealtime_ConcurrentWritersAndNodeInterruptionsRecoverEveryRowOnce (0.47s)
+=== RUN   TestRealtime_DatabaseInterruptionLosesNoCommittedRow
+    realtime_frontier_multinode_test.go:438: interruption: 160 saved, 160 delivered, 0 unjournaled and undelivered (replay gap recorded: false), 32 backends terminated
+--- PASS: TestRealtime_DatabaseInterruptionLosesNoCommittedRow (1.42s)
+=== RUN   TestRealtime_NodeFailureLosesNoCommittedRow
+--- PASS: TestRealtime_NodeFailureLosesNoCommittedRow (0.28s)
+=== RUN   TestRealtime_RecordReadFailureHoldsTheReleaseInsteadOfSkipping
+--- PASS: TestRealtime_RecordReadFailureHoldsTheReleaseInsteadOfSkipping (2.30s)
+=== RUN   TestRealtime_OfflineDeltaSync
+--- PASS: TestRealtime_OfflineDeltaSync (0.08s)
+=== RUN   TestRealtime_OfflineBatchSyncLWW
+--- PASS: TestRealtime_OfflineBatchSyncLWW (0.06s)
+=== RUN   TestRealtime_OfflineSyncAuthorizationAndRules
+--- PASS: TestRealtime_OfflineSyncAuthorizationAndRules (0.05s)
+=== RUN   TestRealtime_ReconnectWithValidCursorReplaysEvents
+--- PASS: TestRealtime_ReconnectWithValidCursorReplaysEvents (0.32s)
+=== RUN   TestRealtime_ReconnectDoesNotReplayBeforeSubscribeOrWithoutAuth
+--- PASS: TestRealtime_ReconnectDoesNotReplayBeforeSubscribeOrWithoutAuth (0.60s)
+=== RUN   TestRealtime_ReconnectTenantIsolationAndSubscriptionScope
+--- PASS: TestRealtime_ReconnectTenantIsolationAndSubscriptionScope (0.46s)
+=== RUN   TestRealtime_ReconnectDeleteWithoutSnapshotEmitsResyncRequired
+--- PASS: TestRealtime_ReconnectDeleteWithoutSnapshotEmitsResyncRequired (0.34s)
+=== RUN   TestRealtime_ReconnectSpoofedTenantHeaderRejectedAndFutureCursorResyncs
+--- PASS: TestRealtime_ReconnectSpoofedTenantHeaderRejectedAndFutureCursorResyncs (0.39s)
+=== RUN   TestRealtime_ReconnectWithExpiredCursorEmitsResyncRequired
+--- PASS: TestRealtime_ReconnectWithExpiredCursorEmitsResyncRequired (0.26s)
+=== RUN   TestRealtime_BackpressureDisconnectsSlowConsumer
+=== PAUSE TestRealtime_BackpressureDisconnectsSlowConsumer
+=== RUN   TestRealtime_MonotonicEventIdAssigned
+--- PASS: TestRealtime_MonotonicEventIdAssigned (0.08s)
+=== RUN   TestRealtime_ReconnectDeleteWithSnapshotAuthorization
+--- PASS: TestRealtime_ReconnectDeleteWithSnapshotAuthorization (0.37s)
+=== RUN   TestRealtime_ReconnectReplayWindowBoundaries
+--- PASS: TestRealtime_ReconnectReplayWindowBoundaries (1.03s)
+=== RUN   TestRealtime_ReconnectEqualTimestampOrdering
+--- PASS: TestRealtime_ReconnectEqualTimestampOrdering (0.33s)
+=== RUN   TestRealtime_ReconnectConcurrentSubscribeAndSlowConsumer
+--- PASS: TestRealtime_ReconnectConcurrentSubscribeAndSlowConsumer (0.27s)
+=== RUN   TestRelease_CoreSelfHostedIntegratedJourney
+--- PASS: TestRelease_CoreSelfHostedIntegratedJourney (0.14s)
+=== RUN   TestSecurityInvokerViewsEnforceUnderlyingRLS
+--- PASS: TestSecurityInvokerViewsEnforceUnderlyingRLS (0.08s)
+=== RUN   TestNegativeDirectSQLWritesRestrictedByRLS
+--- PASS: TestNegativeDirectSQLWritesRestrictedByRLS (0.06s)
+=== RUN   TestDirectSQLWriteDeniedOnAuthCollections
+--- PASS: TestDirectSQLWriteDeniedOnAuthCollections (0.03s)
+=== RUN   TestDirectSQLWriteDeniedOnSystemTables
+=== RUN   TestDirectSQLWriteDeniedOnSystemTables/select__superusers
+=== RUN   TestDirectSQLWriteDeniedOnSystemTables/insert__superusers
+=== RUN   TestDirectSQLWriteDeniedOnSystemTables/select__collections
+=== RUN   TestDirectSQLWriteDeniedOnSystemTables/insert__collections
+=== RUN   TestDirectSQLWriteDeniedOnSystemTables/select__params
+=== RUN   TestDirectSQLWriteDeniedOnSystemTables/insert__params
+=== RUN   TestDirectSQLWriteDeniedOnSystemTables/select__realtime_events
+=== RUN   TestDirectSQLWriteDeniedOnSystemTables/insert__realtime_events
+--- PASS: TestDirectSQLWriteDeniedOnSystemTables (0.04s)
+    --- PASS: TestDirectSQLWriteDeniedOnSystemTables/select__superusers (0.00s)
+    --- PASS: TestDirectSQLWriteDeniedOnSystemTables/insert__superusers (0.00s)
+    --- PASS: TestDirectSQLWriteDeniedOnSystemTables/select__collections (0.00s)
+    --- PASS: TestDirectSQLWriteDeniedOnSystemTables/insert__collections (0.00s)
+    --- PASS: TestDirectSQLWriteDeniedOnSystemTables/select__params (0.00s)
+    --- PASS: TestDirectSQLWriteDeniedOnSystemTables/insert__params (0.00s)
+    --- PASS: TestDirectSQLWriteDeniedOnSystemTables/select__realtime_events (0.00s)
+    --- PASS: TestDirectSQLWriteDeniedOnSystemTables/insert__realtime_events (0.00s)
+=== RUN   TestDirectSQLDeniedOnHiddenColumns
+--- PASS: TestDirectSQLDeniedOnHiddenColumns (0.04s)
+=== RUN   TestUntranslatableRulesFailClosedInRLS
+--- PASS: TestUntranslatableRulesFailClosedInRLS (0.05s)
+=== RUN   TestPrivilegedRoutinesSearchPathHardening
+--- PASS: TestPrivilegedRoutinesSearchPathHardening (0.03s)
+=== RUN   TestRoleSwitch_UnsafeEscalationRejection
+--- PASS: TestRoleSwitch_UnsafeEscalationRejection (0.03s)
+=== RUN   TestRoleSwitch_NoLeakageOnTransactionFailure
+--- PASS: TestRoleSwitch_NoLeakageOnTransactionFailure (0.04s)
+=== RUN   TestRevocationUnderConcurrency_InstantFailureAtT0
+--- PASS: TestRevocationUnderConcurrency_InstantFailureAtT0 (0.09s)
+=== RUN   TestRealtimeSync_EnforcesTheRecordAPIRules
+=== RUN   TestRealtimeSync_EnforcesTheRecordAPIRules/another_user_can't_change_or_read_the_record
+=== RUN   TestRealtimeSync_EnforcesTheRecordAPIRules/the_owner_can_still_sync
+--- PASS: TestRealtimeSync_EnforcesTheRecordAPIRules (0.16s)
+    --- PASS: TestRealtimeSync_EnforcesTheRecordAPIRules/another_user_can't_change_or_read_the_record (0.00s)
+    --- PASS: TestRealtimeSync_EnforcesTheRecordAPIRules/the_owner_can_still_sync (0.00s)
+=== RUN   TestRealtimeSync_KeepsTheAuthRecordProtections
+--- PASS: TestRealtimeSync_KeepsTheAuthRecordProtections (0.10s)
+=== RUN   TestRealtimeBroadcastPresence_RequireAuth
+--- PASS: TestRealtimeBroadcastPresence_RequireAuth (0.03s)
+=== RUN   TestRealtimeBroadcast_DeliversOnlyToAuthenticatedClientsOfTheSameTenant
+--- PASS: TestRealtimeBroadcast_DeliversOnlyToAuthenticatedClientsOfTheSameTenant (0.70s)
+=== RUN   TestRealtimePresence_RequiresTheOwnClient
+--- PASS: TestRealtimePresence_RequiresTheOwnClient (0.16s)
+=== RUN   TestSQLRPC_AccessRuleExpressionIsEnforced
+--- PASS: TestSQLRPC_AccessRuleExpressionIsEnforced (0.09s)
+=== RUN   TestSecurityHardening_SecurityDefinerGuard
+--- PASS: TestSecurityHardening_SecurityDefinerGuard (0.03s)
+=== RUN   TestSecurityHardening_DangerousBuiltinRejection
+--- PASS: TestSecurityHardening_DangerousBuiltinRejection (0.14s)
+=== RUN   TestSecurityHardening_RoutineSecurityAudit
+--- PASS: TestSecurityHardening_RoutineSecurityAudit (0.04s)
+=== RUN   TestServiceAccounts_LifecycleAndKeyRotation
+--- PASS: TestServiceAccounts_LifecycleAndKeyRotation (0.03s)
+=== RUN   TestServiceAccounts_ExpirationAndScopes
+--- PASS: TestServiceAccounts_ExpirationAndScopes (0.03s)
+=== RUN   TestServiceAccounts_TenantIsolation
+--- PASS: TestServiceAccounts_TenantIsolation (0.03s)
+=== RUN   TestSessionLifecycle_TenantTokenGenerationAndVerification
+--- PASS: TestSessionLifecycle_TenantTokenGenerationAndVerification (0.08s)
+=== RUN   TestSessionLifecycle_InstantRevocationOnTokenKeyRotation
+--- PASS: TestSessionLifecycle_InstantRevocationOnTokenKeyRotation (0.08s)
+=== RUN   TestSessionLifecycle_AuthoritativeClaimFreshnessOnRoleChange
+--- PASS: TestSessionLifecycle_AuthoritativeClaimFreshnessOnRoleChange (0.08s)
+=== RUN   TestSessionLifecycle_SanitizeClientTamperedClaims
+--- PASS: TestSessionLifecycle_SanitizeClientTamperedClaims (0.00s)
+=== RUN   TestSQLGateway_SignedInUserIsLimitedToOwnTenant
+--- PASS: TestSQLGateway_SignedInUserIsLimitedToOwnTenant (0.13s)
+=== RUN   TestSQLGateway_UpgradeReplacesThePermissiveTenantPolicy
+--- PASS: TestSQLGateway_UpgradeReplacesThePermissiveTenantPolicy (0.06s)
+=== RUN   TestSQLGateway_BulkMutationsFollowTheirOwnRules
+--- PASS: TestSQLGateway_BulkMutationsFollowTheirOwnRules (0.13s)
+=== RUN   TestSQLGateway_ExposesOnlyThePublicColumns
+--- PASS: TestSQLGateway_ExposesOnlyThePublicColumns (0.12s)
+=== RUN   TestSQLQueryGateway_ExposedTableQueries
+--- PASS: TestSQLQueryGateway_ExposedTableQueries (0.10s)
+=== RUN   TestSQLQueryGateway_BoundedBulkOperations
+--- PASS: TestSQLQueryGateway_BoundedBulkOperations (0.11s)
+=== RUN   TestSQLQueryGateway_TenantIsolation
+--- PASS: TestSQLQueryGateway_TenantIsolation (0.07s)
+=== RUN   TestSQLRPC_DenyByDefaultAndExposure
+--- PASS: TestSQLRPC_DenyByDefaultAndExposure (0.05s)
+=== RUN   TestSQLRPC_AuthenticationAndAuthorization
+--- PASS: TestSQLRPC_AuthenticationAndAuthorization (0.09s)
+=== RUN   TestSQLRPC_SetReturningFunction
+--- PASS: TestSQLRPC_SetReturningFunction (0.03s)
+=== RUN   TestStarters_DryRunGeneration
+    starters_compose_smoke_test.go:26: Dry run for react failed: exec: "node": executable file not found in $PATH, output: 
+--- FAIL: TestStarters_DryRunGeneration (0.00s)
+=== RUN   TestStarters_RealGenerationAndArtifacts
+    starters_compose_smoke_test.go:62: Failed to generate react starter: exec: "node": executable file not found in $PATH, output: 
+--- FAIL: TestStarters_RealGenerationAndArtifacts (0.00s)
+=== RUN   TestStarters_DockerComposeConfig
+    starters_compose_smoke_test.go:107: Failed to read docker-compose.dev.yml: open /docker-compose.dev.yml: no such file or directory
+--- FAIL: TestStarters_DockerComposeConfig (0.00s)
+=== RUN   TestStarters_AITaskSchema
+    starters_compose_smoke_test.go:131: Failed to read ai-tasks.json: open /starters/ai-tasks.json: no such file or directory
+--- FAIL: TestStarters_AITaskSchema (0.00s)
+=== RUN   TestStorage_MultipartChunkedUploadSession
+--- PASS: TestStorage_MultipartChunkedUploadSession (0.04s)
+=== RUN   TestStorage_InterruptedUploadCancellationAndCleanup
+--- PASS: TestStorage_InterruptedUploadCancellationAndCleanup (0.03s)
+=== RUN   TestStorage_CoordinatedBackupRestoreIntegrity
+--- PASS: TestStorage_CoordinatedBackupRestoreIntegrity (0.03s)
+=== RUN   TestStorage_BucketCreationAndQuotaEnforcement
+--- PASS: TestStorage_BucketCreationAndQuotaEnforcement (0.03s)
+=== RUN   TestStorage_CrossTenantAuthorizationAndPrivateAccess
+--- PASS: TestStorage_CrossTenantAuthorizationAndPrivateAccess (0.03s)
+=== RUN   TestStorage_SignedURLTemporaryAccess
+--- PASS: TestStorage_SignedURLTemporaryAccess (0.03s)
+=== RUN   TestStorage_OrphanReconciliation
+--- PASS: TestStorage_OrphanReconciliation (0.03s)
+=== RUN   TestStudio_RBACProtectionAndAccessControlAbuse
+--- PASS: TestStudio_RBACProtectionAndAccessControlAbuse (0.03s)
+=== RUN   TestStudio_OperationalOverviewDeadJobReplayAndAuditTrail
+--- PASS: TestStudio_OperationalOverviewDeadJobReplayAndAuditTrail (0.04s)
+=== RUN   TestControlPlane_ProjectIsolationAndPrivilegedRoleRejection
+--- PASS: TestControlPlane_ProjectIsolationAndPrivilegedRoleRejection (0.04s)
+=== RUN   TestTableIntrospection_DenyByDefault
+--- PASS: TestTableIntrospection_DenyByDefault (0.08s)
+=== RUN   TestTableIntrospection_SuperuserAuthorized
+--- PASS: TestTableIntrospection_SuperuserAuthorized (0.09s)
+=== RUN   TestTableIntrospection_UnexposedTableUnreachableViaAPI
+--- PASS: TestTableIntrospection_UnexposedTableUnreachableViaAPI (0.03s)
+=== RUN   TestTableIntrospection_ExposeNativeTableAndQuery
+--- PASS: TestTableIntrospection_ExposeNativeTableAndQuery (0.15s)
+=== RUN   TestTableIntrospection_RejectsSystemTables
+=== RUN   TestTableIntrospection_RejectsSystemTables/_collections
+=== RUN   TestTableIntrospection_RejectsSystemTables/_params
+=== RUN   TestTableIntrospection_RejectsSystemTables/_migrations
+=== RUN   TestTableIntrospection_RejectsSystemTables/pg_class
+=== RUN   TestTableIntrospection_RejectsSystemTables/pg_attribute
+--- PASS: TestTableIntrospection_RejectsSystemTables (0.08s)
+    --- PASS: TestTableIntrospection_RejectsSystemTables/_collections (0.00s)
+    --- PASS: TestTableIntrospection_RejectsSystemTables/_params (0.00s)
+    --- PASS: TestTableIntrospection_RejectsSystemTables/_migrations (0.00s)
+    --- PASS: TestTableIntrospection_RejectsSystemTables/pg_class (0.00s)
+    --- PASS: TestTableIntrospection_RejectsSystemTables/pg_attribute (0.00s)
+=== RUN   TestNegativeIsolation_APIsAndDirectQueries
+--- PASS: TestNegativeIsolation_APIsAndDirectQueries (0.08s)
+=== RUN   TestNegativeIsolation_VectorSearch
+--- PASS: TestNegativeIsolation_VectorSearch (0.08s)
+=== RUN   TestNegativeIsolation_JobsAndBatchUpdates
+--- PASS: TestNegativeIsolation_JobsAndBatchUpdates (0.08s)
+=== RUN   TestNegativeIsolation_BackupExportAndUnscopedFailClosed
+--- PASS: TestNegativeIsolation_BackupExportAndUnscopedFailClosed (0.08s)
+=== RUN   TestTenantOwnership_SchemaAndRLSEnforcement
+--- PASS: TestTenantOwnership_SchemaAndRLSEnforcement (0.08s)
+=== RUN   TestTenantOwnership_RelationalIntegrity
+--- PASS: TestTenantOwnership_RelationalIntegrity (0.05s)
+=== RUN   TestTenantOwnership_FileAndEventIsolation
+--- PASS: TestTenantOwnership_FileAndEventIsolation (0.08s)
+=== RUN   TestTenantScoped_ReadsAreLimitedToTheRequestTenant
+--- PASS: TestTenantScoped_ReadsAreLimitedToTheRequestTenant (0.16s)
+=== RUN   TestTenantScoped_WritesStayInsideTheRequestTenant
+--- PASS: TestTenantScoped_WritesStayInsideTheRequestTenant (0.27s)
+=== RUN   TestTenantScoped_RelationsCantCrossTenants
+--- PASS: TestTenantScoped_RelationsCantCrossTenants (0.17s)
+=== RUN   TestTenantScoped_FilesSyncAndGatewayFollowTheTenant
+--- PASS: TestTenantScoped_FilesSyncAndGatewayFollowTheTenant (0.16s)
+=== RUN   TestTenantScoped_TheDatabaseEnforcesTheTenant
+--- PASS: TestTenantScoped_TheDatabaseEnforcesTheTenant (0.15s)
+=== RUN   TestTenantScoped_CollectionRequirements
+--- PASS: TestTenantScoped_CollectionRequirements (0.16s)
+=== RUN   TestTenantScoped_AMembershipCantBeClaimedWithAChosenId
+--- PASS: TestTenantScoped_AMembershipCantBeClaimedWithAChosenId (0.37s)
+=== CONT  TestClusterRealtime
+=== CONT  TestReplicationLeaderFailover
+=== CONT  TestReplicationDirectChanges
+--- PASS: TestClusterRealtime (1.57s)
+=== CONT  TestClusterConcurrentBootstrap
+--- PASS: TestReplicationLeaderFailover (2.15s)
+--- PASS: TestClusterConcurrentBootstrap (0.11s)
+=== CONT  TestClusterRateLimit
+--- PASS: TestClusterRateLimit (0.11s)
+=== CONT  TestClusterCron
+--- PASS: TestClusterCron (2.89s)
+=== CONT  TestClusterCollectionsSync
+--- PASS: TestClusterCollectionsSync (0.11s)
+=== CONT  TestRealtime_DuplicateEventFilteringAcrossFailover
+--- PASS: TestRealtime_DuplicateEventFilteringAcrossFailover (0.00s)
+=== CONT  TestRealtime_BackpressureDisconnectsSlowConsumer
+--- PASS: TestRealtime_BackpressureDisconnectsSlowConsumer (0.00s)
+=== CONT  TestReplicationFallbackWithoutReplicationRole
+--- PASS: TestReplicationFallbackWithoutReplicationRole (0.03s)
+=== CONT  TestReplicationLatency
+--- PASS: TestReplicationDirectChanges (4.53s)
+=== NAME  TestReplicationLatency
+    replication_test.go:430: realtime replication latency p50 7.897958ms, p95 9.181125ms
+--- PASS: TestReplicationLatency (2.19s)
+FAIL

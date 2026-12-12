@@ -1,0 +1,292 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 90,
+  "role": "secondary",
+  "candidate": {
+    "commit": "8fedcca743dfe9ead2570c890d19aab5b37cc438",
+    "tree": "62cfab7ef5a73903355c4db75d570e91e0e6f549",
+    "base": "73c17a053978cf78bea5bfc7d0ea1c12cb93697b"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "GPT-6 / Codex (exact runtime alias unavailable)",
+    "session_id": "/root/a11_secondary_90",
+    "invoked_at": "2026-12-12T10:08:31Z",
+    "provenance_note": "invoked_at is the observed first durable session-artifact creation time; runtime invocation instant was not exposed"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "/root",
+      "/root/a02_f01_tests",
+      "/root/a03_capture_review",
+      "/root/a05_f01_review",
+      "/root/a04_tenancy",
+      "/root/a05_realtime",
+      "/root/a07_sync"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "categories": [
+      "cumulative-security",
+      "atomic-postgresql-realtime-capture",
+      "tenant-authority",
+      "migration",
+      "retention",
+      "CI"
+    ],
+    "complete_changed_file_inspection": false
+  },
+  "inspected_files": [
+    "AGENTS.md",
+    "UPSTREAM.md",
+    "UPSTREAM.lock.json",
+    "upstream/pocketbase.json",
+    "MASTER-ROADMAP.md",
+    "MASTER-CHECKLIST.md",
+    "docs/BRANCH-STRATEGY.md",
+    "docs/roadmap/AI-EXECUTION-PROTOCOL.md",
+    "docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md",
+    "scripts/agent_certification_gate.py",
+    "certification/pr-84/A11-secondary.json",
+    "core/realtime_capture.go",
+    "internal/realtimedurability/install.go",
+    "apis/realtime_durability.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime.go",
+    "apis/realtime_broadcast_presence.go",
+    "apis/realtime_access_memo.go",
+    "core/presence.go",
+    "core/tenant_scope.go",
+    "core/tenant_ownership.go",
+    "core/rls.go",
+    "core/rls_sync.go",
+    "core/principal.go",
+    "apis/record_tenant.go",
+    "apis/record_crud.go",
+    "core/db_tx.go",
+    "core/cluster/maintenance.go",
+    "migrations/1762700000_ruxbase_atomic_realtime_capture.go",
+    "migrations/1762600000_ruxbase_verified_tenant_authority.go",
+    "migrations/1762500000_ruxbase_tenant_scope.go",
+    "apis/realtime_atomic_capture_test.go",
+    "apis/realtime_horizon_test.go",
+    "apis/realtime_stall_test.go",
+    "apis/realtime_observer_test.go",
+    "apis/realtime_ephemeral_authorization_test.go",
+    "tests/e2e/realtime_capture_migration_test.go",
+    "tests/e2e/audit10_capacity_test.go",
+    "scripts/validate-audit10-runtime.py",
+    "remediation-evidence/cumulative-security-f01/REPORT.md",
+    "remediation-evidence/cumulative-security-f01/manifest.json",
+    "remediation-evidence/cumulative-security-f01/verification-matrix.json",
+    "remediation-evidence/cumulative-security-f01/performance.json",
+    "go.mod",
+    "tests/app.go"
+  ],
+  "evidence": [
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/apis-pg17.log",
+      "sha256": "817811f0207c93474de14743def71152f703ef3d0f890c6bb780cdb3facfc08b"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/apis-pg18.log",
+      "sha256": "a01854256e0e644a948fbe358959a7c6f80fbc8d3c6b7358a2d9cdd3106a52e1"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/e2e-strict-pg17.log",
+      "sha256": "6277b6c2680b76e30190e54d6b4276da24316731573d97a2765075e85685cd26"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/e2e-strict-pg18.log",
+      "sha256": "428197ee5d8e9a9748098430bac9f59a31caf31dd630f8405b6f012f8659c1e9"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/e2e-ordinary-pg17.log",
+      "sha256": "ce49079635605483db6f48bc13c7f26c37e8e719e817a880e27a085e15e1f41c"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/e2e-ordinary-pg18.log",
+      "sha256": "487d5b71613cba4c47de7fc31db37b3b91fd8b432ed79dad2ee1587fbf40f680"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/retention-probe-pg17.log",
+      "sha256": "0299ccb6ddb48e5c24b7dcf61880dc4822b1e011826067f963a6a3c564d9fd37"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/retention-probe-pg18.log",
+      "sha256": "6e79ed0f41b52eac28235e13afd7f51362c895385afa95e1508c9a4a850b38c1"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/horizon-probe-pg17.log",
+      "sha256": "83a0820e2e35810d2d716846b76b7ef8f2aeb700c8ff969e952a049a045b7f46"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/manifest-check.json",
+      "sha256": "5017366515b1635dc656e2f4043c1285da946be7278da2fdbff7295ef6599876"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/build-apis.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/build-e2e.log",
+      "sha256": "4cb4e6451159d08f44e1fb2993a0d4ffa5be683e68e663180704cecb341d979c"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/build-e2e-rerun.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/build-retention-probe.log",
+      "sha256": "c3a635617883a30e514b29c04d532a3dfc126b4e4573a5872fef7142b756895a"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/build-retention-probe-rerun.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/retention_probe_test.go",
+      "sha256": "efa91c7b5f24bc94dac71402a199660adc3011066c57bd1ae23239b0d5a2b8b6"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/overlay.json",
+      "sha256": "1d4d6db417ec56139c6cbbe809afde98271fd5ed55eec863b2b9e884ac479301"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/production-horizon.sql",
+      "sha256": "caeabd16a1d0dbd8d63573ca66246857ae08e7044c9c6e9d68d1b0080eaa4a08"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/run-tests.sh",
+      "sha256": "7d6ed11dc54b482e0b8c98a920ab2c110793bd9bf94b2d454612fa70f85857ad"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/run-e2e.sh",
+      "sha256": "fa158637b469498c5b8504cef380be0d216278b076b8778381f3800bed7eb1a6"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/run-ordinary-e2e.sh",
+      "sha256": "f8294a31ab92fb53d56daf1b134595c9b1a8417a42d83d1eee33bb1419d6340d"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/run-retention-probe.sh",
+      "sha256": "16f7a0b780247268cc687ffc5517c4a5e6e11ec73acfe7311bae55c2304372ee"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/build.sb",
+      "sha256": "8ebeb380e28d7fb98418741b1ccd0b663fe22405c5d4e1a55b705384310b6778"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/build.sh",
+      "sha256": "6c903f8cea95fa6b845265866217847d302952448cd637fa3f4e809fb27f41c4"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/build-e2e.sh",
+      "sha256": "4179fdbd3870f5437920ab628be784dcdb86a77c19a2192b511ca03a25cc87a3"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-secondary-90/build-probe.sh",
+      "sha256": "3c8c9b3c495f30783a5ba0965ad4da58c55a07576c454b437761e187ddeb7199"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/pr90-capacity17-first.zip",
+      "sha256": "c86e6d3e9e5bdfec513f52ed5ca012d894c4582bcb8b6a9def96c956b49c4c0e"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/pr90-capacity17-first.log",
+      "sha256": "f407bb92be827a63d1c9666cd4232f2e9746add1d18b337c25e8cba57e9d1936"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "bash scratch/a11-secondary-90/run-tests.sh 17",
+      "outcome": "pass",
+      "detail": "16 top-level tests, no skips; independently built exact-candidate binary"
+    },
+    {
+      "command": "bash scratch/a11-secondary-90/run-e2e.sh 17",
+      "outcome": "pass",
+      "detail": "6 top-level cumulative tenant and injected migration failure/retry tests, no skips, strict RLS"
+    },
+    {
+      "command": "bash scratch/a11-secondary-90/run-ordinary-e2e.sh 17",
+      "outcome": "pass",
+      "detail": "6 top-level cumulative tenant and injected migration failure/retry tests, no skips, ordinary RLS"
+    },
+    {
+      "command": "bash scratch/a11-secondary-90/run-retention-probe.sh 17",
+      "outcome": "fail",
+      "finding": "A11S90-F01",
+      "detail": "Reviewer-only read-only Go source overlay regression; victim absent, later cursor present, no resync"
+    },
+    {
+      "command": "bash scratch/a11-secondary-90/run-tests.sh 18",
+      "outcome": "pass",
+      "detail": "16 top-level tests, no skips; independently built exact-candidate binary"
+    },
+    {
+      "command": "bash scratch/a11-secondary-90/run-e2e.sh 18",
+      "outcome": "pass",
+      "detail": "6 top-level cumulative tenant and injected migration failure/retry tests, no skips, strict RLS"
+    },
+    {
+      "command": "bash scratch/a11-secondary-90/run-ordinary-e2e.sh 18",
+      "outcome": "pass",
+      "detail": "6 top-level cumulative tenant and injected migration failure/retry tests, no skips, ordinary RLS"
+    },
+    {
+      "command": "bash scratch/a11-secondary-90/run-retention-probe.sh 18",
+      "outcome": "fail",
+      "finding": "A11S90-F01",
+      "detail": "Reviewer-only read-only Go source overlay regression; victim absent, later cursor present, no resync"
+    },
+    {
+      "command": "offline exact-candidate Go 1.27.5 API/e2e test compilation under scratch/build.sb",
+      "outcome": "pass",
+      "detail": "e2e initial cache miss preserved; complete read-only offline cache rerun passed"
+    },
+    {
+      "command": "independent manifest digest comparison",
+      "outcome": "pass",
+      "detail": "25 source and 24 committed evidence hashes match"
+    },
+    {
+      "command": "PG17 restricted-role exact-production-SQL horizon probe",
+      "outcome": "pass",
+      "detail": "No failure established by this preliminary investigation"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11S90-F01",
+      "severity": "high",
+      "mandatory": true,
+      "status": "open",
+      "summary": "Observed committed captures expire while frontier is held by an earlier transaction; maintenance silently deletes them and the connected SSE stream advances past their loss. Independently reproduced PG17/18 with expiry-time injection."
+    },
+    {
+      "id": "A11S90-CI01",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "open",
+      "summary": "Exact-candidate capacity validator requires zero realtime events despite mandatory source capture; source/capture inventory matches, but required capacity validation fails."
+    }
+  ],
+  "limitations": [
+    "Review stopped short of exhaustive 331-file cumulative inspection after reproducing a mandatory high defect.",
+    "No independently fetched live PR/ruleset/full-CI status; supplied exact-head capacity artifact inspected.",
+    "Retention regression injects expiry rather than waiting five wall-clock minutes.",
+    "Only described targeted tests were independently run; full race/SDK/UI/generated-reference/performance acceptance and historical findings remain open.",
+    "No production/VPS/qualification or deployment authority; qualificationPass=false, production NO-GO."
+  ],
+  "verdict": "REQUEST_CHANGES",
+  "report": {
+    "path": "certification/pr-90/checkpoint-8fed-secondary-report.md",
+    "sha256": "7831040625b2230af2f85ef512db34c029865644e47de9bf70257a950b4c983f"
+  }
+}

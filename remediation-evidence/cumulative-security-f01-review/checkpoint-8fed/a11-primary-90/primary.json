@@ -1,0 +1,397 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 90,
+  "role": "primary",
+  "candidate": {
+    "commit": "8fedcca743dfe9ead2570c890d19aab5b37cc438",
+    "tree": "62cfab7ef5a73903355c4db75d570e91e0e6f549",
+    "base": "73c17a053978cf78bea5bfc7d0ea1c12cb93697b"
+  },
+  "agent": {
+    "model": "GPT-6 (inherited; exact runtime build not exposed)",
+    "session_id": "/root/a11_primary_90",
+    "invoked_at": "2026-12-12T10:08:04Z",
+    "name": "A11"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "/root",
+      "/root/a02_f01_tests",
+      "/root/a03_capture_review",
+      "/root/a05_f01_review",
+      "/root/a04_tenancy",
+      "/root/a05_realtime",
+      "/root/a07_sync"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "Cumulative critical security and atomic recovery; actual inspected subset, not complete 331-file coverage"
+  },
+  "inspected_files": [
+    ".github/workflows/ci.yml",
+    "apis/realtime.go",
+    "apis/realtime_access_memo.go",
+    "apis/realtime_atomic_capture_test.go",
+    "apis/realtime_broadcast_presence.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_cursor.go",
+    "apis/realtime_durability.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_horizon_test.go",
+    "apis/realtime_r05c_access_failure_test.go",
+    "apis/realtime_sync.go",
+    "apis/realtime_sync_cumulative_test.go",
+    "apis/record_crud.go",
+    "apis/record_helpers.go",
+    "apis/record_tenant.go",
+    "apis/record_vector_search.go",
+    "apis/sql_rpc.go",
+    "apis/sql_table_gateway.go",
+    "apis/sync_visibility_v1.go",
+    "core/base.go",
+    "core/cluster/maintenance.go",
+    "core/collection_model.go",
+    "core/collection_model_base_options.go",
+    "core/collection_record_table_sync.go",
+    "core/collection_validate.go",
+    "core/db_tx.go",
+    "core/jobs.go",
+    "core/log_model.go",
+    "core/prepared_bootstrap.go",
+    "core/presence.go",
+    "core/principal.go",
+    "core/rbac_abac.go",
+    "core/realtime_capture.go",
+    "core/record_field_resolver.go",
+    "core/record_field_resolver_runner.go",
+    "core/record_model.go",
+    "core/record_query.go",
+    "core/rls.go",
+    "core/rls_strict.go",
+    "core/rls_sync.go",
+    "core/service_accounts.go",
+    "core/settings_model.go",
+    "core/sql_query_gateway.go",
+    "core/sql_rpc.go",
+    "core/sync_visibility.go",
+    "core/tenant_ownership.go",
+    "core/tenant_scope.go",
+    "internal/realtimedurability/install.go",
+    "internal/syncjournal/baseline.go",
+    "internal/syncjournal/capture.go",
+    "internal/syncjournal/journal.go",
+    "internal/syncjournal/lifecycle.go",
+    "internal/syncjournal/manifest_store.go",
+    "internal/syncjournal/retention.go",
+    "internal/syncjournal/visibility.go",
+    "migrations/1762400000_ruxbase_realtime_durability.go",
+    "migrations/1762400000_ruxbase_tenant_boundary.go",
+    "migrations/1762500000_ruxbase_realtime_commit_fence.go",
+    "migrations/1762500000_ruxbase_tenant_scope.go",
+    "migrations/1762600000_ruxbase_verified_tenant_authority.go",
+    "migrations/1762700000_ruxbase_atomic_realtime_capture.go",
+    "remediation-evidence/cumulative-security-f01/REPORT.md",
+    "scripts/validate-audit10-runtime.py",
+    "tests/e2e/audit10_capacity_test.go",
+    "tests/e2e/cumulative_tenant_security_test.go",
+    "tests/e2e/sql_gateway_authorization_test.go",
+    "tools/hook/hook.go",
+    "tools/hook/tagged.go",
+    "tools/mailer/mailer.go",
+    "tools/mailer/sendmail.go",
+    "tools/mailer/smtp.go",
+    "tools/mailer/smtp_context.go",
+    "tools/mailer/smtp_input_budget.go",
+    "tools/subscriptions/broker.go",
+    "tools/subscriptions/client.go",
+    "tools/subscriptions/message.go",
+    "internal/syncjournal/cursor.go"
+  ],
+  "evidence": [
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/atomic17.log",
+      "sha256": "4af2b070daa3425ed0a9e879611f1ae79e61568166b2c5b9e037f775d628094d"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/atomic18.log",
+      "sha256": "100a0a429c31c8aa7405a680eef8d43c21422eca6dcd41793990e439a5adbf81"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/build-apis.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/build-command.json",
+      "sha256": "3254628ddd811409d84a6ca00320c604a3445c42f2738776d7b3658de26b66c4"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/build-external.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/build-snapshot-control.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/build-snapshot-corrected.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/build-snapshot.log",
+      "sha256": "70048a4613ab810a6bfbd64c8904b25cda53e96221d314e4e3b09123bb43ca63"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/build.sb",
+      "sha256": "513715e7c208c34964f3da060b824927c4afc227b4a092b00ac0a186293adf8d"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/capacity-validated.json",
+      "sha256": "41ee58b507af15334fb38eec153818cc69dcb49514c7e3904e9cb08704a3b4ad"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/external-build-command.json",
+      "sha256": "8a31ccebbfef4653d413e94b0770f0980ccc62ca091efef876a6f61d171bb37b"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/external-horizon17.log",
+      "sha256": "2a0b7fa30fb5d846785163a6e09c46300dec49436445c5a415ea84610d8d9976"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/external-test-command17.json",
+      "sha256": "03be75176bb787ef52d06264929fb43b6910058e9abe5a1d550097827f1ca07a"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/external_horizon_test.go",
+      "sha256": "1f353644d5e32ead3005f280511f5433855786be089bcc2f771131922fcbd132"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/frozen-runner17.sh",
+      "sha256": "5ba24a4c581a5f900ab6e57e0ca9a88875722d57ea0c8a512a82dbd18b0387d6"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/frozen-runner18.sh",
+      "sha256": "548908d86c2d8eeb326ce4759cb0516914b466361ee959754c35fbb0059b9c71"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/immutable-snapshot-verification.json",
+      "sha256": "dc4d03cf26395e8d2eddfad9ffb2033a922f4d583e934b6ce199f5ae6fd67e82"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/invocation.json",
+      "sha256": "ea1b666c00f2043b6bc35ca10bf36555b602a123c74d54fdd620661690ee31ff"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/overlay.json",
+      "sha256": "d3db333ce03f7269964065e2223a553e45d71b47e4a75312d81328d9ee3f4fa9"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/runner17.sh",
+      "sha256": "020384d03f4720abc258943ea4ca84a839cad6fff63d60784f3d96c37e2b2666"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/runner18.sh",
+      "sha256": "24c46d3e3143b135ec085ce90760ff8e6b922198b685463acf5aedba952b46ef"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-build-command.json",
+      "sha256": "58494bed54de80c3c9301ea3e7b02bb4aaada7ae9a2a5f050fe8b747da79d694"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-control-build-command.json",
+      "sha256": "f6b8a2fad09fa30c00e9e8a1f57740db53f2b1c8e711c248a521d6d1d909a5fb"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-control-overlay.json",
+      "sha256": "0455c5642ee9a3ba1a4df4caf7ced91b9bdbadf345c62218c5d6d14179fab6d8"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-fault-control17.log",
+      "sha256": "156648f65d2b737196fcbeeda76493463e28b76b7394c2d79c3f7de51188f6ea"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-fault-control18.log",
+      "sha256": "bb8a1478401e2cca45e4b0951b7f71c852f3cc206c6f1746a04562f85970f404"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-fault17-corrected.log",
+      "sha256": "cd6ff4ce4fb3f781f91b3d481152cd52f53b00217035e22a0ec3804299bb38ff"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-fault17.log",
+      "sha256": "39cb9408efa0f4366eee2970d71959ed2fe3654871d74cdf6f9c00d9f9c5c5d2"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen-build-command.json",
+      "sha256": "715f98ee148cf437d3806811986609a9925ea61777440b67b05d26f900b11ab2"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen-build.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen-overlay.json",
+      "sha256": "514e84f11d444d8ae6ee5df820b2e40a048bd770779f49cdf0b0bd848285f7a9"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen-test-command17.json",
+      "sha256": "ba9190c500949bbaa893d388dbffb13a91a3303b12b9442a517e88c27a171c63"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen-test-command18.json",
+      "sha256": "22483a592e518bc1dd4d25b7fc50ca33c34a65fc7fc0e22898085b77b04ef8d8"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen17.log",
+      "sha256": "59deeeacb4d8a87fc655441976537bf5202f5a49317ff773cf04822c31ab2d1d"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen18.log",
+      "sha256": "1c5be5c6059271b55b62a72f05f6bd66e9a60fd58435639b0ca74efd2333ce9e"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-overlay.json",
+      "sha256": "fcb2fc8d59ee821f2ab72fcb351b418830f9a8475982346d5a4d7fb0a0fa6f82"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-test-command17.json",
+      "sha256": "55b2b9a0b1f73cf06d8117c8d9efb66b5294045357cf630f919092eca4976bc7"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-test-with-control-command17.json",
+      "sha256": "e06a1c8c974bd1bac71290e6c40fd06efbf03685215ae7ff1dd26b44985d6b16"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-test-with-control-command18.json",
+      "sha256": "f5a29c7d2aadb75b94e9971eb631dbc8313c1d6a76d4d31856789bb584d029d1"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot_control_test.go",
+      "sha256": "102e10bd6606143db4a751903b5cbbcc4bb4c887a8c4f56f11532037e84eca98"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot_export_test.go",
+      "sha256": "bd904af71ae9dc121146920e15972875b2199b1be9b16b91d7495f970074d32c"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot_fault_test.go",
+      "sha256": "7f1f102064ed72f53ba1fe6ff4bfeacbd1b38a2d1b577369ffa4ebd5ec19e26e"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/test-command17.json",
+      "sha256": "a1190d401a922da432fdae711c34873c7330dd129a22a4b98fa69c96fa9d08f0"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/test-command18.json",
+      "sha256": "5e7622ff2db341526b9c2ff94ffe96bb8223a604aa644c797ec24bb7672ad73f"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/evidence-manifest.json",
+      "sha256": "d6b09fb560056a010619b25f0bb2e91065ea64557c159fa6570bd6cdaff6038d"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "Independently build ./apis; run /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/test-command17.json",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/atomic17.log"
+    },
+    {
+      "command": "Same independently built candidate ./apis suite /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/test-command18.json",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/atomic18.log"
+    },
+    {
+      "command": "Scratch external-login horizon overlay /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/external-test-command17.json",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/external-horizon17.log"
+    },
+    {
+      "command": "Scratch TestA11DeletedSnapshotNoFaultControl PG17; /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-test-with-control-command17.json",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-fault-control17.log"
+    },
+    {
+      "command": "Scratch TestA11DeletedSnapshotAuthorizationDatabaseFailureStopsStream PG17; /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-test-with-control-command17.json",
+      "outcome": "fail",
+      "finding": "A11P-90-01",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-fault-control17.log"
+    },
+    {
+      "command": "Scratch TestA11DeletedSnapshotNoFaultControl PG18; /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-test-with-control-command18.json",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-fault-control18.log"
+    },
+    {
+      "command": "Scratch TestA11DeletedSnapshotAuthorizationDatabaseFailureStopsStream PG18; /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-test-with-control-command18.json",
+      "outcome": "fail",
+      "finding": "A11P-90-01",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-fault-control18.log"
+    },
+    {
+      "command": "Immutable git-archive 8fed overlay, stock TestRealtimeAtomicCapture|TestRealtimeSyncCumulative and no-fault control PG17; /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen-test-command17.json",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen17.log",
+      "note": "Passing individual stock/control tests; overall mixed run exits1 due to intentional failing safety assertion."
+    },
+    {
+      "command": "Immutable git-archive 8fed TestA11DeletedSnapshotAuthorizationDatabaseFailureStopsStream PG17; /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen-test-command17.json",
+      "outcome": "fail",
+      "finding": "A11P-90-01",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen17.log"
+    },
+    {
+      "command": "Immutable git-archive 8fed overlay, stock TestRealtimeAtomicCapture|TestRealtimeSyncCumulative and no-fault control PG18; /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen-test-command18.json",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen18.log",
+      "note": "Passing individual stock/control tests; overall mixed run exits1 due to intentional failing safety assertion."
+    },
+    {
+      "command": "Immutable git-archive 8fed TestA11DeletedSnapshotAuthorizationDatabaseFailureStopsStream PG18; /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen-test-command18.json",
+      "outcome": "fail",
+      "finding": "A11P-90-01",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-90/snapshot-frozen18.log"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11P-90-01",
+      "severity": "high",
+      "mandatory": true,
+      "status": "open",
+      "title": "Deleted snapshot DB authorization error silently advances stream",
+      "evidence": [
+        "snapshot-fault-control17.log",
+        "snapshot-fault-control18.log"
+      ]
+    },
+    {
+      "id": "A11P-90-02",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "open",
+      "title": "Capacity workflow fails stale journal cardinality validator"
+    },
+    {
+      "id": "A11P-90-03",
+      "severity": "info",
+      "mandatory": true,
+      "status": "open",
+      "title": "Complete cumulative inspection and exact-head CI not established"
+    }
+  ],
+  "limitations": [
+    "Only listed files/symbols were inspected; complete 331-file inspection is not established.",
+    "Independent tests are selected API/atomic/sync and custom probes, not full mandatory CI or release/performance certification.",
+    "Historical S7/R05/S4/A11P-82-01/memory findings remain open; qualificationPass=false; production NO-GO.",
+    "This initial candidate report is invalid for any corrected descendant until separately reassessed."
+  ],
+  "verdict": "REQUEST_CHANGES",
+  "report": {
+    "path": "certification/pr-90/primary-report.md",
+    "sha256": "ebe2b61b89216eac3c17754f2e91cb137cfe0c2fd93aaa3ffce80c35db80dd8a"
+  }
+}
