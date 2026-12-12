@@ -96,11 +96,6 @@ func CheckRequestTenantId(app App, info *RequestInfo) (string, error) {
 	return info.tenantId, nil
 }
 
-func hasTenantTables(app App) bool {
-	exists, _ := checkTenantTables(app)
-	return exists
-}
-
 func checkTenantTables(app App) (bool, error) {
 	var exists bool
 	err := app.DB().NewQuery("SELECT to_regclass('_tenant_memberships') IS NOT NULL").Row(&exists)
@@ -133,21 +128,42 @@ func checkActiveTenantMember(app App, tenantId, userId string) (bool, error) {
 	return err == nil && total > 0, err
 }
 
-// IsTenantMemberId reports whether there is a membership for the provided user id.
+// IsTenantMemberId reports whether the user id is reserved by tenant membership.
 //
 // The memberships are identified only by the record id and remain after the record
-// is deleted, so the API doesn't allow choosing such id for a new auth record.
+// is deleted, so the API doesn't allow choosing such id for a new auth record. It
+// treats lookup errors as reserved; callers that need the original error can use
+// CheckTenantMemberId.
 func IsTenantMemberId(app App, userId string) bool {
-	if userId == "" || !hasTenantTables(app) {
-		return false
+	member, err := CheckTenantMemberId(app, userId)
+	return err != nil || member
+}
+
+// CheckTenantMemberId reports whether the user id is present in the tenant
+// membership registry, preserving database errors for callers that must stop
+// rather than treat an uncertain identity as available.
+func CheckTenantMemberId(app App, userId string) (bool, error) {
+	if userId == "" {
+		return false, nil
+	}
+
+	exists, err := checkTenantTables(app)
+	if err != nil {
+		return false, err
+	}
+	if !exists {
+		return false, nil
 	}
 
 	var total int
-	err := app.DB().NewQuery("SELECT count(*) FROM {{_tenant_memberships}} WHERE [[user_id]] = {:user}").
+	err = app.DB().NewQuery("SELECT count(*) FROM {{_tenant_memberships}} WHERE [[user_id]] = {:user}").
 		Bind(dbx.Params{"user": userId}).
 		Row(&total)
+	if err != nil {
+		return false, err
+	}
 
-	return err != nil || total > 0
+	return total > 0, nil
 }
 
 // TenantRestriction returns the condition that limits the table (or alias) of
@@ -156,18 +172,30 @@ func IsTenantMemberId(app App, userId string) bool {
 // It returns nil when no restriction applies (a not tenant scoped collection, a
 // superuser or no request info) and a false condition without a verified tenant.
 func TenantRestriction(app App, collection *Collection, info *RequestInfo, tableAlias string) dbx.Expression {
+	restriction, _ := checkedTenantRestriction(app, collection, info, tableAlias)
+	return restriction
+}
+
+// checkedTenantRestriction is the error-preserving form used by authorization
+// checks. A false expression remains in the query as a defensive fallback, but
+// callers can propagate an infrastructure failure instead of treating it as a
+// completed denial.
+func checkedTenantRestriction(app App, collection *Collection, info *RequestInfo, tableAlias string) (dbx.Expression, error) {
 	if collection == nil || !collection.IsTenantScoped() || info == nil || info.HasSuperuserAuth() {
-		return nil
+		return nil, nil
 	}
 
-	tenantId := RequestTenantId(app, info)
+	tenantId, err := CheckRequestTenantId(app, info)
+	if err != nil {
+		return dbx.NewExp("FALSE"), err
+	}
 	if tenantId == "" {
-		return dbx.NewExp("FALSE")
+		return dbx.NewExp("FALSE"), nil
 	}
 
 	param := "__tenant" + security.PseudorandomString(8)
 
-	return dbx.NewExp("[["+tableAlias+"."+TenantIdField+"]] = {:"+param+"}", dbx.Params{param: tenantId})
+	return dbx.NewExp("[["+tableAlias+"."+TenantIdField+"]] = {:"+param+"}", dbx.Params{param: tenantId}), nil
 }
 
 // HasTenantScopedCollections reports whether the app has a tenant scoped collection.

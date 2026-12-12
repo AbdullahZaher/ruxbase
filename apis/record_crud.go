@@ -340,11 +340,18 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			record.Set(core.TenantIdField, tenantId)
 		}
 
-		// ruxbase: the tenant memberships are identified only by the record id
-		if !hasSuperuserAuth && collection.IsAuth() && core.IsTenantMemberId(e.App, record.Id) {
-			return e.BadRequestError("Failed to create record", validation.Errors{
-				core.FieldNameId: validation.NewError("validation_not_unique", "Value must be unique"),
-			})
+		// ruxbase: the tenant memberships are identified only by the record id;
+		// preserve registry failures instead of treating an uncertain id as free.
+		if !hasSuperuserAuth && collection.IsAuth() {
+			isTenantMember, memberErr := core.CheckTenantMemberId(e.App, record.Id)
+			if memberErr != nil {
+				return e.InternalServerError("Failed to verify tenant membership.", memberErr)
+			}
+			if isTenantMember {
+				return e.BadRequestError("Failed to create record", validation.Errors{
+					core.FieldNameId: validation.NewError("validation_not_unique", "Value must be unique"),
+				})
+			}
 		}
 
 		if skipPlainPasswordRecordValidators {

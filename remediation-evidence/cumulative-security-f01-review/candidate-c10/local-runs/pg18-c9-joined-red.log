@@ -1,0 +1,10 @@
+waiting for server to start.... done
+server started
+CREATE ROLE
+CREATE DATABASE
+CREATE EXTENSION
+CREATE EXTENSION
+=== RUN   TestRealtimeTenantJoinAuthorityFailureStopsConnectedStream
+    realtime_tenant_join_red_test.go:47: uncertain joined authorization must discard before cursor delivery: injected=true discarded=false
+--- FAIL: TestRealtimeTenantJoinAuthorityFailureStopsConnectedStream (0.26s)
+FAIL

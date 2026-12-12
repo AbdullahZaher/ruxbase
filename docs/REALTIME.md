@@ -743,43 +743,37 @@ cross-node transaction or a globally merged presence view.
 ### AUDIT-10 independent findings remediation (bounded)
 
 Required SSE coverage rejects absent clients or empty evidence, and custom
-thresholds cannot weaken the workload-derived coverage floors. Committed
-create/update hooks notify peer nodes even if the replay journal insert fails;
-the failure is logged and counted separately. This restores live delivery,
-not historical replay completeness: a durable gap fence is still required
-for a formal replay guarantee. Deletes of absent records are idempotent
-only for a superuser or an unscoped collection with unconditional delete
-permission. Other absent records remain generically rejected pending a
-reviewed durable authorization-receipt design. Auth mail admission rejection
-is explicitly logged; the public 204 remains intentionally non-enumerating
-and does not promise scheduling or delivery. Rejected admission does not
-set a cooldown; verification send errors do not set a successful-send
-cooldown. These contract choices require independent review.
+thresholds cannot weaken the workload-derived coverage floors. The earlier
+hook-only mitigation attempted best-effort live delivery after a journal
+failure; that behavior is superseded by the transactional capture described
+below, which aborts the source mutation when capture fails. Durable recovery
+fences remain necessary for pruned or otherwise unverifiable history. Deletes
+of absent records are idempotent only for a superuser or an unscoped collection
+with unconditional delete permission; sync delete receipts are separately
+opt-in. Auth mail admission rejection is explicitly logged; the public 204
+remains intentionally non-enumerating and does not promise scheduling or
+delivery. Rejected admission does not set a cooldown; verification send errors
+do not set a successful-send cooldown.
 
-### Legacy replay durability and opt-in delete receipts
+### Replay retention and opt-in delete receipts
 
-The migration converts the legacy `_realtime_events` table to LOGGED. This
-requires an exclusive lock and rewrite; no production migration is authorized.
-A durable per-collection watermark records observed hook insert/snapshot
-failures. Replay and timestamp delta requests spanning that watermark fail
-closed rather than returning a known incomplete history. Timestamp deltas
-also reject windows beyond the five-minute retention period. The watermark
-is checked before and after reading. In hooks mode, after commit the writer
-attempts to persist the replay row before local fan-out or cluster
-notification. On journal failure, create and update still have best-effort
-live delivery after the gap-marker attempt. A local delete still requires
-its pre-delete authorization and post-commit session check; a remote delete
-requires the stored snapshot.
+The logged `_realtime_events` journal and durable per-collection recovery
+fences serve different purposes. Atomic row capture records each supported
+collection mutation in its source transaction. The recovery fence records
+delivery/read failures and the highest pruned journal position; replay and
+timestamp delta requests that may cross unavailable history fail closed.
+Timestamp deltas also reject windows beyond the five-minute retention period,
+and check the fence before and after reading. A pending node-local gap is
+considered before cursor advancement while its persistence is retried. Capture
+failures themselves abort the source mutation, so a successful mutation does
+not rely on a volatile gap marker.
 
-The journal write is not atomic with the application mutation. A crash
-before recording an event or a gap, direct SQL writes, and failure of the
-gap write itself remain outside this guarantee. Exact cursor identity fixes
-the mismatch between journal publication time and the time a live frame
-was prepared. It does not prove commit order or that earlier journal rows
-reached the client. Concurrent publishers or fan-out can still reorder
-frames across a disconnect. Journal-before-fan-out and duplicate suppression
-do not establish concurrent replay completeness. The experimental transactional
-Journal is distinct.
+The post-commit writer wakes the existing bounded frontier, which discovers
+already committed journal rows in horizon order. Exact cursors use the journal
+position rather than publication time. This does not mean the subscriber has
+acknowledged a frame: delivery remains at least once, and reconnects may repeat
+events. A local delete still requires its pre-delete authorization and
+post-commit session check; a remote delete requires the stored snapshot.
 
 The opt-in qualification observer remains disabled in normal deployments.
 Only on isolated qualification servers, set
@@ -803,61 +797,49 @@ a fresh unique key for a new operation. The migration rejects automatic
 rollback that would discard receipts. These decisions require owner and
 independent DBA review before deployment.
 
-The physical crash and fenced-promotion fixtures now exercise the exact
-realtime durability migration implementation, starting with an UNLOGGED
-legacy table containing a pre-migration row. They check table persistence,
-API-role denial, exact committed replay/gap/receipt values, and absence of
-uncommitted rows after recovery and promotion. The evidence validator
-requires `legacy_durability_verified=true` in both observations. This tests
-storage and transaction durability, not atomic capture of every application
-write. The existing experimental transactional capture remains separate.
-
-### AUDIT-10 architectural decision proposal: atomic capture boundary
-
-Status: PROPOSED; independent architecture/DBA/owner approval required.
-No default API, replication source, capture attachment or bootstrap change
-is made by this proposal. The legacy hook-based replay path remains
-best effort with observed-gap detection, not a complete durable stream.
-
-Prefer the existing transactional Sync Journal for a future bounded
-opt-in capture cohort instead of installing a second general-purpose
-trigger pipeline that duplicates legacy hooks. `syncjournal.Provision`,
-`AttachCapture`, `GuardCollectionChange` and `DetachCapture` already
-provide explicit maintenance lifecycle primitives. The internal
-`ReadExperimentalSyncVisibility` adapter accepts only captured base
-collections with a tenant text field and empty ListRule, canonical human
-users, fresh membership and the authoritative generation/policy revision.
-It is identifier-only, not a legacy replay/API implementation.
-
-Before any integration is authorized:
-
-1. Approve the restricted collection and principal scope, and define the
-   compatibility contract (no silent substitution for legacy timestamps).
-2. Use an exclusive maintenance boundary, verify role/trigger identity,
-   establish a consistent baseline, bind a new generation, and invalidate
-   old cursors. Never interpret an old timestamp as a Journal cursor.
-3. Keep live notifications separate from durable changes. Test direct SQL,
-   hook writes, transaction rollback, commit-order inversion, schema and
-   policy changes, token rotation and tenant removal against exact windows.
-4. Define retention, capacity and promotion epoch ownership; test physical
-   crash, fencing, replay and ACK retries and reject expired generations.
-5. Obtain independent review of the full lifecycle, then compare matched
-   performance using approved budgets before expanding the cohort.
-
-Alternative: make legacy event storage atomic for every eligible collection.
-This needs collection DDL lifecycle, nonduplicating hook/WAL routing,
-current snapshot authorization, commit-consistent cursors and migration
-compatibility; merely wrapping a post-commit insert in a transaction or
-changing UNLOGGED to LOGGED is insufficient. Do not claim this alternative
-is implemented. Acknowledged storage durability does not prove atomic
-legacy capture or delivery. Until a reviewed implementation exists or an
-explicit scope decision is approved, the atomic capture gate remains OPEN.
-
-The physical durability fixture also forces a late installation failure
-and verifies the original table remains UNLOGGED, the preexisting row
-survives, and the gap table was not partially installed before retrying
-successfully. This is transactional DDL rollback, not approval of a
+The physical crash and fenced-promotion fixtures exercise the realtime
+durability migrations, starting with an UNLOGGED legacy table containing a
+pre-migration row. They check table persistence, API-role denial, exact
+committed replay/gap/receipt values, and absence of uncommitted rows after
+recovery and promotion. The evidence validator requires
+`legacy_durability_verified=true` in both observations. Separate capture
+regressions cover source mutation and journal atomicity, including rollback,
+bulk writes, cascades, direct SQL, delayed discovery and writer loss. The
+physical fixtures also force a late installation failure, verify the original
+table and row survive without partial installation, then retry successfully.
+This verifies transactional migration recovery; it does not authorize a
 production downgrade after deployment.
+
+### Atomic capture and recovery (implemented)
+
+The former atomic-capture proposal is implemented for base and Auth collection
+row mutations. PostgreSQL row triggers write the committed event snapshots to
+the existing logged `_realtime_events` journal in the same transaction as the
+source mutation. A capture failure aborts the source statement, and rollback
+removes both the mutation and its delivery obligation. Go/JS hooks after
+commit wake the existing bounded frontier; the journal, xid horizon and
+recovery fences remain the durable source of truth. Sequence allocation orders
+operations only within one transaction and is not treated as commit order.
+
+Collection INSERT, UPDATE and DELETE paths, including direct SQL, bulk
+operations and native cascades, use the transactional capture. Collection
+TRUNCATE is rejected because it cannot provide row snapshots. Tables outside
+the collection model and view-definition changes are outside row-event
+capture. Delivery is at least once and bounded by the existing replay and
+retention contract; this does not promise exactly-once delivery or remove the
+need for a fresh baseline after unverifiable history.
+
+The forward migration and collection DDL lifecycle take database locks and
+preserve existing rows and journal history. Stop all application nodes before
+migrating and use a reviewed backup/recovery plan. Generic downgrade is
+intentionally rejected, and old application nodes must not run against the
+new policies and capture schema. See
+[COMPATIBILITY.md](COMPATIBILITY.md#atomic-realtime-capture) for the source
+coverage and migration details.
+
+The experimental tenant-visibility adapter below remains separate and
+disabled by default; its generation-bound identifier contract is not the
+legacy realtime replay API.
 
 The explicitly bound visibility V1 adapter re-reads the authorized snapshot
 after staging a pull and before returning identifiers. Scope or visible-set

@@ -1,0 +1,4 @@
+# github.com/AbdullahZaher/ruxbase/apis_test [github.com/AbdullahZaher/ruxbase/apis.test]
+apis/realtime_tenant_join_error_test.go:53:15: undefined: tests
+apis/realtime_tenant_join_error_test.go:60:45: undefined: tests
+apis/realtime_tenant_join_error_test.go:62:38: undefined: tests

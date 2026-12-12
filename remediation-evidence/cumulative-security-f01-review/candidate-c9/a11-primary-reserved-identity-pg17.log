@@ -1,0 +1,11 @@
+waiting for server to start.... done
+server started
+CREATE ROLE
+CREATE DATABASE
+CREATE EXTENSION
+CREATE EXTENSION
+=== RUN   TestA11ReservedIdentityPredicateRetainsUncertainty
+    a11_reserved_predicate_test.go:27: existing membership positive control=true; metadata read interrupted=true; reserved under uncertainty=false
+    a11_reserved_predicate_test.go:29: reserved-identity predicate treated an infrastructure error as confirmed absence
+--- FAIL: TestA11ReservedIdentityPredicateRetainsUncertainty (0.34s)
+FAIL

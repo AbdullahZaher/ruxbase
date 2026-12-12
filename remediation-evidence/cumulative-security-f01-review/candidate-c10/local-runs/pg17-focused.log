@@ -1,0 +1,11 @@
+waiting for server to start.... done
+server started
+CREATE ROLE
+CREATE DATABASE
+CREATE EXTENSION
+CREATE EXTENSION
+--- FAIL: TestTenantMemberIDLookupPreservesMembershipTableErrors (0.00s)
+    realtime_tenant_join_error_test.go:15: failed to read the test fixtures: open /Users/abdullahzaher/.codex/worktrees/cumulative-security/ruxbase/tests/data/data.pg.sql: no such file or directory
+--- FAIL: TestRealtimeTenantJoinAuthorityFailureStopsConnectedStream (0.00s)
+    realtime_tenant_join_error_test.go:40: failed to read the test fixtures: open /Users/abdullahzaher/.codex/worktrees/cumulative-security/ruxbase/tests/data/data.pg.sql: no such file or directory
+FAIL

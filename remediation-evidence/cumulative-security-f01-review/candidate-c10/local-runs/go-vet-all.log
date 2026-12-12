@@ -1,0 +1,2 @@
+# github.com/AbdullahZaher/ruxbase/remediation-evidence/cumulative-security-f01-review/candidate-c9
+vet: remediation-evidence/cumulative-security-f01-review/candidate-c9/a01-joined-authority-red-test.go:14:46: undefined: tenantAuthorityFixture

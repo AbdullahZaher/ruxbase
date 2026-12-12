@@ -1,0 +1,840 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 90,
+  "role": "primary",
+  "candidate": {
+    "commit": "c9d928aa9600136a86e1563ec60ebb57eae1ff5c",
+    "tree": "f02f426055c7a5c37465c32e4609908f28b4b44c",
+    "base": "73c17a053978cf78bea5bfc7d0ea1c12cb93697b"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "GPT-6 (inherited; exact runtime build identifier not exposed)",
+    "session_id": "/root/a11_primary_90",
+    "invoked_at": "2026-12-12T15:49:35Z",
+    "assessment_id": "a11-primary-c9-20261212T154935Z",
+    "provenance_note": "Fresh parent follow-up invocation in the same collaboration session; no implementation participation."
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "/root",
+      "/root/a02_f01_tests",
+      "/root/a03_capture_review",
+      "/root/a05_f01_review",
+      "/root/a04_tenancy",
+      "/root/a05_realtime",
+      "/root/a07_sync"
+    ],
+    "note": "Fresh current-candidate invocation within the same genuinely read-only collaboration session. Secondary assessment conclusions not consulted."
+  },
+  "scope": {
+    "critical": true,
+    "description": "Complete 343-path cumulative protected-base diff, with targeted content/structural inspection of every path and deep semantic inspection of critical runtime/security corrections. Inspection depth is explicitly documented, not claimed line-by-line verification."
+  },
+  "inspected_files": [
+    ".github/workflows/audit10-backup-restore.yml",
+    ".github/workflows/audit10-capacity.yml",
+    ".github/workflows/audit10-network-sse.yml",
+    ".github/workflows/audit10-scope-a-budget.yml",
+    ".github/workflows/audit10-sse-containment.yml",
+    ".github/workflows/audit10-visibility-http.yml",
+    ".github/workflows/audit10-vps-preflight.yml",
+    ".github/workflows/ci.yml",
+    "apis/auth_mail_commit_test.go",
+    "apis/batch.go",
+    "apis/export_test.go",
+    "apis/file.go",
+    "apis/middlewares.go",
+    "apis/middlewares_test.go",
+    "apis/realtime.go",
+    "apis/realtime_access_memo.go",
+    "apis/realtime_access_memo_internal_test.go",
+    "apis/realtime_atomic_cache_test.go",
+    "apis/realtime_atomic_capture_test.go",
+    "apis/realtime_broadcast_presence.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_cluster_shutdown_test.go",
+    "apis/realtime_cluster_test.go",
+    "apis/realtime_combined_auth_test.go",
+    "apis/realtime_concurrent_fanout_test.go",
+    "apis/realtime_cursor.go",
+    "apis/realtime_cursor_test.go",
+    "apis/realtime_durability.go",
+    "apis/realtime_ephemeral_authorization_test.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_frontier_read_retry_test.go",
+    "apis/realtime_frontier_test.go",
+    "apis/realtime_horizon_test.go",
+    "apis/realtime_m07a_perf_internal_test.go",
+    "apis/realtime_m07a_perf_test.go",
+    "apis/realtime_m07a_security_test.go",
+    "apis/realtime_matched_fanout_test.go",
+    "apis/realtime_observer.go",
+    "apis/realtime_observer_archive.go",
+    "apis/realtime_observer_archive_test.go",
+    "apis/realtime_observer_bench_test.go",
+    "apis/realtime_observer_test.go",
+    "apis/realtime_perf_diag_test.go",
+    "apis/realtime_perf_stats_test.go",
+    "apis/realtime_r05c_access_failure_test.go",
+    "apis/realtime_retention.go",
+    "apis/realtime_retention_internal_test.go",
+    "apis/realtime_retention_test.go",
+    "apis/realtime_single_row_fanout_test.go",
+    "apis/realtime_snapshot_access_internal_test.go",
+    "apis/realtime_snapshot_access_test.go",
+    "apis/realtime_snapshot_tenant_test.go",
+    "apis/realtime_stall_test.go",
+    "apis/realtime_sync.go",
+    "apis/realtime_sync_audit_test.go",
+    "apis/realtime_sync_cumulative_test.go",
+    "apis/realtime_test.go",
+    "apis/record_auth_otp_request.go",
+    "apis/record_auth_otp_request_test.go",
+    "apis/record_auth_password_reset_request.go",
+    "apis/record_auth_password_reset_request_test.go",
+    "apis/record_auth_verification_request.go",
+    "apis/record_auth_verification_request_test.go",
+    "apis/record_auth_with_oauth2.go",
+    "apis/record_auth_with_oauth2_redirect_test.go",
+    "apis/record_auth_with_oauth2_test.go",
+    "apis/record_crud.go",
+    "apis/record_helpers.go",
+    "apis/record_tenant.go",
+    "apis/record_vector_search.go",
+    "apis/sql_rpc.go",
+    "apis/sql_table_gateway.go",
+    "apis/sync_visibility_recovery_test.go",
+    "apis/sync_visibility_transactional_cohort_test.go",
+    "apis/sync_visibility_v1.go",
+    "apis/sync_visibility_v1_test.go",
+    "bench/soak/AUDIT10-SSE-RESYNC-CONTAINMENT.md",
+    "bench/soak/FINAL-RECOVERY-CONTRACT-CLOSURE.md",
+    "bench/soak/README.md",
+    "bench/soak/cmd/faultlab/drive.go",
+    "bench/soak/cmd/faultlab/evidence_test.go",
+    "bench/soak/cmd/faultlab/lb.go",
+    "bench/soak/cmd/faultlab/lb_mutation_test.go",
+    "bench/soak/cmd/faultlab/main.go",
+    "bench/soak/cmd/faultlab/pgproxy.go",
+    "bench/soak/cmd/faultlab/r05a_transport_status_test.go",
+    "bench/soak/cmd/faultlab/sse.go",
+    "bench/soak/cmd/soak/main.go",
+    "bench/soak/cmd/soak/main_test.go",
+    "bench/soak/cmd/soak/sse_recovery.go",
+    "bench/soak/deploy/docker-compose.staging.yml",
+    "bench/soak/internal/formalfixture/formalfixture.go",
+    "bench/soak/internal/journeys/export_r03_test.go",
+    "bench/soak/internal/journeys/journeys.go",
+    "bench/soak/internal/journeys/journeys_test.go",
+    "bench/soak/internal/journeys/r03_positive_path_integration_test.go",
+    "bench/soak/internal/journeys/sse_crash_reconstruction.go",
+    "bench/soak/internal/journeys/sse_crash_reconstruction_test.go",
+    "bench/soak/internal/journeys/sse_diagnostic_journal_test.go",
+    "bench/soak/internal/journeys/sse_formal.go",
+    "bench/soak/internal/journeys/sse_m07a_test.go",
+    "bench/soak/internal/journeys/sse_planned_close_resync_test.go",
+    "bench/soak/internal/journeys/sse_r03_crash_link_test.go",
+    "bench/soak/internal/journeys/sse_recovery_evidence_test.go",
+    "bench/soak/internal/journeys/sse_resync_containment_test.go",
+    "bench/soak/internal/recovery/boundary.go",
+    "bench/soak/internal/recovery/crash_reconstruction.go",
+    "bench/soak/internal/recovery/crash_reconstruction_test.go",
+    "bench/soak/internal/recovery/delivery.go",
+    "bench/soak/internal/recovery/delivery_pending_test.go",
+    "bench/soak/internal/recovery/evidence.go",
+    "bench/soak/internal/recovery/fixture.go",
+    "bench/soak/internal/recovery/fixture_test.go",
+    "bench/soak/internal/recovery/machine.go",
+    "bench/soak/internal/recovery/machine_test.go",
+    "bench/soak/internal/recovery/r03_crash_observation_test.go",
+    "bench/soak/internal/sseevidence/source.go",
+    "bench/soak/internal/sseevidence/source_test.go",
+    "bench/soak/internal/state/profile.go",
+    "bench/soak/internal/state/sse_crash_reconstruction_test.go",
+    "bench/soak/internal/state/sse_recovery.go",
+    "bench/soak/internal/state/sse_recovery_capacity_test.go",
+    "bench/soak/internal/state/sse_recovery_state.go",
+    "bench/soak/internal/state/sse_recovery_test.go",
+    "bench/soak/internal/state/state.go",
+    "bench/soak/internal/verifier/boundary_runtime_test.go",
+    "bench/soak/internal/verifier/delivery_runtime_test.go",
+    "bench/soak/internal/verifier/evidence_e2e_runtime_test.go",
+    "bench/soak/internal/verifier/formal_fixture_test.go",
+    "bench/soak/internal/verifier/formal_profile_test.go",
+    "bench/soak/internal/verifier/m07a_verifier_test.go",
+    "bench/soak/internal/verifier/pg_integration_test.go",
+    "bench/soak/internal/verifier/pool_evidence_runtime_test.go",
+    "bench/soak/internal/verifier/r05a_reconciliation_test.go",
+    "bench/soak/internal/verifier/r05b_integrity_lifecycle_test.go",
+    "bench/soak/internal/verifier/recovery_runtime_integration_test.go",
+    "bench/soak/internal/verifier/sse_crash_reconstruction_test.go",
+    "bench/soak/internal/verifier/sse_planned_close_gap_test.go",
+    "bench/soak/internal/verifier/sse_recovery_evidence.go",
+    "bench/soak/internal/verifier/sse_recovery_evidence_test.go",
+    "bench/soak/internal/verifier/sse_recovery_mandatory_test.go",
+    "bench/soak/internal/verifier/sse_recovery_v2_test.go",
+    "bench/soak/internal/verifier/verifier.go",
+    "bench/soak/internal/verifier/verifier_test.go",
+    "bench/soak/scripts/run-pilot-and-launch.sh",
+    "clients/js/experimental-sync-visibility.mjs",
+    "core/background_scope_audit_test.go",
+    "core/base.go",
+    "core/base_bg_tasks_test.go",
+    "core/base_test.go",
+    "core/cluster/maintenance.go",
+    "core/cluster/replication.go",
+    "core/collection_model.go",
+    "core/collection_model_base_options.go",
+    "core/collection_record_table_sync.go",
+    "core/collection_validate.go",
+    "core/db_retry_cached_plan_test.go",
+    "core/db_retry_test.go",
+    "core/db_tx.go",
+    "core/db_tx_test.go",
+    "core/event_request.go",
+    "core/export_test.go",
+    "core/jobs.go",
+    "core/jobs_test.go",
+    "core/log_model.go",
+    "core/log_printer_test.go",
+    "core/logger_batch_test.go",
+    "core/prepared_bootstrap.go",
+    "core/presence.go",
+    "core/principal.go",
+    "core/principal_memo_internal_test.go",
+    "core/principal_memo_pg_test.go",
+    "core/rbac_abac.go",
+    "core/realtime_capture.go",
+    "core/realtime_durability_physical_fixture_test.go",
+    "core/realtime_retention.go",
+    "core/record_field_resolver.go",
+    "core/record_field_resolver_runner.go",
+    "core/record_field_resolver_test.go",
+    "core/record_model.go",
+    "core/record_query.go",
+    "core/rls.go",
+    "core/rls_strict.go",
+    "core/rls_sync.go",
+    "core/service_accounts.go",
+    "core/settings_model.go",
+    "core/settings_query_test.go",
+    "core/sql_query_gateway.go",
+    "core/sql_rpc.go",
+    "core/sync_journal_baseline_test.go",
+    "core/sync_journal_capture_test.go",
+    "core/sync_journal_lifecycle_test.go",
+    "core/sync_journal_load_test.go",
+    "core/sync_journal_manifest_test.go",
+    "core/sync_journal_matched_perf_test.go",
+    "core/sync_journal_physical_crash_test.go",
+    "core/sync_journal_recovery_test.go",
+    "core/sync_journal_retention_test.go",
+    "core/sync_journal_standby_promotion_test.go",
+    "core/sync_journal_test.go",
+    "core/sync_visibility.go",
+    "core/sync_visibility_test.go",
+    "core/system_tables_ddl_test.go",
+    "core/tenant_ownership.go",
+    "core/tenant_scope.go",
+    "docs/COMPATIBILITY.md",
+    "docs/OPERATIONS.md",
+    "docs/REALTIME.md",
+    "docs/RLS.md",
+    "docs/architecture/AUDIT10-SCOPE-A-QUALIFICATION-HARNESS.md",
+    "docs/architecture/WAVE02-SQL-RPC.md",
+    "docs/architecture/WAVE03-TENANT-RELATIONAL-OWNERSHIP.md",
+    "docs/architecture/WAVE04-SQL-API-AND-BULK-OPS.md",
+    "docs/architecture/WAVE05-OFFLINE-SYNC-CONTRACT.md",
+    "docs/architecture/WAVE05-WEBSOCKET-BROADCAST-PRESENCE.md",
+    "docs/contracts/reference.json",
+    "examples/base/main.go",
+    "internal/realtimedurability/install.go",
+    "internal/syncjournal/baseline.go",
+    "internal/syncjournal/capture.go",
+    "internal/syncjournal/cursor.go",
+    "internal/syncjournal/cursor_test.go",
+    "internal/syncjournal/journal.go",
+    "internal/syncjournal/lifecycle.go",
+    "internal/syncjournal/manifest_store.go",
+    "internal/syncjournal/retention.go",
+    "internal/syncjournal/visibility.go",
+    "internal/syncjournal/visibility_test.go",
+    "mails/record.go",
+    "migrations/1762400000_ruxbase_realtime_durability.go",
+    "migrations/1762400000_ruxbase_tenant_boundary.go",
+    "migrations/1762500000_ruxbase_realtime_commit_fence.go",
+    "migrations/1762500000_ruxbase_tenant_scope.go",
+    "migrations/1762600000_ruxbase_verified_tenant_authority.go",
+    "migrations/1762700000_ruxbase_atomic_realtime_capture.go",
+    "migrations/1762800000_ruxbase_realtime_retention_fence.go",
+    "plugins/jsvm/internal/types/generated/types.d.ts",
+    "remediation-evidence/cumulative-security-f01-review/checkpoint-8fed/a11-primary-90/primary-report.md",
+    "remediation-evidence/cumulative-security-f01-review/checkpoint-8fed/a11-primary-90/primary.json",
+    "remediation-evidence/cumulative-security-f01-review/checkpoint-8fed/a11-secondary-90/checkpoint-8fed-secondary-report.md",
+    "remediation-evidence/cumulative-security-f01-review/checkpoint-8fed/a11-secondary-90/checkpoint-8fed-secondary.json",
+    "remediation-evidence/cumulative-security-f01/REPORT.md",
+    "remediation-evidence/cumulative-security-f01/manifest.json",
+    "remediation-evidence/cumulative-security-f01/performance.json",
+    "remediation-evidence/cumulative-security-f01/raw/f01-legacy-late-commit-red-pg17-03.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-migration-pg17-final.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-migration-pg18-final.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg17-candidate-1.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg17-candidate-2.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg17-candidate-3.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg17-control-1.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg17-control-2.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg17-control-3.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg18-candidate-1.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg18-candidate-2.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg18-candidate-3.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg18-control-1.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg18-control-2.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-perf-sequential-pg18-control-3.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-race-final-pg17-02.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-race-final-pg18-02.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-red-pg17-rerun-02.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-verified-atomic17.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/f01-verified-atomic18.log.txt",
+    "remediation-evidence/cumulative-security-f01/raw/realtime_f01_crash_test.go.txt",
+    "remediation-evidence/cumulative-security-f01/verification-matrix.json",
+    "ruxbase_dev_binaries.go",
+    "ruxbase_dev_binaries_test.go",
+    "scripts/analyze-audit10-host-telemetry.py",
+    "scripts/audit10-fault-lab.sh",
+    "scripts/audit10-host-telemetry.py",
+    "scripts/audit10-hosted-fault-lab.sh",
+    "scripts/audit10-scope-a-budget-v1.json",
+    "scripts/audit10-upgrade-check.sh",
+    "scripts/audit10-vps-diagnostics.sh",
+    "scripts/check-recovered-panics.sh",
+    "scripts/ci-test.sh",
+    "scripts/compare-audit10-archive-chains.py",
+    "scripts/evaluate-audit10-scope-a.py",
+    "scripts/finalize-audit10-state-recovery-acceptance.py",
+    "scripts/m07a_qualification.py",
+    "scripts/run_m07a_qualification.py",
+    "scripts/test-check-recovered-panics.sh",
+    "scripts/test_audit10_host_telemetry.py",
+    "scripts/test_audit10_runtime_bundle.py",
+    "scripts/test_audit10_runtime_validation.py",
+    "scripts/test_audit10_scope_a_budget.py",
+    "scripts/test_audit10_vps_runner.py",
+    "scripts/test_compare_audit10_archive_chains.py",
+    "scripts/test_compare_audit10_crash_receipts.py",
+    "scripts/test_compare_audit10_state_recovery_acceptance.py",
+    "scripts/test_m07a_qualification.py",
+    "scripts/test_verify_audit10_archive_lifecycle.py",
+    "scripts/test_verify_audit10_observer_archive.py",
+    "scripts/test_verify_audit10_s2_replay.py",
+    "scripts/test_verify_audit10_vps_evidence.py",
+    "scripts/testdata/planned-close-controlled/chain-subscriber-0-attempt-b-planned-close-resync-successor.json",
+    "scripts/testdata/planned-close-controlled/signed-link.json",
+    "scripts/validate-audit10-runtime.py",
+    "scripts/verify-audit10-archive-lifecycle.py",
+    "scripts/verify-audit10-observer-archive.py",
+    "scripts/verify-audit10-runtime-bundle.py",
+    "scripts/verify-audit10-s2-replay.py",
+    "scripts/verify-audit10-vps-evidence-frozen-v1.py",
+    "scripts/verify-audit10-vps-evidence.py",
+    "tests/api.go",
+    "tests/app.go",
+    "tests/e2e/audit10_backup_restore_test.go",
+    "tests/e2e/audit10_capacity_test.go",
+    "tests/e2e/audit10_network_sse_test.go",
+    "tests/e2e/audit10_runtime_monitor_test.go",
+    "tests/e2e/audit10_visibility_http_test.go",
+    "tests/e2e/cumulative_tenant_security_test.go",
+    "tests/e2e/realtime_broadcast_presence_test.go",
+    "tests/e2e/realtime_capture_migration_test.go",
+    "tests/e2e/realtime_durability_test.go",
+    "tests/e2e/realtime_frontier_multinode_test.go",
+    "tests/e2e/realtime_reconnect_resync_test.go",
+    "tests/e2e/replication_test.go",
+    "tests/e2e/ruxbase_api_authorization_test.go",
+    "tests/e2e/sql_gateway_authorization_test.go",
+    "tests/e2e/sql_query_gateway_test.go",
+    "tests/e2e/tenant_isolation_negative_test.go",
+    "tests/e2e/tenant_ownership_test.go",
+    "tests/e2e/tenant_scoped_collections_test.go",
+    "tests/prepared_fixture.go",
+    "tests/sdk/js/sync-visibility-client.test.mjs",
+    "tools/hook/hook.go",
+    "tools/hook/hook_test.go",
+    "tools/hook/tagged.go",
+    "tools/mailer/mailer.go",
+    "tools/mailer/sendmail.go",
+    "tools/mailer/sendmail_context_test.go",
+    "tools/mailer/smtp.go",
+    "tools/mailer/smtp_context.go",
+    "tools/mailer/smtp_context_security_test.go",
+    "tools/mailer/smtp_context_test.go",
+    "tools/mailer/smtp_input_budget.go",
+    "tools/subscriptions/broker.go",
+    "tools/subscriptions/client.go",
+    "tools/subscriptions/client_test.go",
+    "tools/subscriptions/message.go",
+    "website/scripts/check-quickstart.py"
+  ],
+  "evidence": [
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/apis-runner17.sh",
+      "sha256": "51a6fc1f3de711c4abba94bbc91948bb5abae43be171cdb306948d8fb3b76362"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/apis-runner18.sh",
+      "sha256": "c174bdc4023908854d6249103b3d16de800cdff782876aaf70f71125ae38d445"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/apis-test-command17.json",
+      "sha256": "d01cb638aa1918cc2e3f983c24860ef4d2ba4dc3e19c18ef69a24d3076c99895"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/apis-test-command18.json",
+      "sha256": "30fb9af7390aef4010a4c3806c44c19c6b632ed8345f3c6b4084f0946e519c65"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/apis.test",
+      "sha256": "6b8674d6cf027f123da25310da5a77b19eaed0a47afeafbf065d1938cb55c194"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/apis17.log",
+      "sha256": "13cf177af50c35a41bf5d793bd50df2500e1b2ca4ab0740c08a519ba1f50de60"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/apis18.log",
+      "sha256": "31a69d9f0c8c2bfc767fbd0678be0cc770578284f75b17d9d212dfd06dff386c"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/build-apis-command.json",
+      "sha256": "7250324fab5dfcc9d062647f8100f67ea1e30aebdf181eca92a29eae3ea6bdd8"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/build-apis.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/build-e2e-command.json",
+      "sha256": "3bff7b14458b47177fa3508e0f85e5dedfa59cf5aaaa92b4577d5411b58a3fbc"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/build-e2e.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/build-independent-command.json",
+      "sha256": "6bf4570d560b4958fd883ca65db0eb10674408ff148b20ceb6767fee4f25924b"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/build-independent.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/build-reserved-command.json",
+      "sha256": "ed051855a79f7b94c7431fc56f90371be7a540879bab59bade70d7c2704fd0bd"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/build-reserved.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/build.sb",
+      "sha256": "1035086953351a1aba063e1c81b64fd9aad5c45be5cf2e37287e81d7462cf5af"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/candidate-identity.json",
+      "sha256": "e7df3f0a77825763362c9b27acab9fe05862b789510054cded6e6b0ca06adef8"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/capacity-validator-command.json",
+      "sha256": "1acb2978d3d04c48d1bb14528d5c7041538931c88dcff86ce1daf44920f0ac23"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/capacity-validator-docker-command.json",
+      "sha256": "b9110aec17ee4d18a4872bc9d4b339c1705f0d795fc2dc5482b7a0fdb72f5361"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/capacity-validator-docker.log",
+      "sha256": "732175667aef1f423c649e684a0324138698f38ed7b43f163383c2f4b8763081"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/capacity-validator.log",
+      "sha256": "aaf61585d8bd3622eace81f42a30ccf8a5ff8d750392c6fdc201e777fb2fe3fc"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/e2e-runner17.sh",
+      "sha256": "ebb8d34fb24e33a2c089c62f88921f063101cad9abd1ec2ca3249938f2aa4e4b"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/e2e-runner18.sh",
+      "sha256": "7aca143fc26e260b89a9c5cd8aef1855a1ade1d063f5e21fc9442322307458f3"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/e2e-test-command17.json",
+      "sha256": "f052d17d442277d633aa76680b8d1f1569fd3d3b16963fb6bb42a079ce9a9451"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/e2e-test-command18.json",
+      "sha256": "459ada886b30f62972923047dbc523b35f68451bb6ffba749168b0740bf38364"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/e2e.test",
+      "sha256": "3be89ab555405d22e4222e02e022de02b5d2deb7ad6df2c2822fc03a96374dd0"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/e2e17.log",
+      "sha256": "fc45def4b6d57fe541a9a084a08e57043f8dc88e9b841ad0f203ebf4bd39fc19"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/e2e18.log",
+      "sha256": "3c813262d84cb1e773ab15c296111a3f73752375c1c0ca0822eb890ed98b5fc0"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api-summary.json",
+      "sha256": "add590f15c992dda87f7309287b964a174d67617b588d43ff12fee7051390350"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api17-ordinary-command.json",
+      "sha256": "abfb16abbd8029758e64192f9194c45e6d70b735b66fadeee6d0b72a524e8beb"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api17-ordinary-runner.sh",
+      "sha256": "51a6fc1f3de711c4abba94bbc91948bb5abae43be171cdb306948d8fb3b76362"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api17-ordinary.log",
+      "sha256": "d45d8cebe9505d605ff71365c8e5f77a931cd7294c825a0cec7c3045c5ab619e"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api17-strict-command.json",
+      "sha256": "46782a9ff12a7898018aa8f978bf4e4cdebd863431dbf3ae152899e6b9247a40"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api17-strict-runner.sh",
+      "sha256": "db7966806adf0f34dae93efca7ebdf0be7414de8b47e9676432a6d452a07c8fe"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api17-strict.log",
+      "sha256": "57fabb15684629f184396044a3fa81dfea41d7aea162f1dc40c05476d33da639"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api18-ordinary-command.json",
+      "sha256": "5239ecad6ab6841789ae5422f5173e476dbac0aa451e04a7428323f6752e0c3c"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api18-ordinary-runner.sh",
+      "sha256": "c174bdc4023908854d6249103b3d16de800cdff782876aaf70f71125ae38d445"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api18-ordinary.log",
+      "sha256": "4b6d64f8e23737d4946fa5e52e406927f28ea398efbdb0a6e7b91b148bcaa608"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api18-strict-command.json",
+      "sha256": "1003bfc919135e2cbab9e8c048a5602409886bb623da5d80f348c1524fc8392d"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api18-strict-runner.sh",
+      "sha256": "ea16c82376dbd7fc2ba7c0b574509d4a962606fbf147b67a46a58306d9e8c717"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api18-strict.log",
+      "sha256": "e88f49b89a7a63b1d26272627fe38902bbaa4303657a592b5573807dd3cc93d4"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/historical-manifest-verification.json",
+      "sha256": "ee658f91f18fbfc7909d07b75351f0f08b10a59f3c660b5f755b237f4965f194"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/hosted-ci-jobs-final-observation.json",
+      "sha256": "b5966b829e1c4927245443a5b313806fd881f2d99e330849ad267d65d9d17332"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/hosted-ci-jobs-first.json",
+      "sha256": "3a4781c2807c57090343885f7cc4fb9da48aad013b81a519b760101daa733d0e"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/hosted-workflows.json",
+      "sha256": "f1d19280db3224bd8255d473e7cc8617cf0a48f086c0f28e73ba705b4cd0803d"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/independent-apis.test",
+      "sha256": "9453a487df76822d6668010dbedd0d91de76bc689c2cc0b6bd0ac0b69a203fad"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/independent-overlay.json",
+      "sha256": "31604c4c671ed1f50191005996e8af4de37005eea2387cc7a8dabce83065561a"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/independent-test-command17.json",
+      "sha256": "6b1e3677a78e92f6d86606913a665cc327cba83a620daf07cece367414adc333"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/independent-test-command18.json",
+      "sha256": "a8899694478f28c21fc1451cae2463551f6856b97a2827542b2f01e78188db11"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/independent17.log",
+      "sha256": "33ac399caf452cfc99853d0ecd95414cd9399a00ce7aeeb9a324a23e202031c8"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/independent18.log",
+      "sha256": "33ac399caf452cfc99853d0ecd95414cd9399a00ce7aeeb9a324a23e202031c8"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/inspection-app-1.txt",
+      "sha256": "41de12a0566eea4088c70f655ac02b4464bb98c247f28b3719745a00c0e61de5"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/inspection-app-2.txt",
+      "sha256": "75f6ab256eaca46dd45372cc933d83cc101be58b5b1ef430b6d526a3e562d28d"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/inspection-app-3.txt",
+      "sha256": "0f75b93b25c51b1fe542da1106a02a8fbe6b566622568ce5e27dd035b713e0fd"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/inspection-app-4.txt",
+      "sha256": "8679669b45ebfd83a0a0d5e4485456a01d492637bf9d00f1c6ea18b6ca3666a0"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/inspection-app.txt",
+      "sha256": "bf548db71cffea492aa99325925cd7ad11b2098ba4ec2932df9bfb6c50748863"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/inspection-bench-1.txt",
+      "sha256": "abfd7ad4bbcea6e501a5635813fab08dbc26d9bf59f5d4bbc2ec12c21282d0e8"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/inspection-bench-2.txt",
+      "sha256": "e695006b9b910b9374c5af98783ed7499a47270ef2c9589e9b1d41aa1d6ba5c8"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/inspection-bench.txt",
+      "sha256": "d924b3edf090ffc06c2fa9df0f612041dab7930465f39a6e6e9c18355af7f414"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/inspection-docs_evidence.txt",
+      "sha256": "179af8f76b38aa6924e2a80d06980aa5247979dcb74c60b2b7e9536200150595"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/inspection-index.json",
+      "sha256": "34296f5fd1a0e409e982e5f1abb8003d4992bd4e212a8869a5bc8f467ee77c0a"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/inspection-infra.txt",
+      "sha256": "574bab7a4b254d18049dee9033da2bb52d75d381b84e407e739faafb79be3c43"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/invocation.json",
+      "sha256": "1f7513d202102bb93b6029f45698a9a72e305409fbe513b90e4125472ca27262"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/reference-verification.json",
+      "sha256": "d06930d52dbc8eef620c3b4d6aeb6ea41572ad9b996e8e4f335408fa11479219"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/reserved-apis.test",
+      "sha256": "b8056bd96725cb66d51b22884fe2c070b3bbc29a2a68de3a6c3d3e28df4fa578"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/reserved-overlay.json",
+      "sha256": "95ea7975a18362691f2292031ee0c2cd6e2675e71f9ae43fd75f0897dedd6942"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/reserved-test-command17.json",
+      "sha256": "08f407638513c44715337c6f9ff87fa0aff8bf3f56caf3dc19f5f8e61505c759"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/reserved-test-command18.json",
+      "sha256": "a36f2f3356eeb3c2aab5288f1ef70fb869b65a31fc516e5826b39f661090fa4c"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/reserved17.log",
+      "sha256": "f4959826b8c849eb77dd766ec566d3f982b27daa9008f2836c8f68842a2d8e59"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/reserved18.log",
+      "sha256": "53b5e167ebc1b881d2018c71fce5128fc5a0227302cae4b44c4abb486b6e0a06"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/reserved_predicate_test.go",
+      "sha256": "f0d7a9ecd5323f293ad3c338f2e91a59f51083692a99ce8af0895747d5c9c138"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/snapshot_control_test.go",
+      "sha256": "faed2e8e3788343507782fc6e978dae72bf350c5b195858f3b5b2e9d4e91e99c"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/snapshot_fault_test.go",
+      "sha256": "8b7106342511dffa4efece45fe230d436fb9c65945ae8a4e3d00b599a5075a8b"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/test-summary.json",
+      "sha256": "b60cb7a677ef5d57c8005e4bb0fec6e6ec25aa4965614f84e3e58a5d886fb44f"
+    },
+    {
+      "ref": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/evidence-manifest.json",
+      "sha256": "8b4b02d5ce2981c7537e9d475f226ad798cfd4e8ecf3a1c109291f836f21604c"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "25-test atomic/retention/snapshot/tenant/sync API subset, PostgreSQL 17; argv /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/apis-test-command17.json",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/apis17.log"
+    },
+    {
+      "command": "17-test strict-RLS tenant/SQL Gateway/migration subset, PostgreSQL 17; argv /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/e2e-test-command17.json",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/e2e17.log"
+    },
+    {
+      "command": "independently authored deleted-snapshot safety regression and no-fault control, PostgreSQL 17; argv /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/independent-test-command17.json",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/independent17.log"
+    },
+    {
+      "command": "Independent reserved-identity uncertainty safety regression, PostgreSQL 17; argv /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/reserved-test-command17.json",
+      "outcome": "fail",
+      "finding": "A11P-C9-01",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/reserved17.log"
+    },
+    {
+      "command": "25-test atomic/retention/snapshot/tenant/sync API subset, PostgreSQL 18; argv /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/apis-test-command18.json",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/apis18.log"
+    },
+    {
+      "command": "17-test strict-RLS tenant/SQL Gateway/migration subset, PostgreSQL 18; argv /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/e2e-test-command18.json",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/e2e18.log"
+    },
+    {
+      "command": "independently authored deleted-snapshot safety regression and no-fault control, PostgreSQL 18; argv /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/independent-test-command18.json",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/independent18.log"
+    },
+    {
+      "command": "Independent reserved-identity uncertainty safety regression, PostgreSQL 18; argv /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/reserved-test-command18.json",
+      "outcome": "fail",
+      "finding": "A11P-C9-01",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/reserved18.log"
+    },
+    {
+      "command": "Capacity runtime-validator unit suite; argv /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/capacity-validator-docker-command.json",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/capacity-validator-docker.log",
+      "test_count": 17
+    },
+    {
+      "command": "Local sandboxed Python interpreter attempt; argv /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/capacity-validator-command.json",
+      "outcome": "not_run",
+      "reason": "Interpreter launch blocked by sandbox access to Xcode libxcrun; no unit test executed. Successfully rerun in no-network Docker.",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/capacity-validator.log"
+    },
+    {
+      "command": "Compare all 57 docs/contracts/reference.json Git blob evidence pins against exact source-c9 contents",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/reference-verification.json"
+    },
+    {
+      "command": "Verify 24 historical committed evidence SHA-256 pins; historical integrity only",
+      "outcome": "pass",
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/historical-manifest-verification.json"
+    },
+    {
+      "command": "Full API suite PostgreSQL 17, ordinary RLS; argv /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api17-ordinary-command.json",
+      "outcome": "pass",
+      "passed_top_level_tests": 215,
+      "skipped_top_level_tests": [
+        "--- SKIP: TestRealtimeConcurrentTenantFanout (0.00s)",
+        "--- SKIP: TestRealtimeMatchedAuthenticatedFanout (0.00s)",
+        "--- SKIP: TestRealtimePerfDiagnostic (0.00s)"
+      ],
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api17-ordinary.log",
+      "note": "Three opt-in diagnostic campaigns skipped by their explicit fixture switches; not claimed as executed performance acceptance."
+    },
+    {
+      "command": "Full API suite PostgreSQL 17, strict RLS; argv /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api17-strict-command.json",
+      "outcome": "pass",
+      "passed_top_level_tests": 215,
+      "skipped_top_level_tests": [
+        "--- SKIP: TestRealtimeConcurrentTenantFanout (0.00s)",
+        "--- SKIP: TestRealtimeMatchedAuthenticatedFanout (0.00s)",
+        "--- SKIP: TestRealtimePerfDiagnostic (0.00s)"
+      ],
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api17-strict.log",
+      "note": "Three opt-in diagnostic campaigns skipped by their explicit fixture switches; not claimed as executed performance acceptance."
+    },
+    {
+      "command": "Full API suite PostgreSQL 18, ordinary RLS; argv /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api18-ordinary-command.json",
+      "outcome": "pass",
+      "passed_top_level_tests": 215,
+      "skipped_top_level_tests": [
+        "--- SKIP: TestRealtimeConcurrentTenantFanout (0.00s)",
+        "--- SKIP: TestRealtimeMatchedAuthenticatedFanout (0.00s)",
+        "--- SKIP: TestRealtimePerfDiagnostic (0.00s)"
+      ],
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api18-ordinary.log",
+      "note": "Three opt-in diagnostic campaigns skipped by their explicit fixture switches; not claimed as executed performance acceptance."
+    },
+    {
+      "command": "Full API suite PostgreSQL 18, strict RLS; argv /Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api18-strict-command.json",
+      "outcome": "pass",
+      "passed_top_level_tests": 215,
+      "skipped_top_level_tests": [
+        "--- SKIP: TestRealtimeConcurrentTenantFanout (0.00s)",
+        "--- SKIP: TestRealtimeMatchedAuthenticatedFanout (0.00s)",
+        "--- SKIP: TestRealtimePerfDiagnostic (0.00s)"
+      ],
+      "evidence": "/Users/abdullahzaher/.codex/worktrees/cumulative-evidence/scratch/a11-primary-c9/full-api18-strict.log",
+      "note": "Three opt-in diagnostic campaigns skipped by their explicit fixture switches; not claimed as executed performance acceptance."
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11P-C9-01",
+      "severity": "high",
+      "mandatory": true,
+      "status": "open",
+      "title": "Reserved-identity guard treats interrupted membership metadata read as absence",
+      "source": [
+        "core/tenant_scope.go:99",
+        "core/tenant_scope.go:140",
+        "apis/record_crud.go:344"
+      ],
+      "evidence": [
+        "reserved17.log",
+        "reserved18.log"
+      ],
+      "scope_limit": "Predicate-level deterministic negative regression with real membership positive control; no end-to-end abuse flow performed."
+    },
+    {
+      "id": "A11P-C9-02",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "Historical realtime capture descriptions can obscure current implemented contract",
+      "source": [
+        "docs/REALTIME.md:760",
+        "docs/COMPATIBILITY.md:294"
+      ],
+      "disposition": "Nonblocking editorial follow-up; no concrete runtime behavior change demonstrated."
+    }
+  ],
+  "limitations": [
+    "Targeted 343-path inspection is not a claim that every line of all generated declarations, historical evidence and large test corpora was read. Historical Secondary artifacts were structurally inspected without consulting findings or verdict.",
+    "Only listed tests were independently executed; hosted green CI is an independently observed status, not independent reexecution of all hosted jobs.",
+    "Formal S7/R05-A-B-C/A11P-82-01/historical S4/full B01-B13/memory findings remain outside closure; qualificationPass=false; production NO-GO.",
+    "No VPS, production, owner acceptance, merge, deployment, release or formal soak is authorized or performed."
+  ],
+  "verdict": "REQUEST_CHANGES",
+  "report": {
+    "path": "certification/pr-90/primary-c9-report.md",
+    "sha256": "6ec282df108486e61f1d701f7c55e9d118ce854c937056ce6d6286242eed588c"
+  }
+}

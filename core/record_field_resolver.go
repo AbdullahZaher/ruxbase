@@ -62,6 +62,9 @@ type RecordFieldResolver struct {
 	// ---
 	// ruxbase: the RLS policies compilation (see rls.go)
 	rls *rlsResolverState
+	// ruxbase: retain membership lookup failures from relation restrictions so
+	// authorization callers do not mistake them for a completed rule denial.
+	tenantRestrictionErr error
 }
 
 // AllowedFields returns a copy of the resolver's allowed fields.
@@ -141,6 +144,10 @@ func (r *RecordFieldResolver) HasJoins() bool {
 // Conditionally updates the provided search query based on the
 // resolved fields (eg. dynamically joining relations).
 func (r *RecordFieldResolver) UpdateQuery(query *dbx.SelectQuery) error {
+	if r.tenantRestrictionErr != nil {
+		return r.tenantRestrictionErr
+	}
+
 	if len(r.joins) > 0 {
 		r.updateQueryWithDeduplicateConstraint(query)
 
@@ -190,6 +197,10 @@ func (r *RecordFieldResolver) updateQueryWithCollectionListRule(c *Collection, t
 	expr, err := search.FilterData("id='' || (\n" + *c.ListRule + "\n)").BuildExpr(&cloneR)
 	if err != nil {
 		return fmt.Errorf("failed to build %q ListRule join subquery filter expression: %w", c.Name, err)
+	}
+	if cloneR.tenantRestrictionErr != nil {
+		r.tenantRestrictionErr = cloneR.tenantRestrictionErr
+		return cloneR.tenantRestrictionErr
 	}
 
 	// Bind the extra rule expression at the top query level for performance and security reasons
@@ -628,7 +639,10 @@ func (r *RecordFieldResolver) withTenantRestriction(tableName string, tableAlias
 		return on // not a collection
 	}
 
-	restriction := TenantRestriction(r.app, collection, r.requestInfo, tableAlias)
+	restriction, restrictionErr := checkedTenantRestriction(r.app, collection, r.requestInfo, tableAlias)
+	if restrictionErr != nil && r.tenantRestrictionErr == nil {
+		r.tenantRestrictionErr = restrictionErr
+	}
 	if restriction == nil {
 		return on
 	}

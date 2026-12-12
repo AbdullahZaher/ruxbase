@@ -1,0 +1,17 @@
+waiting for server to start.... done
+server started
+CREATE ROLE
+CREATE DATABASE
+CREATE EXTENSION
+CREATE EXTENSION
+=== RUN   TestTenantMemberIDLookupPreservesMembershipTableErrors
+--- PASS: TestTenantMemberIDLookupPreservesMembershipTableErrors (0.25s)
+=== RUN   TestAuthRecordCreatePreservesTenantMembershipLookupFailure
+=== RUN   TestAuthRecordCreatePreservesTenantMembershipLookupFailure/database_error
+=== RUN   TestAuthRecordCreatePreservesTenantMembershipLookupFailure/active_membership_positive_control
+--- PASS: TestAuthRecordCreatePreservesTenantMembershipLookupFailure (0.27s)
+    --- PASS: TestAuthRecordCreatePreservesTenantMembershipLookupFailure/database_error (0.09s)
+    --- PASS: TestAuthRecordCreatePreservesTenantMembershipLookupFailure/active_membership_positive_control (0.09s)
+=== RUN   TestRealtimeTenantJoinAuthorityFailureStopsConnectedStream
+--- PASS: TestRealtimeTenantJoinAuthorityFailureStopsConnectedStream (0.09s)
+PASS
