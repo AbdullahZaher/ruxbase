@@ -23,7 +23,7 @@ type streamedFrame struct{ id, event, data string }
 // streamUntil opens an SSE connection, subscribes, and reads frames until done
 // reports true for the frames received so far (or the deadline passes). It
 // returns the data frames the client fully parsed; the connection is then closed.
-func streamUntil(t *testing.T, base, lastEventID string, subs []string, deadline time.Duration, done func([]streamedFrame) bool) []streamedFrame {
+func streamUntil(t *testing.T, base, lastEventID string, subs []string, deadline time.Duration, done func([]streamedFrame) bool, bound ...func()) []streamedFrame {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), deadline)
 	defer cancel()
@@ -77,6 +77,9 @@ func streamUntil(t *testing.T, base, lastEventID string, subs []string, deadline
 					t.Fatalf("subscribe status %d", subResp.StatusCode)
 				}
 				subscribed = true
+				for _, notify := range bound {
+					notify()
+				}
 			} else if cur.event != "" && cur.event != "PB_CONNECT" {
 				if cur.event == "PB_RESYNC_REQUIRED" {
 					t.Fatalf("unexpected resync: %s", cur.data)
@@ -128,6 +131,7 @@ func TestRealtime_ConcurrentWritersAndNodeInterruptionsRecoverEveryRowOnce(t *te
 	written := map[string]bool{}
 	errs := make(chan error, total)
 	var wg sync.WaitGroup
+	startWriters := make(chan struct{})
 	for n, app := range []core.App{a, b} {
 		c, err := app.FindCollectionByNameOrId(col.Id)
 		if err != nil {
@@ -137,6 +141,9 @@ func TestRealtime_ConcurrentWritersAndNodeInterruptionsRecoverEveryRowOnce(t *te
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
+				// The fresh stream owes only events committed after binding.
+				// Establish that boundary deterministically before writing.
+				<-startWriters
 				for i := 0; i < each; i++ {
 					r := core.NewRecord(c)
 					r.Set("title", fmt.Sprintf("n%d-w%d-%d", n, w, i))
@@ -175,7 +182,7 @@ func TestRealtime_ConcurrentWritersAndNodeInterruptionsRecoverEveryRowOnce(t *te
 	}
 
 	// 1: node A until a quarter of the rows, then the connection is interrupted.
-	f1 := streamUntil(t, srvA.URL, "", topics, 20*time.Second, func(fr []streamedFrame) bool { return len(fr) >= total/4 })
+	f1 := streamUntil(t, srvA.URL, "", topics, 20*time.Second, func(fr []streamedFrame) bool { return len(fr) >= total/4 }, func() { close(startWriters) })
 	record(f1)
 	cursor := cursorOf(f1, "")
 	// 2: node B from that cursor (writers are still running), interrupted again.

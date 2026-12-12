@@ -216,7 +216,6 @@ func TestRealtimeStalledJournalInsertIsHeldThenReleasedAfterRollbackOrTerminatio
 			if err := f.app.DB().NewQuery("SELECT count(*) FROM public._realtime_events WHERE record_id = 'stalledrecord01'").Row(&rows); err != nil || rows != 0 {
 				t.Fatalf("failed capture left journal history: %d %v", rows, err)
 			}
-
 		})
 	}
 }

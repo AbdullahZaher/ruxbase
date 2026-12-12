@@ -101,7 +101,7 @@ def capacity_check(rel, guard, count, streams):
         require(row["total_bytes"] == row["table_bytes"]+row["index_bytes"], "relation accounting mismatch")
     j, r, m, l = (rel[k] for k in ("_sync_journal", "_sync_delete_receipts", "_sync_manifest_streams", "_realtime_events"))
     require(rel[RELATIONS[0]]["rows"] == count and r["rows"] == count and m["rows"] == streams, "row inventory mismatch")
-    require(rel["_sync_capture_registry"]["rows"] == 1 and l["rows"] == 0 and rel["_realtime_replay_gaps"]["rows"] == 0,
+    require(rel["_sync_capture_registry"]["rows"] == 1 and l["rows"] == count and rel["_realtime_replay_gaps"]["rows"] == 0,
             "unexpected fixture registry/replay inventory")
     require((streams == 0 and guard["payload_bytes"] == 0) or (streams > 0 and guard["payload_bytes"] > 0), "payload inventory mismatch")
     require(guard["database_bytes"] >= sum(row["total_bytes"] for row in rel.values()), "database smaller than relation inventory")

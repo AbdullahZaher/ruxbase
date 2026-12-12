@@ -46,7 +46,7 @@ func realtimeInsertReplayGap(app core.App, collection string, at time.Time) erro
 	return err
 }
 
-func realtimeHistoryAvailable(app core.App, cursor time.Time, collections []any) (bool, error) {
+func realtimeHistoryAvailable(app core.App, cursor time.Time, collections []any, after ...realtimeJournalKey) (bool, error) {
 	if len(collections) == 0 {
 		return false, errors.New("missing replay collection scope")
 	}
@@ -56,7 +56,9 @@ func realtimeHistoryAvailable(app core.App, cursor time.Time, collections []any)
 	var affectedCollection string
 	err := app.ConcurrentDB().Select("collection_id").
 		From("_realtime_replay_gaps").
-		Where(dbx.And(dbx.In("collection_id", collections...), dbx.NewExp("gap_at >= {:cursor}", dbx.Params{"cursor": cursor.UTC()}))).
+		Where(dbx.And(dbx.In("collection_id", collections...), dbx.Or(
+			dbx.NewExp("gap_at >= {:cursor}", dbx.Params{"cursor": cursor.UTC()}),
+			realtimePrunedHistoryCondition(dbx.Params{"cursor": cursor.UTC()}, after)))).
 		Limit(1).Row(&affectedCollection)
 	if errors.Is(err, sql.ErrNoRows) {
 		return true, nil

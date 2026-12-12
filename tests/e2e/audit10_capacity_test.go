@@ -201,6 +201,19 @@ func TestAudit10CapacityAccounting(t *testing.T) {
 			out[name] = r
 			t.Logf("audit10_capacity_relation phase=%s relation=%s rows=%d table_bytes=%d index_bytes=%d total_bytes=%d", phase, name, r.Rows, r.Heap, r.Index, r.Total)
 		}
+		// Atomic realtime capture must retain exactly this fixture's inserts,
+		// including their original snapshots, through unrelated sync cleanup.
+		var invalidCaptures, capturedRecords int64
+		if err := db.NewQuery(`SELECT count(*) FILTER (WHERE e.id NOT LIKE 'rt.capture.%'
+			OR e.source <> 'hooks' OR e.op <> 'create' OR e.collection_id <> {:collection}
+			OR s.id IS NULL OR e.snapshot IS DISTINCT FROM to_jsonb(s)), count(DISTINCT e.record_id)
+			FROM public._realtime_events e LEFT JOIN public.audit10_capacity_source s ON s.id=e.record_id`).
+			Bind(dbx.Params{"collection": col.Id}).WithContext(ctx).Row(&invalidCaptures, &capturedRecords); err != nil {
+			t.Fatal(err)
+		}
+		if invalidCaptures != 0 || capturedRecords != out["audit10_capacity_source"].Rows || out["_realtime_events"].Rows != capturedRecords {
+			t.Fatal("atomic realtime capture inventory mismatch")
+		}
 		var databaseBytes, payloadBytes int64
 		if err := db.NewQuery("SELECT pg_database_size(current_database())").WithContext(ctx).Row(&databaseBytes); err != nil {
 			t.Fatal(err)

@@ -37,7 +37,7 @@ class RuntimeEvidenceTests(unittest.TestCase):
             ("before",0,0,0,0),("growth_0",1000,1000,0,0),("growth_1",2000,2000,0,0),
             ("full",2000,2000,64,1000),("after_cleanup",2000,1000,62,900)
         ):
-            counts = (count,journal,1,streams,count,0,0)
+            counts = (count,journal,1,streams,count,count,0)
             for relation, n in zip(runtime.RELATIONS,counts):
                 self.marker("audit10_capacity_relation",phase=phase,relation=relation,rows=n,
                             table_bytes=100,index_bytes=50,total_bytes=150)
@@ -106,6 +106,15 @@ class RuntimeEvidenceTests(unittest.TestCase):
         row["Output"] = row["Output"].replace("internal_bytes=900","internal_bytes=901")
         with self.assertRaisesRegex(ValueError,"aggregate accounting mismatch"):
             self.validate()
+
+    def test_missing_or_duplicate_realtime_capture(self):
+        row = self.find("audit10_capacity_relation phase=growth_1 relation=_realtime_events")
+        original = row["Output"]
+        for count in (0, 1999, 2001):
+            with self.subTest(count=count):
+                row["Output"] = original.replace("rows=2000", f"rows={count}")
+                with self.assertRaisesRegex(ValueError,"unexpected fixture registry/replay inventory"):
+                    self.validate()
 
     def test_wal_over_cap(self):
         row = self.find("audit10_lifecycle_wal_guard phase=full")

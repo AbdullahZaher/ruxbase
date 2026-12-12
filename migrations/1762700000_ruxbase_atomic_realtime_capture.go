@@ -2,6 +2,7 @@ package migrations
 
 import (
 	"errors"
+
 	"github.com/AbdullahZaher/ruxbase/core"
 )
 

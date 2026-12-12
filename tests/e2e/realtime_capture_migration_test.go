@@ -25,11 +25,15 @@ func TestRealtimeCapture_MigrationFailureRollsBackAndRecovers(t *testing.T) {
 			// Rehearse the forward installation against its genuine absent-object
 			// starting state without editing any historical migration.
 			gatewayExec(t, app, "DROP FUNCTION public._realtime_capture_row() CASCADE; DROP SEQUENCE public._realtime_capture_sequence; ALTER TABLE public._realtime_events DROP COLUMN capture_expires_at", nil)
+			gatewayExec(t, app, "ALTER TABLE public._realtime_replay_gaps DROP COLUMN pruned_xid, DROP COLUMN pruned_created, DROP COLUMN pruned_id, DROP COLUMN pruned_observed_at", nil)
 			before := captureMigrationCatalog(t, app)
 			rowsBefore := gatewayCount(t, app, "SELECT count(*) FROM capture_migration_rows")
 			journalBefore := gatewayCount(t, app, "SELECT count(*) FROM _realtime_events")
 			err := app.RunInTransaction(func(tx core.App) error {
 				if err := core.InstallRealtimeCapture(tx); err != nil {
+					return err
+				}
+				if err := core.InstallRealtimeRetentionFence(tx); err != nil {
 					return err
 				}
 				if _, err := tx.DB().NewQuery("INSERT INTO capture_migration_rows (id) VALUES ('rolled_back')").Execute(); err != nil {
@@ -48,7 +52,12 @@ func TestRealtimeCapture_MigrationFailureRollsBackAndRecovers(t *testing.T) {
 			if rows := gatewayCount(t, app, "SELECT count(*) FROM _realtime_events"); rows != journalBefore {
 				t.Fatalf("migration rollback left a committed delivery obligation: %d != %d", rows, journalBefore)
 			}
-			if err := app.RunInTransaction(func(tx core.App) error { return core.InstallRealtimeCapture(tx) }); err != nil {
+			if err := app.RunInTransaction(func(tx core.App) error {
+				if err := core.InstallRealtimeCapture(tx); err != nil {
+					return err
+				}
+				return core.InstallRealtimeRetentionFence(tx)
+			}); err != nil {
 				t.Fatalf("migration could not recover after rollback: %v", err)
 			}
 			gatewayExec(t, app, "INSERT INTO capture_migration_rows (id) VALUES ('recovered')", nil)
@@ -118,6 +127,7 @@ func captureMigrationCatalog(t *testing.T, app core.App) string {
 		'sequence', (SELECT jsonb_build_object('persistence', c.relpersistence, 'acl', c.relacl::text) FROM pg_class c WHERE c.oid = to_regclass('public._realtime_capture_sequence')),
 		'capture_expiry', (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='_realtime_events' AND column_name='capture_expires_at'),
 		'capture_index', to_regclass('public.idx_realtime_capture_expiry')::text,
+		'prune_columns', (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='_realtime_replay_gaps' AND column_name IN ('pruned_xid','pruned_created','pruned_id','pruned_observed_at')),
 		'journal_acl', (SELECT relacl::text FROM pg_class WHERE oid = 'public._realtime_events'::regclass),
 		'triggers', (SELECT jsonb_agg(jsonb_build_object('table', t.tgrelid::regclass::text, 'definition', pg_get_triggerdef(t.oid)) ORDER BY t.tgrelid::regclass::text, t.tgname) FROM pg_trigger t WHERE t.tgname IN ('ruxbase_realtime_capture', 'ruxbase_realtime_no_truncate'))
 	)::text`)

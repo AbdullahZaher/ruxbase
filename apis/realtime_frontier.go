@@ -354,8 +354,12 @@ func (f *realtimeFrontier) currentEndPosition() (realtimeJournalKey, RealtimeJou
 	}
 	err = db.NewQuery(`
 		SELECT [[id]], [[created]], [[commit_xid]]::text AS [[xid_text]], [[created]]::text AS [[created_text]]
-		FROM {{_realtime_events}}
-		WHERE [[source]] = {:source} AND [[commit_xid]] < {:horizon}::text::xid8
+		FROM (
+		 SELECT id,created,commit_xid FROM {{_realtime_events}} WHERE source={:source}
+		 UNION ALL
+		 SELECT pruned_id,pruned_created,pruned_xid FROM {{_realtime_replay_gaps}} WHERE pruned_id<>''
+		) AS retained_positions
+		WHERE [[commit_xid]] < {:horizon}::text::xid8
 		ORDER BY [[commit_xid]] DESC, [[created]] DESC, [[id]] COLLATE "C" DESC
 		LIMIT 1
 	`).Bind(map[string]any{"source": realtimeSourceHooks, "horizon": horizon}).All(&rows)
@@ -577,6 +581,9 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 		LIMIT {:limit}
 	`).Bind(params).All(&rows)
 	if err != nil {
+		return false, false, false, err
+	}
+	if err := f.checkPrunedHistory(pos); err != nil {
 		return false, false, false, err
 	}
 	f.stats.rowsNs.Add(int64(time.Since(t1)))

@@ -347,6 +347,48 @@ func TestRealtimeAtomicCapturePostgreSQLImmediateCrash(t *testing.T) {
 	}
 }
 
+func TestRealtimeAtomicCapturePruneFenceSurvivesCrash(t *testing.T) {
+	data := os.Getenv("RUXBASE_TEST_ATOMIC_CRASH_DATA")
+	if data != "/scratch/pgdata" {
+		t.Skip("isolated PostgreSQL crash runner required")
+	}
+	app, col, pool, ctx := atomicRealtimeFixture(t)
+	if _, err := pool.Exec(ctx, "INSERT INTO atomic_realtime_records(id,label) VALUES ('pruned','retained source')"); err != nil {
+		t.Fatal(err)
+	}
+	rows := atomicRealtimeRows(t, app, col.Id)
+	if len(rows) != 1 {
+		t.Fatal("missing pre-prune capture")
+	}
+	if _, err := app.DB().NewQuery("UPDATE _realtime_events SET capture_expires_at=clock_timestamp()-interval '1 second'").Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Cluster().DeleteExpired(); err != nil {
+		t.Fatal(err)
+	}
+	pool.Close()
+	for _, args := range [][]string{{"-D", data, "-m", "immediate", "-w", "stop"}, {"-D", data, "-l", "/scratch/restart.log", "-o", "-c listen_addresses='' -c unix_socket_directories=/tmp -c wal_level=logical -c max_replication_slots=32 -c max_wal_senders=32", "-w", "start"}} {
+		command := exec.CommandContext(ctx, "pg_ctl", args...)
+		command.Env = []string{"PATH=" + filepath.Dir(command.Path) + ":/usr/bin:/bin", "HOME=/scratch/home"}
+		if output, err := command.CombinedOutput(); err != nil {
+			t.Fatalf("prune crash/recovery: %v %s", err, output)
+		}
+	}
+	peer, err := pgxpool.New(ctx, app.DatabaseURL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close()
+	var safe bool
+	err = peer.QueryRow(ctx, `SELECT
+ EXISTS (SELECT 1 FROM atomic_realtime_records WHERE id='pruned') AND
+ NOT EXISTS (SELECT 1 FROM _realtime_events WHERE collection_id=$1) AND
+ EXISTS (SELECT 1 FROM _realtime_replay_gaps WHERE collection_id=$1 AND pruned_id<>'' AND pruned_xid=$2::text::xid8)`, col.Id, rows[0].Xid).Scan(&safe)
+	if err != nil || !safe {
+		t.Fatalf("crash lost atomic pruning recovery fence: safe=%v error=%v", safe, err)
+	}
+}
+
 func TestRealtimeAtomicCaptureLostCommitAcknowledgement(t *testing.T) {
 	app, col, pool, ctx := atomicRealtimeFixture(t)
 	writer, err := pool.Acquire(ctx)

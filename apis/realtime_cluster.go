@@ -232,7 +232,6 @@ func bindRealtimeClusterEvents(app core.App) {
 	app.OnModelAfterCreateSuccess().Bind(wakeCaptured("create"))
 	app.OnModelAfterUpdateSuccess().Bind(wakeCaptured("update"))
 	app.OnModelAfterDeleteSuccess().Bind(wakeCaptured("delete"))
-
 }
 
 // realtimeNotifyAuthCollectionChange notifies the other nodes (after the
@@ -269,12 +268,6 @@ func realtimeNotifyAuthRevoke(app core.App, collectionName string, recordId stri
 		}
 		return nil
 	})
-}
-
-// realtimeRecordPayload returns the create/update cluster message payload
-// (action|collectionId|collectionName|recordId).
-func realtimeRecordPayload(action string, collection *core.Collection, pk any) string {
-	return action + "|" + collection.Id + "|" + collection.Name + "|" + fmt.Sprint(pk)
 }
 
 // realtimeFindClusterCollection finds the collection of a cluster record event.
@@ -422,11 +415,11 @@ func realtimeDeletedSnapshotDelivery(app core.App, collection *core.Collection, 
 		}
 	}
 
-	canAccess := func(record *core.Record, requestInfo *core.RequestInfo, rule *string) bool {
-		return realtimeCanAccessRecordSnapshot(app, record, snapshot, requestInfo, rule)
+	canAccess := func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
+		return realtimeCheckRecordSnapshotAccess(app, record, snapshot, requestInfo, rule)
 	}
 
-	return realtimeRecordDeliverer(app, "delete", record, false, realtimeAccessFromBool(canAccess), cursor, order)
+	return realtimeRecordDeliverer(app, "delete", record, false, canAccess, cursor, order)
 }
 
 // realtimeSnapshotCTE returns a "WITH" fragment that defines cteName
@@ -448,48 +441,53 @@ func realtimeSnapshotCTE(cteName string, collectionName string, snapshot string)
 	return withFrom, dbx.Params{param: snapshot}
 }
 
-// realtimeCanAccessRecordSnapshot is similar to realtimeCanAccessRecord but the
+// realtimeCheckRecordSnapshotAccess is similar to realtimeCheckRecordAccess but the
 // API rule and the client filter are checked against the record snapshot
 // (eg. for an already deleted record).
-func realtimeCanAccessRecordSnapshot(
+func realtimeCheckRecordSnapshotAccess(
 	app core.App,
 	record *core.Record,
 	snapshot string,
 	requestInfo *core.RequestInfo,
 	accessRule *string,
-) bool {
+) (bool, error) {
 	if requestInfo.HasSuperuserAuth() {
 		return realtimeSnapshotMatchesFilter(app, record, snapshot, requestInfo)
 	}
 
 	// ruxbase: snapshot authorization has the same tenant boundary as live reads.
 	if record.Collection().IsTenantScoped() {
-		tenant := core.RequestTenantId(app, requestInfo)
+		tenant, err := core.CheckRequestTenantId(app, requestInfo)
+		if err != nil {
+			return false, err
+		}
 		if tenant == "" || record.GetString(core.TenantIdField) != tenant {
-			return false
+			return false, nil
 		}
 	}
 
 	if accessRule == nil {
-		return false
+		return false, nil
 	}
 
-	if *accessRule != "" && !realtimeSnapshotMatches(app, record, snapshot, requestInfo, *accessRule, true) {
-		return false
+	if *accessRule != "" {
+		if allowed, err := realtimeSnapshotMatches(app, record, snapshot, requestInfo, *accessRule, true); err != nil || !allowed {
+			return false, err
+		}
 	}
 
 	return realtimeSnapshotMatchesFilter(app, record, snapshot, requestInfo)
 }
 
 // realtimeSnapshotMatchesFilter checks the subscription client-side filter (if any).
-func realtimeSnapshotMatchesFilter(app core.App, record *core.Record, snapshot string, requestInfo *core.RequestInfo) bool {
+func realtimeSnapshotMatchesFilter(app core.App, record *core.Record, snapshot string, requestInfo *core.RequestInfo) (bool, error) {
 	filter := requestInfo.Query[search.FilterQueryParam]
 	if filter == "" {
-		return true
+		return true, nil
 	}
 
 	if err := checkForSuperuserOnlyRuleFields(requestInfo); err != nil {
-		return false
+		return false, nil
 	}
 
 	return realtimeSnapshotMatches(app, record, snapshot, requestInfo, filter, false)
@@ -502,7 +500,7 @@ func realtimeSnapshotMatches(
 	requestInfo *core.RequestInfo,
 	filter string,
 	allowHiddenFields bool,
-) bool {
+) (bool, error) {
 	collection := record.Collection()
 
 	// a different name so that the collection table can be still
@@ -520,18 +518,22 @@ func realtimeSnapshotMatches(
 
 	expr, err := search.FilterData(filter).BuildExpr(resolver)
 	if err != nil {
-		return false
+		return false, nil
 	}
 	query.AndWhere(expr)
 
 	if err := resolver.UpdateQuery(query); err != nil {
-		return false
+		return false, nil
 	}
 
 	var exists int
 	err = query.Limit(1).Row(&exists)
 
-	return err == nil && exists > 0
+	// An absent row is a definite denial; a failed query leaves access undecided.
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+	return err == nil && exists > 0, nil
 }
 
 // warnMixedRealtimeSources warns that the nodes use different realtime sources:

@@ -327,3 +327,21 @@ The existing per-node frontier observes captures in bounded batches, including
 when no subscribers are connected; no per-subscriber polling is introduced.
 Exact journal cursors continue to use the xid horizon and original journal key.
 Their existing timestamp-age limits still apply to long-held transactions.
+
+The follow-up retention-fence migration extends the existing logged collection
+recovery registry. Expired capture deletion and its highest pruned journal
+position commit atomically. A node reads this fence after loading its journal
+batch, so pruning cannot silently let a lagging connected stream advance across
+missing history. Affected record subscriptions receive `PB_RESYNC_REQUIRED` and
+close; fresh bindings record the already-pruned baseline. Exact replay checks
+the journal position, while timestamp recovery checks the pruned observation
+time. This retains bounded payload history and one recovery marker per affected
+collection, rather than retaining pending payloads without a bound. The marker
+is conservative at collection scope when that history is unavailable.
+
+Snapshot rule/filter, current-record replay, tenant-authority lookup, manage-rule
+and enrichment failures now remain errors through realtime delivery. A failed
+database lookup closes the uncertain stream before a later cursor can hide a
+skipped event. Definite authorization denials remain denials; legacy tenant
+helper signatures remain fail closed. These corrections do not close historical
+R05 or A11 findings without fresh independent evidence.

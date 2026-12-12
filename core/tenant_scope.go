@@ -62,36 +62,59 @@ func WithRecordTenant(info *RequestInfo, record *Record) *RequestInfo {
 //
 // The result is cached in the RequestInfo.
 func RequestTenantId(app App, info *RequestInfo) string {
+	tenantId, _ := CheckRequestTenantId(app, info)
+	return tenantId
+}
+
+// CheckRequestTenantId returns the same verified tenant as RequestTenantId,
+// retaining database failures so delivery callers can distinguish uncertainty
+// from a definite denial. Only completed decisions are cached in RequestInfo.
+func CheckRequestTenantId(app App, info *RequestInfo) (string, error) {
 	if info == nil || info.Auth == nil {
-		return ""
+		return "", nil
 	}
 
 	requested := strings.TrimSpace(info.Headers[tenantHeaderKey])
 	if requested == "" {
-		return ""
+		return "", nil
 	}
 
 	key := info.Auth.Collection().Id + "|" + info.Auth.Id + "|" + requested
-	if info.tenantKey != key {
-		info.tenantKey = key
-		info.tenantId = ""
-		if isActiveTenantMember(app, requested, info.Auth.Id) {
-			info.tenantId = requested
-		}
+	if info.tenantKey == key {
+		return info.tenantId, nil
 	}
 
-	return info.tenantId
+	info.tenantKey, info.tenantId = "", ""
+	active, err := checkActiveTenantMember(app, requested, info.Auth.Id)
+	if err != nil {
+		return "", err
+	}
+	info.tenantKey = key
+	if active {
+		info.tenantId = requested
+	}
+	return info.tenantId, nil
 }
 
 func hasTenantTables(app App) bool {
+	exists, _ := checkTenantTables(app)
+	return exists
+}
+
+func checkTenantTables(app App) (bool, error) {
 	var exists bool
 	err := app.DB().NewQuery("SELECT to_regclass('_tenant_memberships') IS NOT NULL").Row(&exists)
-	return err == nil && exists
+	return err == nil && exists, err
 }
 
 func isActiveTenantMember(app App, tenantId, userId string) bool {
-	if !hasTenantTables(app) {
-		return false
+	active, _ := checkActiveTenantMember(app, tenantId, userId)
+	return active
+}
+
+func checkActiveTenantMember(app App, tenantId, userId string) (bool, error) {
+	if exists, err := checkTenantTables(app); err != nil || !exists {
+		return false, err
 	}
 
 	var total int
@@ -107,7 +130,7 @@ func isActiveTenantMember(app App, tenantId, userId string) bool {
 		"tenantStatus":     string(TenantStatusActive),
 	}).Row(&total)
 
-	return err == nil && total > 0
+	return err == nil && total > 0, err
 }
 
 // IsTenantMemberId reports whether there is a membership for the provided user id.

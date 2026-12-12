@@ -115,6 +115,21 @@ Clients reconnecting to `GET /api/realtime` may supply a `Last-Event-ID` header 
   (they are not lost).
 - Collection-table `TRUNCATE` is rejected by atomic capture; use row deletes for event-producing mutations.
 
+Expired capture deletion atomically records its highest pruned position in the
+existing logged collection recovery registry. The frontier checks that marker
+after reading a journal batch. A lagging affected stream receives
+`PB_RESYNC_REQUIRED` and closes before any later cursor; fresh subscriptions
+baseline already-pruned history. Exact replay checks the pruned position, and
+timestamp recovery checks its post-commit observation watermark. Payload
+retention stays bounded; the recovery marker is conservative at collection scope
+when missing history cannot be proven irrelevant to that subscription.
+
+Database errors in snapshot rules, subscription filters, tenant membership
+lookups, current-record replay and manage-rule checks remain errors through
+delivery. Preparation/enrichment failures also stop the uncertain connection
+before a later cursor. This is distinct from a definite policy denial and does
+not establish independent certification of historical findings.
+
 
 ### Offline sync safety boundaries
 

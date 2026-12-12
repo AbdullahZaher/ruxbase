@@ -336,6 +336,15 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 
 		// ruxbase: a reconnecting client holds back live frames until its replay is queued.
 		pendingCursor, _ := e.Client.Get(RealtimeClientCursorKey).(string)
+		e.Client.Unset(realtimeClientPruneBaselineKey)
+		if pendingCursor == "" && !realtimeFromReplication(e.App) {
+			baseline, err := realtimePruneBaseline(e.App, e.Subscriptions)
+			if err != nil {
+				e.Client.Discard()
+				return e.InternalServerError("Unable to establish realtime recovery baseline.", err)
+			}
+			e.Client.Set(realtimeClientPruneBaselineKey, baseline)
+		}
 		var gate *realtimeGate
 		if pendingCursor != "" && len(e.Subscriptions) > 0 && !realtimeFromReplication(e.App) {
 			var gateErr error
@@ -1189,9 +1198,17 @@ func realtimeBuildRecordMessage(
 
 		// ignore the auth record email visibility checks
 		// for auth owner, superuser or manager
+		// ruxbase: a failed manage-rule check must remain an undecided delivery.
 		if collection.IsAuth() {
-			if isSameAuth(clientAuth, cleanRecord) ||
-				realtimeAccessGranted(canAccess, cleanRecord, requestInfo, collection.ManageRule) {
+			manager := isSameAuth(clientAuth, cleanRecord)
+			if !manager {
+				var err error
+				manager, err = canAccess(cleanRecord, requestInfo, collection.ManageRule)
+				if err != nil {
+					return err
+				}
+			}
+			if manager {
 				cleanRecord.IgnoreEmailVisibility(true)
 			}
 		}
@@ -1206,7 +1223,8 @@ func realtimeBuildRecordMessage(
 			slog.String("sub", sub),
 			slog.Any("error", enrichErr),
 		)
-		return subscriptions.Message{}, false, nil
+		// ruxbase: enrichment failure must stop delivery before a later cursor hides it.
+		return subscriptions.Message{}, false, enrichErr
 	}
 
 	data := &recordData{
@@ -1326,28 +1344,8 @@ func isSameAuth(authA, authB *core.Record) bool {
 	return authA.Id == authB.Id && authA.Collection().Id == authB.Collection().Id
 }
 
-// realtimeCanAccessRecord checks if the subscription client has access to the specified record model.
-func realtimeCanAccessRecord(
-	app core.App,
-	record *core.Record,
-	requestInfo *core.RequestInfo,
-	accessRule *string,
-) bool {
-	ok, err := realtimeCheckRecordAccess(app, record, requestInfo, accessRule)
-	if err != nil {
-		realtimeAccessFailure(app, record, err)
-	}
-	return ok
-}
-
-// realtimeAccessGranted reports a positive decision only; a failed check grants nothing.
-func realtimeAccessGranted(canAccess realtimeAccessCheck, record *core.Record, requestInfo *core.RequestInfo, rule *string) bool {
-	ok, err := canAccess(record, requestInfo, rule)
-	return err == nil && ok
-}
-
-// realtimeCheckRecordAccess is realtimeCanAccessRecord with the database failure
-// returned to the caller instead of being folded into a denial.
+// realtimeCheckRecordAccess checks whether the subscription client has access to
+// the specified record model and returns database failures to the caller.
 func realtimeCheckRecordAccess(
 	app core.App,
 	record *core.Record,
@@ -1625,6 +1623,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 	}
 	replayLower := dbx.NewExp("("+realtimeObservedTimeSQL+" > {:cursorTime} OR (id LIKE 'rt.capture.%' AND capture_expires_at IS NULL))", dbx.Params{"cursorTime": parsed.cursorTime.UTC()})
 	historySince := parsed.cursorTime
+	var historyAfter []realtimeJournalKey
 	id, exact := realtimeCursorJournalID(lastEventId)
 	if exact {
 		// Non-resumable capture-failure markers can never be accepted as
@@ -1643,9 +1642,10 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 			return
 		}
 		historySince, replayLower = anchor.Created, anchor.after()
+		historyAfter = []realtimeJournalKey{anchor.key()}
 	}
 	historyOK := func() bool {
-		ok, err := realtimeHistoryAvailable(app, historySince, colIds)
+		ok, err := realtimeHistoryAvailable(app, historySince, colIds, historyAfter...)
 		if err != nil || !ok {
 			unavailable()
 			return false
@@ -1751,7 +1751,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		}
 
 		var rec *core.Record
-		var canAccess func(*core.Record, *core.RequestInfo, *string) bool
+		var canAccess realtimeAccessCheck
 
 		if ev.Op == "delete" {
 			// Fail closed: never replay a delete event without a verifiable snapshot.
@@ -1782,8 +1782,8 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 				return
 			}
 			snapshot := ev.Snapshot
-			canAccess = func(r *core.Record, requestInfo *core.RequestInfo, rule *string) bool {
-				return realtimeCanAccessRecordSnapshot(app, r, snapshot, requestInfo, rule)
+			canAccess = func(r *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
+				return realtimeCheckRecordSnapshotAccess(app, r, snapshot, requestInfo, rule)
 			}
 		} else {
 			if byId := loadedRecords[ev.CollectionId]; byId != nil {
@@ -1793,8 +1793,8 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 				win.disposition(ev.Id, RealtimeDispositionSkippedRecord)
 				continue
 			}
-			canAccess = func(r *core.Record, requestInfo *core.RequestInfo, rule *string) bool {
-				return realtimeCanAccessRecord(app, r, requestInfo, rule)
+			canAccess = func(r *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
+				return realtimeCheckRecordAccess(app, r, requestInfo, rule)
 			}
 		}
 
@@ -1812,7 +1812,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 					continue
 				}
 				auth := realtimeSessionStamp(clientAuth)
-				msg, ok, _ := realtimeBuildRecordMessage(
+				msg, ok, accessErr := realtimeBuildRecordMessage(
 					app,
 					col,
 					rec,
@@ -1822,8 +1822,15 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 					rule,
 					ev.Op,
 					ev.replayCursor(exact),
-					realtimeAccessFromBool(canAccess),
+					canAccess,
 				)
+				if accessErr != nil {
+					// ruxbase: stop uncertain replay before any later event or gated live cursor.
+					realtimeAccessFailure(app, rec, accessErr)
+					client.Discard()
+					win.decide("aborted")
+					return
+				}
 				if !ok || !realtimeDeliveryAuthorized(app, client, auth, recordTenant, sub) {
 					continue
 				}

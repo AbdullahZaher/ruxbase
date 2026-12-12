@@ -3,18 +3,17 @@ package e2e_test
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
+	"testing"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
+	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
-	"github.com/jackc/pgx/v5/pgconn"
-	"net/http"
-	"testing"
-
-	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // F03: the database guard covers the entire cascade transaction, not a graph

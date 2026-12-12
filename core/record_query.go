@@ -620,9 +620,12 @@ func (app *BaseApp) CanAccessRecord(record *Record, requestInfo *RequestInfo, ac
 		return true, nil
 	}
 
-	// ruxbase: tenant isolation (see tenant_scope.go)
+	// ruxbase: tenant isolation retains database uncertainty for delivery callers.
 	if record.Collection().IsTenantScoped() {
-		tenantId := RequestTenantId(app, requestInfo)
+		tenantId, err := CheckRequestTenantId(app, requestInfo)
+		if err != nil {
+			return false, err
+		}
 		if tenantId == "" || record.GetString(TenantIdField) != tenantId {
 			return false, nil
 		}
