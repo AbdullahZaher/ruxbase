@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
-	"sync"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
@@ -22,10 +21,11 @@ import (
 // Realtime events between the app instances (nodes) that share the same database
 // (the "hooks" realtime source).
 //
-// The node that changes a record attempts journal publication after commit,
+// Collection row triggers capture the journal atomically with mutations.
+// After commit a node wakes ordered release,
 // before broadcasting to its own clients or notifying the other nodes:
-//   - for a created or updated record the message has only the record ids
-//     and the other nodes load the current record from the database;
+//   - create/update snapshots preserve the mutation payload; subscription
+//     authorization is evaluated against current state;
 //   - for a deleted record the node stores a snapshot of the deleted row in the
 //     _realtime_events table (taken inside the delete transaction) and the message
 //     has only the event id. The other nodes load the record from the snapshot and
@@ -45,9 +45,6 @@ const (
 
 // bindRealtimeClusterEvents registers the cluster realtime event hooks and handlers.
 func bindRealtimeClusterEvents(app core.App) {
-	// the deleted records snapshots (dry cache key -> snapshot)
-	snapshots := &sync.Map{}
-
 	// ruxbase: ordered, commit-fenced release of the hooks journal (see realtime_frontier.go)
 	frontier := bindRealtimeFrontier(app)
 
@@ -179,141 +176,63 @@ func bindRealtimeClusterEvents(app core.App) {
 		Priority: -99,
 	})
 
-	writeAndBroadcast := func(op string) *hook.Handler[*core.ModelEvent] {
-		return &hook.Handler[*core.ModelEvent]{
-			Func: func(e *core.ModelEvent) error {
-				collection := realtimeResolveRecordCollection(e.App, e.Model)
-				if collection == nil {
-					return e.Next()
-				}
-				// The released position must exist before the row it has to deliver.
-				fenceErr := frontier.ensure()
-				journalID := newRealtimeHookJournalID()
-				if fenceErr == nil && !realtimeFromReplication(app) {
-					var rec *core.Record
-					if app.SubscriptionsBroker().TotalClients() > 0 {
-						rec = realtimeResolveRecord(e.App, e.Model, "")
-					}
-					frontier.registerLocal(journalID, rec, "")
-				}
-				anchor, err := realtimeInsertHookEventWithID(app.DB(), journalID, op, collection.Id, fmt.Sprint(e.Model.PK()), nil)
-				if err != nil || fenceErr != nil {
-					frontier.takeLocal(journalID)
-					anchor = realtimeJournalAnchor{}
-				}
-				cursor := anchor.cursor()
-				if anchor.Id == "" {
-					cursor = realtimeUnbackedCursor()
-					// Preserve best-effort live delivery, but record the gap before it can advance a cursor.
-					app.Cluster().AddRealtimeFailure()
-					app.Logger().Warn("Realtime replay gap after committed mutation", slog.String("operation", op), slog.String("collectionId", collection.Id))
-					realtimeRecordReplayGap(app, collection.Id)
-				}
-				if !realtimeFromReplication(app) {
-					if anchor.Id == "" {
-						if record := realtimeResolveRecord(e.App, e.Model, ""); record != nil {
-							if err := realtimeBroadcastRecord(e.App, op, record, false, cursor); err != nil {
-								app.Logger().Debug("Failed to broadcast record mutation", slog.String("operation", op), slog.String("id", record.Id), slog.String("error", err.Error()))
-							}
-						}
-						if app.Cluster().Enabled() {
-							notify(clusterTopicRealtimeRecord, realtimeRecordPayload(op, collection, e.Model.PK()))
-						}
-					} else {
-						// Local and remote clients are served by the ordered release of the journal.
-						if app.Cluster().Enabled() {
-							notify(clusterTopicRealtimeRecord, "journal|"+anchor.Id)
-						}
-						frontier.publish(anchor)
-					}
-				}
-				return e.Next()
-			},
-			Priority: -99,
-		}
-	}
-	app.OnModelAfterCreateSuccess().Bind(writeAndBroadcast("create"))
-	app.OnModelAfterUpdateSuccess().Bind(writeAndBroadcast("update"))
-
-	// delete: snapshot the record row before the delete (inside the delete transaction)
-	app.OnModelDelete().Bind(&hook.Handler[*core.ModelEvent]{
-		Func: func(e *core.ModelEvent) error {
-			if !realtimeFromReplication(app) {
-				if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
-					snapshot, err := realtimeRecordSnapshot(e.App, collection, e.Model.PK())
-					if err != nil {
-						app.Logger().Debug(
-							"Failed to snapshot the deleted record for the cluster realtime event",
-							slog.Any("id", e.Model.PK()),
-							slog.String("collectionName", collection.Name),
-							slog.String("error", err.Error()),
-						)
-					} else {
-						snapshots.Store(getDryCacheKey("delete", e.Model), snapshot)
-					}
-				}
-			}
-
-			return e.Next()
-		},
-		Priority: 99, // execute as later as possible
-	})
-
-	// delete: publish the journal snapshot before releasing the locally authorized messages.
-	app.OnModelAfterDeleteSuccess().Bind(&hook.Handler[*core.ModelEvent]{
-		Func: func(e *core.ModelEvent) error {
-			key := getDryCacheKey("delete", e.Model)
-			snapshot, ok := snapshots.LoadAndDelete(key)
+	// Journal capture is now synchronous with the source SQL statement. Hooks
+	// only wake discovery and wait for the already committed row; losing this
+	// process or its acknowledgement cannot lose the durable event.
+	wakeCaptured := func(op string) *hook.Handler[*core.ModelEvent] {
+		return &hook.Handler[*core.ModelEvent]{Priority: -99, Func: func(e *core.ModelEvent) error {
 			collection := realtimeResolveRecordCollection(e.App, e.Model)
-			if collection == nil || (!ok && realtimeFromReplication(app)) {
+			if collection == nil || realtimeFromReplication(app) {
 				return e.Next()
 			}
-			var anchor realtimeJournalAnchor
-			if ok {
-				fenceErr := frontier.ensure()
-				// The ordered release hands the pre-authorized messages out under this id.
-				journalID := newRealtimeHookJournalID()
-				if !realtimeFromReplication(app) && fenceErr == nil {
-					frontier.registerLocal(journalID, nil, key)
-				}
-				var err error
-				anchor, err = realtimeStoreDeleteEvent(app, collection.Id, e.Model.PK(), snapshot.(string), journalID)
-				if err != nil || fenceErr != nil {
-					frontier.takeLocal(journalID)
-					anchor = realtimeJournalAnchor{}
-				}
-				if err != nil {
-					app.Logger().Warn("Failed to store the cluster realtime delete event", slog.String("collectionName", collection.Name), slog.String("error", err.Error()))
-				}
-			}
-			if anchor.Id == "" {
-				app.Cluster().AddRealtimeFailure()
-				realtimeRecordReplayGap(app, collection.Id)
-				if !realtimeFromReplication(app) {
-					if err := realtimeBroadcastDryCacheKey(e.App, key, realtimeUnbackedCursor()); err != nil {
-						app.Logger().Debug("Failed to broadcast record delete", slog.Any("id", e.Model.PK()), slog.String("error", err.Error()))
+			var stored realtimeReplayStoredEvent
+			ctx, cancel := context.WithTimeout(context.Background(), realtimeJournalInsertTimeout)
+			defer cancel()
+			err := app.ConcurrentDB().NewQuery(`
+			 UPDATE public._realtime_events AS event
+			 SET capture_expires_at = CASE WHEN event.id LIKE 'rt.capture.%'
+			  THEN coalesce(event.capture_expires_at, clock_timestamp() + interval '5 minutes') ELSE event.capture_expires_at END
+			 WHERE event.id = (SELECT id FROM public._realtime_events
+			  WHERE source = 'hooks' AND op = {:op} AND collection_id = {:c} AND record_id = {:r}
+			  ORDER BY commit_xid DESC, created DESC, id COLLATE "C" DESC LIMIT 1)
+			 RETURNING event.id, event.created, event.commit_xid::text AS xid_text, coalesce(event.snapshot::text,'') AS snapshot
+			`).Bind(dbx.Params{"op": op, "c": collection.Id, "r": fmt.Sprint(e.Model.PK())}).WithContext(ctx).One(&stored)
+			anchor := stored.realtimeJournalAnchor
+			if err == nil {
+				// Reuse the bounded local fast path, but bind it to the
+				// committed row's own snapshot rather than a later model state.
+				if op != "delete" && stored.Snapshot != "" && anchor.key().after(frontier.position()) && app.SubscriptionsBroker().TotalClients() > 0 {
+					if record, err := realtimeCapturedRecord(collection, stored.Snapshot); err == nil {
+						frontier.registerLocal(anchor.Id, record, "")
 					}
 				}
-			} else if !realtimeFromReplication(app) {
+				if op == "delete" && !anchor.key().after(frontier.position()) {
+					// A fast release may have used the durable snapshot already.
+					_ = realtimeUnsetDryCacheKey(app, getDryCacheKey("delete", e.Model))
+				}
 				if app.Cluster().Enabled() {
-					notify(clusterTopicRealtimeRecord, "delete|"+anchor.Id+"|"+collection.Name)
+					notify(clusterTopicRealtimeRecord, "journal|"+anchor.Id)
 				}
 				frontier.publish(anchor)
-			} else if err := realtimeUnsetDryCacheKey(e.App, key); err != nil {
-				app.Logger().Debug("Failed to clear the delete dry cache", slog.String("error", err.Error()))
+				if !anchor.key().after(frontier.position()) {
+					frontier.takeLocal(anchor.Id)
+					if op == "delete" {
+						_ = realtimeUnsetDryCacheKey(app, getDryCacheKey("delete", e.Model))
+					}
+				}
+			} else {
+				// The committed trigger row remains recoverable on any node.
+				app.Cluster().AddRealtimeFailure()
+				app.Logger().Warn("Failed to discover committed realtime capture", slog.String("error", err.Error()))
+				frontier.wake()
 			}
 			return e.Next()
-		},
-		Priority: -99,
-	})
+		}}
+	}
+	app.OnModelAfterCreateSuccess().Bind(wakeCaptured("create"))
+	app.OnModelAfterUpdateSuccess().Bind(wakeCaptured("update"))
+	app.OnModelAfterDeleteSuccess().Bind(wakeCaptured("delete"))
 
-	app.OnModelAfterDeleteError().Bind(&hook.Handler[*core.ModelErrorEvent]{
-		Func: func(e *core.ModelErrorEvent) error {
-			snapshots.Delete(getDryCacheKey("delete", e.Model))
-			return e.Next()
-		},
-		Priority: -99,
-	})
 }
 
 // realtimeNotifyAuthCollectionChange notifies the other nodes (after the

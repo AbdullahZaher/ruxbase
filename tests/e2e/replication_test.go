@@ -106,7 +106,7 @@ func newReplicationClusterWithWAL(t *testing.T, total int, walURL string) ([]*cl
 		}
 
 		var total int
-		if err := db.Select("count(*)").From(cluster.RealtimeEventsTable).Row(&total); err != nil {
+		if err := db.Select("count(*)").From(cluster.RealtimeEventsTable).Where(dbx.HashExp{"source": cluster.RealtimeSourceReplication}).Row(&total); err != nil {
 			t.Fatal(err)
 		}
 		if total > 0 {

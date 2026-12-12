@@ -279,13 +279,13 @@ func TestRealtimeJournalPublicationDuringSubscription(t *testing.T) {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	var id string
+	// Atomic capture holds the source commit at this barrier as well.
 	select {
-	case id = <-committed:
+	case id := <-committed:
+		t.Fatalf("source committed before durable capture: %s", id)
 	case err := <-completed:
 		t.Fatalf("writer exited early: %v", err)
-	case <-ctx.Done():
-		t.Fatal("record commit timed out")
+	default:
 	}
 	for {
 		var waiting bool
@@ -312,6 +312,7 @@ func TestRealtimeJournalPublicationDuringSubscription(t *testing.T) {
 	if err := <-completed; err != nil {
 		t.Fatal(err)
 	}
+	id := <-committed
 	// A committed sentinel drains the actual stream. The event blocked at the
 	// journal must precede it, even though replay ran while the insert was blocked.
 	sentinel := f.create(t, f.tenantA, "sentinel")
@@ -429,11 +430,10 @@ func TestRealtimeCursorUsesJournalPositionAfterDelayedPublication(t *testing.T) 
 	if err := <-committed; err != nil {
 		t.Fatal(err)
 	}
-	// Without a cluster this node serves only its own writes, so the other
-	// writer's row can reach the client only through replay.
-	frames := first.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 2 })
-	if len(frames) != 2 || !strings.Contains(frames[1].data, pausedID) {
-		t.Fatal("expected exactly one live record on the first node")
+	// Atomic capture serves SQL writes independently of writer-local metadata.
+	frames := first.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 3 })
+	if !strings.Contains(frames[1].data, pausedID) || !strings.Contains(frames[2].data, missed.Id) {
+		t.Fatal("committed captures were not released in horizon order")
 	}
 	first.close()
 	// Resuming from the delayed row's own cursor must replay the other writer's row.

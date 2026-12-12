@@ -123,8 +123,8 @@ func TestRealtimeStallWarningIsPersisted(t *testing.T) {
 
 // A journal insert that never finishes holds later rows back (they are not
 // delivered out of order), and its end by rollback or by the loss of its backend
-// releases them. The writer whose insert failed records a gap and still delivers
-// its own event on a cursor that can never be used to resume.
+// releases them. Atomic capture rolls the failed source mutation back and
+// therefore leaves neither a delivery obligation nor a replay gap.
 func TestRealtimeStalledJournalInsertIsHeldThenReleasedAfterRollbackOrTermination(t *testing.T) {
 	for _, mode := range []string{"backend terminated", "transaction rolled back"} {
 		t.Run(mode, func(t *testing.T) {
@@ -195,37 +195,28 @@ func TestRealtimeStalledJournalInsertIsHeldThenReleasedAfterRollbackOrTerminatio
 				unlock() // the lock is granted, the trigger raises, the insert rolls back
 			}
 			later := <-laterDone
-			frames := first.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 3 })
-			joined := ""
-			for _, fr := range frames {
-				joined += fr.data
+			frames := first.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 2 })
+			if !strings.Contains(frames[1].data, later) {
+				t.Fatalf("later committed mutation was not released: %+v", frames)
 			}
-			if !strings.Contains(joined, later) || !strings.Contains(joined, "stalledrecord01") {
-				t.Fatalf("both records must be delivered after the stalled insert ended: %+v", frames)
+			for _, fr := range frames {
+				if strings.Contains(fr.data, "stalledrecord01") {
+					t.Fatal("rolled-back source mutation was delivered")
+				}
 			}
 			unlock()
 			<-holderDone
-			if err := <-stalledDone; err != nil {
-				t.Fatalf("a failed journal insert must not fail the committed write: %v", err)
+			if err := <-stalledDone; err == nil {
+				t.Fatal("source mutation committed despite atomic journal failure")
 			}
-			var gaps int
-			if err := f.app.DB().NewQuery("SELECT count(*) FROM public._realtime_replay_gaps WHERE collection_id = {:c}").Bind(map[string]any{"c": f.collection.Id}).Row(&gaps); err != nil || gaps != 1 {
-				t.Fatalf("the failed journal insert must record a replay gap: %d %v", gaps, err)
+			var rows int
+			if err := f.app.DB().NewQuery("SELECT count(*) FROM obs_items WHERE id = 'stalledrecord01'").Row(&rows); err != nil || rows != 0 {
+				t.Fatalf("failed capture left source data: %d %v", rows, err)
 			}
-			// The stalled row's frame carries a cursor that cannot resume: resuming
-			// from it is an explicit resync, never a silent skip.
-			var unbacked string
-			for _, fr := range frames {
-				if strings.Contains(fr.data, "stalledrecord01") {
-					unbacked = fr.id
-				}
+			if err := f.app.DB().NewQuery("SELECT count(*) FROM public._realtime_events WHERE record_id = 'stalledrecord01'").Row(&rows); err != nil || rows != 0 {
+				t.Fatalf("failed capture left journal history: %d %v", rows, err)
 			}
-			second := openObserverSSE(t, f.server.URL, unbacked, f.tokenA, f.tenantA, topics)
-			defer second.close()
-			got := second.waitFor(func(fr []observerSSEFrame) bool { return len(fr) >= 2 })
-			if got[1].event != "PB_RESYNC_REQUIRED" {
-				t.Fatalf("resuming from the unbacked cursor must require a resync: %+v", got)
-			}
+
 		})
 	}
 }
@@ -251,7 +242,15 @@ func TestRealtimeCommitFenceMigrationRollbackPreservesRowsAndReapplies(t *testin
 	if !hasColumn() || before == 0 {
 		t.Fatalf("precondition: column=%v rows=%d", hasColumn(), before)
 	}
-	runner := core.NewMigrationsRunner(f.app, core.SystemMigrations)
+	// Exercise this historical migration in isolation; newer security
+	// migrations deliberately reject generic downgrade.
+	var list core.MigrationsList
+	for _, migration := range core.SystemMigrations.Items() {
+		if strings.Contains(migration.File, "1762500000") && strings.Contains(migration.File, "realtime") {
+			list.Add(migration)
+		}
+	}
+	runner := core.NewMigrationsRunner(f.app, list)
 	if reverted, err := runner.Down(1); err != nil || len(reverted) != 1 || !strings.Contains(reverted[0], "1762500000") {
 		t.Fatalf("expected to revert the commit fence migration, got %v %v", reverted, err)
 	}

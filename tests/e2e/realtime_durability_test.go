@@ -16,7 +16,7 @@ import (
 	"github.com/AbdullahZaher/ruxbase/tests"
 )
 
-func TestRealtime_ObservedReplayGapAcrossNodes(t *testing.T) {
+func TestRealtime_DurableReplayGapAcrossNodes(t *testing.T) {
 	nodes, muxes := ephemeralNodes(t)
 	a, b := nodes[0], nodes[1]
 	open := ""
@@ -38,8 +38,23 @@ func TestRealtime_ObservedReplayGapAcrossNodes(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := core.NewRecord(col)
-	rec.Set("title", "committed without replay")
+	rec.Set("title", "atomic capture recovery")
+	if err := a.Save(rec); err == nil {
+		t.Fatal("source mutation committed despite rejected atomic capture")
+	}
+	if _, err := b.FindRecordById(col.Id, rec.Id); err == nil {
+		t.Fatal("failed capture left a committed source record")
+	}
+	if _, err := a.DB().NewQuery("ALTER TABLE public._realtime_events DROP CONSTRAINT audit10_reject_replay").Execute(); err != nil {
+		t.Fatal(err)
+	}
 	if err := a.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	// Durable gaps remain part of recovery for delivery/read failures and
+	// historical pre-capture events. Establish that state explicitly here;
+	// atomic journal-write failures now roll the source mutation back.
+	if _, err := a.DB().NewQuery("INSERT INTO _realtime_replay_gaps(collection_id,gap_at) VALUES ({:c},clock_timestamp())").Bind(map[string]any{"c": col.Id}).Execute(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := b.FindRecordById(col.Id, rec.Id); err != nil {

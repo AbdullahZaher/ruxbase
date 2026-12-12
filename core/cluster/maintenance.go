@@ -63,7 +63,11 @@ func (c *Cluster) DeleteExpired() error {
 			Bind(dbx.Params{"maxAge": cronRunsMaxAge.Seconds()}),
 		db.NewQuery("DELETE FROM {{_kv_ttl}} WHERE [[expires_at]] <= now()"),
 		db.NewQuery("DELETE FROM {{_rate_limits}} WHERE [[expires_at]] <= now()"),
-		db.NewQuery("DELETE FROM {{_realtime_events}} WHERE [[created]] < now() - make_interval(secs => {:maxAge})").
+		// ruxbase: start capture retention only after this worker observes a
+		// committed row; transaction_timestamp may precede commit by hours.
+		db.NewQuery("UPDATE {{_realtime_events}} SET capture_expires_at = clock_timestamp() + make_interval(secs => {:maxAge}) WHERE id LIKE 'rt.capture.%' AND capture_expires_at IS NULL").
+			Bind(dbx.Params{"maxAge": RealtimeEventsMaxAge.Seconds()}),
+		db.NewQuery("DELETE FROM {{_realtime_events}} WHERE (id LIKE 'rt.capture.%' AND capture_expires_at <= now()) OR (id NOT LIKE 'rt.capture.%' AND [[created]] < now() - make_interval(secs => {:maxAge}))").
 			Bind(dbx.Params{"maxAge": RealtimeEventsMaxAge.Seconds()}),
 	}
 

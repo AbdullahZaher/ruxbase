@@ -3,6 +3,7 @@ package apis_test
 import (
 	"encoding/json"
 	"os"
+	"runtime"
 	"slices"
 	"strconv"
 	"testing"
@@ -24,6 +25,14 @@ func TestRealtimeMatchedAuthenticatedFanout(t *testing.T) {
 	if os.Getenv(tests.TestDatabaseURLEnv) == "" {
 		t.Fatal("dedicated test database URL required")
 	}
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+	goroutinesBefore := runtime.NumGoroutine()
+	defer func() {
+		var after runtime.MemStats
+		runtime.ReadMemStats(&after)
+		t.Logf("matched_resources alloc_bytes=%d heap_inuse_bytes=%d sys_bytes=%d goroutines_before=%d goroutines_after=%d", after.TotalAlloc-before.TotalAlloc, after.HeapInuse, after.Sys, goroutinesBefore, runtime.NumGoroutine())
+	}()
 	app, err := tests.NewTestApp()
 	if err != nil {
 		t.Fatal(err)

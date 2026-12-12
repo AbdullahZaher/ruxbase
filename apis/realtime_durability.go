@@ -15,7 +15,7 @@ import (
 )
 
 // A durable, monotonic collection-level watermark for observed failures.
-// It does not turn the post-commit hook pipeline into atomic capture.
+// Row triggers provide atomic capture; this watermark covers delivery/read failures.
 func realtimeRecordReplayGap(app core.App, collection string) {
 	at := time.Now().UTC()
 	err := realtimeInsertReplayGap(app, collection, at)
@@ -121,4 +121,71 @@ func syncFindDeleteReceipt(ctx context.Context, app core.App, key, fingerprint s
 func syncStoreDeleteReceipt(ctx context.Context, app core.App, key, fingerprint string) error {
 	_, err := app.DB().NewQuery("INSERT INTO public._sync_delete_receipts (receipt_key, request_hash) VALUES ({:key}, {:hash})").Bind(dbx.Params{"key": key, "hash": fingerprint}).WithContext(ctx).Execute()
 	return err
+}
+
+// Timestamp clients cannot order an event by the source transaction's start
+// time. The existing expiry doubles as an immutable post-commit observation
+// watermark. Timestamp recovery includes all unobserved captures, so their
+// source transaction start time can never hide a later commit.
+const realtimeObservedTimeSQL = "coalesce(capture_expires_at - interval '5 minutes', created)"
+
+func realtimeObserveCapturedCommits(app core.App) (bool, error) {
+	db := app.ConcurrentDB()
+	if db == nil {
+		return false, errors.New("app database is closed")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), realtimeJournalInsertTimeout)
+	defer cancel()
+	var canUpdate bool
+	if err := db.NewQuery("SELECT has_table_privilege(current_user, 'public._realtime_events', 'UPDATE')").WithContext(ctx).Row(&canUpdate); err != nil {
+		return false, err
+	}
+	// Read-only prepared identities retain exact-cursor delivery. Timestamp
+	// recovery conservatively includes pending rows until an authorized observer
+	// materializes the marker; existing overflow bounds still apply.
+	if !canUpdate {
+		return false, nil
+	}
+	result, err := db.NewQuery(`UPDATE public._realtime_events AS event
+ SET capture_expires_at=clock_timestamp()+interval '5 minutes'
+ WHERE event.id IN (SELECT id FROM public._realtime_events
+  WHERE id LIKE 'rt.capture.%' AND capture_expires_at IS NULL
+  ORDER BY commit_xid,created,id COLLATE "C" LIMIT 100 FOR UPDATE SKIP LOCKED)`).WithContext(ctx).Execute()
+	if err != nil {
+		return false, err
+	}
+	rows, err := result.RowsAffected()
+	return rows >= realtimeFrontierBatch, err
+}
+
+// Restore persisted values through database preparation, not API setters.
+// Set/Load would rehash password hashes and round nested JSON numbers.
+func realtimeCapturedRecord(collection *core.Collection, snapshot string) (*core.Record, error) {
+	var columns map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(snapshot), &columns); err != nil {
+		return nil, err
+	}
+	record := core.NewRecord(collection)
+	for _, field := range collection.Fields {
+		raw, exists := columns[field.GetName()]
+		var input any
+		if exists && string(raw) != "null" {
+			text := string(raw)
+			if field.Type() != core.FieldTypeJSON && len(raw) > 0 && raw[0] == '"' {
+				if err := json.Unmarshal(raw, &text); err != nil {
+					return nil, err
+				}
+			}
+			input = text
+		}
+		value, err := field.PrepareValue(record, input)
+		if err != nil {
+			return nil, err
+		}
+		record.SetRaw(field.GetName(), value)
+	}
+	if err := record.PostScan(); err != nil {
+		return nil, err
+	}
+	return record, nil
 }

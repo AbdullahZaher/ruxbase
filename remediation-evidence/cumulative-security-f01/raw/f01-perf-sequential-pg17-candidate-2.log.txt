@@ -1,0 +1,23 @@
+waiting for server to start.... done
+server started
+CREATE ROLE
+CREATE DATABASE
+CREATE EXTENSION
+CREATE EXTENSION
+CREATE EXTENSION
+=== RUN   TestRealtimeMatchedAuthenticatedFanout
+    realtime_matched_fanout_test.go:173: matched_fanout_metric events=2048 authorized_clients=16 forbidden_clients=8 delivered=32768 missing=0 unexpected=0 p50_us=6532 p95_us=12204 p99_us=16474 max_us=28359 active_elapsed_us=14598771 active_events_per_second=140.286
+    realtime_matched_fanout_test.go:34: matched_resources alloc_bytes=1078380128 heap_inuse_bytes=6791168 sys_bytes=18716936 goroutines_before=2 goroutines_after=3
+--- PASS: TestRealtimeMatchedAuthenticatedFanout (15.76s)
+PASS
+statement_calls=80515 execution_ms=3095.161532999982
+usage_usec 25003184
+user_usec 18481465
+system_usec 6521719
+nice_usec 0
+nr_periods 165
+nr_throttled 0
+throttled_usec 0
+nr_bursts 0
+burst_usec 0
+202723328

@@ -86,6 +86,20 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		}
 	}
 
+	var capturedIDs []any
+	if !sinceTime.IsZero() && col.Fields.GetByName("updated") != nil {
+		err := e.App.ConcurrentDB().NewQuery(`SELECT DISTINCT record_id FROM public._realtime_events
+		 WHERE collection_id={:c} AND op IN ('create','update','c','u')
+		 AND ({:unscoped} OR snapshot->>'tenant_id'={:tenant})
+		 AND (coalesce(capture_expires_at - interval '5 minutes',created)>={:since} OR (id LIKE 'rt.capture.%' AND capture_expires_at IS NULL))
+		 ORDER BY record_id LIMIT 501`).Bind(dbx.Params{"c": col.Id, "since": sinceTime, "unscoped": reqInfo.HasSuperuserAuth() || !hasTenantField, "tenant": activeTenant}).WithContext(ctx).Column(&capturedIDs)
+		if err != nil {
+			return e.InternalServerError("Failed to inspect committed sync captures", err)
+		}
+		if len(capturedIDs) > 500 {
+			return e.Error(http.StatusConflict, "Sync capture window exceeds the supported limit; full resynchronization required.", nil)
+		}
+	}
 	// Push col.ListRule directly into the SQL WHERE clause (matching recordsList in record_crud.go)
 	// instead of fetching 500 cross-tenant rows and running N+1 CanAccessRecord SQL queries per row.
 	strict := isRLSStrictRequest(e, reqInfo, col, core.RLSRuleList)
@@ -120,7 +134,7 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		if col.Fields.GetByName("updated") != nil {
 			q.OrderBy("[["+tableName+".updated]] ASC", "[["+tableName+".id]] ASC")
 			if !sinceTime.IsZero() {
-				q.AndWhere(dbx.NewExp("[["+tableName+".updated]] >= {:since}", dbx.Params{"since": sinceTime.Format("2006-01-02 15:04:05.000Z07:00")}))
+				q.AndWhere(dbx.Or(dbx.NewExp("[["+tableName+".updated]] >= {:since}", dbx.Params{"since": sinceTime.Format("2006-01-02 15:04:05.000Z07:00")}), dbx.In(tableName+".id", capturedIDs...)))
 			}
 		} else {
 			q.OrderBy("[[" + tableName + ".id]] ASC")
@@ -170,7 +184,7 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 				FROM {{_realtime_events}}
 				WHERE [[collection_id]] = {:colId}
 				  AND [[op]] IN ('delete', 'd')
-				  AND [[created]] >= {:since}
+				  AND (coalesce(capture_expires_at - interval '5 minutes', created) >= {:since} OR (id LIKE 'rt.capture.%' AND capture_expires_at IS NULL))
 				ORDER BY [[record_id]] ASC
 				LIMIT 501
 			`).Bind(dbx.Params{
@@ -193,7 +207,7 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 						FROM {{_realtime_events}}
 						WHERE [[collection_id]] = {:__syncDelColId}
 						  AND [[op]] IN ('delete', 'd')
-						  AND [[created]] >= {:__syncDelSince}
+						  AND (coalesce(capture_expires_at - interval '5 minutes', created) >= {:__syncDelSince} OR (id LIKE 'rt.capture.%%' AND capture_expires_at IS NULL))
 						  AND [[snapshot]] IS NOT NULL
 					) [[__pb_del_ev]]
 				)`,

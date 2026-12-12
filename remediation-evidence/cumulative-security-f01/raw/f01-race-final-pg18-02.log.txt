@@ -1,0 +1,34 @@
+=== RUN   TestRealtimeAtomicCaptureLocalCacheReplacementBounded
+--- PASS: TestRealtimeAtomicCaptureLocalCacheReplacementBounded (0.00s)
+=== RUN   TestRealtimeAtomicCaptureRestoresDatabaseValues
+--- PASS: TestRealtimeAtomicCaptureRestoresDatabaseValues (0.00s)
+=== RUN   TestRealtimeQueueSuppressesOnlySameJournalFrameInBoundedWindow
+--- PASS: TestRealtimeQueueSuppressesOnlySameJournalFrameInBoundedWindow (0.00s)
+=== RUN   TestRealtimeQueueDoesNotCreditRejectedReservation
+--- PASS: TestRealtimeQueueDoesNotCreditRejectedReservation (0.00s)
+=== RUN   TestRealtimeAtomicCaptureSurvivesWriterLossWithoutPublication
+--- PASS: TestRealtimeAtomicCaptureSurvivesWriterLossWithoutPublication (1.13s)
+=== RUN   TestRealtimeAtomicCaptureFailureRollsBackSourceMutation
+--- PASS: TestRealtimeAtomicCaptureFailureRollsBackSourceMutation (1.06s)
+=== RUN   TestRealtimeAtomicCaptureTransactionAndSavepointRollback
+--- PASS: TestRealtimeAtomicCaptureTransactionAndSavepointRollback (0.94s)
+=== RUN   TestRealtimeAtomicCaptureOutOfOrderCommitsRespectHorizon
+--- PASS: TestRealtimeAtomicCaptureOutOfOrderCommitsRespectHorizon (0.98s)
+=== RUN   TestRealtimeAtomicCaptureBulkAndNativeCascade
+--- PASS: TestRealtimeAtomicCaptureBulkAndNativeCascade (1.03s)
+=== RUN   TestRealtimeAtomicCaptureRetentionStartsAfterCommitDiscovery
+--- PASS: TestRealtimeAtomicCaptureRetentionStartsAfterCommitDiscovery (1.00s)
+=== RUN   TestRealtimeAtomicCaptureLostCommitAcknowledgement
+--- PASS: TestRealtimeAtomicCaptureLostCommitAcknowledgement (1.73s)
+=== RUN   TestRealtimeAtomicCaptureLateCommitLegacyDelta
+=== RUN   TestRealtimeAtomicCaptureLateCommitLegacyDelta/observation_delayed=false
+=== RUN   TestRealtimeAtomicCaptureLateCommitLegacyDelta/observation_delayed=true
+--- PASS: TestRealtimeAtomicCaptureLateCommitLegacyDelta (2.13s)
+    --- PASS: TestRealtimeAtomicCaptureLateCommitLegacyDelta/observation_delayed=false (1.06s)
+    --- PASS: TestRealtimeAtomicCaptureLateCommitLegacyDelta/observation_delayed=true (1.07s)
+=== RUN   TestRealtimeAtomicCapturePendingTimestampRecovery
+--- PASS: TestRealtimeAtomicCapturePendingTimestampRecovery (1.20s)
+=== RUN   TestRealtimeAtomicCaptureIdleBacklogDrainsInBoundedBatches
+--- PASS: TestRealtimeAtomicCaptureIdleBacklogDrainsInBoundedBatches (2.94s)
+PASS
+ok  	github.com/AbdullahZaher/ruxbase/apis	15.716s

@@ -290,3 +290,40 @@ Offline sync rejects future timestamps and missing delete targets; missing
 and inaccessible mutation targets use the same rejection result. Tenant
 lifecycle checks and record enrichment apply to sync. These restrictions
 affect the Ruxbase-specific extension, not ordinary CRUD golden responses.
+
+### Atomic realtime capture
+
+The cumulative F01 correction installs transactional row triggers on base and
+Auth collection tables. Collection DML now fails if its realtime journal insert
+fails; it cannot succeed with only a volatile replay-gap marker. Go/JS model
+writes, API/sync/batch operations, SQL Gateway/RPC collection DML, native bulk
+writes and cascades all use that same journal. SQL RPC remains subject to its
+existing trusted-function boundary; capture does not grant SQL privileges.
+Standalone hooks nodes discover all committed collection journal rows, including
+SQL writes without an application publication callback.
+
+Capture uses the existing logged journal, xid horizon and cursor fences.
+A sequence orders rows only within a transaction, never as a commit-order proof.
+Snapshots are internal and remain inaccessible to external SQL roles. Capture
+journal lock waits are bounded to 15 seconds; failure rolls back the statement.
+Collection-table TRUNCATE is rejected because it cannot produce the required
+row events. Tables not exposed as collections and view definitions remain outside
+row-event capture. Trusted owners must not disable triggers or modify internal
+journal objects. Delivery remains at least once, with existing replay bounds.
+
+The forward migration takes collection DDL locks, preserves data and history,
+and deliberately rejects generic downgrade. Stop all application nodes before
+migrating; use a reviewed backup/recovery plan for rollback. Replay retention for
+captured rows starts when maintenance first observes a committed row, preventing
+an old transaction-start timestamp from immediately deleting fresh history.
+
+Legacy timestamp deltas and replay use the journal's first post-commit
+observation time. Unobserved captures are included conservatively within the
+existing response bounds, so a transaction that starts before a baseline and
+commits afterward cannot disappear from its next delta. A delayed observation
+can repeat a change; consumers must retain the existing idempotent reconciliation
+behavior. Overflow and unverifiable history still require resynchronization.
+The existing per-node frontier observes captures in bounded batches, including
+when no subscribers are connected; no per-subscriber polling is introduced.
+Exact journal cursors continue to use the xid horizon and original journal key.
+Their existing timestamp-age limits still apply to long-held transactions.

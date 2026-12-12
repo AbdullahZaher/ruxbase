@@ -72,6 +72,10 @@ func (app *BaseApp) SyncRecordTableSchema(newCollection *Collection, oldCollecti
 				return err
 			}
 
+			// ruxbase: capture follows collection creation and rename atomically.
+			if err := syncRealtimeCapture(txApp, newCollection); err != nil {
+				return err
+			}
 			return syncNativeForeignKeys(txApp, newCollection)
 		}
 
@@ -216,6 +220,10 @@ func (app *BaseApp) SyncRecordTableSchema(newCollection *Collection, oldCollecti
 			}
 		}
 
+		// ruxbase: capture follows collection creation and rename atomically.
+		if err := syncRealtimeCapture(txApp, newCollection); err != nil {
+			return err
+		}
 		return syncNativeForeignKeys(txApp, newCollection)
 	})
 	return txErr

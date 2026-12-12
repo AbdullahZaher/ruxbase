@@ -1623,7 +1623,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		win.decide("resync:replay_unavailable")
 		client.Send(realtimeResyncRequiredMessage("replay_unavailable", "Unable to verify missed events; full collection resync required."))
 	}
-	replayLower := dbx.NewExp("[[created]] > {:cursorTime}", dbx.Params{"cursorTime": parsed.cursorTime.UTC()})
+	replayLower := dbx.NewExp("("+realtimeObservedTimeSQL+" > {:cursorTime} OR (id LIKE 'rt.capture.%' AND capture_expires_at IS NULL))", dbx.Params{"cursorTime": parsed.cursorTime.UTC()})
 	historySince := parsed.cursorTime
 	id, exact := realtimeCursorJournalID(lastEventId)
 	if exact {

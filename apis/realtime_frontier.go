@@ -90,7 +90,7 @@ type realtimeFrontier struct {
 	stalled atomic.Bool
 
 	// journal id -> what this node knows about a row it wrote itself. Rows of
-	// other nodes are delivered only when the cluster is enabled.
+	// other writers are recovered directly from the transactional journal.
 	local sync.Map
 	// number of local entries that still hold a record clone
 	cloneCount atomic.Int64
@@ -190,7 +190,11 @@ func (f *realtimeFrontier) registerLocal(journalID string, rec *core.Record, del
 		f.cloneCount.Add(1)
 		op.rec.Store(rec.Clone())
 	}
-	f.local.Store(journalID, op)
+	// Concurrent post-commit discovery can name the same captured row.
+	// Replacement must release the previous clone's accounting as well.
+	if old, replaced := f.local.Swap(journalID, op); replaced && old.(*realtimeLocalOp).rec.Load() != nil {
+		f.cloneCount.Add(-1)
+	}
 }
 
 func (f *realtimeFrontier) takeLocal(journalID string) *realtimeLocalOp {
@@ -311,6 +315,11 @@ func (f *realtimeFrontier) ensure() error {
 	default:
 	}
 	if !f.inited {
+		// Materialize the first bounded cohort before serving legacy
+		// timestamp recovery; direct SQL may predate API/router binding.
+		if _, err := realtimeObserveCapturedCommits(f.app); err != nil {
+			return err
+		}
 		pos, posText, err := f.currentEndPosition()
 		if err != nil {
 			return err
@@ -404,6 +413,8 @@ func (f *realtimeFrontier) run() {
 	var blockedSince time.Time
 	var lastWarn time.Time
 	lastSweep := time.Now()
+	var lastCaptureObservation time.Time
+	captureMore := false
 	errCount := 0
 	for {
 		if time.Since(lastSweep) > realtimeFrontierCloneTTL/2 {
@@ -428,8 +439,26 @@ func (f *realtimeFrontier) run() {
 		if f.app.SubscriptionsBroker().TotalClients() == 0 && !f.hasGaps() {
 			wait = 4 * realtimeFrontierIdlePoll
 		}
+		// Discovery is per node at the existing idle cadence, even while the
+		// horizon is blocked and its separate release loop polls more often.
+		if captureMore || time.Since(lastCaptureObservation) >= realtimeFrontierIdlePoll {
+			more, err := realtimeObserveCapturedCommits(f.app)
+			if err != nil {
+				f.stats.errors.Add(1)
+				f.app.Cluster().AddRealtimeFailure()
+				f.app.Logger().Debug("Realtime capture observation postponed", slog.String("error", err.Error()))
+			}
+			// The row itself is already durable. Pending observations are
+			// included conservatively by timestamp recovery; exact delivery
+			// continues through its existing read/authorization failure checks.
+			captureMore = err == nil && more
+			lastCaptureObservation = time.Now()
+		}
 		if realtimeFromReplication(f.app) {
 			// The replication pipeline owns live delivery; keep the position.
+			if captureMore {
+				continue
+			}
 			f.sleep(wait)
 			continue
 		}
@@ -471,6 +500,9 @@ func (f *realtimeFrontier) run() {
 		} else {
 			blockedSince = time.Time{}
 			f.stalled.Store(false)
+		}
+		if captureMore {
+			continue
 		}
 		f.sleep(wait)
 	}
@@ -700,9 +732,6 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 	cursor := ev.cursor()
 	order := ev.key()
 	orderPtr := &order
-	if op == nil && !f.app.Cluster().Enabled() {
-		return realtimeClientDelivery{} // without a cluster only this node's own rows are delivered
-	}
 	gap := func(reason string, err error) {
 		f.app.Cluster().AddRealtimeFailure()
 		realtimeRecordReplayGap(f.app, ev.CollectionId)
@@ -728,6 +757,7 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 		if op != nil {
 			rec = op.rec.Load()
 		}
+		haveLocalSnapshot := rec != nil
 		if rec == nil {
 			if loadErr != nil {
 				gap("load", loadErr)
@@ -735,8 +765,18 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 			}
 			rec = loaded[col.Id][ev.RecordId]
 		}
+		if ev.Snapshot != "" && !haveLocalSnapshot {
+			// Preserve each mutation's payload across writer loss. Authorization
+			// still queries current state at delivery, through the existing path.
+			var err error
+			rec, err = realtimeCapturedRecord(col, ev.Snapshot)
+			if err != nil {
+				gap("snapshot", err)
+				return realtimeClientDelivery{}
+			}
+		}
 		if rec == nil {
-			return realtimeClientDelivery{} // already deleted; the delete row follows
+			return realtimeClientDelivery{} // legacy identifier-only event; delete follows
 		}
 		if ev.Op == "update" && col.IsAuth() {
 			if err := realtimeUpdateClientsAuth(f.app, rec); err != nil {
@@ -753,6 +793,12 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 	case "delete":
 		if col == nil {
 			return realtimeClientDelivery{}
+		}
+		// The delete hook prepares this cache before source SQL executes.
+		// Derive its key from the durable event, so journal release cannot
+		// outrun a separate post-commit metadata registration.
+		if op == nil {
+			op = &realtimeLocalOp{deleteKey: "delete/" + col.Name + "/" + ev.RecordId}
 		}
 		var snapshot realtimeClientDelivery
 		haveSnapshot := false
