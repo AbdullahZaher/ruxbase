@@ -523,7 +523,7 @@ func realtimeSnapshotMatches(
 	query.AndWhere(expr)
 
 	if err := resolver.UpdateQuery(query); err != nil {
-		return false, nil
+		return false, err
 	}
 
 	var exists int

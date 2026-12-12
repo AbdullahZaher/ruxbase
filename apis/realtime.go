@@ -1390,7 +1390,7 @@ func realtimeCheckRecordAccess(
 
 	err = resolver.UpdateQuery(q)
 	if err != nil {
-		return false, nil
+		return false, err
 	}
 
 	err = q.Limit(1).Row(&exists)

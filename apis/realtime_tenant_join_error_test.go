@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
@@ -139,5 +140,53 @@ func TestRealtimeTenantJoinAuthorityFailureStopsConnectedStream(t *testing.T) {
 	}
 	if !fault.failed.Load() || !client.IsDiscarded() || len(snapshotAccessReceived(client)) != 0 {
 		t.Fatalf("uncertain joined authorization must discard before cursor delivery: injected=%v discarded=%v", fault.failed.Load(), client.IsDiscarded())
+	}
+}
+
+func TestRealtimeSnapshotJoinedAuthorityFailureStopsLaterCursor(t *testing.T) {
+	app, scoped, user, _, _, fault := tenantAuthorityFixture(t, "create", "allowed", false)
+	target, err := app.FindRecordById(scoped, "anchor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenantID := target.GetString(core.TenantIdField)
+	sourceCollection := core.NewBaseCollection("snapshot_join_authority_sources")
+	sourceCollection.Fields.Add(&core.RelationField{Name: "target", CollectionId: scoped.Id, MaxSelect: 1})
+	sourceCollection.ListRule = types.Pointer("target.tenant_id = '" + tenantID + "'")
+	if err := app.Save(sourceCollection); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"snpfirst0000001", "snpsecond000001"} {
+		record := core.NewRecord(sourceCollection)
+		record.Id = id
+		record.Set("target", target.Id)
+		if err := app.Save(record); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := app.DB().NewQuery("DELETE FROM {{" + sourceCollection.Name + "}}").Execute(); err != nil {
+		t.Fatal(err)
+	}
+	var snapshots []string
+	if err := app.DB().NewQuery("SELECT snapshot::text FROM _realtime_events WHERE collection_id={:collection} AND op='delete' ORDER BY id").
+		Bind(dbx.Params{"collection": sourceCollection.Id}).Column(&snapshots); err != nil || len(snapshots) != 2 {
+		t.Fatalf("delete snapshot fixture failed: count=%d error=%v", len(snapshots), err)
+	}
+	client := subscriptions.NewDefaultClient()
+	t.Cleanup(client.Discard)
+	client.Set(apis.RealtimeClientAuthKey, user)
+	client.Subscribe(sourceCollection.Name + "/*?options=" + url.QueryEscape(`{"headers":{"X-Tenant-Id":"`+tenantID+`"}}`))
+	fault.armed.Store(true)
+	for i, snapshot := range snapshots {
+		cursor := "snapshot-first-cursor"
+		if i == 1 {
+			cursor = "snapshot-second-cursor"
+		}
+		if err := apis.RealtimeDeletedSnapshotForTest(app, sourceCollection, snapshot, cursor, client); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !fault.failed.Load() || !client.IsDiscarded() || len(snapshotAccessReceived(client)) != 0 {
+		t.Fatalf("snapshot authority uncertainty must stop the stream before cursor delivery: injected=%v discarded=%v", fault.failed.Load(), client.IsDiscarded())
 	}
 }
