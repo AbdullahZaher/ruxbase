@@ -1,0 +1,11 @@
+waiting for server to start.... done
+server started
+CREATE ROLE
+CREATE DATABASE
+CREATE EXTENSION
+CREATE EXTENSION
+=== RUN   TestTenantMemberIDLookupPreservesMembershipTableErrors
+--- PASS: TestTenantMemberIDLookupPreservesMembershipTableErrors (0.37s)
+=== RUN   TestRealtimeTenantJoinAuthorityFailureStopsConnectedStream
+--- PASS: TestRealtimeTenantJoinAuthorityFailureStopsConnectedStream (0.12s)
+PASS

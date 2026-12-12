@@ -171,6 +171,10 @@ type RequestInfo struct {
 	Auth    *Record           `json:"auth"`
 	Method  string            `json:"method"`
 	Context string            `json:"context"`
+
+	// ruxbase: the cached result of RequestTenantId
+	tenantKey string
+	tenantId  string
 }
 
 // HasSuperuserAuth checks whether the current RequestInfo instance

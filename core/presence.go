@@ -7,11 +7,12 @@ import (
 
 // PresenceSession represents an active client session participating in a presence room.
 type PresenceSession struct {
-	SessionId string         `json:"sessionId"`
-	UserId    string         `json:"userId,omitempty"`
-	TenantId  string         `json:"tenantId,omitempty"`
-	State     map[string]any `json:"state"`
-	UpdatedAt time.Time      `json:"updatedAt"`
+	SessionId    string         `json:"sessionId"`
+	UserId       string         `json:"userId,omitempty"`
+	TenantId     string         `json:"tenantId,omitempty"`
+	State        map[string]any `json:"state"`
+	UpdatedAt    time.Time      `json:"updatedAt"`
+	OwnerBinding string         `json:"-"` // private authorization-generation binding; never serialized
 }
 
 // PresenceManager manages ephemeral in-memory presence states across channels.
@@ -29,15 +30,6 @@ func NewPresenceManager() *PresenceManager {
 
 // Track registers or updates a client's presence state in a channel.
 func (pm *PresenceManager) Track(channel, sessionId, userId, tenantId string, state map[string]any) *PresenceSession {
-	pm.mu.Lock()
-	defer pm.mu.Unlock()
-
-	sessions, ok := pm.channels[channel]
-	if !ok {
-		sessions = make(map[string]*PresenceSession)
-		pm.channels[channel] = sessions
-	}
-
 	session := &PresenceSession{
 		SessionId: sessionId,
 		UserId:    userId,
@@ -45,9 +37,21 @@ func (pm *PresenceManager) Track(channel, sessionId, userId, tenantId string, st
 		State:     state,
 		UpdatedAt: time.Now(),
 	}
-	sessions[sessionId] = session
-
+	pm.Put(channel, session)
 	return session
+}
+
+// Put installs the exact session snapshot that has passed API admission.
+// Callers must not mutate a session after publishing it.
+func (pm *PresenceManager) Put(channel string, session *PresenceSession) {
+	pm.mu.Lock()
+	defer pm.mu.Unlock()
+	sessions, ok := pm.channels[channel]
+	if !ok {
+		sessions = make(map[string]*PresenceSession)
+		pm.channels[channel] = sessions
+	}
+	sessions[session.SessionId] = session
 }
 
 // Untrack removes a client's presence from a specific channel.
@@ -69,6 +73,22 @@ func (pm *PresenceManager) Untrack(channel, sessionId string) (*PresenceSession,
 	}
 
 	return session, exists
+}
+
+// SessionChannels returns the channels in which the session is tracked,
+// mapped to the tenant of the session in each of them.
+func (pm *PresenceManager) SessionChannels(sessionId string) map[string]string {
+	pm.mu.RLock()
+	defer pm.mu.RUnlock()
+
+	result := map[string]string{}
+	for channel, sessions := range pm.channels {
+		if session, exists := sessions[sessionId]; exists {
+			result[channel] = session.TenantId
+		}
+	}
+
+	return result
 }
 
 // UntrackSession removes all presence entries for a given session ID across all channels
@@ -109,7 +129,7 @@ func (pm *PresenceManager) List(channel string) []*PresenceSession {
 	return res
 }
 
-// ListForTenant returns active presence sessions in a channel filtered by tenantId (if non-empty).
+// ListForTenant returns only sessions with the exact tenantId (empty means unscoped).
 func (pm *PresenceManager) ListForTenant(channel, tenantId string) []*PresenceSession {
 	pm.mu.RLock()
 	defer pm.mu.RUnlock()
@@ -121,7 +141,7 @@ func (pm *PresenceManager) ListForTenant(channel, tenantId string) []*PresenceSe
 
 	res := make([]*PresenceSession, 0, len(sessions))
 	for _, s := range sessions {
-		if tenantId == "" || s.TenantId == "" || s.TenantId == tenantId {
+		if s.TenantId == tenantId {
 			res = append(res, s)
 		}
 	}

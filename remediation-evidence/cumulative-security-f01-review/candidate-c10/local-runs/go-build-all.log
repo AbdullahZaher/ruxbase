@@ -1,0 +1,4 @@
+# github.com/AbdullahZaher/ruxbase/remediation-evidence/cumulative-security-f01-review/candidate-c9
+remediation-evidence/cumulative-security-f01-review/candidate-c9/a01-joined-authority-red-test.go:14:46: undefined: tenantAuthorityFixture
+remediation-evidence/cumulative-security-f01-review/candidate-c9/a01-joined-authority-red-test.go:43:17: undefined: apis.RealtimeCurrentRecordForTest
+remediation-evidence/cumulative-security-f01-review/candidate-c9/a01-joined-authority-red-test.go:46:58: undefined: snapshotAccessReceived

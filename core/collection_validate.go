@@ -697,6 +697,8 @@ func (validator *collectionValidator) validateOptions() error {
 		return validator.new.collectionAuthOptions.validate(validator)
 	case CollectionTypeView:
 		return validator.new.collectionViewOptions.validate(validator)
+	case CollectionTypeBase: // ruxbase: tenant scoped option
+		return validator.new.collectionBaseOptions.validate(validator)
 	}
 
 	return nil

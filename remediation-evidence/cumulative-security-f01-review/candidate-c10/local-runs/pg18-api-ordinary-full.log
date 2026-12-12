@@ -1,0 +1,2600 @@
+waiting for server to start.... done
+server started
+CREATE ROLE
+CREATE DATABASE
+CREATE EXTENSION
+CREATE EXTENSION
+=== RUN   TestCorsExactWildcardMatch
+=== PAUSE TestCorsExactWildcardMatch
+=== RUN   TestPreparedLoopbackRoutes
+--- PASS: TestPreparedLoopbackRoutes (0.00s)
+=== RUN   TestPreparedLoopbackRequiresManifest
+--- PASS: TestPreparedLoopbackRequiresManifest (0.00s)
+=== RUN   TestMemoizeRealtimeGuestAccessCheck
+=== PAUSE TestMemoizeRealtimeGuestAccessCheck
+=== RUN   TestMemoizeRealtimeGuestAccessCheckNeverCachesAFailedCheck
+--- PASS: TestMemoizeRealtimeGuestAccessCheckNeverCachesAFailedCheck (0.00s)
+=== RUN   TestRealtimeAtomicCaptureLocalCacheReplacementBounded
+--- PASS: TestRealtimeAtomicCaptureLocalCacheReplacementBounded (0.00s)
+=== RUN   TestRealtimeAtomicCaptureRestoresDatabaseValues
+--- PASS: TestRealtimeAtomicCaptureRestoresDatabaseValues (0.00s)
+=== RUN   TestRealtimeStoreHookAndDeleteEvent_NilDBErrorContract
+=== PAUSE TestRealtimeStoreHookAndDeleteEvent_NilDBErrorContract
+=== RUN   TestRealtimeQueueSuppressesOnlySameJournalFrameInBoundedWindow
+--- PASS: TestRealtimeQueueSuppressesOnlySameJournalFrameInBoundedWindow (0.00s)
+=== RUN   TestRealtimeQueueDoesNotCreditRejectedReservation
+--- PASS: TestRealtimeQueueDoesNotCreditRejectedReservation (0.00s)
+=== RUN   TestRealtimeEphemeralRequiresCurrentAuthorization
+=== RUN   TestRealtimeEphemeralRequiresCurrentAuthorization/guest
+=== RUN   TestRealtimeEphemeralRequiresCurrentAuthorization/valid
+=== RUN   TestRealtimeEphemeralRequiresCurrentAuthorization/rotated
+=== RUN   TestRealtimeEphemeralRequiresCurrentAuthorization/database_error
+--- PASS: TestRealtimeEphemeralRequiresCurrentAuthorization (0.17s)
+    --- PASS: TestRealtimeEphemeralRequiresCurrentAuthorization/guest (0.00s)
+    --- PASS: TestRealtimeEphemeralRequiresCurrentAuthorization/valid (0.00s)
+    --- PASS: TestRealtimeEphemeralRequiresCurrentAuthorization/rotated (0.00s)
+    --- PASS: TestRealtimeEphemeralRequiresCurrentAuthorization/database_error (0.17s)
+=== RUN   TestRealtimeReadRetryBudgetSurvivesSuccessfulReadPhase
+--- PASS: TestRealtimeReadRetryBudgetSurvivesSuccessfulReadPhase (0.00s)
+=== RUN   TestRealtimeGateHoldsLiveFramesUntilReleaseInOrder
+--- PASS: TestRealtimeGateHoldsLiveFramesUntilReleaseInOrder (0.00s)
+=== RUN   TestRealtimeGateRechecksAuthorizationAtRelease
+--- PASS: TestRealtimeGateRechecksAuthorizationAtRelease (0.00s)
+=== RUN   TestRealtimeGateIsBoundedAndClosesTheClient
+--- PASS: TestRealtimeGateIsBoundedAndClosesTheClient (0.00s)
+=== RUN   TestRealtimeGateAbandonsExpiredReplayWithoutAdvancingCursor
+--- PASS: TestRealtimeGateAbandonsExpiredReplayWithoutAdvancingCursor (0.00s)
+=== RUN   TestRealtimeJournalKeyOrder
+--- PASS: TestRealtimeJournalKeyOrder (0.00s)
+=== RUN   TestRealtimeGateDropsLiveFramesAtOrBeforeTheFenceEvenAfterRelease
+--- PASS: TestRealtimeGateDropsLiveFramesAtOrBeforeTheFenceEvenAfterRelease (0.00s)
+=== RUN   TestRealtimeAuthorizationShortCircuitsForeignTenants
+--- PASS: TestRealtimeAuthorizationShortCircuitsForeignTenants (0.00s)
+=== RUN   TestRealtimeAuthorizationRevocationWithinBroadcast
+=== RUN   TestRealtimeAuthorizationRevocationWithinBroadcast/membership
+=== RUN   TestRealtimeAuthorizationRevocationWithinBroadcast/token
+--- PASS: TestRealtimeAuthorizationRevocationWithinBroadcast (0.17s)
+    --- PASS: TestRealtimeAuthorizationRevocationWithinBroadcast/membership (0.17s)
+    --- PASS: TestRealtimeAuthorizationRevocationWithinBroadcast/token (0.00s)
+=== RUN   TestRealtimeAuthorizationRechecksPreparedDelivery
+=== RUN   TestRealtimeAuthorizationRechecksPreparedDelivery/active
+=== RUN   TestRealtimeAuthorizationRechecksPreparedDelivery/membership
+=== RUN   TestRealtimeAuthorizationRechecksPreparedDelivery/token
+=== RUN   TestRealtimeAuthorizationRechecksPreparedDelivery/unsubscribed
+--- PASS: TestRealtimeAuthorizationRechecksPreparedDelivery (0.16s)
+    --- PASS: TestRealtimeAuthorizationRechecksPreparedDelivery/active (0.00s)
+    --- PASS: TestRealtimeAuthorizationRechecksPreparedDelivery/membership (0.16s)
+    --- PASS: TestRealtimeAuthorizationRechecksPreparedDelivery/token (0.00s)
+    --- PASS: TestRealtimeAuthorizationRechecksPreparedDelivery/unsubscribed (0.00s)
+=== RUN   TestRealtimeObserverArchiveProcessCrash
+--- PASS: TestRealtimeObserverArchiveProcessCrash (0.04s)
+=== RUN   TestRealtimeObserverArchiveCapacityFailureIsSticky
+--- PASS: TestRealtimeObserverArchiveCapacityFailureIsSticky (0.00s)
+=== RUN   TestRealtimeObserverArchiveFailureTruncatesObservation
+--- PASS: TestRealtimeObserverArchiveFailureTruncatesObservation (0.00s)
+=== RUN   TestRealtimeObserverWorstCaseMemoryIsBounded
+    realtime_observer_bench_test.go:57: worst-case retained heap ~45 MiB for 64 connections x 4096 frames
+--- PASS: TestRealtimeObserverWorstCaseMemoryIsBounded (0.09s)
+=== RUN   TestRealtimeR05CAccessCheckDatabaseFailureStopsTheStream
+2026/12/12 16:23:05 ERROR Failed to persist realtime replay gap; it is kept and retried error="app database is closed"
+2026/12/12 16:23:05 WARN Realtime access check failed; the event was withheld error="FATAL: terminating connection due to administrator command (SQLSTATE 57P01)"
+--- PASS: TestRealtimeR05CAccessCheckDatabaseFailureStopsTheStream (0.00s)
+=== RUN   TestRealtimeR05CDefiniteDenialKeepsTheStream
+--- PASS: TestRealtimeR05CDefiniteDenialKeepsTheStream (0.00s)
+=== RUN   TestRealtimeAuthorizationSingleRowBoundedFanout
+--- PASS: TestRealtimeAuthorizationSingleRowBoundedFanout (0.00s)
+=== RUN   TestRealtimeAuthorizationSingleRowRechecksBeforeAdmission
+=== RUN   TestRealtimeAuthorizationSingleRowRechecksBeforeAdmission/membership
+=== RUN   TestRealtimeAuthorizationSingleRowRechecksBeforeAdmission/token
+=== RUN   TestRealtimeAuthorizationSingleRowRechecksBeforeAdmission/unsubscribe
+--- PASS: TestRealtimeAuthorizationSingleRowRechecksBeforeAdmission (0.16s)
+    --- PASS: TestRealtimeAuthorizationSingleRowRechecksBeforeAdmission/membership (0.16s)
+    --- PASS: TestRealtimeAuthorizationSingleRowRechecksBeforeAdmission/token (0.00s)
+    --- PASS: TestRealtimeAuthorizationSingleRowRechecksBeforeAdmission/unsubscribe (0.00s)
+=== RUN   TestRealtimeAuthorizationSingleRowFailureClosesAffectedClient
+--- PASS: TestRealtimeAuthorizationSingleRowFailureClosesAffectedClient (0.00s)
+=== RUN   TestRealtimeAuthorizationBatchFailureClosesAffectedClient
+=== RUN   TestRealtimeAuthorizationBatchFailureClosesAffectedClient/prepare
+=== RUN   TestRealtimeAuthorizationBatchFailureClosesAffectedClient/commit
+2026/12/12 16:23:05 WARN Realtime delivery preparation failed panic="controlled prepare failure" stack="goroutine 134 [running]:\nruntime/debug.Stack()\n\t/Users/abdullahzaher/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/runtime/debug/stack.go:26 +0x64\ngithub.com/AbdullahZaher/ruxbase/apis.realtimeFanOut.func2.1.2()\n\t/Users/abdullahzaher/.codex/worktrees/cumulative-security/ruxbase/apis/realtime.go:884 +0x188\npanic({0x1f90608?, 0x10cc2f0?})\n\t/Users/abdullahzaher/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.darwin-arm64/src/runtime/panic.go:859 +0x120\ngithub.com/AbdullahZaher/ruxbase/apis.TestRealtimeAuthorizationBatchFailureClosesAffectedClient.func1.1({0x2104720?, 0x5f0766d57590?})\n\t/Users/abdullahzaher/.codex/worktrees/cumulative-security/ruxbase/apis/realtime_single_row_fanout_test.go:159 +0xd0\ngithub.com/AbdullahZaher/ruxbase/apis.realtimeFanOut.func2.1()\n\t/Users/abdullahzaher/.codex/worktrees/cumulative-security/ruxbase/apis/realtime.go:889 +0x110\ncreated by github.com/AbdullahZaher/ruxbase/apis.realtimeFanOut.func2 in goroutine 112\n\t/Users/abdullahzaher/.codex/worktrees/cumulative-security/ruxbase/apis/realtime.go:872 +0x304\n"
+--- PASS: TestRealtimeAuthorizationBatchFailureClosesAffectedClient (0.00s)
+    --- PASS: TestRealtimeAuthorizationBatchFailureClosesAffectedClient/prepare (0.00s)
+    --- PASS: TestRealtimeAuthorizationBatchFailureClosesAffectedClient/commit (0.00s)
+=== RUN   TestRealtimeMessagePreservesManageAndEnrichmentFailures
+=== RUN   TestRealtimeMessagePreservesManageAndEnrichmentFailures/manage_rule/fail=false
+=== RUN   TestRealtimeMessagePreservesManageAndEnrichmentFailures/manage_rule/fail=true
+=== RUN   TestRealtimeMessagePreservesManageAndEnrichmentFailures/enrichment_hook/fail=false
+=== RUN   TestRealtimeMessagePreservesManageAndEnrichmentFailures/enrichment_hook/fail=true
+--- PASS: TestRealtimeMessagePreservesManageAndEnrichmentFailures (0.00s)
+    --- PASS: TestRealtimeMessagePreservesManageAndEnrichmentFailures/manage_rule/fail=false (0.00s)
+    --- PASS: TestRealtimeMessagePreservesManageAndEnrichmentFailures/manage_rule/fail=true (0.00s)
+    --- PASS: TestRealtimeMessagePreservesManageAndEnrichmentFailures/enrichment_hook/fail=false (0.00s)
+    --- PASS: TestRealtimeMessagePreservesManageAndEnrichmentFailures/enrichment_hook/fail=true (0.00s)
+=== RUN   TestAuthMailCommitBoundary
+=== RUN   TestAuthMailCommitBoundary/request-otp
+=== RUN   TestAuthMailCommitBoundary/request-password-reset
+=== RUN   TestAuthMailCommitBoundary/request-verification
+--- PASS: TestAuthMailCommitBoundary (0.33s)
+    --- PASS: TestAuthMailCommitBoundary/request-otp (0.26s)
+    --- PASS: TestAuthMailCommitBoundary/request-password-reset (0.04s)
+    --- PASS: TestAuthMailCommitBoundary/request-verification (0.04s)
+=== RUN   TestAuthMailAdmissionRejectedAndRetry
+=== RUN   TestAuthMailAdmissionRejectedAndRetry/request-password-reset
+=== RUN   TestAuthMailAdmissionRejectedAndRetry/request-verification
+--- PASS: TestAuthMailAdmissionRejectedAndRetry (0.07s)
+    --- PASS: TestAuthMailAdmissionRejectedAndRetry/request-password-reset (0.03s)
+    --- PASS: TestAuthMailAdmissionRejectedAndRetry/request-verification (0.03s)
+=== RUN   TestBackupsList
+=== PAUSE TestBackupsList
+=== RUN   TestBackupsCreate
+=== PAUSE TestBackupsCreate
+=== RUN   TestBackupUpload
+=== PAUSE TestBackupUpload
+=== RUN   TestBackupsDownload
+=== PAUSE TestBackupsDownload
+=== RUN   TestBackupsDelete
+=== PAUSE TestBackupsDelete
+=== RUN   TestBackupsRestore
+=== PAUSE TestBackupsRestore
+=== RUN   TestWrapStdHandler
+=== PAUSE TestWrapStdHandler
+=== RUN   TestWrapStdMiddleware
+=== PAUSE TestWrapStdMiddleware
+=== RUN   TestStatic
+=== PAUSE TestStatic
+=== RUN   TestMustSubFS
+=== PAUSE TestMustSubFS
+=== RUN   TestBatchRequest
+=== PAUSE TestBatchRequest
+=== RUN   TestCollectionsImport
+=== PAUSE TestCollectionsImport
+=== RUN   TestCollectionRLS
+=== PAUSE TestCollectionRLS
+=== RUN   TestCollectionsList
+=== PAUSE TestCollectionsList
+=== RUN   TestCollectionView
+=== PAUSE TestCollectionView
+=== RUN   TestCollectionDelete
+=== PAUSE TestCollectionDelete
+=== RUN   TestCollectionCreate
+=== PAUSE TestCollectionCreate
+=== RUN   TestCollectionUpdate
+=== PAUSE TestCollectionUpdate
+=== RUN   TestCollectionScaffolds
+=== PAUSE TestCollectionScaffolds
+=== RUN   TestCollectionTruncate
+=== PAUSE TestCollectionTruncate
+=== RUN   TestCollectionOAuth2Providers
+=== PAUSE TestCollectionOAuth2Providers
+=== RUN   TestCollectionTestView
+=== PAUSE TestCollectionTestView
+=== RUN   TestCronsList
+=== PAUSE TestCronsList
+=== RUN   TestCronsRun
+=== PAUSE TestCronsRun
+=== RUN   TestUIExtensions_Mainjs
+=== RUN   TestUIExtensions_Mainjs/disabled_UI
+=== RUN   TestUIExtensions_Mainjs/no_extensions
+=== RUN   TestUIExtensions_Mainjs/with_extensions
+--- PASS: TestUIExtensions_Mainjs (0.10s)
+    --- PASS: TestUIExtensions_Mainjs/disabled_UI (0.03s)
+    --- PASS: TestUIExtensions_Mainjs/no_extensions (0.04s)
+    --- PASS: TestUIExtensions_Mainjs/with_extensions (0.03s)
+=== RUN   TestUIExtensions_Files
+=== RUN   TestUIExtensions_Files/no_extensions
+=== RUN   TestUIExtensions_Files/with_missing_extension_file
+=== RUN   TestUIExtensions_Files/with_existing_extension_file_(ext1)
+=== RUN   TestUIExtensions_Files/with_existing_extension_file_(extension_name_escape)
+--- PASS: TestUIExtensions_Files (0.14s)
+    --- PASS: TestUIExtensions_Files/no_extensions (0.03s)
+    --- PASS: TestUIExtensions_Files/with_missing_extension_file (0.04s)
+    --- PASS: TestUIExtensions_Files/with_existing_extension_file_(ext1) (0.04s)
+    --- PASS: TestUIExtensions_Files/with_existing_extension_file_(extension_name_escape) (0.03s)
+=== RUN   TestFileToken
+=== PAUSE TestFileToken
+=== RUN   TestFileDownload
+=== PAUSE TestFileDownload
+=== RUN   TestConcurrentThumbsGeneration
+=== PAUSE TestConcurrentThumbsGeneration
+=== RUN   TestHealthAPI
+=== PAUSE TestHealthAPI
+=== RUN   TestFindOrCreateInstallerSuperuserConcurrently
+=== PAUSE TestFindOrCreateInstallerSuperuserConcurrently
+=== RUN   TestLogsList
+=== PAUSE TestLogsList
+=== RUN   TestLogView
+=== PAUSE TestLogView
+=== RUN   TestLogsStats
+=== PAUSE TestLogsStats
+=== RUN   TestLogsTruncate
+=== PAUSE TestLogsTruncate
+=== RUN   TestMCPRouteWithStaticFiles
+=== PAUSE TestMCPRouteWithStaticFiles
+=== RUN   TestBodyLimitMiddleware
+=== RUN   TestBodyLimitMiddleware/(eager_content-length_check)_with_body_=_default_limit
+=== RUN   TestBodyLimitMiddleware/(eager_content-length_check)_with_body_>_default_limit
+=== RUN   TestBodyLimitMiddleware/(lazy_content-length_check)_with_body_=_default_limit
+=== RUN   TestBodyLimitMiddleware/(lazy_content-length_check)_with_body_>_default_limit
+=== RUN   TestBodyLimitMiddleware/(eager_content-length_check)_with_body_=_custom_limit
+=== RUN   TestBodyLimitMiddleware/(eager_content-length_check)_with_body_>_custom_limit
+=== RUN   TestBodyLimitMiddleware/(lazy_content-length_check)_with_body_=_custom_limit
+=== RUN   TestBodyLimitMiddleware/(lazy_content-length_check)_with_body_>_custom_limit
+=== RUN   TestBodyLimitMiddleware/io.ReadAll_io.EOF_exact_limit_check
+--- PASS: TestBodyLimitMiddleware (0.25s)
+    --- PASS: TestBodyLimitMiddleware/(eager_content-length_check)_with_body_=_default_limit (0.08s)
+    --- PASS: TestBodyLimitMiddleware/(eager_content-length_check)_with_body_>_default_limit (0.00s)
+    --- PASS: TestBodyLimitMiddleware/(lazy_content-length_check)_with_body_=_default_limit (0.08s)
+    --- PASS: TestBodyLimitMiddleware/(lazy_content-length_check)_with_body_>_default_limit (0.02s)
+    --- PASS: TestBodyLimitMiddleware/(eager_content-length_check)_with_body_=_custom_limit (0.00s)
+    --- PASS: TestBodyLimitMiddleware/(eager_content-length_check)_with_body_>_custom_limit (0.00s)
+    --- PASS: TestBodyLimitMiddleware/(lazy_content-length_check)_with_body_=_custom_limit (0.00s)
+    --- PASS: TestBodyLimitMiddleware/(lazy_content-length_check)_with_body_>_custom_limit (0.00s)
+    --- PASS: TestBodyLimitMiddleware/io.ReadAll_io.EOF_exact_limit_check (0.00s)
+=== RUN   TestDefaultRateLimitMiddleware
+--- PASS: TestDefaultRateLimitMiddleware (0.04s)
+=== RUN   TestDefaultRateLimitMiddlewareSkipChecks
+=== RUN   TestDefaultRateLimitMiddlewareSkipChecks/base_check
+=== RUN   TestDefaultRateLimitMiddlewareSkipChecks/disabled_rate_limiter
+=== RUN   TestDefaultRateLimitMiddlewareSkipChecks/authenticated_as_superuser
+=== RUN   TestDefaultRateLimitMiddlewareSkipChecks/excludedIPs_(different)
+=== RUN   TestDefaultRateLimitMiddlewareSkipChecks/excludedIPs_(match)
+--- PASS: TestDefaultRateLimitMiddlewareSkipChecks (0.03s)
+    --- PASS: TestDefaultRateLimitMiddlewareSkipChecks/base_check (0.00s)
+    --- PASS: TestDefaultRateLimitMiddlewareSkipChecks/disabled_rate_limiter (0.00s)
+    --- PASS: TestDefaultRateLimitMiddlewareSkipChecks/authenticated_as_superuser (0.00s)
+    --- PASS: TestDefaultRateLimitMiddlewareSkipChecks/excludedIPs_(different) (0.00s)
+    --- PASS: TestDefaultRateLimitMiddlewareSkipChecks/excludedIPs_(match) (0.00s)
+=== RUN   TestSharedRateLimitMiddleware
+=== PAUSE TestSharedRateLimitMiddleware
+=== RUN   TestPanicRecover
+=== PAUSE TestPanicRecover
+=== RUN   TestRejectUnknownToken
+=== PAUSE TestRejectUnknownToken
+=== RUN   TestLogRequestBenignErrors
+=== PAUSE TestLogRequestBenignErrors
+=== RUN   TestRequireGuestOnly
+=== PAUSE TestRequireGuestOnly
+=== RUN   TestRequireAuth
+=== PAUSE TestRequireAuth
+=== RUN   TestRequireSuperuserAuth
+=== PAUSE TestRequireSuperuserAuth
+=== RUN   TestRequireSuperuserOrOwnerAuth
+=== PAUSE TestRequireSuperuserOrOwnerAuth
+=== RUN   TestRequireSameCollectionContextAuth
+=== PAUSE TestRequireSameCollectionContextAuth
+=== RUN   TestSuperuserIPsWhitelist
+=== PAUSE TestSuperuserIPsWhitelist
+=== RUN   TestRealtimeAtomicCaptureSurvivesWriterLossWithoutPublication
+--- PASS: TestRealtimeAtomicCaptureSurvivesWriterLossWithoutPublication (0.12s)
+=== RUN   TestRealtimeAtomicCaptureFailureRollsBackSourceMutation
+--- PASS: TestRealtimeAtomicCaptureFailureRollsBackSourceMutation (0.11s)
+=== RUN   TestRealtimeAtomicCaptureTransactionAndSavepointRollback
+--- PASS: TestRealtimeAtomicCaptureTransactionAndSavepointRollback (0.12s)
+=== RUN   TestRealtimeAtomicCaptureOutOfOrderCommitsRespectHorizon
+--- PASS: TestRealtimeAtomicCaptureOutOfOrderCommitsRespectHorizon (0.12s)
+=== RUN   TestRealtimeAtomicCaptureBulkAndNativeCascade
+--- PASS: TestRealtimeAtomicCaptureBulkAndNativeCascade (0.12s)
+=== RUN   TestRealtimeAtomicCaptureUnhookedSQLConnectedAndReconnect
+--- PASS: TestRealtimeAtomicCaptureUnhookedSQLConnectedAndReconnect (0.80s)
+=== RUN   TestRealtimeAtomicCaptureRetentionStartsAfterCommitDiscovery
+--- PASS: TestRealtimeAtomicCaptureRetentionStartsAfterCommitDiscovery (0.14s)
+=== RUN   TestRealtimeAtomicCapturePostgreSQLImmediateCrash
+    realtime_atomic_capture_test.go:313: isolated PostgreSQL crash runner required
+--- SKIP: TestRealtimeAtomicCapturePostgreSQLImmediateCrash (0.00s)
+=== RUN   TestRealtimeAtomicCapturePruneFenceSurvivesCrash
+    realtime_atomic_capture_test.go:353: isolated PostgreSQL crash runner required
+--- SKIP: TestRealtimeAtomicCapturePruneFenceSurvivesCrash (0.00s)
+=== RUN   TestRealtimeAtomicCaptureLostCommitAcknowledgement
+--- PASS: TestRealtimeAtomicCaptureLostCommitAcknowledgement (0.12s)
+=== RUN   TestRealtimeAtomicCaptureLateCommitLegacyDelta
+=== RUN   TestRealtimeAtomicCaptureLateCommitLegacyDelta/observation_delayed=false
+=== RUN   TestRealtimeAtomicCaptureLateCommitLegacyDelta/observation_delayed=true
+--- PASS: TestRealtimeAtomicCaptureLateCommitLegacyDelta (0.25s)
+    --- PASS: TestRealtimeAtomicCaptureLateCommitLegacyDelta/observation_delayed=false (0.12s)
+    --- PASS: TestRealtimeAtomicCaptureLateCommitLegacyDelta/observation_delayed=true (0.13s)
+=== RUN   TestRealtimeAtomicCapturePendingTimestampRecovery
+--- PASS: TestRealtimeAtomicCapturePendingTimestampRecovery (0.14s)
+=== RUN   TestRealtimeAtomicCaptureIdleBacklogDrainsInBoundedBatches
+--- PASS: TestRealtimeAtomicCaptureIdleBacklogDrainsInBoundedBatches (0.16s)
+=== RUN   TestRealtimeSubscribe_DeterministicTOCTOUAndConcurrency
+--- PASS: TestRealtimeSubscribe_DeterministicTOCTOUAndConcurrency (0.14s)
+=== RUN   TestRealtimeClusterRecordEvents
+=== PAUSE TestRealtimeClusterRecordEvents
+=== RUN   TestRealtimeClusterDeleteSnapshotRule
+=== PAUSE TestRealtimeClusterDeleteSnapshotRule
+=== RUN   TestRealtimeClusterDisabled
+=== PAUSE TestRealtimeClusterDisabled
+=== RUN   TestRealtimeClusterForwardSubscriptions
+=== PAUSE TestRealtimeClusterForwardSubscriptions
+=== RUN   TestRealtimeClusterForwardOAuth2Redirect
+=== PAUSE TestRealtimeClusterForwardOAuth2Redirect
+=== RUN   TestRealtimeClusterRecreatedCollection
+=== PAUSE TestRealtimeClusterRecreatedCollection
+=== RUN   TestRealtimeClusterCaptureFailureRejectsMutation
+--- PASS: TestRealtimeClusterCaptureFailureRejectsMutation (0.16s)
+=== RUN   TestRealtimeAuthorizationCombinedQuery
+--- PASS: TestRealtimeAuthorizationCombinedQuery (0.05s)
+=== RUN   TestRealtimeConcurrentTenantFanout
+    realtime_concurrent_fanout_test.go:23: matched authenticated fanout campaign not enabled
+--- SKIP: TestRealtimeConcurrentTenantFanout (0.00s)
+=== RUN   TestRealtimeConcurrentFanoutProfileMath
+--- PASS: TestRealtimeConcurrentFanoutProfileMath (0.00s)
+=== RUN   TestRealtimeJournalHorizonNeverSkipsACommittedRow
+--- PASS: TestRealtimeJournalHorizonNeverSkipsACommittedRow (10.25s)
+=== RUN   TestRealtimeJournalHorizonHoldsATransactionWithAnEarlierId
+--- PASS: TestRealtimeJournalHorizonHoldsATransactionWithAnEarlierId (0.13s)
+=== RUN   TestPostgreSQL_M07A03_RealtimeSyncNoNPlusOneAndMemoizedIAM
+--- PASS: TestPostgreSQL_M07A03_RealtimeSyncNoNPlusOneAndMemoizedIAM (0.13s)
+=== RUN   TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix
+--- PASS: TestPostgreSQL_M07A03_SyncSecurityEquivalenceMatrix (0.27s)
+=== RUN   TestPostgreSQL_M07A03_RealtimeSyncStrictRLSTenantIsolation
+--- PASS: TestPostgreSQL_M07A03_RealtimeSyncStrictRLSTenantIsolation (0.18s)
+=== RUN   TestM07A02_RealtimeSecurityRegressionMatrix
+--- PASS: TestM07A02_RealtimeSecurityRegressionMatrix (0.59s)
+=== RUN   TestRealtimeMatchedAuthenticatedFanout
+    realtime_matched_fanout_test.go:23: matched authenticated fanout campaign not enabled
+--- SKIP: TestRealtimeMatchedAuthenticatedFanout (0.00s)
+=== RUN   TestRealtimeJournalPublicationDuringSubscription
+--- PASS: TestRealtimeJournalPublicationDuringSubscription (0.32s)
+=== RUN   TestRealtimeCursorUsesJournalPositionAfterDelayedPublication
+--- PASS: TestRealtimeCursorUsesJournalPositionAfterDelayedPublication (2.33s)
+=== RUN   TestRealtimeResumeDoesNotSkipEarlierLiveDelivery
+=== RUN   TestRealtimeResumeDoesNotSkipEarlierLiveDelivery/committed_before_delayed_live_delivery
+=== RUN   TestRealtimeResumeDoesNotSkipEarlierLiveDelivery/earlier_tuple_committed_after_later_live_delivery
+--- PASS: TestRealtimeResumeDoesNotSkipEarlierLiveDelivery (2.66s)
+    --- PASS: TestRealtimeResumeDoesNotSkipEarlierLiveDelivery/committed_before_delayed_live_delivery (1.32s)
+    --- PASS: TestRealtimeResumeDoesNotSkipEarlierLiveDelivery/earlier_tuple_committed_after_later_live_delivery (1.33s)
+=== RUN   TestRealtimeCursorMissingAnchorRequiresResync
+--- PASS: TestRealtimeCursorMissingAnchorRequiresResync (0.31s)
+=== RUN   TestRealtimeCursorDeletedRecordRequiresResync
+--- PASS: TestRealtimeCursorDeletedRecordRequiresResync (0.28s)
+=== RUN   TestRealtimeObserver_DisabledByDefaultAndWireInvariant
+--- PASS: TestRealtimeObserver_DisabledByDefaultAndWireInvariant (0.94s)
+=== RUN   TestRealtimeObserver_ReplayAndLiveProvenanceTenantIsolationAndWriterReconciliation
+--- PASS: TestRealtimeObserver_ReplayAndLiveProvenanceTenantIsolationAndWriterReconciliation (0.40s)
+=== RUN   TestRealtimeObserver_ExportRequiresSuperuserAndReleases
+--- PASS: TestRealtimeObserver_ExportRequiresSuperuserAndReleases (0.27s)
+=== RUN   TestRealtimeObserver_PreBindResyncAndRedactedOptions
+--- PASS: TestRealtimeObserver_PreBindResyncAndRedactedOptions (0.27s)
+=== RUN   TestRealtimeObserver_BoundedConnectionsAndFrames
+--- PASS: TestRealtimeObserver_BoundedConnectionsAndFrames (0.31s)
+=== RUN   TestRealtimeResumeFromAnyFrameLosesNothingUnderCommitInversion
+--- PASS: TestRealtimeResumeFromAnyFrameLosesNothingUnderCommitInversion (0.65s)
+=== RUN   TestRealtimePerfDiagnostic
+    realtime_perf_diag_test.go:33: set RUXBASE_PERF_DIAG=1 to run the local write/delivery diagnostic
+--- SKIP: TestRealtimePerfDiagnostic (0.00s)
+=== RUN   TestRealtimeAtomicCaptureRetentionCannotSkipBlockedCapture
+--- PASS: TestRealtimeAtomicCaptureRetentionCannotSkipBlockedCapture (2.42s)
+=== RUN   TestRealtimeAtomicCapturePruneFenceFailureRollsBackDeletion
+--- PASS: TestRealtimeAtomicCapturePruneFenceFailureRollsBackDeletion (0.25s)
+=== RUN   TestRealtimeAtomicCaptureConcurrentPruneFencesMonotonic
+--- PASS: TestRealtimeAtomicCaptureConcurrentPruneFencesMonotonic (0.13s)
+=== RUN   TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay
+=== RUN   TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/live/rule/allowed
+=== RUN   TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/live/rule/denied
+=== RUN   TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/live/rule/database_failure
+=== RUN   TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/live/filter/allowed
+=== RUN   TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/live/filter/denied
+=== RUN   TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/live/filter/database_failure
+=== RUN   TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/replay/rule/allowed
+=== RUN   TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/replay/rule/denied
+=== RUN   TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/replay/rule/database_failure
+=== RUN   TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/replay/filter/allowed
+=== RUN   TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/replay/filter/denied
+=== RUN   TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/replay/filter/database_failure
+--- PASS: TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay (1.39s)
+    --- PASS: TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/live/rule/allowed (0.12s)
+    --- PASS: TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/live/rule/denied (0.11s)
+    --- PASS: TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/live/rule/database_failure (0.13s)
+    --- PASS: TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/live/filter/allowed (0.12s)
+    --- PASS: TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/live/filter/denied (0.11s)
+    --- PASS: TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/live/filter/database_failure (0.11s)
+    --- PASS: TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/replay/rule/allowed (0.11s)
+    --- PASS: TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/replay/rule/denied (0.11s)
+    --- PASS: TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/replay/rule/database_failure (0.11s)
+    --- PASS: TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/replay/filter/allowed (0.12s)
+    --- PASS: TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/replay/filter/denied (0.11s)
+    --- PASS: TestRealtimeSnapshotAuthorizationFailureStopsLiveAndReplay/replay/filter/database_failure (0.12s)
+=== RUN   TestRealtimeCurrentRecordAuthorizationFailureStopsReplay
+=== RUN   TestRealtimeCurrentRecordAuthorizationFailureStopsReplay/create/allowed
+=== RUN   TestRealtimeCurrentRecordAuthorizationFailureStopsReplay/create/denied
+=== RUN   TestRealtimeCurrentRecordAuthorizationFailureStopsReplay/create/database_failure
+=== RUN   TestRealtimeCurrentRecordAuthorizationFailureStopsReplay/update/allowed
+=== RUN   TestRealtimeCurrentRecordAuthorizationFailureStopsReplay/update/denied
+=== RUN   TestRealtimeCurrentRecordAuthorizationFailureStopsReplay/update/database_failure
+--- PASS: TestRealtimeCurrentRecordAuthorizationFailureStopsReplay (0.69s)
+    --- PASS: TestRealtimeCurrentRecordAuthorizationFailureStopsReplay/create/allowed (0.12s)
+    --- PASS: TestRealtimeCurrentRecordAuthorizationFailureStopsReplay/create/denied (0.12s)
+    --- PASS: TestRealtimeCurrentRecordAuthorizationFailureStopsReplay/create/database_failure (0.12s)
+    --- PASS: TestRealtimeCurrentRecordAuthorizationFailureStopsReplay/update/allowed (0.11s)
+    --- PASS: TestRealtimeCurrentRecordAuthorizationFailureStopsReplay/update/denied (0.11s)
+    --- PASS: TestRealtimeCurrentRecordAuthorizationFailureStopsReplay/update/database_failure (0.12s)
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/create/probe=false/allowed
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/create/probe=false/denied
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/create/probe=false/database_failure
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/create/probe=true/allowed
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/create/probe=true/denied
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/create/probe=true/database_failure
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/delete/probe=false/allowed
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/delete/probe=false/denied
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/delete/probe=false/database_failure
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/delete/probe=true/allowed
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/delete/probe=true/denied
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/delete/probe=true/database_failure
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/create/probe=false/allowed
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/create/probe=false/denied
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/create/probe=false/database_failure
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/create/probe=true/allowed
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/create/probe=true/denied
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/create/probe=true/database_failure
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/delete/probe=false/allowed
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/delete/probe=false/denied
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/delete/probe=false/database_failure
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/delete/probe=true/allowed
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/delete/probe=true/denied
+=== RUN   TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/delete/probe=true/database_failure
+--- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay (1.63s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/create/probe=false/allowed (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/create/probe=false/denied (0.16s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/create/probe=false/database_failure (0.07s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/create/probe=true/allowed (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/create/probe=true/denied (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/create/probe=true/database_failure (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/delete/probe=false/allowed (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/delete/probe=false/denied (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/delete/probe=false/database_failure (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/delete/probe=true/allowed (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/delete/probe=true/denied (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/live/delete/probe=true/database_failure (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/create/probe=false/allowed (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/create/probe=false/denied (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/create/probe=false/database_failure (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/create/probe=true/allowed (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/create/probe=true/denied (0.07s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/create/probe=true/database_failure (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/delete/probe=false/allowed (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/delete/probe=false/denied (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/delete/probe=false/database_failure (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/delete/probe=true/allowed (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/delete/probe=true/denied (0.07s)
+    --- PASS: TestRealtimeTenantAuthorityFailureStopsLiveAndReplay/replay/delete/probe=true/database_failure (0.07s)
+=== RUN   TestRealtimeTenantAuthorityTypedFailureAndRequestCache
+=== RUN   TestRealtimeTenantAuthorityTypedFailureAndRequestCache/probe=false
+=== RUN   TestRealtimeTenantAuthorityTypedFailureAndRequestCache/probe=true
+--- PASS: TestRealtimeTenantAuthorityTypedFailureAndRequestCache (0.13s)
+    --- PASS: TestRealtimeTenantAuthorityTypedFailureAndRequestCache/probe=false (0.06s)
+    --- PASS: TestRealtimeTenantAuthorityTypedFailureAndRequestCache/probe=true (0.06s)
+=== RUN   TestRealtimeForeignClusterJournalRowsDoNotStallOrReorder
+--- PASS: TestRealtimeForeignClusterJournalRowsDoNotStallOrReorder (0.27s)
+=== RUN   TestRealtimeExactReplayOrdersXIDsAcrossDecimalWidth
+--- PASS: TestRealtimeExactReplayOrdersXIDsAcrossDecimalWidth (0.26s)
+=== RUN   TestRealtimeStallWarningIsPersisted
+--- PASS: TestRealtimeStallWarningIsPersisted (0.30s)
+=== RUN   TestRealtimeStalledJournalInsertIsHeldThenReleasedAfterRollbackOrTermination
+=== RUN   TestRealtimeStalledJournalInsertIsHeldThenReleasedAfterRollbackOrTermination/backend_terminated
+=== RUN   TestRealtimeStalledJournalInsertIsHeldThenReleasedAfterRollbackOrTermination/transaction_rolled_back
+--- PASS: TestRealtimeStalledJournalInsertIsHeldThenReleasedAfterRollbackOrTermination (1.85s)
+    --- PASS: TestRealtimeStalledJournalInsertIsHeldThenReleasedAfterRollbackOrTermination/backend_terminated (0.91s)
+    --- PASS: TestRealtimeStalledJournalInsertIsHeldThenReleasedAfterRollbackOrTermination/transaction_rolled_back (0.93s)
+=== RUN   TestRealtimeCommitFenceMigrationRollbackPreservesRowsAndReapplies
+--- PASS: TestRealtimeCommitFenceMigrationRollbackPreservesRowsAndReapplies (0.30s)
+=== RUN   TestRealtimeDeleteReachesAClientThatSubscribedBeforeItsRelease
+=== RUN   TestRealtimeDeleteReachesAClientThatSubscribedBeforeItsRelease/connected_after_the_delete_committed
+=== RUN   TestRealtimeDeleteReachesAClientThatSubscribedBeforeItsRelease/connected_before,_subscribed_after_the_delete_was_authorized
+--- PASS: TestRealtimeDeleteReachesAClientThatSubscribedBeforeItsRelease (0.57s)
+    --- PASS: TestRealtimeDeleteReachesAClientThatSubscribedBeforeItsRelease/connected_after_the_delete_committed (0.29s)
+    --- PASS: TestRealtimeDeleteReachesAClientThatSubscribedBeforeItsRelease/connected_before,_subscribed_after_the_delete_was_authorized (0.29s)
+=== RUN   TestRealtimeSyncAuditAuthorization
+--- PASS: TestRealtimeSyncAuditAuthorization (0.06s)
+=== RUN   TestRealtimeSyncAuditOverflowDoesNotAdvanceCursor
+--- PASS: TestRealtimeSyncAuditOverflowDoesNotAdvanceCursor (0.06s)
+=== RUN   TestRealtimeSyncAuditEnrichment
+--- PASS: TestRealtimeSyncAuditEnrichment (0.05s)
+=== RUN   TestRealtimeSyncAuditPublicDeleteRetry
+--- PASS: TestRealtimeSyncAuditPublicDeleteRetry (0.07s)
+=== RUN   TestRealtimeSyncCumulativeScopedTenantRequiresHeader
+--- PASS: TestRealtimeSyncCumulativeScopedTenantRequiresHeader (0.13s)
+=== RUN   TestRealtimeSyncCumulativeOuterCommitAndSavepoints
+--- PASS: TestRealtimeSyncCumulativeOuterCommitAndSavepoints (0.06s)
+=== RUN   TestTenantMemberIDLookupPreservesMembershipTableErrors
+--- PASS: TestTenantMemberIDLookupPreservesMembershipTableErrors (0.06s)
+=== RUN   TestAuthRecordCreatePreservesTenantMembershipLookupFailure
+=== RUN   TestAuthRecordCreatePreservesTenantMembershipLookupFailure/database_error
+=== RUN   TestAuthRecordCreatePreservesTenantMembershipLookupFailure/active_membership_positive_control
+--- PASS: TestAuthRecordCreatePreservesTenantMembershipLookupFailure (0.27s)
+    --- PASS: TestAuthRecordCreatePreservesTenantMembershipLookupFailure/database_error (0.09s)
+    --- PASS: TestAuthRecordCreatePreservesTenantMembershipLookupFailure/active_membership_positive_control (0.09s)
+=== RUN   TestRealtimeTenantJoinAuthorityFailureStopsConnectedStream
+--- PASS: TestRealtimeTenantJoinAuthorityFailureStopsConnectedStream (0.08s)
+=== RUN   TestRealtimeConnect
+=== RUN   TestRealtimeConnect/GET:/api/realtime
+=== RUN   TestRealtimeConnect/PB_CONNECT_interrupt
+=== RUN   TestRealtimeConnect/Skipping/ignoring_messages
+--- PASS: TestRealtimeConnect (0.33s)
+    --- PASS: TestRealtimeConnect/GET:/api/realtime (0.14s)
+    --- PASS: TestRealtimeConnect/PB_CONNECT_interrupt (0.04s)
+    --- PASS: TestRealtimeConnect/Skipping/ignoring_messages (0.15s)
+=== RUN   TestRealtimeSubscribe
+=== RUN   TestRealtimeSubscribe/missing_client
+=== RUN   TestRealtimeSubscribe/empty_data
+=== RUN   TestRealtimeSubscribe/existing_client_with_invalid_subscriptions_limit
+=== RUN   TestRealtimeSubscribe/existing_client_with_valid_subscriptions_limit
+=== RUN   TestRealtimeSubscribe/existing_client_with_invalid_topic_length
+=== RUN   TestRealtimeSubscribe/existing_client_with_different_IP_(non-oauth2_subscription)
+=== RUN   TestRealtimeSubscribe/existing_client_with_different_IP_(oauth2_subscription)
+=== RUN   TestRealtimeSubscribe/existing_client_with_valid_topic_length
+=== RUN   TestRealtimeSubscribe/existing_client_-_empty_subscriptions
+=== RUN   TestRealtimeSubscribe/existing_client_-_2_new_subscriptions
+=== RUN   TestRealtimeSubscribe/existing_client_-_guest_->_authorized_superuser
+=== RUN   TestRealtimeSubscribe/existing_client_-_guest_->_authorized_regular_auth_record
+=== RUN   TestRealtimeSubscribe/existing_client_-_same_auth
+=== RUN   TestRealtimeSubscribe/existing_client_-_mismatched_auth
+=== RUN   TestRealtimeSubscribe/existing_client_-_unauthorized_client
+--- PASS: TestRealtimeSubscribe (0.65s)
+    --- PASS: TestRealtimeSubscribe/missing_client (0.04s)
+    --- PASS: TestRealtimeSubscribe/empty_data (0.04s)
+    --- PASS: TestRealtimeSubscribe/existing_client_with_invalid_subscriptions_limit (0.03s)
+    --- PASS: TestRealtimeSubscribe/existing_client_with_valid_subscriptions_limit (0.03s)
+    --- PASS: TestRealtimeSubscribe/existing_client_with_invalid_topic_length (0.03s)
+    --- PASS: TestRealtimeSubscribe/existing_client_with_different_IP_(non-oauth2_subscription) (0.03s)
+    --- PASS: TestRealtimeSubscribe/existing_client_with_different_IP_(oauth2_subscription) (0.04s)
+    --- PASS: TestRealtimeSubscribe/existing_client_with_valid_topic_length (0.03s)
+    --- PASS: TestRealtimeSubscribe/existing_client_-_empty_subscriptions (0.03s)
+    --- PASS: TestRealtimeSubscribe/existing_client_-_2_new_subscriptions (0.03s)
+    --- PASS: TestRealtimeSubscribe/existing_client_-_guest_->_authorized_superuser (0.14s)
+    --- PASS: TestRealtimeSubscribe/existing_client_-_guest_->_authorized_regular_auth_record (0.05s)
+    --- PASS: TestRealtimeSubscribe/existing_client_-_same_auth (0.04s)
+    --- PASS: TestRealtimeSubscribe/existing_client_-_mismatched_auth (0.03s)
+    --- PASS: TestRealtimeSubscribe/existing_client_-_unauthorized_client (0.04s)
+=== RUN   TestRealtimeAuthRecordDeleteEvent
+--- PASS: TestRealtimeAuthRecordDeleteEvent (0.04s)
+=== RUN   TestRealtimeAuthRecordUpdateEvent
+--- PASS: TestRealtimeAuthRecordUpdateEvent (0.04s)
+=== RUN   TestRealtimeRecordHiddenFields
+=== PAUSE TestRealtimeRecordHiddenFields
+=== RUN   TestRealtimeAuthRecordUnsetOnTokenKeyRefresh
+--- PASS: TestRealtimeAuthRecordUnsetOnTokenKeyRefresh (0.04s)
+=== RUN   TestRealtimeAuthRecordUnsetOnCollectionSecretChange
+--- PASS: TestRealtimeAuthRecordUnsetOnCollectionSecretChange (0.18s)
+=== RUN   TestRealtimeAuthRecordUnsetOnCollectionDelete
+--- PASS: TestRealtimeAuthRecordUnsetOnCollectionDelete (0.16s)
+=== RUN   TestRealtimeCustomAuthModelDeleteEvent
+--- PASS: TestRealtimeCustomAuthModelDeleteEvent (0.14s)
+=== RUN   TestRealtimeCustomAuthModelUpdateEvent
+--- PASS: TestRealtimeCustomAuthModelUpdateEvent (0.05s)
+=== RUN   TestRealtimeRecordResolve
+=== PAUSE TestRealtimeRecordResolve
+=== RUN   TestRecordConfirmEmailChange
+=== PAUSE TestRecordConfirmEmailChange
+=== RUN   TestRecordRequestEmailChange
+=== PAUSE TestRecordRequestEmailChange
+=== RUN   TestRecordAuthImpersonate
+=== PAUSE TestRecordAuthImpersonate
+=== RUN   TestRecordAuthMethodsList
+=== PAUSE TestRecordAuthMethodsList
+=== RUN   TestRecordRequestOTP
+=== PAUSE TestRecordRequestOTP
+=== RUN   TestRecordConfirmPasswordReset
+=== PAUSE TestRecordConfirmPasswordReset
+=== RUN   TestRecordRequestPasswordReset
+=== PAUSE TestRecordRequestPasswordReset
+=== RUN   TestRecordAuthRefresh
+=== PAUSE TestRecordAuthRefresh
+=== RUN   TestRecordConfirmVerification
+=== PAUSE TestRecordConfirmVerification
+=== RUN   TestRecordRequestVerification
+=== PAUSE TestRecordRequestVerification
+=== RUN   TestRecordAuthWithOAuth2Redirect
+=== PAUSE TestRecordAuthWithOAuth2Redirect
+=== RUN   TestRecordAuthWithOAuth2
+=== PAUSE TestRecordAuthWithOAuth2
+=== RUN   TestRecordAuthWithOTP
+=== PAUSE TestRecordAuthWithOTP
+=== RUN   TestRecordAuthWithOTPManualRateLimiterCheck
+=== PAUSE TestRecordAuthWithOTPManualRateLimiterCheck
+=== RUN   TestRecordAuthWithPassword
+=== PAUSE TestRecordAuthWithPassword
+=== RUN   TestRecordCrudAuthOriginList
+=== PAUSE TestRecordCrudAuthOriginList
+=== RUN   TestRecordCrudAuthOriginView
+=== PAUSE TestRecordCrudAuthOriginView
+=== RUN   TestRecordCrudAuthOriginDelete
+=== PAUSE TestRecordCrudAuthOriginDelete
+=== RUN   TestRecordCrudAuthOriginCreate
+=== PAUSE TestRecordCrudAuthOriginCreate
+=== RUN   TestRecordCrudAuthOriginUpdate
+=== PAUSE TestRecordCrudAuthOriginUpdate
+=== RUN   TestRecordCrudExternalAuthList
+=== PAUSE TestRecordCrudExternalAuthList
+=== RUN   TestRecordCrudExternalAuthView
+=== PAUSE TestRecordCrudExternalAuthView
+=== RUN   TestRecordCrudExternalAuthDelete
+=== PAUSE TestRecordCrudExternalAuthDelete
+=== RUN   TestRecordCrudExternalAuthCreate
+=== PAUSE TestRecordCrudExternalAuthCreate
+=== RUN   TestRecordCrudExternalAuthUpdate
+=== PAUSE TestRecordCrudExternalAuthUpdate
+=== RUN   TestRecordCrudMFAList
+=== PAUSE TestRecordCrudMFAList
+=== RUN   TestRecordCrudMFAView
+=== PAUSE TestRecordCrudMFAView
+=== RUN   TestRecordCrudMFADelete
+=== PAUSE TestRecordCrudMFADelete
+=== RUN   TestRecordCrudMFACreate
+=== PAUSE TestRecordCrudMFACreate
+=== RUN   TestRecordCrudMFAUpdate
+=== PAUSE TestRecordCrudMFAUpdate
+=== RUN   TestRecordCrudOTPList
+=== PAUSE TestRecordCrudOTPList
+=== RUN   TestRecordCrudOTPView
+=== PAUSE TestRecordCrudOTPView
+=== RUN   TestRecordCrudOTPDelete
+=== PAUSE TestRecordCrudOTPDelete
+=== RUN   TestRecordCrudOTPCreate
+=== PAUSE TestRecordCrudOTPCreate
+=== RUN   TestRecordCrudOTPUpdate
+=== PAUSE TestRecordCrudOTPUpdate
+=== RUN   TestRecordCrudSuperuserList
+=== PAUSE TestRecordCrudSuperuserList
+=== RUN   TestRecordCrudSuperuserView
+=== PAUSE TestRecordCrudSuperuserView
+=== RUN   TestRecordCrudSuperuserDelete
+=== PAUSE TestRecordCrudSuperuserDelete
+=== RUN   TestRecordCrudSuperuserCreate
+=== PAUSE TestRecordCrudSuperuserCreate
+=== RUN   TestRecordCrudSuperuserUpdate
+=== PAUSE TestRecordCrudSuperuserUpdate
+=== RUN   TestRecordCrudList
+=== PAUSE TestRecordCrudList
+=== RUN   TestRecordCrudView
+=== PAUSE TestRecordCrudView
+=== RUN   TestRecordCrudDelete
+=== PAUSE TestRecordCrudDelete
+=== RUN   TestRecordCrudCreate
+=== PAUSE TestRecordCrudCreate
+=== RUN   TestRecordCrudUpdate
+=== PAUSE TestRecordCrudUpdate
+=== RUN   TestEnrichRecords
+=== PAUSE TestEnrichRecords
+=== RUN   TestRecordAuthResponseAuthRuleCheck
+=== RUN   TestRecordAuthResponseAuthRuleCheck/admin_only_rule
+=== RUN   TestRecordAuthResponseAuthRuleCheck/empty_rule
+=== RUN   TestRecordAuthResponseAuthRuleCheck/false_rule
+=== RUN   TestRecordAuthResponseAuthRuleCheck/true_rule
+--- PASS: TestRecordAuthResponseAuthRuleCheck (0.03s)
+    --- PASS: TestRecordAuthResponseAuthRuleCheck/admin_only_rule (0.00s)
+    --- PASS: TestRecordAuthResponseAuthRuleCheck/empty_rule (0.00s)
+    --- PASS: TestRecordAuthResponseAuthRuleCheck/false_rule (0.00s)
+    --- PASS: TestRecordAuthResponseAuthRuleCheck/true_rule (0.00s)
+=== RUN   TestRecordAuthResponseAuthAlertCheck
+=== RUN   TestRecordAuthResponseAuthAlertCheck/first_login
+=== RUN   TestRecordAuthResponseAuthAlertCheck/existing_device
+=== RUN   TestRecordAuthResponseAuthAlertCheck/new_device_(<_5)
+=== RUN   TestRecordAuthResponseAuthAlertCheck/new_device_(>=_5)
+=== RUN   TestRecordAuthResponseAuthAlertCheck/with_disabled_auth_alert_collection_flag
+--- PASS: TestRecordAuthResponseAuthAlertCheck (0.18s)
+    --- PASS: TestRecordAuthResponseAuthAlertCheck/first_login (0.04s)
+    --- PASS: TestRecordAuthResponseAuthAlertCheck/existing_device (0.04s)
+    --- PASS: TestRecordAuthResponseAuthAlertCheck/new_device_(<_5) (0.04s)
+    --- PASS: TestRecordAuthResponseAuthAlertCheck/new_device_(>=_5) (0.04s)
+    --- PASS: TestRecordAuthResponseAuthAlertCheck/with_disabled_auth_alert_collection_flag (0.03s)
+=== RUN   TestRecordAuthResponseMFACheck
+=== RUN   TestRecordAuthResponseMFACheck/no_collection_MFA_enabled
+=== RUN   TestRecordAuthResponseMFACheck/no_explicit_auth_method
+=== RUN   TestRecordAuthResponseMFACheck/no_mfa_wanted_(mfa_rule_check_failure)
+=== RUN   TestRecordAuthResponseMFACheck/mfa_wanted_(mfa_rule_check_success)
+=== RUN   TestRecordAuthResponseMFACheck/mfa_first-time
+=== RUN   TestRecordAuthResponseMFACheck/mfa_second-time_with_the_same_auth_method
+=== RUN   TestRecordAuthResponseMFACheck/mfa_second-time_with_the_different_auth_method_(query_param)
+=== RUN   TestRecordAuthResponseMFACheck/mfa_second-time_with_the_different_auth_method_(body_param)
+=== RUN   TestRecordAuthResponseMFACheck/missing_mfa
+=== RUN   TestRecordAuthResponseMFACheck/expired_mfa
+=== RUN   TestRecordAuthResponseMFACheck/mfa_for_different_auth_record
+--- PASS: TestRecordAuthResponseMFACheck (0.04s)
+    --- PASS: TestRecordAuthResponseMFACheck/no_collection_MFA_enabled (0.00s)
+    --- PASS: TestRecordAuthResponseMFACheck/no_explicit_auth_method (0.00s)
+    --- PASS: TestRecordAuthResponseMFACheck/no_mfa_wanted_(mfa_rule_check_failure) (0.00s)
+    --- PASS: TestRecordAuthResponseMFACheck/mfa_wanted_(mfa_rule_check_success) (0.00s)
+    --- PASS: TestRecordAuthResponseMFACheck/mfa_first-time (0.00s)
+    --- PASS: TestRecordAuthResponseMFACheck/mfa_second-time_with_the_same_auth_method (0.00s)
+    --- PASS: TestRecordAuthResponseMFACheck/mfa_second-time_with_the_different_auth_method_(query_param) (0.00s)
+    --- PASS: TestRecordAuthResponseMFACheck/mfa_second-time_with_the_different_auth_method_(body_param) (0.00s)
+    --- PASS: TestRecordAuthResponseMFACheck/missing_mfa (0.00s)
+    --- PASS: TestRecordAuthResponseMFACheck/expired_mfa (0.00s)
+    --- PASS: TestRecordAuthResponseMFACheck/mfa_for_different_auth_record (0.00s)
+=== RUN   TestRecordAuthResponseSuperuserIPsWhitelistCheck
+=== RUN   TestRecordAuthResponseSuperuserIPsWhitelistCheck/non-whitelisted
+=== RUN   TestRecordAuthResponseSuperuserIPsWhitelistCheck/whitelisted
+--- PASS: TestRecordAuthResponseSuperuserIPsWhitelistCheck (0.03s)
+    --- PASS: TestRecordAuthResponseSuperuserIPsWhitelistCheck/non-whitelisted (0.00s)
+    --- PASS: TestRecordAuthResponseSuperuserIPsWhitelistCheck/whitelisted (0.00s)
+=== RUN   TestRLSToken
+=== PAUSE TestRLSToken
+=== RUN   TestServeClusterModeRequirements
+=== PAUSE TestServeClusterModeRequirements
+=== RUN   TestSettingsSetClusterModeS3
+=== PAUSE TestSettingsSetClusterModeS3
+=== RUN   TestSettingsList
+=== PAUSE TestSettingsList
+=== RUN   TestSettingsSet
+=== PAUSE TestSettingsSet
+=== RUN   TestSettingsTestS3
+=== PAUSE TestSettingsTestS3
+=== RUN   TestSettingsTestEmail
+=== PAUSE TestSettingsTestEmail
+=== RUN   TestGenerateAppleClientSecret
+=== PAUSE TestGenerateAppleClientSecret
+=== RUN   TestSQLRun
+=== PAUSE TestSQLRun
+=== RUN   TestExperimentalSyncVisibilityV1NodeRecovery
+--- PASS: TestExperimentalSyncVisibilityV1NodeRecovery (0.19s)
+=== RUN   TestExperimentalSyncVisibilityV1TransactionalCohort
+--- PASS: TestExperimentalSyncVisibilityV1TransactionalCohort (0.14s)
+=== RUN   TestExperimentalSyncVisibilityV1
+--- PASS: TestExperimentalSyncVisibilityV1 (0.18s)
+=== CONT  TestCorsExactWildcardMatch
+=== CONT  TestRecordConfirmEmailChange
+=== RUN   TestCorsExactWildcardMatch/:
+=== RUN   TestRecordConfirmEmailChange/not_an_auth_collection
+=== RUN   TestCorsExactWildcardMatch/http://example.com:
+=== RUN   TestCorsExactWildcardMatch/:http://example.com
+=== RUN   TestCorsExactWildcardMatch/http://example.com:https://example.com
+=== RUN   TestCorsExactWildcardMatch/abc://example.com:abc://example.com
+=== RUN   TestCorsExactWildcardMatch/https://example.com:https://example.com
+=== RUN   TestCorsExactWildcardMatch/https://a.example.com:https://example.com
+=== RUN   TestCorsExactWildcardMatch/https://example.com:https://a.example.com
+=== RUN   TestCorsExactWildcardMatch/https://example.com:https://*.example.com
+=== RUN   TestCorsExactWildcardMatch/https://a.example.com:https://*.example.com
+=== RUN   TestCorsExactWildcardMatch/https://a.example.com:https://a.*.example.com
+=== RUN   TestCorsExactWildcardMatch/https://a.b.example.com:https://a.*.example.com
+=== RUN   TestCorsExactWildcardMatch/https://a.b.example.com:https://a2.*.example.com
+=== RUN   TestCorsExactWildcardMatch/https://a.b.example.com:https://a.*
+=== RUN   TestCorsExactWildcardMatch/https://a.b.example:https://a.*
+=== RUN   TestCorsExactWildcardMatch/https://a.b:https://a.*
+--- PASS: TestCorsExactWildcardMatch (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/: (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/http://example.com: (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/:http://example.com (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/http://example.com:https://example.com (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/abc://example.com:abc://example.com (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/https://example.com:https://example.com (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/https://a.example.com:https://example.com (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/https://example.com:https://a.example.com (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/https://example.com:https://*.example.com (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/https://a.example.com:https://*.example.com (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/https://a.example.com:https://a.*.example.com (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/https://a.b.example.com:https://a.*.example.com (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/https://a.b.example.com:https://a2.*.example.com (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/https://a.b.example.com:https://a.* (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/https://a.b.example:https://a.* (0.00s)
+    --- PASS: TestCorsExactWildcardMatch/https://a.b:https://a.* (0.00s)
+=== CONT  TestSQLRun
+=== RUN   TestSQLRun/guest
+=== RUN   TestRecordConfirmEmailChange/empty_data
+=== RUN   TestSQLRun/regular_user
+=== RUN   TestRecordConfirmEmailChange/invalid_data
+=== RUN   TestSQLRun/superuser
+=== RUN   TestRecordConfirmEmailChange/expired_token_and_correct_password
+=== RUN   TestSQLRun/empty_query
+=== RUN   TestRecordConfirmEmailChange/non-email_change_token
+=== RUN   TestSQLRun/invalid_query
+=== RUN   TestRecordConfirmEmailChange/valid_token_and_incorrect_password
+=== RUN   TestSQLRun/query_with_length_above_the_limit
+=== RUN   TestSQLRun/query_with_length_equal_to_the_limit
+=== RUN   TestSQLRun/single_write_query
+=== RUN   TestSQLRun/multiple_write_queries
+=== RUN   TestSQLRun/multiple_write_queries_(transaction_rollback)
+=== RUN   TestSQLRun/multiple_read_queries
+--- PASS: TestSQLRun (0.52s)
+    --- PASS: TestSQLRun/guest (0.06s)
+    --- PASS: TestSQLRun/regular_user (0.05s)
+    --- PASS: TestSQLRun/superuser (0.05s)
+    --- PASS: TestSQLRun/empty_query (0.06s)
+    --- PASS: TestSQLRun/invalid_query (0.05s)
+    --- PASS: TestSQLRun/query_with_length_above_the_limit (0.04s)
+    --- PASS: TestSQLRun/query_with_length_equal_to_the_limit (0.04s)
+    --- PASS: TestSQLRun/single_write_query (0.04s)
+    --- PASS: TestSQLRun/multiple_write_queries (0.04s)
+    --- PASS: TestSQLRun/multiple_write_queries_(transaction_rollback) (0.04s)
+    --- PASS: TestSQLRun/multiple_read_queries (0.04s)
+=== CONT  TestGenerateAppleClientSecret
+=== RUN   TestGenerateAppleClientSecret/unauthorized
+=== RUN   TestGenerateAppleClientSecret/authorized_as_regular_user
+=== RUN   TestGenerateAppleClientSecret/authorized_as_superuser_(invalid_body)
+=== RUN   TestGenerateAppleClientSecret/authorized_as_superuser_(empty_json)
+=== RUN   TestGenerateAppleClientSecret/authorized_as_superuser_(invalid_data)
+=== RUN   TestGenerateAppleClientSecret/authorized_as_superuser_(valid_data)
+=== RUN   TestRecordConfirmEmailChange/valid_token_and_correct_password
+--- PASS: TestGenerateAppleClientSecret (0.26s)
+    --- PASS: TestGenerateAppleClientSecret/unauthorized (0.05s)
+    --- PASS: TestGenerateAppleClientSecret/authorized_as_regular_user (0.04s)
+    --- PASS: TestGenerateAppleClientSecret/authorized_as_superuser_(invalid_body) (0.04s)
+    --- PASS: TestGenerateAppleClientSecret/authorized_as_superuser_(empty_json) (0.04s)
+    --- PASS: TestGenerateAppleClientSecret/authorized_as_superuser_(invalid_data) (0.04s)
+    --- PASS: TestGenerateAppleClientSecret/authorized_as_superuser_(valid_data) (0.06s)
+=== CONT  TestSettingsTestEmail
+=== RUN   TestSettingsTestEmail/unauthorized
+=== RUN   TestSettingsTestEmail/authorized_as_regular_user
+=== RUN   TestSettingsTestEmail/authorized_as_superuser_(invalid_body)
+=== RUN   TestSettingsTestEmail/authorized_as_superuser_(empty_json)
+=== RUN   TestSettingsTestEmail/authorized_as_superuser_(verifiation_template)
+=== RUN   TestSettingsTestEmail/authorized_as_superuser_(password_reset_template)
+=== RUN   TestSettingsTestEmail/authorized_as_superuser_(email_change)
+=== RUN   TestSettingsTestEmail/authorized_as_superuser_(otp)
+--- PASS: TestSettingsTestEmail (0.33s)
+    --- PASS: TestSettingsTestEmail/unauthorized (0.04s)
+    --- PASS: TestSettingsTestEmail/authorized_as_regular_user (0.05s)
+    --- PASS: TestSettingsTestEmail/authorized_as_superuser_(invalid_body) (0.04s)
+    --- PASS: TestSettingsTestEmail/authorized_as_superuser_(empty_json) (0.04s)
+    --- PASS: TestSettingsTestEmail/authorized_as_superuser_(verifiation_template) (0.04s)
+    --- PASS: TestSettingsTestEmail/authorized_as_superuser_(password_reset_template) (0.04s)
+    --- PASS: TestSettingsTestEmail/authorized_as_superuser_(email_change) (0.04s)
+    --- PASS: TestSettingsTestEmail/authorized_as_superuser_(otp) (0.04s)
+=== CONT  TestSettingsTestS3
+=== RUN   TestSettingsTestS3/unauthorized
+=== RUN   TestSettingsTestS3/authorized_as_regular_user
+=== RUN   TestSettingsTestS3/authorized_as_superuser_(missing_body_+_no_s3)
+=== RUN   TestRecordConfirmEmailChange/valid_token_in_different_auth_collection
+=== RUN   TestSettingsTestS3/authorized_as_superuser_(invalid_filesystem)
+=== RUN   TestSettingsTestS3/authorized_as_superuser_(valid_filesystem_and_no_s3)
+=== RUN   TestRecordConfirmEmailChange/OnRecordConfirmEmailChangeRequest_tx_body_write_check
+--- PASS: TestSettingsTestS3 (0.22s)
+    --- PASS: TestSettingsTestS3/unauthorized (0.03s)
+    --- PASS: TestSettingsTestS3/authorized_as_regular_user (0.04s)
+    --- PASS: TestSettingsTestS3/authorized_as_superuser_(missing_body_+_no_s3) (0.05s)
+    --- PASS: TestSettingsTestS3/authorized_as_superuser_(invalid_filesystem) (0.04s)
+    --- PASS: TestSettingsTestS3/authorized_as_superuser_(valid_filesystem_and_no_s3) (0.06s)
+=== CONT  TestSettingsSet
+=== RUN   TestSettingsSet/unauthorized
+=== RUN   TestSettingsSet/authorized_as_regular_user
+=== RUN   TestSettingsSet/authorized_as_superuser_submitting_empty_data
+=== RUN   TestSettingsSet/authorized_as_superuser_submitting_invalid_data
+=== RUN   TestSettingsSet/authorized_as_superuser_submitting_valid_data
+=== RUN   TestSettingsSet/OnSettingsUpdateRequest_tx_body_write_check
+--- PASS: TestSettingsSet (0.30s)
+    --- PASS: TestSettingsSet/unauthorized (0.05s)
+    --- PASS: TestSettingsSet/authorized_as_regular_user (0.04s)
+    --- PASS: TestSettingsSet/authorized_as_superuser_submitting_empty_data (0.04s)
+    --- PASS: TestSettingsSet/authorized_as_superuser_submitting_invalid_data (0.04s)
+    --- PASS: TestSettingsSet/authorized_as_superuser_submitting_valid_data (0.06s)
+    --- PASS: TestSettingsSet/OnSettingsUpdateRequest_tx_body_write_check (0.06s)
+=== CONT  TestSettingsList
+=== RUN   TestSettingsList/unauthorized
+=== RUN   TestSettingsList/authorized_as_regular_user
+=== RUN   TestRecordConfirmEmailChange/RateLimit_rule_-_users:confirmEmailChange
+=== RUN   TestSettingsList/authorized_as_superuser
+=== RUN   TestSettingsList/OnSettingsListRequest_tx_body_write_check
+=== RUN   TestRecordConfirmEmailChange/RateLimit_rule_-_*:confirmEmailChange
+--- PASS: TestSettingsList (0.22s)
+    --- PASS: TestSettingsList/unauthorized (0.04s)
+    --- PASS: TestSettingsList/authorized_as_regular_user (0.09s)
+    --- PASS: TestSettingsList/authorized_as_superuser (0.05s)
+    --- PASS: TestSettingsList/OnSettingsListRequest_tx_body_write_check (0.05s)
+=== CONT  TestSettingsSetClusterModeS3
+--- PASS: TestRecordConfirmEmailChange (1.86s)
+    --- PASS: TestRecordConfirmEmailChange/not_an_auth_collection (0.05s)
+    --- PASS: TestRecordConfirmEmailChange/empty_data (0.04s)
+    --- PASS: TestRecordConfirmEmailChange/invalid_data (0.04s)
+    --- PASS: TestRecordConfirmEmailChange/expired_token_and_correct_password (0.06s)
+    --- PASS: TestRecordConfirmEmailChange/non-email_change_token (0.05s)
+    --- PASS: TestRecordConfirmEmailChange/valid_token_and_incorrect_password (0.49s)
+    --- PASS: TestRecordConfirmEmailChange/valid_token_and_correct_password (0.49s)
+    --- PASS: TestRecordConfirmEmailChange/valid_token_in_different_auth_collection (0.07s)
+    --- PASS: TestRecordConfirmEmailChange/OnRecordConfirmEmailChangeRequest_tx_body_write_check (0.48s)
+    --- PASS: TestRecordConfirmEmailChange/RateLimit_rule_-_users:confirmEmailChange (0.05s)
+    --- PASS: TestRecordConfirmEmailChange/RateLimit_rule_-_*:confirmEmailChange (0.05s)
+=== CONT  TestServeClusterModeRequirements
+--- PASS: TestServeClusterModeRequirements (0.05s)
+=== CONT  TestRLSToken
+=== RUN   TestRLSToken/unauthorized
+--- PASS: TestSettingsSetClusterModeS3 (0.05s)
+=== CONT  TestEnrichRecords
+=== RUN   TestEnrichRecords/[emailVisibility]_guest
+=== RUN   TestRLSToken/regular_user_(default_duration)
+=== RUN   TestEnrichRecords/[emailVisibility]_owner
+=== RUN   TestEnrichRecords/[emailVisibility]_manager
+=== RUN   TestRLSToken/regular_user_(custom_duration)
+=== RUN   TestEnrichRecords/[emailVisibility]_superuser
+=== RUN   TestRLSToken/invalid_duration
+=== RUN   TestEnrichRecords/[emailVisibility_+_expand]_recursive_auth_rule_checks_(regular_user)
+=== RUN   TestRLSToken/too_short_duration
+--- PASS: TestRLSToken (0.38s)
+    --- PASS: TestRLSToken/unauthorized (0.17s)
+    --- PASS: TestRLSToken/regular_user_(default_duration) (0.06s)
+    --- PASS: TestRLSToken/regular_user_(custom_duration) (0.05s)
+    --- PASS: TestRLSToken/invalid_duration (0.06s)
+    --- PASS: TestRLSToken/too_short_duration (0.04s)
+=== CONT  TestRecordCrudUpdate
+=== RUN   TestEnrichRecords/[emailVisibility_+_expand]_recursive_auth_rule_checks_(superuser)
+=== RUN   TestRecordCrudUpdate/missing_collection
+=== RUN   TestEnrichRecords/[expand]_guest_(query)
+=== RUN   TestRecordCrudUpdate/guest_trying_to_access_nil-rule_collection_record
+=== RUN   TestEnrichRecords/[expand]_guest_(default_expands)
+=== RUN   TestRecordCrudUpdate/auth_record_trying_to_access_nil-rule_collection
+=== RUN   TestEnrichRecords/[expand]_@request.context=expand_check
+=== RUN   TestRecordCrudUpdate/trying_to_update_a_view_collection_record
+--- PASS: TestEnrichRecords (0.55s)
+    --- PASS: TestEnrichRecords/[emailVisibility]_guest (0.11s)
+    --- PASS: TestEnrichRecords/[emailVisibility]_owner (0.06s)
+    --- PASS: TestEnrichRecords/[emailVisibility]_manager (0.05s)
+    --- PASS: TestEnrichRecords/[emailVisibility]_superuser (0.04s)
+    --- PASS: TestEnrichRecords/[emailVisibility_+_expand]_recursive_auth_rule_checks_(regular_user) (0.06s)
+    --- PASS: TestEnrichRecords/[emailVisibility_+_expand]_recursive_auth_rule_checks_(superuser) (0.04s)
+    --- PASS: TestEnrichRecords/[expand]_guest_(query) (0.05s)
+    --- PASS: TestEnrichRecords/[expand]_guest_(default_expands) (0.04s)
+    --- PASS: TestEnrichRecords/[expand]_@request.context=expand_check (0.04s)
+=== CONT  TestRecordCrudCreate
+=== RUN   TestRecordCrudCreate/missing_collection
+=== RUN   TestRecordCrudUpdate/submit_invalid_body
+=== RUN   TestRecordCrudCreate/guest_trying_to_access_nil-rule_collection
+=== RUN   TestRecordCrudUpdate/submit_nil_body_(aka._no_fields_change)
+=== RUN   TestRecordCrudCreate/auth_record_trying_to_access_nil-rule_collection
+=== RUN   TestRecordCrudUpdate/submit_empty_body_(aka._no_fields_change)
+=== RUN   TestRecordCrudCreate/trying_to_create_a_new_view_collection_record
+=== RUN   TestRecordCrudUpdate/trigger_field_validation
+=== RUN   TestRecordCrudCreate/submit_invalid_body
+=== RUN   TestRecordCrudUpdate/guest_submit_in_public_collection
+=== RUN   TestRecordCrudCreate/submit_nil_body
+=== RUN   TestRecordCrudUpdate/guest_trying_to_submit_in_restricted_collection
+=== RUN   TestRecordCrudCreate/submit_empty_json_body
+=== RUN   TestRecordCrudUpdate/auth_record_submit_in_restricted_collection_(rule_failure_check)
+=== RUN   TestRecordCrudCreate/guest_submit_in_public_collection
+=== RUN   TestRecordCrudUpdate/auth_record_submit_in_restricted_collection_(rule_pass_check)_+_expand_relations
+=== RUN   TestRecordCrudCreate/guest_trying_to_submit_in_restricted_collection
+=== RUN   TestRecordCrudUpdate/superuser_submit_in_restricted_collection_(rule_skip_check)_+_expand_relations
+=== RUN   TestRecordCrudCreate/auth_record_submit_in_restricted_collection_(rule_failure_check)
+=== RUN   TestRecordCrudUpdate/superuser_submit_via_multipart_form_data
+=== RUN   TestRecordCrudCreate/auth_record_submit_in_restricted_collection_(rule_pass_check)_+_expand_relations
+=== RUN   TestRecordCrudCreate/superuser_submit_in_restricted_collection_(rule_skip_check)_+_expand_relations
+=== RUN   TestRecordCrudUpdate/submit_via_multipart_form_data_with_@jsonPayload_key_and_unsatisfied_@request.body_rule
+=== RUN   TestRecordCrudCreate/superuser_submit_via_multipart_form_data
+=== RUN   TestRecordCrudUpdate/submit_via_multipart_form_data_with_@jsonPayload_key_and_satisfied_@request.body_rule
+=== RUN   TestRecordCrudCreate/submit_via_multipart_form_data_with_@jsonPayload_key_and_unsatisfied_@request.body_rule
+=== RUN   TestRecordCrudUpdate/OnRecordUpdateRequest_tx_body_write_check
+=== RUN   TestRecordCrudUpdate/try_to_change_the_id_of_an_existing_record
+=== RUN   TestRecordCrudCreate/submit_via_multipart_form_data_with_@jsonPayload_key_and_satisfied_@request.body_rule
+=== RUN   TestRecordCrudUpdate/unique_field_error_check
+=== RUN   TestRecordCrudCreate/unique_field_error_check
+=== RUN   TestRecordCrudUpdate/@request.body.field_with_compute_modifers_(rule_failure_check)
+=== RUN   TestRecordCrudCreate/OnRecordCreateRequest_tx_body_write_check
+=== RUN   TestRecordCrudUpdate/@request.body.field_with_compute_modifers_(rule_pass_check)
+=== RUN   TestRecordCrudUpdate/auth_record_with_invalid_form_data
+=== RUN   TestRecordCrudCreate/invalid_custom_insertion_id_(less_than_15_chars)
+=== RUN   TestRecordCrudUpdate/auth_record_with_valid_form_data_but_invalid_record_fields
+=== RUN   TestRecordCrudCreate/invalid_custom_insertion_id_(more_than_15_chars)
+=== RUN   TestRecordCrudCreate/valid_custom_insertion_id_(exactly_15_chars)
+=== RUN   TestRecordCrudCreate/valid_custom_insertion_id_existing_in_another_non-auth_collection
+=== RUN   TestRecordCrudUpdate/try_to_change_account_managing_fields_by_guest
+=== RUN   TestRecordCrudCreate/valid_custom_insertion_auth_id_duplicating_in_another_auth_collection
+=== RUN   TestRecordCrudUpdate/try_to_change_account_managing_fields_by_auth_record_(owner)
+=== RUN   TestRecordCrudCreate/@request.body.field_with_compute_modifers_(rule_failure_check)
+=== RUN   TestRecordCrudCreate/@request.body.field_with_compute_modifers_(rule_pass_check)
+=== RUN   TestRecordCrudUpdate/try_to_unset/downgrade_email_and_verified_fields_(owner)
+=== RUN   TestRecordCrudCreate/auth_record_with_invalid_form_data
+=== RUN   TestRecordCrudUpdate/try_to_change_account_managing_fields_by_auth_record_with_managing_rights
+=== RUN   TestRecordCrudCreate/auth_record_with_valid_form_data_but_invalid_record_fields
+=== RUN   TestRecordCrudUpdate/update_auth_record_with_valid_data_by_superuser
+=== RUN   TestRecordCrudCreate/auth_record_with_valid_data_and_explicitly_verified_state_by_guest
+=== RUN   TestRecordCrudCreate/auth_record_with_valid_data_and_explicitly_verified_state_by_random_user
+=== RUN   TestRecordCrudUpdate/update_auth_record_with_valid_data_by_guest_(empty_update_filter_+_auth_origins_check)
+=== RUN   TestRecordCrudUpdate/success_password_change_with_oldPassword_(+authOrigins_reset_check)
+=== RUN   TestRecordCrudCreate/auth_record_with_valid_data_by_superuser
+=== RUN   TestRecordCrudCreate/auth_record_with_valid_data_by_auth_record_with_manage_access
+=== RUN   TestRecordCrudCreate/create_with_hidden_field_as_regular_user
+=== RUN   TestRecordCrudCreate/create_with_hidden_field_as_superuser
+=== RUN   TestRecordCrudCreate/RateLimit_rule_-_demo2:create
+=== RUN   TestRecordCrudUpdate/update_with_hidden_field_as_regular_user
+=== RUN   TestRecordCrudCreate/RateLimit_rule_-_*:create
+=== RUN   TestRecordCrudCreate/body_>_collection_BodyLimit
+=== RUN   TestRecordCrudUpdate/update_with_hidden_field_as_superuser
+=== RUN   TestRecordCrudUpdate/RateLimit_rule_-_demo2:update
+=== RUN   TestRecordCrudCreate/body_<=_collection_BodyLimit
+=== RUN   TestRecordCrudUpdate/RateLimit_rule_-_*:update
+=== RUN   TestRecordCrudUpdate/body_>_collection_BodyLimit
+--- PASS: TestRecordCrudCreate (2.86s)
+    --- PASS: TestRecordCrudCreate/missing_collection (0.05s)
+    --- PASS: TestRecordCrudCreate/guest_trying_to_access_nil-rule_collection (0.06s)
+    --- PASS: TestRecordCrudCreate/auth_record_trying_to_access_nil-rule_collection (0.06s)
+    --- PASS: TestRecordCrudCreate/trying_to_create_a_new_view_collection_record (0.05s)
+    --- PASS: TestRecordCrudCreate/submit_invalid_body (0.05s)
+    --- PASS: TestRecordCrudCreate/submit_nil_body (0.04s)
+    --- PASS: TestRecordCrudCreate/submit_empty_json_body (0.05s)
+    --- PASS: TestRecordCrudCreate/guest_submit_in_public_collection (0.06s)
+    --- PASS: TestRecordCrudCreate/guest_trying_to_submit_in_restricted_collection (0.05s)
+    --- PASS: TestRecordCrudCreate/auth_record_submit_in_restricted_collection_(rule_failure_check) (0.05s)
+    --- PASS: TestRecordCrudCreate/auth_record_submit_in_restricted_collection_(rule_pass_check)_+_expand_relations (0.04s)
+    --- PASS: TestRecordCrudCreate/superuser_submit_in_restricted_collection_(rule_skip_check)_+_expand_relations (0.06s)
+    --- PASS: TestRecordCrudCreate/superuser_submit_via_multipart_form_data (0.05s)
+    --- PASS: TestRecordCrudCreate/submit_via_multipart_form_data_with_@jsonPayload_key_and_unsatisfied_@request.body_rule (0.09s)
+    --- PASS: TestRecordCrudCreate/submit_via_multipart_form_data_with_@jsonPayload_key_and_satisfied_@request.body_rule (0.07s)
+    --- PASS: TestRecordCrudCreate/unique_field_error_check (0.04s)
+    --- PASS: TestRecordCrudCreate/OnRecordCreateRequest_tx_body_write_check (0.06s)
+    --- PASS: TestRecordCrudCreate/invalid_custom_insertion_id_(less_than_15_chars) (0.05s)
+    --- PASS: TestRecordCrudCreate/invalid_custom_insertion_id_(more_than_15_chars) (0.06s)
+    --- PASS: TestRecordCrudCreate/valid_custom_insertion_id_(exactly_15_chars) (0.05s)
+    --- PASS: TestRecordCrudCreate/valid_custom_insertion_id_existing_in_another_non-auth_collection (0.05s)
+    --- PASS: TestRecordCrudCreate/valid_custom_insertion_auth_id_duplicating_in_another_auth_collection (0.18s)
+    --- PASS: TestRecordCrudCreate/@request.body.field_with_compute_modifers_(rule_failure_check) (0.07s)
+    --- PASS: TestRecordCrudCreate/@request.body.field_with_compute_modifers_(rule_pass_check) (0.05s)
+    --- PASS: TestRecordCrudCreate/auth_record_with_invalid_form_data (0.14s)
+    --- PASS: TestRecordCrudCreate/auth_record_with_valid_form_data_but_invalid_record_fields (0.16s)
+    --- PASS: TestRecordCrudCreate/auth_record_with_valid_data_and_explicitly_verified_state_by_guest (0.15s)
+    --- PASS: TestRecordCrudCreate/auth_record_with_valid_data_and_explicitly_verified_state_by_random_user (0.16s)
+    --- PASS: TestRecordCrudCreate/auth_record_with_valid_data_by_superuser (0.16s)
+    --- PASS: TestRecordCrudCreate/auth_record_with_valid_data_by_auth_record_with_manage_access (0.17s)
+    --- PASS: TestRecordCrudCreate/create_with_hidden_field_as_regular_user (0.06s)
+    --- PASS: TestRecordCrudCreate/create_with_hidden_field_as_superuser (0.07s)
+    --- PASS: TestRecordCrudCreate/RateLimit_rule_-_demo2:create (0.04s)
+    --- PASS: TestRecordCrudCreate/RateLimit_rule_-_*:create (0.05s)
+    --- PASS: TestRecordCrudCreate/body_>_collection_BodyLimit (0.13s)
+    --- PASS: TestRecordCrudCreate/body_<=_collection_BodyLimit (0.14s)
+=== CONT  TestRecordCrudDelete
+=== RUN   TestRecordCrudDelete/missing_collection
+=== RUN   TestRecordCrudUpdate/body_<=_collection_BodyLimit
+=== RUN   TestRecordCrudDelete/missing_record
+=== RUN   TestRecordCrudDelete/unauthenticated_trying_to_delete_nil_rule_collection_(aka._need_superuser_auth)
+=== RUN   TestRecordCrudDelete/authenticated_record_trying_to_delete_nil_rule_collection_(aka._need_superuser_auth)
+--- PASS: TestRecordCrudUpdate (3.22s)
+    --- PASS: TestRecordCrudUpdate/missing_collection (0.07s)
+    --- PASS: TestRecordCrudUpdate/guest_trying_to_access_nil-rule_collection_record (0.04s)
+    --- PASS: TestRecordCrudUpdate/auth_record_trying_to_access_nil-rule_collection (0.06s)
+    --- PASS: TestRecordCrudUpdate/trying_to_update_a_view_collection_record (0.04s)
+    --- PASS: TestRecordCrudUpdate/submit_invalid_body (0.04s)
+    --- PASS: TestRecordCrudUpdate/submit_nil_body_(aka._no_fields_change) (0.05s)
+    --- PASS: TestRecordCrudUpdate/submit_empty_body_(aka._no_fields_change) (0.05s)
+    --- PASS: TestRecordCrudUpdate/trigger_field_validation (0.04s)
+    --- PASS: TestRecordCrudUpdate/guest_submit_in_public_collection (0.06s)
+    --- PASS: TestRecordCrudUpdate/guest_trying_to_submit_in_restricted_collection (0.05s)
+    --- PASS: TestRecordCrudUpdate/auth_record_submit_in_restricted_collection_(rule_failure_check) (0.05s)
+    --- PASS: TestRecordCrudUpdate/auth_record_submit_in_restricted_collection_(rule_pass_check)_+_expand_relations (0.06s)
+    --- PASS: TestRecordCrudUpdate/superuser_submit_in_restricted_collection_(rule_skip_check)_+_expand_relations (0.04s)
+    --- PASS: TestRecordCrudUpdate/superuser_submit_via_multipart_form_data (0.07s)
+    --- PASS: TestRecordCrudUpdate/submit_via_multipart_form_data_with_@jsonPayload_key_and_unsatisfied_@request.body_rule (0.08s)
+    --- PASS: TestRecordCrudUpdate/submit_via_multipart_form_data_with_@jsonPayload_key_and_satisfied_@request.body_rule (0.07s)
+    --- PASS: TestRecordCrudUpdate/OnRecordUpdateRequest_tx_body_write_check (0.04s)
+    --- PASS: TestRecordCrudUpdate/try_to_change_the_id_of_an_existing_record (0.04s)
+    --- PASS: TestRecordCrudUpdate/unique_field_error_check (0.04s)
+    --- PASS: TestRecordCrudUpdate/@request.body.field_with_compute_modifers_(rule_failure_check) (0.06s)
+    --- PASS: TestRecordCrudUpdate/@request.body.field_with_compute_modifers_(rule_pass_check) (0.04s)
+    --- PASS: TestRecordCrudUpdate/auth_record_with_invalid_form_data (0.05s)
+    --- PASS: TestRecordCrudUpdate/auth_record_with_valid_form_data_but_invalid_record_fields (0.15s)
+    --- PASS: TestRecordCrudUpdate/try_to_change_account_managing_fields_by_guest (0.14s)
+    --- PASS: TestRecordCrudUpdate/try_to_change_account_managing_fields_by_auth_record_(owner) (0.15s)
+    --- PASS: TestRecordCrudUpdate/try_to_unset/downgrade_email_and_verified_fields_(owner) (0.04s)
+    --- PASS: TestRecordCrudUpdate/try_to_change_account_managing_fields_by_auth_record_with_managing_rights (0.20s)
+    --- PASS: TestRecordCrudUpdate/update_auth_record_with_valid_data_by_superuser (0.23s)
+    --- PASS: TestRecordCrudUpdate/update_auth_record_with_valid_data_by_guest_(empty_update_filter_+_auth_origins_check) (0.05s)
+    --- PASS: TestRecordCrudUpdate/success_password_change_with_oldPassword_(+authOrigins_reset_check) (0.59s)
+    --- PASS: TestRecordCrudUpdate/update_with_hidden_field_as_regular_user (0.07s)
+    --- PASS: TestRecordCrudUpdate/update_with_hidden_field_as_superuser (0.07s)
+    --- PASS: TestRecordCrudUpdate/RateLimit_rule_-_demo2:update (0.05s)
+    --- PASS: TestRecordCrudUpdate/RateLimit_rule_-_*:update (0.05s)
+    --- PASS: TestRecordCrudUpdate/body_>_collection_BodyLimit (0.12s)
+    --- PASS: TestRecordCrudUpdate/body_<=_collection_BodyLimit (0.15s)
+=== CONT  TestRecordCrudView
+=== RUN   TestRecordCrudView/missing_collection
+=== RUN   TestRecordCrudDelete/authenticated_record_that_doesn't_match_the_collection_delete_rule
+=== RUN   TestRecordCrudView/missing_record
+=== RUN   TestRecordCrudDelete/trying_to_delete_a_view_collection_record
+=== RUN   TestRecordCrudView/unauthenticated_trying_to_access_nil_rule_collection_(aka._need_superuser_auth)
+=== RUN   TestRecordCrudDelete/public_collection_record_delete
+=== RUN   TestRecordCrudView/authenticated_record_trying_to_access_nil_rule_collection_(aka._need_superuser_auth)
+=== RUN   TestRecordCrudDelete/public_collection_record_delete_(using_the_collection_id_as_identifier)
+=== RUN   TestRecordCrudDelete/authorized_as_superuser_trying_to_delete_nil_rule_collection_view_(aka._need_superuser_auth)
+=== RUN   TestRecordCrudView/authenticated_record_that_doesn't_match_the_collection_view_rule
+=== RUN   TestRecordCrudView/public_collection_view
+=== RUN   TestRecordCrudDelete/OnRecordDeleteRequest_tx_body_write_check
+=== RUN   TestRecordCrudView/public_collection_view_(using_the_collection_id)
+=== RUN   TestRecordCrudView/authorized_as_superuser_trying_to_access_nil_rule_collection_view_(aka._need_superuser_auth)
+=== RUN   TestRecordCrudDelete/authenticated_record_that_match_the_collection_delete_rule
+=== RUN   TestRecordCrudView/authenticated_record_that_does_match_the_collection_view_rule
+=== RUN   TestRecordCrudView/expand_relations
+=== RUN   TestRecordCrudView/OnRecordViewRequest_tx_body_write_check
+=== RUN   TestRecordCrudDelete/@request_:isset_(rule_failure_check)
+=== RUN   TestRecordCrudView/check_email_visibility_as_guest
+=== RUN   TestRecordCrudDelete/@request_:isset_(rule_pass_check)
+=== RUN   TestRecordCrudDelete/trying_to_delete_a_record_while_being_part_of_a_non-cascade_required_relation
+=== RUN   TestRecordCrudView/check_email_visibility_as_any_authenticated_record
+=== RUN   TestRecordCrudView/check_email_visibility_as_manage_auth_record
+=== RUN   TestRecordCrudDelete/delete_a_record_with_non-cascade_references
+=== RUN   TestRecordCrudView/check_email_visibility_as_superuser
+=== RUN   TestRecordCrudDelete/delete_a_record_with_cascade_references
+=== RUN   TestRecordCrudView/check_self_email_visibility_resolver
+=== RUN   TestRecordCrudView/public_view_record
+=== RUN   TestRecordCrudView/guest_that_doesn't_match_the_view_collection_view_rule
+=== RUN   TestRecordCrudView/authenticated_record_that_matches_the_view_collection_view_rule
+=== RUN   TestRecordCrudDelete/RateLimit_rule_-_demo5:delete
+=== RUN   TestRecordCrudView/view_record_with_numeric_id
+=== RUN   TestRecordCrudView/RateLimit_rule_-_numeric_id_view:view
+=== RUN   TestRecordCrudDelete/RateLimit_rule_-_*:delete
+--- PASS: TestRecordCrudDelete (1.16s)
+    --- PASS: TestRecordCrudDelete/missing_collection (0.06s)
+    --- PASS: TestRecordCrudDelete/missing_record (0.04s)
+    --- PASS: TestRecordCrudDelete/unauthenticated_trying_to_delete_nil_rule_collection_(aka._need_superuser_auth) (0.04s)
+    --- PASS: TestRecordCrudDelete/authenticated_record_trying_to_delete_nil_rule_collection_(aka._need_superuser_auth) (0.04s)
+    --- PASS: TestRecordCrudDelete/authenticated_record_that_doesn't_match_the_collection_delete_rule (0.06s)
+    --- PASS: TestRecordCrudDelete/trying_to_delete_a_view_collection_record (0.05s)
+    --- PASS: TestRecordCrudDelete/public_collection_record_delete (0.05s)
+    --- PASS: TestRecordCrudDelete/public_collection_record_delete_(using_the_collection_id_as_identifier) (0.04s)
+    --- PASS: TestRecordCrudDelete/authorized_as_superuser_trying_to_delete_nil_rule_collection_view_(aka._need_superuser_auth) (0.07s)
+    --- PASS: TestRecordCrudDelete/OnRecordDeleteRequest_tx_body_write_check (0.06s)
+    --- PASS: TestRecordCrudDelete/authenticated_record_that_match_the_collection_delete_rule (0.15s)
+    --- PASS: TestRecordCrudDelete/@request_:isset_(rule_failure_check) (0.04s)
+    --- PASS: TestRecordCrudDelete/@request_:isset_(rule_pass_check) (0.04s)
+    --- PASS: TestRecordCrudDelete/trying_to_delete_a_record_while_being_part_of_a_non-cascade_required_relation (0.07s)
+    --- PASS: TestRecordCrudDelete/delete_a_record_with_non-cascade_references (0.06s)
+    --- PASS: TestRecordCrudDelete/delete_a_record_with_cascade_references (0.17s)
+    --- PASS: TestRecordCrudDelete/RateLimit_rule_-_demo5:delete (0.06s)
+    --- PASS: TestRecordCrudDelete/RateLimit_rule_-_*:delete (0.05s)
+=== CONT  TestRecordCrudList
+=== RUN   TestRecordCrudList/missing_collection
+=== RUN   TestRecordCrudView/RateLimit_rule_-_*:view
+=== RUN   TestRecordCrudList/unauthenticated_trying_to_access_nil_rule_collection_(aka._need_superuser_auth)
+--- PASS: TestRecordCrudView (1.03s)
+    --- PASS: TestRecordCrudView/missing_collection (0.04s)
+    --- PASS: TestRecordCrudView/missing_record (0.05s)
+    --- PASS: TestRecordCrudView/unauthenticated_trying_to_access_nil_rule_collection_(aka._need_superuser_auth) (0.04s)
+    --- PASS: TestRecordCrudView/authenticated_record_trying_to_access_nil_rule_collection_(aka._need_superuser_auth) (0.07s)
+    --- PASS: TestRecordCrudView/authenticated_record_that_doesn't_match_the_collection_view_rule (0.04s)
+    --- PASS: TestRecordCrudView/public_collection_view (0.05s)
+    --- PASS: TestRecordCrudView/public_collection_view_(using_the_collection_id) (0.04s)
+    --- PASS: TestRecordCrudView/authorized_as_superuser_trying_to_access_nil_rule_collection_view_(aka._need_superuser_auth) (0.06s)
+    --- PASS: TestRecordCrudView/authenticated_record_that_does_match_the_collection_view_rule (0.03s)
+    --- PASS: TestRecordCrudView/expand_relations (0.03s)
+    --- PASS: TestRecordCrudView/OnRecordViewRequest_tx_body_write_check (0.05s)
+    --- PASS: TestRecordCrudView/check_email_visibility_as_guest (0.07s)
+    --- PASS: TestRecordCrudView/check_email_visibility_as_any_authenticated_record (0.05s)
+    --- PASS: TestRecordCrudView/check_email_visibility_as_manage_auth_record (0.05s)
+    --- PASS: TestRecordCrudView/check_email_visibility_as_superuser (0.05s)
+    --- PASS: TestRecordCrudView/check_self_email_visibility_resolver (0.04s)
+    --- PASS: TestRecordCrudView/public_view_record (0.04s)
+    --- PASS: TestRecordCrudView/guest_that_doesn't_match_the_view_collection_view_rule (0.04s)
+    --- PASS: TestRecordCrudView/authenticated_record_that_matches_the_view_collection_view_rule (0.05s)
+    --- PASS: TestRecordCrudView/view_record_with_numeric_id (0.04s)
+    --- PASS: TestRecordCrudView/RateLimit_rule_-_numeric_id_view:view (0.05s)
+    --- PASS: TestRecordCrudView/RateLimit_rule_-_*:view (0.05s)
+=== CONT  TestRecordCrudSuperuserUpdate
+=== RUN   TestRecordCrudSuperuserUpdate/guest
+=== RUN   TestRecordCrudSuperuserUpdate/non-superusers_auth
+=== RUN   TestRecordCrudList/authenticated_record_trying_to_access_nil_rule_collection_(aka._need_superuser_auth)
+=== RUN   TestRecordCrudList/public_collection_but_with_superuser_only_filter_param_(aka._@collection,_@request,_etc.)
+=== RUN   TestRecordCrudSuperuserUpdate/superusers_auth
+=== RUN   TestRecordCrudList/public_collection_but_with_superuser_only_sort_param_(aka._@collection,_@request,_etc.)
+--- PASS: TestRecordCrudSuperuserUpdate (0.19s)
+    --- PASS: TestRecordCrudSuperuserUpdate/guest (0.06s)
+    --- PASS: TestRecordCrudSuperuserUpdate/non-superusers_auth (0.07s)
+    --- PASS: TestRecordCrudSuperuserUpdate/superusers_auth (0.05s)
+=== CONT  TestRecordCrudSuperuserCreate
+=== RUN   TestRecordCrudSuperuserCreate/guest
+=== RUN   TestRecordCrudList/public_collection_but_with_ENCODED_superuser_only_filter/sort_(aka._@collection)
+=== RUN   TestRecordCrudSuperuserCreate/non-superusers_auth
+=== RUN   TestRecordCrudList/public_collection
+=== RUN   TestRecordCrudSuperuserCreate/superusers_auth
+=== RUN   TestRecordCrudList/public_collection_(using_the_collection_id)
+--- PASS: TestRecordCrudSuperuserCreate (0.23s)
+    --- PASS: TestRecordCrudSuperuserCreate/guest (0.04s)
+    --- PASS: TestRecordCrudSuperuserCreate/non-superusers_auth (0.05s)
+    --- PASS: TestRecordCrudSuperuserCreate/superusers_auth (0.14s)
+=== CONT  TestRecordCrudSuperuserDelete
+=== RUN   TestRecordCrudSuperuserDelete/guest
+=== RUN   TestRecordCrudSuperuserDelete/non-superusers_auth
+=== RUN   TestRecordCrudList/authorized_as_superuser_trying_to_access_nil_rule_collection_(aka._need_superuser_auth)
+=== RUN   TestRecordCrudList/valid_query_params
+=== RUN   TestRecordCrudSuperuserDelete/superusers_auth
+=== RUN   TestRecordCrudList/invalid_filter
+=== RUN   TestRecordCrudSuperuserDelete/delete_the_last_superuser
+=== RUN   TestRecordCrudList/expand_relations
+--- PASS: TestRecordCrudSuperuserDelete (0.23s)
+    --- PASS: TestRecordCrudSuperuserDelete/guest (0.06s)
+    --- PASS: TestRecordCrudSuperuserDelete/non-superusers_auth (0.05s)
+    --- PASS: TestRecordCrudSuperuserDelete/superusers_auth (0.07s)
+    --- PASS: TestRecordCrudSuperuserDelete/delete_the_last_superuser (0.06s)
+=== CONT  TestRecordCrudSuperuserView
+=== RUN   TestRecordCrudSuperuserView/guest
+=== RUN   TestRecordCrudList/authenticated_record_model_that_DOESN'T_match_the_collection_list_rule
+=== RUN   TestRecordCrudSuperuserView/non-superusers_auth
+=== RUN   TestRecordCrudList/authenticated_record_that_matches_the_collection_list_rule
+=== RUN   TestRecordCrudList/authenticated_regular_record_that_matches_the_collection_list_rule_with_hidden_field
+=== RUN   TestRecordCrudSuperuserView/superusers_auth
+--- PASS: TestRecordCrudSuperuserView (0.18s)
+    --- PASS: TestRecordCrudSuperuserView/guest (0.05s)
+    --- PASS: TestRecordCrudSuperuserView/non-superusers_auth (0.07s)
+    --- PASS: TestRecordCrudSuperuserView/superusers_auth (0.05s)
+=== CONT  TestRecordCrudSuperuserList
+=== RUN   TestRecordCrudSuperuserList/guest
+=== RUN   TestRecordCrudList/authenticated_regular_record_filtering_with_a_hidden_field
+=== RUN   TestRecordCrudSuperuserList/non-superusers_auth
+=== RUN   TestRecordCrudSuperuserList/superusers_auth
+=== RUN   TestRecordCrudList/superuser_filtering_with_a_hidden_field
+--- PASS: TestRecordCrudSuperuserList (0.14s)
+    --- PASS: TestRecordCrudSuperuserList/guest (0.05s)
+    --- PASS: TestRecordCrudSuperuserList/non-superusers_auth (0.04s)
+    --- PASS: TestRecordCrudSuperuserList/superusers_auth (0.05s)
+=== CONT  TestRecordCrudOTPUpdate
+=== RUN   TestRecordCrudOTPUpdate/guest
+=== RUN   TestRecordCrudList/:rule_modifer
+=== RUN   TestRecordCrudOTPUpdate/owner_regular_auth
+=== RUN   TestRecordCrudList/multi-match_-_at_least_one_of_(guest_-_non-satisfied_relation_filter_API_rule)
+=== RUN   TestRecordCrudList/multi-match_-_at_least_one_of_(clients)
+=== RUN   TestRecordCrudList/multi-match_-_all_(clients)
+=== RUN   TestRecordCrudList/OnRecordsListRequest_tx_body_write_check
+=== RUN   TestRecordCrudOTPUpdate/superusers_auth
+=== RUN   TestRecordCrudList/check_email_visibility_as_guest
+=== RUN   TestRecordCrudList/check_email_visibility_as_any_authenticated_record
+--- PASS: TestRecordCrudOTPUpdate (0.53s)
+    --- PASS: TestRecordCrudOTPUpdate/guest (0.16s)
+    --- PASS: TestRecordCrudOTPUpdate/owner_regular_auth (0.17s)
+    --- PASS: TestRecordCrudOTPUpdate/superusers_auth (0.19s)
+=== CONT  TestRecordCrudOTPCreate
+=== RUN   TestRecordCrudOTPCreate/guest
+=== RUN   TestRecordCrudList/check_email_visibility_as_manage_auth_record
+=== RUN   TestRecordCrudOTPCreate/owner_regular_auth
+=== RUN   TestRecordCrudList/check_email_visibility_as_superuser
+=== RUN   TestRecordCrudList/check_self_email_visibility_resolver
+=== RUN   TestRecordCrudList/public_view_records
+=== RUN   TestRecordCrudList/guest_that_doesn't_match_the_view_collection_list_rule
+=== RUN   TestRecordCrudList/authenticated_record_that_matches_the_view_collection_list_rule
+=== RUN   TestRecordCrudOTPCreate/superusers_auth
+=== RUN   TestRecordCrudList/view_collection_with_numeric_ids
+=== RUN   TestRecordCrudList/RateLimit_rule_-_view2:list
+=== RUN   TestRecordCrudList/RateLimit_rule_-_*:list
+--- PASS: TestRecordCrudList (2.04s)
+    --- PASS: TestRecordCrudList/missing_collection (0.05s)
+    --- PASS: TestRecordCrudList/unauthenticated_trying_to_access_nil_rule_collection_(aka._need_superuser_auth) (0.06s)
+    --- PASS: TestRecordCrudList/authenticated_record_trying_to_access_nil_rule_collection_(aka._need_superuser_auth) (0.05s)
+    --- PASS: TestRecordCrudList/public_collection_but_with_superuser_only_filter_param_(aka._@collection,_@request,_etc.) (0.04s)
+    --- PASS: TestRecordCrudList/public_collection_but_with_superuser_only_sort_param_(aka._@collection,_@request,_etc.) (0.05s)
+    --- PASS: TestRecordCrudList/public_collection_but_with_ENCODED_superuser_only_filter/sort_(aka._@collection) (0.06s)
+    --- PASS: TestRecordCrudList/public_collection (0.16s)
+    --- PASS: TestRecordCrudList/public_collection_(using_the_collection_id) (0.06s)
+    --- PASS: TestRecordCrudList/authorized_as_superuser_trying_to_access_nil_rule_collection_(aka._need_superuser_auth) (0.05s)
+    --- PASS: TestRecordCrudList/valid_query_params (0.05s)
+    --- PASS: TestRecordCrudList/invalid_filter (0.05s)
+    --- PASS: TestRecordCrudList/expand_relations (0.06s)
+    --- PASS: TestRecordCrudList/authenticated_record_model_that_DOESN'T_match_the_collection_list_rule (0.05s)
+    --- PASS: TestRecordCrudList/authenticated_record_that_matches_the_collection_list_rule (0.04s)
+    --- PASS: TestRecordCrudList/authenticated_regular_record_that_matches_the_collection_list_rule_with_hidden_field (0.08s)
+    --- PASS: TestRecordCrudList/authenticated_regular_record_filtering_with_a_hidden_field (0.09s)
+    --- PASS: TestRecordCrudList/superuser_filtering_with_a_hidden_field (0.07s)
+    --- PASS: TestRecordCrudList/:rule_modifer (0.12s)
+    --- PASS: TestRecordCrudList/multi-match_-_at_least_one_of_(guest_-_non-satisfied_relation_filter_API_rule) (0.05s)
+    --- PASS: TestRecordCrudList/multi-match_-_at_least_one_of_(clients) (0.07s)
+    --- PASS: TestRecordCrudList/multi-match_-_all_(clients) (0.06s)
+    --- PASS: TestRecordCrudList/OnRecordsListRequest_tx_body_write_check (0.05s)
+    --- PASS: TestRecordCrudList/check_email_visibility_as_guest (0.05s)
+    --- PASS: TestRecordCrudList/check_email_visibility_as_any_authenticated_record (0.10s)
+    --- PASS: TestRecordCrudList/check_email_visibility_as_manage_auth_record (0.15s)
+    --- PASS: TestRecordCrudList/check_email_visibility_as_superuser (0.05s)
+    --- PASS: TestRecordCrudList/check_self_email_visibility_resolver (0.04s)
+    --- PASS: TestRecordCrudList/public_view_records (0.04s)
+    --- PASS: TestRecordCrudList/guest_that_doesn't_match_the_view_collection_list_rule (0.05s)
+    --- PASS: TestRecordCrudList/authenticated_record_that_matches_the_view_collection_list_rule (0.05s)
+    --- PASS: TestRecordCrudList/view_collection_with_numeric_ids (0.05s)
+    --- PASS: TestRecordCrudList/RateLimit_rule_-_view2:list (0.04s)
+    --- PASS: TestRecordCrudList/RateLimit_rule_-_*:list (0.04s)
+=== CONT  TestRecordCrudOTPDelete
+=== RUN   TestRecordCrudOTPDelete/guest
+--- PASS: TestRecordCrudOTPCreate (0.52s)
+    --- PASS: TestRecordCrudOTPCreate/guest (0.15s)
+    --- PASS: TestRecordCrudOTPCreate/owner_regular_auth (0.18s)
+    --- PASS: TestRecordCrudOTPCreate/superusers_auth (0.20s)
+=== CONT  TestRecordCrudOTPView
+=== RUN   TestRecordCrudOTPView/guest
+=== RUN   TestRecordCrudOTPDelete/non-owner_auth
+=== RUN   TestRecordCrudOTPView/non-owner
+=== RUN   TestRecordCrudOTPDelete/owner_regular_auth
+=== RUN   TestRecordCrudOTPDelete/superusers_auth
+=== RUN   TestRecordCrudOTPView/owner
+--- PASS: TestRecordCrudOTPView (0.60s)
+    --- PASS: TestRecordCrudOTPView/guest (0.16s)
+    --- PASS: TestRecordCrudOTPView/non-owner (0.26s)
+    --- PASS: TestRecordCrudOTPView/owner (0.18s)
+=== CONT  TestRecordCrudOTPList
+=== RUN   TestRecordCrudOTPList/guest
+--- PASS: TestRecordCrudOTPDelete (0.63s)
+    --- PASS: TestRecordCrudOTPDelete/guest (0.15s)
+    --- PASS: TestRecordCrudOTPDelete/non-owner_auth (0.15s)
+    --- PASS: TestRecordCrudOTPDelete/owner_regular_auth (0.15s)
+    --- PASS: TestRecordCrudOTPDelete/superusers_auth (0.18s)
+=== CONT  TestRecordCrudMFAUpdate
+=== RUN   TestRecordCrudMFAUpdate/guest
+=== RUN   TestRecordCrudOTPList/regular_auth_with_otps
+=== RUN   TestRecordCrudMFAUpdate/owner_regular_auth
+=== RUN   TestRecordCrudMFAUpdate/superusers_auth
+--- PASS: TestRecordCrudMFAUpdate (0.25s)
+    --- PASS: TestRecordCrudMFAUpdate/guest (0.15s)
+    --- PASS: TestRecordCrudMFAUpdate/owner_regular_auth (0.05s)
+    --- PASS: TestRecordCrudMFAUpdate/superusers_auth (0.05s)
+=== CONT  TestRecordCrudMFACreate
+=== RUN   TestRecordCrudMFACreate/guest
+=== RUN   TestRecordCrudMFACreate/owner_regular_auth
+=== RUN   TestRecordCrudOTPList/regular_auth_without_otps
+=== RUN   TestRecordCrudMFACreate/superusers_auth
+--- PASS: TestRecordCrudMFACreate (0.15s)
+    --- PASS: TestRecordCrudMFACreate/guest (0.04s)
+    --- PASS: TestRecordCrudMFACreate/owner_regular_auth (0.06s)
+    --- PASS: TestRecordCrudMFACreate/superusers_auth (0.05s)
+=== CONT  TestRecordCrudMFADelete
+=== RUN   TestRecordCrudMFADelete/guest
+--- PASS: TestRecordCrudOTPList (0.52s)
+    --- PASS: TestRecordCrudOTPList/guest (0.15s)
+    --- PASS: TestRecordCrudOTPList/regular_auth_with_otps (0.19s)
+    --- PASS: TestRecordCrudOTPList/regular_auth_without_otps (0.18s)
+=== CONT  TestRecordCrudMFAView
+=== RUN   TestRecordCrudMFAView/guest
+=== RUN   TestRecordCrudMFADelete/non-owner
+=== RUN   TestRecordCrudMFADelete/owner
+=== RUN   TestRecordCrudMFAView/non-owner
+=== RUN   TestRecordCrudMFAView/owner
+=== RUN   TestRecordCrudMFADelete/superusers_auth
+--- PASS: TestRecordCrudMFAView (0.18s)
+    --- PASS: TestRecordCrudMFAView/guest (0.08s)
+    --- PASS: TestRecordCrudMFAView/non-owner (0.05s)
+    --- PASS: TestRecordCrudMFAView/owner (0.06s)
+=== CONT  TestRecordCrudMFAList
+=== RUN   TestRecordCrudMFAList/guest
+--- PASS: TestRecordCrudMFADelete (0.29s)
+    --- PASS: TestRecordCrudMFADelete/guest (0.11s)
+    --- PASS: TestRecordCrudMFADelete/non-owner (0.05s)
+    --- PASS: TestRecordCrudMFADelete/owner (0.07s)
+    --- PASS: TestRecordCrudMFADelete/superusers_auth (0.06s)
+=== CONT  TestRecordCrudExternalAuthUpdate
+=== RUN   TestRecordCrudExternalAuthUpdate/guest
+=== RUN   TestRecordCrudMFAList/regular_auth_with_mfas
+=== RUN   TestRecordCrudExternalAuthUpdate/owner_regular_auth
+=== RUN   TestRecordCrudMFAList/regular_auth_without_mfas
+=== RUN   TestRecordCrudExternalAuthUpdate/superusers_auth
+--- PASS: TestRecordCrudExternalAuthUpdate (0.16s)
+    --- PASS: TestRecordCrudExternalAuthUpdate/guest (0.05s)
+    --- PASS: TestRecordCrudExternalAuthUpdate/owner_regular_auth (0.06s)
+    --- PASS: TestRecordCrudExternalAuthUpdate/superusers_auth (0.05s)
+=== CONT  TestRecordCrudExternalAuthCreate
+=== RUN   TestRecordCrudExternalAuthCreate/guest
+--- PASS: TestRecordCrudMFAList (0.17s)
+    --- PASS: TestRecordCrudMFAList/guest (0.05s)
+    --- PASS: TestRecordCrudMFAList/regular_auth_with_mfas (0.06s)
+    --- PASS: TestRecordCrudMFAList/regular_auth_without_mfas (0.06s)
+=== CONT  TestRecordCrudExternalAuthDelete
+=== RUN   TestRecordCrudExternalAuthDelete/guest
+=== RUN   TestRecordCrudExternalAuthCreate/owner_regular_auth
+=== RUN   TestRecordCrudExternalAuthDelete/non-owner
+=== RUN   TestRecordCrudExternalAuthCreate/superusers_auth
+=== RUN   TestRecordCrudExternalAuthDelete/owner
+--- PASS: TestRecordCrudExternalAuthCreate (0.14s)
+    --- PASS: TestRecordCrudExternalAuthCreate/guest (0.05s)
+    --- PASS: TestRecordCrudExternalAuthCreate/owner_regular_auth (0.05s)
+    --- PASS: TestRecordCrudExternalAuthCreate/superusers_auth (0.05s)
+=== CONT  TestRecordCrudExternalAuthView
+=== RUN   TestRecordCrudExternalAuthView/guest
+--- PASS: TestRecordCrudExternalAuthDelete (0.18s)
+    --- PASS: TestRecordCrudExternalAuthDelete/guest (0.06s)
+    --- PASS: TestRecordCrudExternalAuthDelete/non-owner (0.05s)
+    --- PASS: TestRecordCrudExternalAuthDelete/owner (0.06s)
+=== CONT  TestRecordCrudExternalAuthList
+=== RUN   TestRecordCrudExternalAuthList/guest
+=== RUN   TestRecordCrudExternalAuthView/non-owner
+=== RUN   TestRecordCrudExternalAuthView/owner
+=== RUN   TestRecordCrudExternalAuthList/regular_auth_with_externalAuths
+--- PASS: TestRecordCrudExternalAuthView (0.15s)
+    --- PASS: TestRecordCrudExternalAuthView/guest (0.05s)
+    --- PASS: TestRecordCrudExternalAuthView/non-owner (0.04s)
+    --- PASS: TestRecordCrudExternalAuthView/owner (0.06s)
+=== CONT  TestRecordCrudAuthOriginUpdate
+=== RUN   TestRecordCrudAuthOriginUpdate/guest
+=== RUN   TestRecordCrudExternalAuthList/regular_auth_without_externalAuths
+--- PASS: TestRecordCrudExternalAuthList (0.16s)
+    --- PASS: TestRecordCrudExternalAuthList/guest (0.06s)
+    --- PASS: TestRecordCrudExternalAuthList/regular_auth_with_externalAuths (0.06s)
+    --- PASS: TestRecordCrudExternalAuthList/regular_auth_without_externalAuths (0.05s)
+=== CONT  TestRecordCrudAuthOriginCreate
+=== RUN   TestRecordCrudAuthOriginCreate/guest
+=== RUN   TestRecordCrudAuthOriginUpdate/owner_regular_auth
+=== RUN   TestRecordCrudAuthOriginCreate/owner_regular_auth
+=== RUN   TestRecordCrudAuthOriginUpdate/superusers_auth
+--- PASS: TestRecordCrudAuthOriginUpdate (0.16s)
+    --- PASS: TestRecordCrudAuthOriginUpdate/guest (0.06s)
+    --- PASS: TestRecordCrudAuthOriginUpdate/owner_regular_auth (0.05s)
+    --- PASS: TestRecordCrudAuthOriginUpdate/superusers_auth (0.05s)
+=== CONT  TestRecordCrudAuthOriginDelete
+=== RUN   TestRecordCrudAuthOriginDelete/guest
+=== RUN   TestRecordCrudAuthOriginCreate/superusers_auth
+=== RUN   TestRecordCrudAuthOriginDelete/non-owner
+--- PASS: TestRecordCrudAuthOriginCreate (0.16s)
+    --- PASS: TestRecordCrudAuthOriginCreate/guest (0.05s)
+    --- PASS: TestRecordCrudAuthOriginCreate/owner_regular_auth (0.06s)
+    --- PASS: TestRecordCrudAuthOriginCreate/superusers_auth (0.05s)
+=== CONT  TestRecordCrudAuthOriginView
+=== RUN   TestRecordCrudAuthOriginView/guest
+=== RUN   TestRecordCrudAuthOriginDelete/owner
+=== RUN   TestRecordCrudAuthOriginView/non-owner
+--- PASS: TestRecordCrudAuthOriginDelete (0.15s)
+    --- PASS: TestRecordCrudAuthOriginDelete/guest (0.05s)
+    --- PASS: TestRecordCrudAuthOriginDelete/non-owner (0.05s)
+    --- PASS: TestRecordCrudAuthOriginDelete/owner (0.05s)
+=== CONT  TestRecordCrudAuthOriginList
+=== RUN   TestRecordCrudAuthOriginList/guest
+=== RUN   TestRecordCrudAuthOriginView/owner
+=== RUN   TestRecordCrudAuthOriginList/regular_auth_with_authOrigins
+--- PASS: TestRecordCrudAuthOriginView (0.17s)
+    --- PASS: TestRecordCrudAuthOriginView/guest (0.06s)
+    --- PASS: TestRecordCrudAuthOriginView/non-owner (0.05s)
+    --- PASS: TestRecordCrudAuthOriginView/owner (0.06s)
+=== CONT  TestRecordAuthWithPassword
+=== RUN   TestRecordAuthWithPassword/disabled_password_auth
+=== RUN   TestRecordCrudAuthOriginList/regular_auth_without_authOrigins
+=== RUN   TestRecordAuthWithPassword/non-auth_collection
+--- PASS: TestRecordCrudAuthOriginList (0.17s)
+    --- PASS: TestRecordCrudAuthOriginList/guest (0.05s)
+    --- PASS: TestRecordCrudAuthOriginList/regular_auth_with_authOrigins (0.06s)
+    --- PASS: TestRecordCrudAuthOriginList/regular_auth_without_authOrigins (0.06s)
+=== CONT  TestRecordAuthWithOTPManualRateLimiterCheck
+=== RUN   TestRecordAuthWithPassword/invalid_body_format
+=== RUN   TestRecordAuthWithPassword/empty_body_params
+=== RUN   TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp
+=== RUN   TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#01
+=== RUN   TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#02
+=== RUN   TestRecordAuthWithPassword/OnRecordAuthWithPasswordRequest_tx_body_write_check
+=== RUN   TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#03
+=== RUN   TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#04
+=== RUN   TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#05
+=== RUN   TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#06
+=== RUN   TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#07
+=== RUN   TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#08
+--- PASS: TestRecordAuthWithOTPManualRateLimiterCheck (0.17s)
+    --- PASS: TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp (0.02s)
+    --- PASS: TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#01 (0.02s)
+    --- PASS: TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#02 (0.01s)
+    --- PASS: TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#03 (0.02s)
+    --- PASS: TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#04 (0.02s)
+    --- PASS: TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#05 (0.00s)
+    --- PASS: TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#06 (0.00s)
+    --- PASS: TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#07 (0.00s)
+    --- PASS: TestRecordAuthWithOTPManualRateLimiterCheck/POST:/api/collections/users/auth-with-otp#08 (0.00s)
+=== CONT  TestRecordAuthWithOTP
+=== RUN   TestRecordAuthWithOTP/not_an_auth_collection
+=== RUN   TestRecordAuthWithOTP/auth_collection_with_disabled_otp
+=== RUN   TestRecordAuthWithOTP/invalid_body
+=== RUN   TestRecordAuthWithOTP/empty_body
+=== RUN   TestRecordAuthWithOTP/invalid_request_data
+=== RUN   TestRecordAuthWithOTP/missing_otp
+=== RUN   TestRecordAuthWithOTP/otp_for_different_collection
+=== RUN   TestRecordAuthWithOTP/otp_with_wrong_password
+=== RUN   TestRecordAuthWithPassword/valid_identity_field_and_invalid_password
+=== RUN   TestRecordAuthWithOTP/expired_otp_with_valid_password
+=== RUN   TestRecordAuthWithOTP/valid_otp_with_valid_password_(enabled_MFA)
+=== RUN   TestRecordAuthWithOTP/valid_otp_with_valid_password_and_empty_sentTo_(disabled_MFA)
+=== RUN   TestRecordAuthWithOTP/valid_otp_with_valid_password_and_nonempty_sentTo=email_(disabled_MFA)
+=== RUN   TestRecordAuthWithOTP/OnRecordAuthWithOTPRequest_tx_body_write_check
+=== RUN   TestRecordAuthWithPassword/valid_identity_field_(email)_and_valid_password
+=== RUN   TestRecordAuthWithOTP/RateLimit_rule_-_users:authWithOTP
+=== RUN   TestRecordAuthWithOTP/RateLimit_rule_-_*:authWithOTP
+=== RUN   TestRecordAuthWithOTP/RateLimit_rule_-_users:auth
+=== RUN   TestRecordAuthWithOTP/RateLimit_rule_-_*:auth
+--- PASS: TestRecordAuthWithOTP (1.29s)
+    --- PASS: TestRecordAuthWithOTP/not_an_auth_collection (0.05s)
+    --- PASS: TestRecordAuthWithOTP/auth_collection_with_disabled_otp (0.06s)
+    --- PASS: TestRecordAuthWithOTP/invalid_body (0.05s)
+    --- PASS: TestRecordAuthWithOTP/empty_body (0.07s)
+    --- PASS: TestRecordAuthWithOTP/invalid_request_data (0.04s)
+    --- PASS: TestRecordAuthWithOTP/missing_otp (0.06s)
+    --- PASS: TestRecordAuthWithOTP/otp_for_different_collection (0.06s)
+    --- PASS: TestRecordAuthWithOTP/otp_with_wrong_password (0.09s)
+    --- PASS: TestRecordAuthWithOTP/expired_otp_with_valid_password (0.06s)
+    --- PASS: TestRecordAuthWithOTP/valid_otp_with_valid_password_(enabled_MFA) (0.07s)
+    --- PASS: TestRecordAuthWithOTP/valid_otp_with_valid_password_and_empty_sentTo_(disabled_MFA) (0.11s)
+    --- PASS: TestRecordAuthWithOTP/valid_otp_with_valid_password_and_nonempty_sentTo=email_(disabled_MFA) (0.17s)
+    --- PASS: TestRecordAuthWithOTP/OnRecordAuthWithOTPRequest_tx_body_write_check (0.23s)
+    --- PASS: TestRecordAuthWithOTP/RateLimit_rule_-_users:authWithOTP (0.04s)
+    --- PASS: TestRecordAuthWithOTP/RateLimit_rule_-_*:authWithOTP (0.04s)
+    --- PASS: TestRecordAuthWithOTP/RateLimit_rule_-_users:auth (0.05s)
+    --- PASS: TestRecordAuthWithOTP/RateLimit_rule_-_*:auth (0.05s)
+=== CONT  TestRecordAuthWithOAuth2
+=== RUN   TestRecordAuthWithOAuth2/disabled_OAuth2_auth
+=== RUN   TestRecordAuthWithOAuth2/invalid_body
+=== RUN   TestRecordAuthWithOAuth2/trigger_form_validations_(missing_provider)
+=== RUN   TestRecordAuthWithPassword/valid_identity_field_(username)_and_valid_password
+=== RUN   TestRecordAuthWithOAuth2/trigger_form_validations_(existing_but_disabled_provider)
+=== RUN   TestRecordAuthWithOAuth2/existing_linked_OAuth2_(unverified_user)
+=== RUN   TestRecordAuthWithPassword/valid_non-email_identity_field_with_a_value_that_is_a_properly_formatted_email
+=== RUN   TestRecordAuthWithOAuth2/existing_linked_OAuth2_(verified_user)
+=== RUN   TestRecordAuthWithPassword/unknown_explicit_identityField
+=== RUN   TestRecordAuthWithPassword/valid_identity_field_and_valid_password_with_mismatched_explicit_identityField
+=== RUN   TestRecordAuthWithPassword/valid_identity_field_and_valid_password_with_matched_explicit_identityField
+=== RUN   TestRecordAuthWithOAuth2/link_by_email_(unverified_user)
+=== RUN   TestRecordAuthWithPassword/valid_identity_(unverified)_and_valid_password_in_onlyVerified_collection
+=== RUN   TestRecordAuthWithOAuth2/link_by_email_(verified_user)
+=== RUN   TestRecordAuthWithPassword/already_authenticated_record
+=== RUN   TestRecordAuthWithPassword/with_mfa_first_auth_check
+=== RUN   TestRecordAuthWithOAuth2/link_by_fallback_user_(OAuth2_user_with_different_email)
+=== RUN   TestRecordAuthWithPassword/with_mfa_second_auth_check
+=== RUN   TestRecordAuthWithPassword/with_enabled_mfa_but_unsatisfied_mfa_rule_(aka._skip_the_mfa_check)
+=== RUN   TestRecordAuthWithPassword/with_explicit_identityField_(case-sensitive)
+=== RUN   TestRecordAuthWithOAuth2/link_by_fallback_user_(user_without_email)
+=== RUN   TestRecordAuthWithPassword/with_explicit_identityField_(case-insensitive)
+=== RUN   TestRecordAuthWithPassword/without_explicit_identityField_and_non-email_field_(case-insensitive)
+=== RUN   TestRecordAuthWithOAuth2/link_by_fallback_user_(unverified_user_with_matching_email)
+=== RUN   TestRecordAuthWithPassword/without_explicit_identityField_and_email_field_(case-insensitive)
+=== RUN   TestRecordAuthWithOAuth2/creating_user_(no_extra_create_data_or_custom_fields_mapping)
+=== RUN   TestRecordAuthWithPassword/RateLimit_rule_-_users:authWithPassword
+=== RUN   TestRecordAuthWithPassword/RateLimit_rule_-_*:authWithPassword
+=== RUN   TestRecordAuthWithOAuth2/creating_user_(submit_failure_-_form_auth_fields_validator)
+=== RUN   TestRecordAuthWithPassword/RateLimit_rule_-_users:auth
+=== RUN   TestRecordAuthWithPassword/RateLimit_rule_-_*:auth
+--- PASS: TestRecordAuthWithPassword (7.70s)
+    --- PASS: TestRecordAuthWithPassword/disabled_password_auth (0.06s)
+    --- PASS: TestRecordAuthWithPassword/non-auth_collection (0.06s)
+    --- PASS: TestRecordAuthWithPassword/invalid_body_format (0.05s)
+    --- PASS: TestRecordAuthWithPassword/empty_body_params (0.05s)
+    --- PASS: TestRecordAuthWithPassword/OnRecordAuthWithPasswordRequest_tx_body_write_check (0.50s)
+    --- PASS: TestRecordAuthWithPassword/valid_identity_field_and_invalid_password (0.47s)
+    --- PASS: TestRecordAuthWithPassword/valid_identity_field_(email)_and_valid_password (0.49s)
+    --- PASS: TestRecordAuthWithPassword/valid_identity_field_(username)_and_valid_password (0.44s)
+    --- PASS: TestRecordAuthWithPassword/valid_non-email_identity_field_with_a_value_that_is_a_properly_formatted_email (0.47s)
+    --- PASS: TestRecordAuthWithPassword/unknown_explicit_identityField (0.05s)
+    --- PASS: TestRecordAuthWithPassword/valid_identity_field_and_valid_password_with_mismatched_explicit_identityField (0.41s)
+    --- PASS: TestRecordAuthWithPassword/valid_identity_field_and_valid_password_with_matched_explicit_identityField (0.47s)
+    --- PASS: TestRecordAuthWithPassword/valid_identity_(unverified)_and_valid_password_in_onlyVerified_collection (0.44s)
+    --- PASS: TestRecordAuthWithPassword/already_authenticated_record (0.42s)
+    --- PASS: TestRecordAuthWithPassword/with_mfa_first_auth_check (0.43s)
+    --- PASS: TestRecordAuthWithPassword/with_mfa_second_auth_check (0.42s)
+    --- PASS: TestRecordAuthWithPassword/with_enabled_mfa_but_unsatisfied_mfa_rule_(aka._skip_the_mfa_check) (0.44s)
+    --- PASS: TestRecordAuthWithPassword/with_explicit_identityField_(case-sensitive) (0.46s)
+    --- PASS: TestRecordAuthWithPassword/with_explicit_identityField_(case-insensitive) (0.44s)
+    --- PASS: TestRecordAuthWithPassword/without_explicit_identityField_and_non-email_field_(case-insensitive) (0.48s)
+    --- PASS: TestRecordAuthWithPassword/without_explicit_identityField_and_email_field_(case-insensitive) (0.48s)
+    --- PASS: TestRecordAuthWithPassword/RateLimit_rule_-_users:authWithPassword (0.05s)
+    --- PASS: TestRecordAuthWithPassword/RateLimit_rule_-_*:authWithPassword (0.05s)
+    --- PASS: TestRecordAuthWithPassword/RateLimit_rule_-_users:auth (0.04s)
+    --- PASS: TestRecordAuthWithPassword/RateLimit_rule_-_*:auth (0.04s)
+=== CONT  TestRecordAuthWithOAuth2Redirect
+=== RUN   TestRecordAuthWithOAuth2Redirect/no_state_query_param
+=== RUN   TestRecordAuthWithOAuth2/creating_user_(submit_failure_-_record_fields_validator)
+=== RUN   TestRecordAuthWithOAuth2/creating_user_(valid_create_data_with_empty_submitted_email)
+=== RUN   TestRecordAuthWithOAuth2Redirect/invalid_or_missing_client
+=== RUN   TestRecordAuthWithOAuth2Redirect/no_code_query_param
+=== RUN   TestRecordAuthWithOAuth2Redirect/error_query_param
+=== RUN   TestRecordAuthWithOAuth2Redirect/discarded_client_with_@oauth2_subscription
+=== RUN   TestRecordAuthWithOAuth2Redirect/client_without_@oauth2_subscription
+=== RUN   TestRecordAuthWithOAuth2/creating_user_(valid_create_data_with_non-empty_valid_submitted_email)
+=== RUN   TestRecordAuthWithOAuth2Redirect/client_with_@oauth2_subscription
+=== RUN   TestRecordAuthWithOAuth2Redirect/(POST)_client_with_@oauth2_subscription
+=== RUN   TestRecordAuthWithOAuth2Redirect/(POST)_Apple_user's_name_json_(nameKey_error)
+=== RUN   TestRecordAuthWithOAuth2/creating_user_(with_mapped_OAuth2_fields_and_avatarURL->file_field)
+=== RUN   TestRecordAuthWithOAuth2Redirect/(POST)_Apple_user's_name_json
+=== RUN   TestRecordAuthWithOAuth2Redirect/client_with_different_IP
+=== RUN   TestRecordAuthWithOAuth2Redirect/client_with_different_IP_and_fallback
+--- PASS: TestRecordAuthWithOAuth2Redirect (0.74s)
+    --- PASS: TestRecordAuthWithOAuth2Redirect/no_state_query_param (0.12s)
+    --- PASS: TestRecordAuthWithOAuth2Redirect/invalid_or_missing_client (0.04s)
+    --- PASS: TestRecordAuthWithOAuth2Redirect/no_code_query_param (0.05s)
+    --- PASS: TestRecordAuthWithOAuth2Redirect/error_query_param (0.07s)
+    --- PASS: TestRecordAuthWithOAuth2Redirect/discarded_client_with_@oauth2_subscription (0.04s)
+    --- PASS: TestRecordAuthWithOAuth2Redirect/client_without_@oauth2_subscription (0.05s)
+    --- PASS: TestRecordAuthWithOAuth2Redirect/client_with_@oauth2_subscription (0.06s)
+    --- PASS: TestRecordAuthWithOAuth2Redirect/(POST)_client_with_@oauth2_subscription (0.06s)
+    --- PASS: TestRecordAuthWithOAuth2Redirect/(POST)_Apple_user's_name_json_(nameKey_error) (0.11s)
+    --- PASS: TestRecordAuthWithOAuth2Redirect/(POST)_Apple_user's_name_json (0.05s)
+    --- PASS: TestRecordAuthWithOAuth2Redirect/client_with_different_IP (0.04s)
+    --- PASS: TestRecordAuthWithOAuth2Redirect/client_with_different_IP_and_fallback (0.04s)
+=== CONT  TestRecordRequestVerification
+=== RUN   TestRecordRequestVerification/not_an_auth_collection
+=== RUN   TestRecordAuthWithOAuth2/creating_user_(with_mapped_OAuth2_fields_and_local_avatarURL->file_field;_ensures_that_safeHTTPClient_is_being_used)
+=== RUN   TestRecordAuthWithOAuth2/creating_user_(with_mapped_OAuth2_avatarURL_field_but_empty_OAuth2User.avatarURL_value)
+=== RUN   TestRecordRequestVerification/empty_data
+=== RUN   TestRecordRequestVerification/invalid_data
+=== RUN   TestRecordRequestVerification/missing_auth_record
+=== RUN   TestRecordAuthWithOAuth2/creating_user_(with_mapped_OAuth2_fields,_case-sensitive_username_and_avatarURL->non-file_field)
+=== RUN   TestRecordRequestVerification/already_verified_auth_record
+=== RUN   TestRecordAuthWithOAuth2/creating_user_(with_mapped_OAuth2_fields_and_duplicated_case-insensitive_username)
+=== RUN   TestRecordAuthWithOAuth2/creating_user_(with_mapped_OAuth2_fields_and_username_that_doesn't_match_the_field_validations)
+=== RUN   TestRecordRequestVerification/existing_auth_record
+=== RUN   TestRecordAuthWithOAuth2/OnRecordAuthWithOAuth2Request_tx_body_write_check
+=== RUN   TestRecordRequestVerification/existing_auth_record_(after_already_sent)
+=== RUN   TestRecordAuthWithOAuth2/store_name_with_Apple_provider
+=== RUN   TestRecordRequestVerification/OnRecordRequestVerificationRequest_tx_body_write_check
+=== RUN   TestRecordRequestVerification/RateLimit_rule_-_users:requestVerification
+=== RUN   TestRecordAuthWithOAuth2/store_name_with_non-Apple_provider
+=== RUN   TestRecordRequestVerification/RateLimit_rule_-_*:requestVerification
+=== RUN   TestRecordAuthWithOAuth2/RateLimit_rule_-_users:authWithOAuth2
+--- PASS: TestRecordRequestVerification (1.03s)
+    --- PASS: TestRecordRequestVerification/not_an_auth_collection (0.14s)
+    --- PASS: TestRecordRequestVerification/empty_data (0.04s)
+    --- PASS: TestRecordRequestVerification/invalid_data (0.04s)
+    --- PASS: TestRecordRequestVerification/missing_auth_record (0.17s)
+    --- PASS: TestRecordRequestVerification/already_verified_auth_record (0.15s)
+    --- PASS: TestRecordRequestVerification/existing_auth_record (0.15s)
+    --- PASS: TestRecordRequestVerification/existing_auth_record_(after_already_sent) (0.15s)
+    --- PASS: TestRecordRequestVerification/OnRecordRequestVerificationRequest_tx_body_write_check (0.05s)
+    --- PASS: TestRecordRequestVerification/RateLimit_rule_-_users:requestVerification (0.05s)
+    --- PASS: TestRecordRequestVerification/RateLimit_rule_-_*:requestVerification (0.10s)
+=== CONT  TestRecordConfirmVerification
+=== RUN   TestRecordConfirmVerification/empty_data
+=== RUN   TestRecordAuthWithOAuth2/RateLimit_rule_-_*:authWithOAuth2
+=== RUN   TestRecordConfirmVerification/invalid_data_format
+=== RUN   TestRecordConfirmVerification/expired_token
+=== RUN   TestRecordAuthWithOAuth2/RateLimit_tag_-_users:auth
+=== RUN   TestRecordConfirmVerification/non-verification_token
+=== RUN   TestRecordAuthWithOAuth2/RateLimit_tag_-_*:auth
+--- PASS: TestRecordAuthWithOAuth2 (8.12s)
+    --- PASS: TestRecordAuthWithOAuth2/disabled_OAuth2_auth (0.04s)
+    --- PASS: TestRecordAuthWithOAuth2/invalid_body (0.05s)
+    --- PASS: TestRecordAuthWithOAuth2/trigger_form_validations_(missing_provider) (0.05s)
+    --- PASS: TestRecordAuthWithOAuth2/trigger_form_validations_(existing_but_disabled_provider) (0.05s)
+    --- PASS: TestRecordAuthWithOAuth2/existing_linked_OAuth2_(unverified_user) (0.58s)
+    --- PASS: TestRecordAuthWithOAuth2/existing_linked_OAuth2_(verified_user) (0.85s)
+    --- PASS: TestRecordAuthWithOAuth2/link_by_email_(unverified_user) (0.62s)
+    --- PASS: TestRecordAuthWithOAuth2/link_by_email_(verified_user) (0.95s)
+    --- PASS: TestRecordAuthWithOAuth2/link_by_fallback_user_(OAuth2_user_with_different_email) (0.92s)
+    --- PASS: TestRecordAuthWithOAuth2/link_by_fallback_user_(user_without_email) (0.90s)
+    --- PASS: TestRecordAuthWithOAuth2/link_by_fallback_user_(unverified_user_with_matching_email) (0.86s)
+    --- PASS: TestRecordAuthWithOAuth2/creating_user_(no_extra_create_data_or_custom_fields_mapping) (0.15s)
+    --- PASS: TestRecordAuthWithOAuth2/creating_user_(submit_failure_-_form_auth_fields_validator) (0.13s)
+    --- PASS: TestRecordAuthWithOAuth2/creating_user_(submit_failure_-_record_fields_validator) (0.12s)
+    --- PASS: TestRecordAuthWithOAuth2/creating_user_(valid_create_data_with_empty_submitted_email) (0.25s)
+    --- PASS: TestRecordAuthWithOAuth2/creating_user_(valid_create_data_with_non-empty_valid_submitted_email) (0.23s)
+    --- PASS: TestRecordAuthWithOAuth2/creating_user_(with_mapped_OAuth2_fields_and_avatarURL->file_field) (0.16s)
+    --- PASS: TestRecordAuthWithOAuth2/creating_user_(with_mapped_OAuth2_fields_and_local_avatarURL->file_field;_ensures_that_safeHTTPClient_is_being_used) (0.11s)
+    --- PASS: TestRecordAuthWithOAuth2/creating_user_(with_mapped_OAuth2_avatarURL_field_but_empty_OAuth2User.avatarURL_value) (0.14s)
+    --- PASS: TestRecordAuthWithOAuth2/creating_user_(with_mapped_OAuth2_fields,_case-sensitive_username_and_avatarURL->non-file_field) (0.12s)
+    --- PASS: TestRecordAuthWithOAuth2/creating_user_(with_mapped_OAuth2_fields_and_duplicated_case-insensitive_username) (0.13s)
+    --- PASS: TestRecordAuthWithOAuth2/creating_user_(with_mapped_OAuth2_fields_and_username_that_doesn't_match_the_field_validations) (0.13s)
+    --- PASS: TestRecordAuthWithOAuth2/OnRecordAuthWithOAuth2Request_tx_body_write_check (0.12s)
+    --- PASS: TestRecordAuthWithOAuth2/store_name_with_Apple_provider (0.12s)
+    --- PASS: TestRecordAuthWithOAuth2/store_name_with_non-Apple_provider (0.13s)
+    --- PASS: TestRecordAuthWithOAuth2/RateLimit_rule_-_users:authWithOAuth2 (0.06s)
+    --- PASS: TestRecordAuthWithOAuth2/RateLimit_rule_-_*:authWithOAuth2 (0.05s)
+    --- PASS: TestRecordAuthWithOAuth2/RateLimit_tag_-_users:auth (0.05s)
+    --- PASS: TestRecordAuthWithOAuth2/RateLimit_tag_-_*:auth (0.05s)
+=== CONT  TestRecordAuthRefresh
+=== RUN   TestRecordAuthRefresh/unauthorized
+=== RUN   TestRecordConfirmVerification/non_auth_collection
+=== RUN   TestRecordConfirmVerification/different_auth_collection
+=== RUN   TestRecordAuthRefresh/superuser_trying_to_refresh_the_auth_of_another_auth_collection
+=== RUN   TestRecordConfirmVerification/valid_token
+=== RUN   TestRecordAuthRefresh/auth_record_+_not_an_auth_collection
+=== RUN   TestRecordConfirmVerification/valid_token_(disabled_password_auth)
+=== RUN   TestRecordAuthRefresh/auth_record_+_different_auth_collection
+=== RUN   TestRecordAuthRefresh/auth_record_+_same_auth_collection_as_the_token
+=== RUN   TestRecordAuthRefresh/auth_record_+_same_auth_collection_as_the_token_but_static/unrefreshable
+=== RUN   TestRecordAuthRefresh/unverified_auth_record_in_onlyVerified_collection
+=== RUN   TestRecordAuthRefresh/verified_auth_record_in_onlyVerified_collection
+=== RUN   TestRecordAuthRefresh/OnRecordAuthRefreshRequest_tx_body_write_check
+=== RUN   TestRecordAuthRefresh/RateLimit_rule_-_users:authRefresh
+=== RUN   TestRecordAuthRefresh/RateLimit_rule_-_*:authRefresh
+--- PASS: TestRecordAuthRefresh (0.59s)
+    --- PASS: TestRecordAuthRefresh/unauthorized (0.06s)
+    --- PASS: TestRecordAuthRefresh/superuser_trying_to_refresh_the_auth_of_another_auth_collection (0.05s)
+    --- PASS: TestRecordAuthRefresh/auth_record_+_not_an_auth_collection (0.05s)
+    --- PASS: TestRecordAuthRefresh/auth_record_+_different_auth_collection (0.05s)
+    --- PASS: TestRecordAuthRefresh/auth_record_+_same_auth_collection_as_the_token (0.09s)
+    --- PASS: TestRecordAuthRefresh/auth_record_+_same_auth_collection_as_the_token_but_static/unrefreshable (0.05s)
+    --- PASS: TestRecordAuthRefresh/unverified_auth_record_in_onlyVerified_collection (0.06s)
+    --- PASS: TestRecordAuthRefresh/verified_auth_record_in_onlyVerified_collection (0.05s)
+    --- PASS: TestRecordAuthRefresh/OnRecordAuthRefreshRequest_tx_body_write_check (0.04s)
+    --- PASS: TestRecordAuthRefresh/RateLimit_rule_-_users:authRefresh (0.04s)
+    --- PASS: TestRecordAuthRefresh/RateLimit_rule_-_*:authRefresh (0.05s)
+=== CONT  TestRecordRequestPasswordReset
+=== RUN   TestRecordRequestPasswordReset/not_an_auth_collection
+=== RUN   TestRecordRequestPasswordReset/empty_data
+=== RUN   TestRecordRequestPasswordReset/invalid_data
+=== RUN   TestRecordConfirmVerification/valid_token_(already_verified)
+=== RUN   TestRecordRequestPasswordReset/existing_auth_record_in_a_collection_with_disabled_password_login
+=== RUN   TestRecordRequestPasswordReset/missing_auth_record
+=== RUN   TestRecordConfirmVerification/valid_verification_token_from_a_collection_without_allowed_login
+=== RUN   TestRecordConfirmVerification/OnRecordConfirmVerificationRequest_tx_body_write_check
+=== RUN   TestRecordConfirmVerification/RateLimit_rule_-_nologin:confirmVerification
+=== RUN   TestRecordRequestPasswordReset/existing_auth_record
+=== RUN   TestRecordConfirmVerification/RateLimit_rule_-_*:confirmVerification
+=== RUN   TestRecordRequestPasswordReset/existing_auth_record_(after_already_sent)
+--- PASS: TestRecordConfirmVerification (1.37s)
+    --- PASS: TestRecordConfirmVerification/empty_data (0.06s)
+    --- PASS: TestRecordConfirmVerification/invalid_data_format (0.05s)
+    --- PASS: TestRecordConfirmVerification/expired_token (0.05s)
+    --- PASS: TestRecordConfirmVerification/non-verification_token (0.06s)
+    --- PASS: TestRecordConfirmVerification/non_auth_collection (0.05s)
+    --- PASS: TestRecordConfirmVerification/different_auth_collection (0.05s)
+    --- PASS: TestRecordConfirmVerification/valid_token (0.05s)
+    --- PASS: TestRecordConfirmVerification/valid_token_(disabled_password_auth) (0.61s)
+    --- PASS: TestRecordConfirmVerification/valid_token_(already_verified) (0.06s)
+    --- PASS: TestRecordConfirmVerification/valid_verification_token_from_a_collection_without_allowed_login (0.09s)
+    --- PASS: TestRecordConfirmVerification/OnRecordConfirmVerificationRequest_tx_body_write_check (0.04s)
+    --- PASS: TestRecordConfirmVerification/RateLimit_rule_-_nologin:confirmVerification (0.15s)
+    --- PASS: TestRecordConfirmVerification/RateLimit_rule_-_*:confirmVerification (0.05s)
+=== CONT  TestRecordConfirmPasswordReset
+=== RUN   TestRecordConfirmPasswordReset/empty_data
+=== RUN   TestRecordConfirmPasswordReset/invalid_data_format
+=== RUN   TestRecordConfirmPasswordReset/expired_token_and_invalid_password
+=== RUN   TestRecordConfirmPasswordReset/non-password_reset_token
+=== RUN   TestRecordRequestPasswordReset/OnRecordRequestPasswordResetRequest_tx_body_write_check
+=== RUN   TestRecordRequestPasswordReset/RateLimit_rule_-_users:requestPasswordReset
+=== RUN   TestRecordConfirmPasswordReset/non_auth_collection
+=== RUN   TestRecordRequestPasswordReset/RateLimit_rule_-_*:requestPasswordReset
+=== RUN   TestRecordConfirmPasswordReset/different_auth_collection
+=== RUN   TestRecordConfirmPasswordReset/valid_token_and_data_(unverified_user)
+--- PASS: TestRecordRequestPasswordReset (0.86s)
+    --- PASS: TestRecordRequestPasswordReset/not_an_auth_collection (0.04s)
+    --- PASS: TestRecordRequestPasswordReset/empty_data (0.05s)
+    --- PASS: TestRecordRequestPasswordReset/invalid_data (0.09s)
+    --- PASS: TestRecordRequestPasswordReset/existing_auth_record_in_a_collection_with_disabled_password_login (0.05s)
+    --- PASS: TestRecordRequestPasswordReset/missing_auth_record (0.15s)
+    --- PASS: TestRecordRequestPasswordReset/existing_auth_record (0.15s)
+    --- PASS: TestRecordRequestPasswordReset/existing_auth_record_(after_already_sent) (0.17s)
+    --- PASS: TestRecordRequestPasswordReset/OnRecordRequestPasswordResetRequest_tx_body_write_check (0.06s)
+    --- PASS: TestRecordRequestPasswordReset/RateLimit_rule_-_users:requestPasswordReset (0.05s)
+    --- PASS: TestRecordRequestPasswordReset/RateLimit_rule_-_*:requestPasswordReset (0.06s)
+=== CONT  TestRecordRequestOTP
+=== RUN   TestRecordRequestOTP/not_an_auth_collection
+=== RUN   TestRecordRequestOTP/auth_collection_with_disabled_otp
+=== RUN   TestRecordRequestOTP/empty_body
+=== RUN   TestRecordRequestOTP/invalid_body
+=== RUN   TestRecordConfirmPasswordReset/valid_token_and_data_(unverified_user_with_different_email_from_the_one_in_the_token)
+=== RUN   TestRecordRequestOTP/invalid_request_data
+=== RUN   TestRecordRequestOTP/missing_auth_record
+=== RUN   TestRecordConfirmPasswordReset/valid_token_and_data_(verified_user)
+=== RUN   TestRecordRequestOTP/existing_auth_record_(with_<_9_non-expired)
+=== RUN   TestRecordConfirmPasswordReset/OnRecordConfirmPasswordResetRequest_tx_body_write_check
+=== RUN   TestRecordConfirmPasswordReset/RateLimit_rule_-_users:confirmPasswordReset
+=== RUN   TestRecordConfirmPasswordReset/RateLimit_rule_-_*:confirmPasswordReset
+--- PASS: TestRecordConfirmPasswordReset (0.95s)
+    --- PASS: TestRecordConfirmPasswordReset/empty_data (0.04s)
+    --- PASS: TestRecordConfirmPasswordReset/invalid_data_format (0.04s)
+    --- PASS: TestRecordConfirmPasswordReset/expired_token_and_invalid_password (0.05s)
+    --- PASS: TestRecordConfirmPasswordReset/non-password_reset_token (0.06s)
+    --- PASS: TestRecordConfirmPasswordReset/non_auth_collection (0.06s)
+    --- PASS: TestRecordConfirmPasswordReset/different_auth_collection (0.04s)
+    --- PASS: TestRecordConfirmPasswordReset/valid_token_and_data_(unverified_user) (0.18s)
+    --- PASS: TestRecordConfirmPasswordReset/valid_token_and_data_(unverified_user_with_different_email_from_the_one_in_the_token) (0.16s)
+    --- PASS: TestRecordConfirmPasswordReset/valid_token_and_data_(verified_user) (0.15s)
+    --- PASS: TestRecordConfirmPasswordReset/OnRecordConfirmPasswordResetRequest_tx_body_write_check (0.09s)
+    --- PASS: TestRecordConfirmPasswordReset/RateLimit_rule_-_users:confirmPasswordReset (0.04s)
+    --- PASS: TestRecordConfirmPasswordReset/RateLimit_rule_-_*:confirmPasswordReset (0.04s)
+=== CONT  TestRecordAuthMethodsList
+=== RUN   TestRecordAuthMethodsList/missing_collection
+=== RUN   TestRecordAuthMethodsList/non_auth_collection
+=== RUN   TestRecordRequestOTP/existing_auth_record_with_intercepted_email_(with_<_9_non-expired)
+=== RUN   TestRecordAuthMethodsList/auth_collection_with_none_auth_methods_allowed
+=== RUN   TestRecordAuthMethodsList/auth_collection_with_all_auth_methods_allowed
+=== RUN   TestRecordAuthMethodsList/RateLimit_rule_-_nologin:listAuthMethods
+=== RUN   TestRecordRequestOTP/existing_auth_record_(with_>_9_non-expired)
+=== RUN   TestRecordAuthMethodsList/RateLimit_rule_-_*:listAuthMethods
+--- PASS: TestRecordAuthMethodsList (0.27s)
+    --- PASS: TestRecordAuthMethodsList/missing_collection (0.04s)
+    --- PASS: TestRecordAuthMethodsList/non_auth_collection (0.06s)
+    --- PASS: TestRecordAuthMethodsList/auth_collection_with_none_auth_methods_allowed (0.03s)
+    --- PASS: TestRecordAuthMethodsList/auth_collection_with_all_auth_methods_allowed (0.04s)
+    --- PASS: TestRecordAuthMethodsList/RateLimit_rule_-_nologin:listAuthMethods (0.04s)
+    --- PASS: TestRecordAuthMethodsList/RateLimit_rule_-_*:listAuthMethods (0.06s)
+=== CONT  TestRecordAuthImpersonate
+=== RUN   TestRecordAuthImpersonate/unauthorized
+=== RUN   TestRecordAuthImpersonate/authorized_as_different_user
+=== RUN   TestRecordAuthImpersonate/authorized_as_the_same_user
+=== RUN   TestRecordRequestOTP/OnRecordRequestOTPRequest_tx_body_write_check
+=== RUN   TestRecordAuthImpersonate/authorized_as_superuser
+=== RUN   TestRecordAuthImpersonate/authorized_as_superuser_with_custom_invalid_duration
+=== RUN   TestRecordAuthImpersonate/authorized_as_superuser_with_custom_valid_duration
+--- PASS: TestRecordAuthImpersonate (0.36s)
+    --- PASS: TestRecordAuthImpersonate/unauthorized (0.17s)
+    --- PASS: TestRecordAuthImpersonate/authorized_as_different_user (0.04s)
+    --- PASS: TestRecordAuthImpersonate/authorized_as_the_same_user (0.04s)
+    --- PASS: TestRecordAuthImpersonate/authorized_as_superuser (0.03s)
+    --- PASS: TestRecordAuthImpersonate/authorized_as_superuser_with_custom_invalid_duration (0.04s)
+    --- PASS: TestRecordAuthImpersonate/authorized_as_superuser_with_custom_valid_duration (0.04s)
+=== CONT  TestRecordRequestEmailChange
+=== RUN   TestRecordRequestEmailChange/unauthorized
+=== RUN   TestRecordRequestOTP/RateLimit_rule_-_users:requestOTP
+=== RUN   TestRecordRequestEmailChange/not_an_auth_collection
+=== RUN   TestRecordRequestEmailChange/record_authentication_but_from_different_auth_collection
+=== RUN   TestRecordRequestOTP/RateLimit_rule_-_*:requestOTP
+=== RUN   TestRecordRequestEmailChange/superuser_authentication
+--- PASS: TestRecordRequestOTP (1.43s)
+    --- PASS: TestRecordRequestOTP/not_an_auth_collection (0.05s)
+    --- PASS: TestRecordRequestOTP/auth_collection_with_disabled_otp (0.08s)
+    --- PASS: TestRecordRequestOTP/empty_body (0.04s)
+    --- PASS: TestRecordRequestOTP/invalid_body (0.05s)
+    --- PASS: TestRecordRequestOTP/invalid_request_data (0.04s)
+    --- PASS: TestRecordRequestOTP/missing_auth_record (0.16s)
+    --- PASS: TestRecordRequestOTP/existing_auth_record_(with_<_9_non-expired) (0.29s)
+    --- PASS: TestRecordRequestOTP/existing_auth_record_with_intercepted_email_(with_<_9_non-expired) (0.17s)
+    --- PASS: TestRecordRequestOTP/existing_auth_record_(with_>_9_non-expired) (0.28s)
+    --- PASS: TestRecordRequestOTP/OnRecordRequestOTPRequest_tx_body_write_check (0.17s)
+    --- PASS: TestRecordRequestOTP/RateLimit_rule_-_users:requestOTP (0.07s)
+    --- PASS: TestRecordRequestOTP/RateLimit_rule_-_*:requestOTP (0.06s)
+=== CONT  TestRealtimeRecordResolve
+=== RUN   TestRealtimeRecordResolve/core.Record
+=== RUN   TestRecordRequestEmailChange/invalid_data
+=== RUN   TestRecordRequestEmailChange/empty_data
+=== RUN   TestRecordRequestEmailChange/valid_data_(existing_email)
+=== RUN   TestRecordRequestEmailChange/valid_data_(new_email)
+=== RUN   TestRealtimeRecordResolve/core.RecordProxy
+=== RUN   TestRecordRequestEmailChange/OnRecordRequestEmailChangeRequest_tx_body_write_check
+=== RUN   TestRecordRequestEmailChange/RateLimit_rule_-_users:requestEmailChange
+=== RUN   TestRecordRequestEmailChange/RateLimit_rule_-_*:requestEmailChange
+--- PASS: TestRecordRequestEmailChange (0.60s)
+    --- PASS: TestRecordRequestEmailChange/unauthorized (0.05s)
+    --- PASS: TestRecordRequestEmailChange/not_an_auth_collection (0.04s)
+    --- PASS: TestRecordRequestEmailChange/record_authentication_but_from_different_auth_collection (0.06s)
+    --- PASS: TestRecordRequestEmailChange/superuser_authentication (0.17s)
+    --- PASS: TestRecordRequestEmailChange/invalid_data (0.04s)
+    --- PASS: TestRecordRequestEmailChange/empty_data (0.04s)
+    --- PASS: TestRecordRequestEmailChange/valid_data_(existing_email) (0.04s)
+    --- PASS: TestRecordRequestEmailChange/valid_data_(new_email) (0.05s)
+    --- PASS: TestRecordRequestEmailChange/OnRecordRequestEmailChangeRequest_tx_body_write_check (0.04s)
+    --- PASS: TestRecordRequestEmailChange/RateLimit_rule_-_users:requestEmailChange (0.03s)
+    --- PASS: TestRecordRequestEmailChange/RateLimit_rule_-_*:requestEmailChange (0.04s)
+=== CONT  TestFileToken
+=== RUN   TestFileToken/unauthorized
+=== RUN   TestFileToken/regular_user
+=== RUN   TestFileToken/superuser
+=== RUN   TestFileToken/hook_token_overwrite
+--- PASS: TestFileToken (0.14s)
+    --- PASS: TestFileToken/unauthorized (0.04s)
+    --- PASS: TestFileToken/regular_user (0.04s)
+    --- PASS: TestFileToken/superuser (0.04s)
+    --- PASS: TestFileToken/hook_token_overwrite (0.04s)
+=== CONT  TestCronsRun
+=== RUN   TestCronsRun/unauthorized
+=== RUN   TestCronsRun/authorized_as_regular_user
+=== RUN   TestRealtimeRecordResolve/custom_model_struct
+=== RUN   TestCronsRun/authorized_as_superuser_(missing_job)
+=== RUN   TestCronsRun/authorized_as_superuser_(existing_job)
+--- PASS: TestCronsRun (0.41s)
+    --- PASS: TestCronsRun/unauthorized (0.09s)
+    --- PASS: TestCronsRun/authorized_as_regular_user (0.12s)
+    --- PASS: TestCronsRun/authorized_as_superuser_(missing_job) (0.10s)
+    --- PASS: TestCronsRun/authorized_as_superuser_(existing_job) (0.10s)
+=== CONT  TestRealtimeRecordHiddenFields
+--- PASS: TestRealtimeRecordResolve (1.00s)
+    --- PASS: TestRealtimeRecordResolve/core.Record (0.32s)
+    --- PASS: TestRealtimeRecordResolve/core.RecordProxy (0.37s)
+    --- PASS: TestRealtimeRecordResolve/custom_model_struct (0.32s)
+=== CONT  TestCronsList
+=== RUN   TestCronsList/unauthorized
+=== RUN   TestCronsList/authorized_as_regular_user
+=== RUN   TestRealtimeRecordHiddenFields/regular_message_public_field_should_exist
+=== RUN   TestRealtimeRecordHiddenFields/regular_message_hidden_field_should_NOT_exist
+=== RUN   TestRealtimeRecordHiddenFields/superuser_message_public_field_should_exist
+=== RUN   TestRealtimeRecordHiddenFields/superuser_message_hidden_field_should_exist
+--- PASS: TestRealtimeRecordHiddenFields (0.09s)
+    --- PASS: TestRealtimeRecordHiddenFields/regular_message_public_field_should_exist (0.00s)
+    --- PASS: TestRealtimeRecordHiddenFields/regular_message_hidden_field_should_NOT_exist (0.00s)
+    --- PASS: TestRealtimeRecordHiddenFields/superuser_message_public_field_should_exist (0.00s)
+    --- PASS: TestRealtimeRecordHiddenFields/superuser_message_hidden_field_should_exist (0.00s)
+=== CONT  TestRealtimeClusterRecreatedCollection
+=== RUN   TestCronsList/authorized_as_superuser_(empty_list)
+=== RUN   TestCronsList/authorized_as_superuser
+--- PASS: TestCronsList (0.18s)
+    --- PASS: TestCronsList/unauthorized (0.05s)
+    --- PASS: TestCronsList/authorized_as_regular_user (0.06s)
+    --- PASS: TestCronsList/authorized_as_superuser_(empty_list) (0.04s)
+    --- PASS: TestCronsList/authorized_as_superuser (0.04s)
+=== CONT  TestCollectionTestView
+=== RUN   TestCollectionTestView/unauthorized
+=== NAME  TestRealtimeClusterRecreatedCollection
+    realtime_cluster_test.go:479: iteration 0 completed
+=== RUN   TestCollectionTestView/authorized_as_regular_user
+=== NAME  TestRealtimeClusterRecreatedCollection
+    realtime_cluster_test.go:479: iteration 1 completed
+=== RUN   TestCollectionTestView/authorized_as_superuser
+--- PASS: TestRealtimeClusterRecreatedCollection (0.18s)
+=== CONT  TestRealtimeClusterForwardOAuth2Redirect
+=== RUN   TestCollectionTestView/empty_query
+--- PASS: TestRealtimeClusterForwardOAuth2Redirect (0.08s)
+=== CONT  TestRealtimeClusterForwardSubscriptions
+=== RUN   TestCollectionTestView/query_length_beyond_validator_limit
+=== RUN   TestCollectionTestView/query_with_length_equal_to_the_validator_limit
+--- PASS: TestRealtimeClusterForwardSubscriptions (0.09s)
+=== CONT  TestCollectionOAuth2Providers
+=== RUN   TestCollectionOAuth2Providers/unauthorized
+=== RUN   TestCollectionTestView/missing_ids_sample
+=== RUN   TestCollectionTestView/duplicated_ids_sample
+=== RUN   TestCollectionOAuth2Providers/authorized_as_regular_user
+=== RUN   TestCollectionTestView/write_query
+=== RUN   TestCollectionOAuth2Providers/authorized_as_superuser
+--- PASS: TestCollectionTestView (0.45s)
+    --- PASS: TestCollectionTestView/unauthorized (0.04s)
+    --- PASS: TestCollectionTestView/authorized_as_regular_user (0.03s)
+    --- PASS: TestCollectionTestView/authorized_as_superuser (0.05s)
+    --- PASS: TestCollectionTestView/empty_query (0.05s)
+    --- PASS: TestCollectionTestView/query_length_beyond_validator_limit (0.04s)
+    --- PASS: TestCollectionTestView/query_with_length_equal_to_the_validator_limit (0.06s)
+    --- PASS: TestCollectionTestView/missing_ids_sample (0.04s)
+    --- PASS: TestCollectionTestView/duplicated_ids_sample (0.06s)
+    --- PASS: TestCollectionTestView/write_query (0.06s)
+=== CONT  TestRealtimeClusterDisabled
+--- PASS: TestCollectionOAuth2Providers (0.20s)
+    --- PASS: TestCollectionOAuth2Providers/unauthorized (0.07s)
+    --- PASS: TestCollectionOAuth2Providers/authorized_as_regular_user (0.06s)
+    --- PASS: TestCollectionOAuth2Providers/authorized_as_superuser (0.06s)
+=== CONT  TestCollectionTruncate
+=== RUN   TestCollectionTruncate/unauthorized
+=== RUN   TestCollectionTruncate/authorized_as_regular_user
+=== RUN   TestCollectionTruncate/authorized_as_superuser
+=== RUN   TestCollectionTruncate/authorized_as_superuser_but_collection_with_required_cascade_delete_references
+=== RUN   TestCollectionTruncate/authorized_as_superuser_trying_to_truncate_view_collection
+--- PASS: TestCollectionTruncate (0.20s)
+    --- PASS: TestCollectionTruncate/unauthorized (0.05s)
+    --- PASS: TestCollectionTruncate/authorized_as_regular_user (0.04s)
+    --- PASS: TestCollectionTruncate/authorized_as_superuser (0.04s)
+    --- PASS: TestCollectionTruncate/authorized_as_superuser_but_collection_with_required_cascade_delete_references (0.04s)
+    --- PASS: TestCollectionTruncate/authorized_as_superuser_trying_to_truncate_view_collection (0.04s)
+=== CONT  TestRealtimeClusterDeleteSnapshotRule
+--- PASS: TestRealtimeClusterDisabled (0.80s)
+=== CONT  TestCollectionScaffolds
+=== RUN   TestCollectionScaffolds/unauthorized
+=== RUN   TestCollectionScaffolds/authorized_as_regular_user
+=== RUN   TestCollectionScaffolds/authorized_as_superuser
+--- PASS: TestCollectionScaffolds (0.12s)
+    --- PASS: TestCollectionScaffolds/unauthorized (0.05s)
+    --- PASS: TestCollectionScaffolds/authorized_as_regular_user (0.04s)
+    --- PASS: TestCollectionScaffolds/authorized_as_superuser (0.04s)
+=== CONT  TestRealtimeClusterRecordEvents
+--- PASS: TestRealtimeClusterDeleteSnapshotRule (1.49s)
+=== CONT  TestCollectionUpdate
+=== RUN   TestCollectionUpdate/unauthorized
+=== RUN   TestCollectionUpdate/authorized_as_regular_user
+=== RUN   TestCollectionUpdate/authorized_as_superuser_+_missing_collection
+=== RUN   TestCollectionUpdate/authorized_as_superuser_+_empty_body
+=== RUN   TestCollectionUpdate/OnCollectionUpdateRequest_tx_body_write_check
+=== RUN   TestCollectionUpdate/authorized_as_superuser_+_invalid_data_(eg._existing_name)
+=== RUN   TestCollectionUpdate/authorized_as_superuser_+_valid_data
+=== RUN   TestCollectionUpdate/trying_to_update_collection_with_reserved_fields
+=== RUN   TestCollectionUpdate/trying_to_update_collection_with_changed/removed_system_fields
+=== RUN   TestCollectionUpdate/trying_to_update_auth_collection_with_invalid_options
+=== RUN   TestCollectionUpdate/add_another_OAuth2_provider_to_an_auth_collection
+=== RUN   TestCollectionUpdate/trying_to_update_view_collection_with_invalid_options
+=== RUN   TestCollectionUpdate/updating_view_collection
+=== RUN   TestCollectionUpdate/updating_base_collection_with_invalid_indexes
+--- PASS: TestRealtimeClusterRecordEvents (1.48s)
+=== CONT  TestSuperuserIPsWhitelist
+=== RUN   TestSuperuserIPsWhitelist/guest_with_non-matching_IP
+=== RUN   TestCollectionUpdate/updating_base_collection_with_index_name_from_another_collection
+=== RUN   TestSuperuserIPsWhitelist/regular_user_with_non-matching_IP
+=== RUN   TestCollectionUpdate/updating_base_collection_with_2_indexes_using_the_same_name
+=== RUN   TestSuperuserIPsWhitelist/superuser_with_non-matching_IP
+=== RUN   TestCollectionUpdate/updating_base_collection_with_valid_indexes_(+_random_table_name)
+=== RUN   TestSuperuserIPsWhitelist/superuser_with_matching_IP
+=== RUN   TestSuperuserIPsWhitelist/superuser_with_no_whitelisted_IPs
+--- PASS: TestCollectionUpdate (0.94s)
+    --- PASS: TestCollectionUpdate/unauthorized (0.04s)
+    --- PASS: TestCollectionUpdate/authorized_as_regular_user (0.04s)
+    --- PASS: TestCollectionUpdate/authorized_as_superuser_+_missing_collection (0.04s)
+    --- PASS: TestCollectionUpdate/authorized_as_superuser_+_empty_body (0.06s)
+    --- PASS: TestCollectionUpdate/OnCollectionUpdateRequest_tx_body_write_check (0.05s)
+    --- PASS: TestCollectionUpdate/authorized_as_superuser_+_invalid_data_(eg._existing_name) (0.04s)
+    --- PASS: TestCollectionUpdate/authorized_as_superuser_+_valid_data (0.05s)
+    --- PASS: TestCollectionUpdate/trying_to_update_collection_with_reserved_fields (0.04s)
+    --- PASS: TestCollectionUpdate/trying_to_update_collection_with_changed/removed_system_fields (0.04s)
+    --- PASS: TestCollectionUpdate/trying_to_update_auth_collection_with_invalid_options (0.04s)
+    --- PASS: TestCollectionUpdate/add_another_OAuth2_provider_to_an_auth_collection (0.05s)
+    --- PASS: TestCollectionUpdate/trying_to_update_view_collection_with_invalid_options (0.04s)
+    --- PASS: TestCollectionUpdate/updating_view_collection (0.06s)
+    --- PASS: TestCollectionUpdate/updating_base_collection_with_invalid_indexes (0.12s)
+    --- PASS: TestCollectionUpdate/updating_base_collection_with_index_name_from_another_collection (0.08s)
+    --- PASS: TestCollectionUpdate/updating_base_collection_with_2_indexes_using_the_same_name (0.06s)
+    --- PASS: TestCollectionUpdate/updating_base_collection_with_valid_indexes_(+_random_table_name) (0.08s)
+=== CONT  TestCollectionCreate
+=== RUN   TestCollectionCreate/unauthorized
+--- PASS: TestSuperuserIPsWhitelist (0.25s)
+    --- PASS: TestSuperuserIPsWhitelist/guest_with_non-matching_IP (0.07s)
+    --- PASS: TestSuperuserIPsWhitelist/regular_user_with_non-matching_IP (0.05s)
+    --- PASS: TestSuperuserIPsWhitelist/superuser_with_non-matching_IP (0.05s)
+    --- PASS: TestSuperuserIPsWhitelist/superuser_with_matching_IP (0.04s)
+    --- PASS: TestSuperuserIPsWhitelist/superuser_with_no_whitelisted_IPs (0.05s)
+=== CONT  TestRequireSameCollectionContextAuth
+=== RUN   TestRequireSameCollectionContextAuth/guest
+=== RUN   TestCollectionCreate/authorized_as_regular_user
+=== RUN   TestCollectionCreate/authorized_as_superuser_+_empty_data
+=== RUN   TestRequireSameCollectionContextAuth/expired/invalid_token
+=== RUN   TestRequireSameCollectionContextAuth/valid_record_auth_token_(different_collection)
+=== RUN   TestCollectionCreate/authorized_as_superuser_+_invalid_data_(eg._existing_name)
+=== RUN   TestRequireSameCollectionContextAuth/valid_record_auth_token_(same_collection)
+=== RUN   TestCollectionCreate/authorized_as_superuser_+_valid_data
+=== RUN   TestRequireSameCollectionContextAuth/valid_record_auth_token_(non-matching/missing_collection_param)
+=== RUN   TestCollectionCreate/creating_auth_collection_(default_settings_merge_test)
+=== RUN   TestRequireSameCollectionContextAuth/valid_record_auth_token_(matching_custom_collection_param)
+=== RUN   TestRequireSameCollectionContextAuth/superuser_no_exception_check
+=== RUN   TestCollectionCreate/creating_base_collection_with_reserved_auth_fields
+--- PASS: TestRequireSameCollectionContextAuth (0.36s)
+    --- PASS: TestRequireSameCollectionContextAuth/guest (0.06s)
+    --- PASS: TestRequireSameCollectionContextAuth/expired/invalid_token (0.05s)
+    --- PASS: TestRequireSameCollectionContextAuth/valid_record_auth_token_(different_collection) (0.05s)
+    --- PASS: TestRequireSameCollectionContextAuth/valid_record_auth_token_(same_collection) (0.05s)
+    --- PASS: TestRequireSameCollectionContextAuth/valid_record_auth_token_(non-matching/missing_collection_param) (0.05s)
+    --- PASS: TestRequireSameCollectionContextAuth/valid_record_auth_token_(matching_custom_collection_param) (0.05s)
+    --- PASS: TestRequireSameCollectionContextAuth/superuser_no_exception_check (0.05s)
+=== CONT  TestRequireSuperuserOrOwnerAuth
+=== RUN   TestRequireSuperuserOrOwnerAuth/guest
+=== RUN   TestRequireSuperuserOrOwnerAuth/expired/invalid_token
+=== RUN   TestCollectionCreate/trying_to_create_base_collection_with_reserved_system_fields
+=== RUN   TestRequireSuperuserOrOwnerAuth/valid_record_auth_token_(different_user)
+=== RUN   TestCollectionCreate/trying_to_create_auth_collection_with_reserved_auth_fields
+=== RUN   TestRequireSuperuserOrOwnerAuth/valid_record_auth_token_(owner)
+=== RUN   TestCollectionCreate/OnCollectionCreateRequest_tx_body_write_check
+=== RUN   TestRequireSuperuserOrOwnerAuth/valid_record_auth_token_(owner_+_non-matching_custom_owner_param)
+=== RUN   TestRequireSuperuserOrOwnerAuth/valid_record_auth_token_(owner_+_matching_custom_owner_param)
+=== RUN   TestCollectionCreate/trying_to_create_view_collection_with_invalid_options
+=== RUN   TestCollectionCreate/creating_view_collection
+=== RUN   TestRequireSuperuserOrOwnerAuth/valid_superuser_auth_token
+=== RUN   TestCollectionCreate/creating_base_collection_with_invalid_indexes
+--- PASS: TestRequireSuperuserOrOwnerAuth (0.39s)
+    --- PASS: TestRequireSuperuserOrOwnerAuth/guest (0.05s)
+    --- PASS: TestRequireSuperuserOrOwnerAuth/expired/invalid_token (0.05s)
+    --- PASS: TestRequireSuperuserOrOwnerAuth/valid_record_auth_token_(different_user) (0.05s)
+    --- PASS: TestRequireSuperuserOrOwnerAuth/valid_record_auth_token_(owner) (0.06s)
+    --- PASS: TestRequireSuperuserOrOwnerAuth/valid_record_auth_token_(owner_+_non-matching_custom_owner_param) (0.04s)
+    --- PASS: TestRequireSuperuserOrOwnerAuth/valid_record_auth_token_(owner_+_matching_custom_owner_param) (0.06s)
+    --- PASS: TestRequireSuperuserOrOwnerAuth/valid_superuser_auth_token (0.08s)
+=== CONT  TestCollectionDelete
+=== RUN   TestCollectionDelete/unauthorized
+=== RUN   TestCollectionCreate/creating_base_collection_with_index_name_from_another_collection
+=== RUN   TestCollectionDelete/authorized_as_regular_user
+=== RUN   TestCollectionDelete/authorized_as_superuser_+_nonexisting_collection_identifier
+=== RUN   TestCollectionCreate/creating_base_collection_with_2_indexes_using_the_same_name
+=== RUN   TestCollectionDelete/authorized_as_superuser_+_using_the_collection_name
+=== RUN   TestCollectionCreate/creating_base_collection_with_valid_indexes_(+_random_table_name)
+=== RUN   TestCollectionDelete/authorized_as_superuser_+_using_the_collection_id
+--- PASS: TestCollectionCreate (1.19s)
+    --- PASS: TestCollectionCreate/unauthorized (0.05s)
+    --- PASS: TestCollectionCreate/authorized_as_regular_user (0.05s)
+    --- PASS: TestCollectionCreate/authorized_as_superuser_+_empty_data (0.07s)
+    --- PASS: TestCollectionCreate/authorized_as_superuser_+_invalid_data_(eg._existing_name) (0.06s)
+    --- PASS: TestCollectionCreate/authorized_as_superuser_+_valid_data (0.06s)
+    --- PASS: TestCollectionCreate/creating_auth_collection_(default_settings_merge_test) (0.09s)
+    --- PASS: TestCollectionCreate/creating_base_collection_with_reserved_auth_fields (0.09s)
+    --- PASS: TestCollectionCreate/trying_to_create_base_collection_with_reserved_system_fields (0.06s)
+    --- PASS: TestCollectionCreate/trying_to_create_auth_collection_with_reserved_auth_fields (0.05s)
+    --- PASS: TestCollectionCreate/OnCollectionCreateRequest_tx_body_write_check (0.08s)
+    --- PASS: TestCollectionCreate/trying_to_create_view_collection_with_invalid_options (0.05s)
+    --- PASS: TestCollectionCreate/creating_view_collection (0.08s)
+    --- PASS: TestCollectionCreate/creating_base_collection_with_invalid_indexes (0.07s)
+    --- PASS: TestCollectionCreate/creating_base_collection_with_index_name_from_another_collection (0.08s)
+    --- PASS: TestCollectionCreate/creating_base_collection_with_2_indexes_using_the_same_name (0.17s)
+    --- PASS: TestCollectionCreate/creating_base_collection_with_valid_indexes_(+_random_table_name) (0.09s)
+=== CONT  TestRequireSuperuserAuth
+=== RUN   TestRequireSuperuserAuth/guest
+=== RUN   TestRequireSuperuserAuth/expired/invalid_token
+=== RUN   TestRequireSuperuserAuth/valid_regular_user_auth_token
+=== RUN   TestCollectionDelete/authorized_as_superuser_+_trying_to_delete_a_system_collection
+=== RUN   TestRequireSuperuserAuth/valid_superuser_auth_token
+=== RUN   TestCollectionDelete/authorized_as_superuser_+_trying_to_delete_a_referenced_collection
+--- PASS: TestRequireSuperuserAuth (0.17s)
+    --- PASS: TestRequireSuperuserAuth/guest (0.04s)
+    --- PASS: TestRequireSuperuserAuth/expired/invalid_token (0.04s)
+    --- PASS: TestRequireSuperuserAuth/valid_regular_user_auth_token (0.05s)
+    --- PASS: TestRequireSuperuserAuth/valid_superuser_auth_token (0.05s)
+=== CONT  TestCollectionView
+=== RUN   TestCollectionView/unauthorized
+=== RUN   TestCollectionView/authorized_as_regular_user
+=== RUN   TestCollectionDelete/authorized_as_superuser_+_deleting_a_view
+=== RUN   TestCollectionView/authorized_as_superuser_+_nonexisting_collection_identifier
+=== RUN   TestCollectionView/authorized_as_superuser_+_using_the_collection_name
+=== RUN   TestCollectionDelete/OnCollectionDeleteRequest_tx_body_write_check
+=== RUN   TestCollectionView/authorized_as_superuser_+_using_the_collection_id
+--- PASS: TestCollectionDelete (0.80s)
+    --- PASS: TestCollectionDelete/unauthorized (0.07s)
+    --- PASS: TestCollectionDelete/authorized_as_regular_user (0.06s)
+    --- PASS: TestCollectionDelete/authorized_as_superuser_+_nonexisting_collection_identifier (0.05s)
+    --- PASS: TestCollectionDelete/authorized_as_superuser_+_using_the_collection_name (0.17s)
+    --- PASS: TestCollectionDelete/authorized_as_superuser_+_using_the_collection_id (0.17s)
+    --- PASS: TestCollectionDelete/authorized_as_superuser_+_trying_to_delete_a_system_collection (0.05s)
+    --- PASS: TestCollectionDelete/authorized_as_superuser_+_trying_to_delete_a_referenced_collection (0.06s)
+    --- PASS: TestCollectionDelete/authorized_as_superuser_+_deleting_a_view (0.10s)
+    --- PASS: TestCollectionDelete/OnCollectionDeleteRequest_tx_body_write_check (0.07s)
+=== CONT  TestRequireAuth
+=== RUN   TestRequireAuth/guest
+=== RUN   TestCollectionView/OnCollectionViewRequest_tx_body_write_check
+=== RUN   TestRequireAuth/expired_token
+--- PASS: TestCollectionView (0.32s)
+    --- PASS: TestCollectionView/unauthorized (0.04s)
+    --- PASS: TestCollectionView/authorized_as_regular_user (0.05s)
+    --- PASS: TestCollectionView/authorized_as_superuser_+_nonexisting_collection_identifier (0.05s)
+    --- PASS: TestCollectionView/authorized_as_superuser_+_using_the_collection_name (0.05s)
+    --- PASS: TestCollectionView/authorized_as_superuser_+_using_the_collection_id (0.05s)
+    --- PASS: TestCollectionView/OnCollectionViewRequest_tx_body_write_check (0.07s)
+=== CONT  TestCollectionsList
+=== RUN   TestCollectionsList/unauthorized
+=== RUN   TestRequireAuth/invalid_token
+=== RUN   TestCollectionsList/authorized_as_regular_user
+=== RUN   TestRequireAuth/valid_record_auth_token_with_no_collection_restrictions
+=== RUN   TestCollectionsList/authorized_as_superuser
+=== RUN   TestRequireAuth/valid_record_static_auth_token
+=== RUN   TestCollectionsList/authorized_as_superuser_+_paging_and_sorting
+=== RUN   TestRequireAuth/valid_record_auth_token_with_collection_not_in_the_restricted_list
+=== RUN   TestRequireAuth/valid_record_auth_token_with_collection_in_the_restricted_list
+=== RUN   TestCollectionsList/authorized_as_superuser_+_invalid_filter
+=== RUN   TestCollectionsList/authorized_as_superuser_+_valid_filter
+=== RUN   TestRequireAuth/valid_record_auth_token_with_Bearer_case-insensitive_prefix
+--- PASS: TestRequireAuth (0.46s)
+    --- PASS: TestRequireAuth/guest (0.04s)
+    --- PASS: TestRequireAuth/expired_token (0.10s)
+    --- PASS: TestRequireAuth/invalid_token (0.05s)
+    --- PASS: TestRequireAuth/valid_record_auth_token_with_no_collection_restrictions (0.04s)
+    --- PASS: TestRequireAuth/valid_record_static_auth_token (0.06s)
+    --- PASS: TestRequireAuth/valid_record_auth_token_with_collection_not_in_the_restricted_list (0.04s)
+    --- PASS: TestRequireAuth/valid_record_auth_token_with_collection_in_the_restricted_list (0.06s)
+    --- PASS: TestRequireAuth/valid_record_auth_token_with_Bearer_case-insensitive_prefix (0.05s)
+=== CONT  TestRequireGuestOnly
+=== RUN   TestRequireGuestOnly/valid_regular_user_token
+=== RUN   TestCollectionsList/OnCollectionsListRequest_tx_body_write_check
+=== RUN   TestRequireGuestOnly/valid_superuser_auth_token
+--- PASS: TestCollectionsList (0.42s)
+    --- PASS: TestCollectionsList/unauthorized (0.08s)
+    --- PASS: TestCollectionsList/authorized_as_regular_user (0.05s)
+    --- PASS: TestCollectionsList/authorized_as_superuser (0.05s)
+    --- PASS: TestCollectionsList/authorized_as_superuser_+_paging_and_sorting (0.06s)
+    --- PASS: TestCollectionsList/authorized_as_superuser_+_invalid_filter (0.05s)
+    --- PASS: TestCollectionsList/authorized_as_superuser_+_valid_filter (0.06s)
+    --- PASS: TestCollectionsList/OnCollectionsListRequest_tx_body_write_check (0.06s)
+=== CONT  TestCollectionRLS
+=== RUN   TestCollectionRLS/unauthorized
+=== RUN   TestRequireGuestOnly/expired/invalid_token
+=== RUN   TestCollectionRLS/authorized_as_regular_user
+=== RUN   TestCollectionRLS/authorized_as_superuser_+_missing_collection
+=== RUN   TestRequireGuestOnly/guest
+--- PASS: TestRequireGuestOnly (0.22s)
+    --- PASS: TestRequireGuestOnly/valid_regular_user_token (0.06s)
+    --- PASS: TestRequireGuestOnly/valid_superuser_auth_token (0.06s)
+    --- PASS: TestRequireGuestOnly/expired/invalid_token (0.05s)
+    --- PASS: TestRequireGuestOnly/guest (0.05s)
+=== CONT  TestLogRequestBenignErrors
+=== RUN   TestCollectionRLS/authorized_as_superuser_+_partial_collection
+=== RUN   TestLogRequestBenignErrors/benign_client_disconnect_logs_at_INFO_level
+=== RUN   TestCollectionRLS/authorized_as_superuser_+_view_collection
+--- PASS: TestCollectionRLS (0.36s)
+    --- PASS: TestCollectionRLS/unauthorized (0.05s)
+    --- PASS: TestCollectionRLS/authorized_as_regular_user (0.05s)
+    --- PASS: TestCollectionRLS/authorized_as_superuser_+_missing_collection (0.06s)
+    --- PASS: TestCollectionRLS/authorized_as_superuser_+_partial_collection (0.05s)
+    --- PASS: TestCollectionRLS/authorized_as_superuser_+_view_collection (0.15s)
+=== CONT  TestCollectionsImport
+=== RUN   TestCollectionsImport/unauthorized
+=== RUN   TestCollectionsImport/authorized_as_regular_user
+=== RUN   TestCollectionsImport/authorized_as_superuser_+_empty_collections
+=== RUN   TestCollectionsImport/authorized_as_superuser_+_collections_validator_failure
+=== RUN   TestCollectionsImport/authorized_as_superuser_+_non-validator_failure
+=== RUN   TestCollectionsImport/authorized_as_superuser_+_successful_collections_create
+=== RUN   TestCollectionsImport/authorized_as_superuser_+_create/update/delete
+=== RUN   TestCollectionsImport/OnCollectionsImportRequest_tx_body_write_check
+--- PASS: TestCollectionsImport (0.50s)
+    --- PASS: TestCollectionsImport/unauthorized (0.04s)
+    --- PASS: TestCollectionsImport/authorized_as_regular_user (0.04s)
+    --- PASS: TestCollectionsImport/authorized_as_superuser_+_empty_collections (0.03s)
+    --- PASS: TestCollectionsImport/authorized_as_superuser_+_collections_validator_failure (0.07s)
+    --- PASS: TestCollectionsImport/authorized_as_superuser_+_non-validator_failure (0.04s)
+    --- PASS: TestCollectionsImport/authorized_as_superuser_+_successful_collections_create (0.09s)
+    --- PASS: TestCollectionsImport/authorized_as_superuser_+_create/update/delete (0.09s)
+    --- PASS: TestCollectionsImport/OnCollectionsImportRequest_tx_body_write_check (0.10s)
+=== CONT  TestRejectUnknownToken
+=== RUN   TestRejectUnknownToken/no_auth_token
+=== RUN   TestRejectUnknownToken/valid_auth_token
+=== RUN   TestRejectUnknownToken/invalid/expired_auth_token
+=== RUN   TestRejectUnknownToken/unknown_token
+=== RUN   TestRejectUnknownToken/invalid_service_account_token
+=== RUN   TestRejectUnknownToken/valid_service_account_token_preserved
+=== RUN   TestRejectUnknownToken/valid_service_account_token_preserved/valid_service_account_token
+--- PASS: TestRejectUnknownToken (0.22s)
+    --- PASS: TestRejectUnknownToken/no_auth_token (0.03s)
+    --- PASS: TestRejectUnknownToken/valid_auth_token (0.03s)
+    --- PASS: TestRejectUnknownToken/invalid/expired_auth_token (0.04s)
+    --- PASS: TestRejectUnknownToken/unknown_token (0.03s)
+    --- PASS: TestRejectUnknownToken/invalid_service_account_token (0.04s)
+    --- PASS: TestRejectUnknownToken/valid_service_account_token_preserved (0.04s)
+        --- PASS: TestRejectUnknownToken/valid_service_account_token_preserved/valid_service_account_token (0.00s)
+=== CONT  TestBatchRequest
+=== RUN   TestBatchRequest/disabled_batch_requets
+=== RUN   TestBatchRequest/max_request_limits_reached
+=== RUN   TestBatchRequest/trigger_requests_validations
+=== RUN   TestBatchRequest/unknown_batch_request_action
+=== RUN   TestBatchRequest/base_2_successful_and_1_failed_(public_collection)
+=== RUN   TestBatchRequest/base_4_successful_(public_collection)
+=== RUN   TestBatchRequest/mixed_create/update/delete_(non-superuser_rule_failure)
+=== RUN   TestBatchRequest/mixed_create/update/delete_(superuser_rule_failure)
+=== RUN   TestBatchRequest/mixed_create/update/delete_(rules_success)
+=== RUN   TestBatchRequest/mixed_create/update/delete_(superuser_auth)
+=== RUN   TestBatchRequest/cascade_delete/update
+=== RUN   TestBatchRequest/transaction_timeout
+=== RUN   TestBatchRequest/multipart/form-data_+_file_upload
+=== RUN   TestBatchRequest/create/update_with_expand_query_params
+=== RUN   TestBatchRequest/check_body_limit_middleware
+--- PASS: TestBatchRequest (1.74s)
+    --- PASS: TestBatchRequest/disabled_batch_requets (0.03s)
+    --- PASS: TestBatchRequest/max_request_limits_reached (0.03s)
+    --- PASS: TestBatchRequest/trigger_requests_validations (0.03s)
+    --- PASS: TestBatchRequest/unknown_batch_request_action (0.04s)
+    --- PASS: TestBatchRequest/base_2_successful_and_1_failed_(public_collection) (0.04s)
+    --- PASS: TestBatchRequest/base_4_successful_(public_collection) (0.15s)
+    --- PASS: TestBatchRequest/mixed_create/update/delete_(non-superuser_rule_failure) (0.05s)
+    --- PASS: TestBatchRequest/mixed_create/update/delete_(superuser_rule_failure) (0.04s)
+    --- PASS: TestBatchRequest/mixed_create/update/delete_(rules_success) (0.05s)
+    --- PASS: TestBatchRequest/mixed_create/update/delete_(superuser_auth) (0.04s)
+    --- PASS: TestBatchRequest/cascade_delete/update (0.05s)
+    --- PASS: TestBatchRequest/transaction_timeout (1.05s)
+    --- PASS: TestBatchRequest/multipart/form-data_+_file_upload (0.06s)
+    --- PASS: TestBatchRequest/create/update_with_expand_query_params (0.04s)
+    --- PASS: TestBatchRequest/check_body_limit_middleware (0.04s)
+=== CONT  TestPanicRecover
+=== RUN   TestPanicRecover/panic_from_route
+=== RUN   TestPanicRecover/panic_from_middleware
+--- PASS: TestPanicRecover (0.07s)
+    --- PASS: TestPanicRecover/panic_from_route (0.04s)
+    --- PASS: TestPanicRecover/panic_from_middleware (0.04s)
+=== CONT  TestMustSubFS
+--- PASS: TestMustSubFS (0.00s)
+=== CONT  TestSharedRateLimitMiddleware
+--- PASS: TestLogRequestBenignErrors (3.08s)
+    --- PASS: TestLogRequestBenignErrors/benign_client_disconnect_logs_at_INFO_level (0.00s)
+=== CONT  TestStatic
+=== RUN   TestStatic/0__false
+=== RUN   TestStatic/1_missing/a/b/c_false
+=== RUN   TestStatic/2_missing/a/b/c_true
+=== RUN   TestStatic/3_testroot_false
+=== RUN   TestStatic/4_test_false
+=== RUN   TestStatic/5_sub2_false
+=== RUN   TestStatic/6_sub2/_false
+=== RUN   TestStatic/7_sub2/test_false
+=== RUN   TestStatic/8_sub2/test/_false
+=== RUN   TestStatic/9_/../testroot_false
+=== RUN   TestStatic/10_/../testroot_true
+=== RUN   TestStatic/11_\../testroot_false
+=== RUN   TestStatic/12_\../testroot_true
+=== RUN   TestStatic/13_../testroot_false
+=== RUN   TestStatic/14_../testroot_true
+=== RUN   TestStatic/15_../../testroot_false
+=== RUN   TestStatic/16_../../testroot_true
+=== RUN   TestStatic/17_..\testroot_false
+=== RUN   TestStatic/18_..\testroot_true
+=== RUN   TestStatic/19_..\..\testroot_false
+=== RUN   TestStatic/20_..\..\testroot_true
+=== RUN   TestStatic/21_../..\testroot_false
+=== RUN   TestStatic/22_../..\testroot_true
+=== RUN   TestStatic/23_..\..//testroot_false
+=== RUN   TestStatic/24_..\..//testroot_true
+=== RUN   TestStatic/25_%2e%2e%2ftestroot_false
+=== RUN   TestStatic/26_%2e%2e%2ftestroot_true
+=== RUN   TestStatic/27_%2e%2e%2f%2e%2e%2ftestroot_false
+=== RUN   TestStatic/28_%2e%2e%2f%2e%2e%2ftestroot_true
+=== RUN   TestStatic/29_%2e%2e/testroot_false
+=== RUN   TestStatic/30_%2e%2e/testroot_true
+=== RUN   TestStatic/31_%2e%2e/%2e%2e/testroot_false
+=== RUN   TestStatic/32_%2e%2e/%2e%2e/testroot_true
+=== RUN   TestStatic/33_..%2ftestroot_false
+=== RUN   TestStatic/34_..%2ftestroot_true
+=== RUN   TestStatic/35_..%2f..%2ftestroot_false
+=== RUN   TestStatic/36_..%2f..%2ftestroot_true
+=== RUN   TestStatic/37_%2e%2e%5ctestroot_false
+=== RUN   TestStatic/38_%2e%2e%5ctestroot_true
+=== RUN   TestStatic/39_%2e%2e%5c%2e%2e%5ctestroot_false
+=== RUN   TestStatic/40_%2e%2e%5c%2e%2e%5ctestroot_true
+=== RUN   TestStatic/41_%2e%2e\testroot_false
+=== RUN   TestStatic/42_%2e%2e\testroot_true
+=== RUN   TestStatic/43_%2e%2e\%2e%2e\testroot_false
+=== RUN   TestStatic/44_%2e%2e\%2e%2e\testroot_true
+=== RUN   TestStatic/45_..%5ctestroot_false
+=== RUN   TestStatic/46_..%5ctestroot_true
+=== RUN   TestStatic/47_..%5c..%5ctestroot_false
+=== RUN   TestStatic/48_..%5c..%5ctestroot_true
+=== RUN   TestStatic/49_%252e%252e%255ctestroot_false
+=== RUN   TestStatic/50_%252e%252e%255ctestroot_true
+=== RUN   TestStatic/51_%252e%252e%255c%252e%252e%255ctestroot_false
+=== RUN   TestStatic/52_%252e%252e%255c%252e%252e%255ctestroot_true
+=== RUN   TestStatic/53_..%255ctestroot_false
+=== RUN   TestStatic/54_..%255ctestroot_true
+=== RUN   TestStatic/55_..%255c..%255ctestroot_false
+=== RUN   TestStatic/56_..%255c..%255ctestroot_true
+--- PASS: TestStatic (0.04s)
+    --- PASS: TestStatic/0__false (0.00s)
+    --- PASS: TestStatic/1_missing/a/b/c_false (0.00s)
+    --- PASS: TestStatic/2_missing/a/b/c_true (0.00s)
+    --- PASS: TestStatic/3_testroot_false (0.00s)
+    --- PASS: TestStatic/4_test_false (0.00s)
+    --- PASS: TestStatic/5_sub2_false (0.00s)
+    --- PASS: TestStatic/6_sub2/_false (0.00s)
+    --- PASS: TestStatic/7_sub2/test_false (0.00s)
+    --- PASS: TestStatic/8_sub2/test/_false (0.00s)
+    --- PASS: TestStatic/9_/../testroot_false (0.00s)
+    --- PASS: TestStatic/10_/../testroot_true (0.00s)
+    --- PASS: TestStatic/11_\../testroot_false (0.00s)
+    --- PASS: TestStatic/12_\../testroot_true (0.00s)
+    --- PASS: TestStatic/13_../testroot_false (0.00s)
+    --- PASS: TestStatic/14_../testroot_true (0.00s)
+    --- PASS: TestStatic/15_../../testroot_false (0.00s)
+    --- PASS: TestStatic/16_../../testroot_true (0.00s)
+    --- PASS: TestStatic/17_..\testroot_false (0.00s)
+    --- PASS: TestStatic/18_..\testroot_true (0.00s)
+    --- PASS: TestStatic/19_..\..\testroot_false (0.00s)
+    --- PASS: TestStatic/20_..\..\testroot_true (0.00s)
+    --- PASS: TestStatic/21_../..\testroot_false (0.00s)
+    --- PASS: TestStatic/22_../..\testroot_true (0.00s)
+    --- PASS: TestStatic/23_..\..//testroot_false (0.00s)
+    --- PASS: TestStatic/24_..\..//testroot_true (0.00s)
+    --- PASS: TestStatic/25_%2e%2e%2ftestroot_false (0.00s)
+    --- PASS: TestStatic/26_%2e%2e%2ftestroot_true (0.00s)
+    --- PASS: TestStatic/27_%2e%2e%2f%2e%2e%2ftestroot_false (0.00s)
+    --- PASS: TestStatic/28_%2e%2e%2f%2e%2e%2ftestroot_true (0.00s)
+    --- PASS: TestStatic/29_%2e%2e/testroot_false (0.00s)
+    --- PASS: TestStatic/30_%2e%2e/testroot_true (0.00s)
+    --- PASS: TestStatic/31_%2e%2e/%2e%2e/testroot_false (0.00s)
+    --- PASS: TestStatic/32_%2e%2e/%2e%2e/testroot_true (0.00s)
+    --- PASS: TestStatic/33_..%2ftestroot_false (0.00s)
+    --- PASS: TestStatic/34_..%2ftestroot_true (0.00s)
+    --- PASS: TestStatic/35_..%2f..%2ftestroot_false (0.00s)
+    --- PASS: TestStatic/36_..%2f..%2ftestroot_true (0.00s)
+    --- PASS: TestStatic/37_%2e%2e%5ctestroot_false (0.00s)
+    --- PASS: TestStatic/38_%2e%2e%5ctestroot_true (0.00s)
+    --- PASS: TestStatic/39_%2e%2e%5c%2e%2e%5ctestroot_false (0.00s)
+    --- PASS: TestStatic/40_%2e%2e%5c%2e%2e%5ctestroot_true (0.00s)
+    --- PASS: TestStatic/41_%2e%2e\testroot_false (0.00s)
+    --- PASS: TestStatic/42_%2e%2e\testroot_true (0.00s)
+    --- PASS: TestStatic/43_%2e%2e\%2e%2e\testroot_false (0.00s)
+    --- PASS: TestStatic/44_%2e%2e\%2e%2e\testroot_true (0.00s)
+    --- PASS: TestStatic/45_..%5ctestroot_false (0.00s)
+    --- PASS: TestStatic/46_..%5ctestroot_true (0.00s)
+    --- PASS: TestStatic/47_..%5c..%5ctestroot_false (0.00s)
+    --- PASS: TestStatic/48_..%5c..%5ctestroot_true (0.00s)
+    --- PASS: TestStatic/49_%252e%252e%255ctestroot_false (0.00s)
+    --- PASS: TestStatic/50_%252e%252e%255ctestroot_true (0.00s)
+    --- PASS: TestStatic/51_%252e%252e%255c%252e%252e%255ctestroot_false (0.00s)
+    --- PASS: TestStatic/52_%252e%252e%255c%252e%252e%255ctestroot_true (0.00s)
+    --- PASS: TestStatic/53_..%255ctestroot_false (0.00s)
+    --- PASS: TestStatic/54_..%255ctestroot_true (0.00s)
+    --- PASS: TestStatic/55_..%255c..%255ctestroot_false (0.00s)
+    --- PASS: TestStatic/56_..%255c..%255ctestroot_true (0.00s)
+=== CONT  TestMCPRouteWithStaticFiles
+--- PASS: TestMCPRouteWithStaticFiles (0.04s)
+=== CONT  TestWrapStdMiddleware
+--- PASS: TestWrapStdMiddleware (0.03s)
+=== CONT  TestLogsTruncate
+=== RUN   TestLogsTruncate/unauthorized
+=== RUN   TestLogsTruncate/authorized_as_regular_user
+=== RUN   TestLogsTruncate/authorized_as_superuser
+--- PASS: TestLogsTruncate (0.11s)
+    --- PASS: TestLogsTruncate/unauthorized (0.03s)
+    --- PASS: TestLogsTruncate/authorized_as_regular_user (0.04s)
+    --- PASS: TestLogsTruncate/authorized_as_superuser (0.04s)
+=== CONT  TestWrapStdHandler
+--- PASS: TestWrapStdHandler (0.03s)
+=== CONT  TestLogsStats
+=== RUN   TestLogsStats/unauthorized
+=== RUN   TestLogsStats/authorized_as_regular_user
+=== RUN   TestLogsStats/authorized_as_superuser
+=== RUN   TestLogsStats/authorized_as_superuser_+_filter
+--- PASS: TestLogsStats (0.15s)
+    --- PASS: TestLogsStats/unauthorized (0.04s)
+    --- PASS: TestLogsStats/authorized_as_regular_user (0.04s)
+    --- PASS: TestLogsStats/authorized_as_superuser (0.04s)
+    --- PASS: TestLogsStats/authorized_as_superuser_+_filter (0.04s)
+=== CONT  TestBackupsRestore
+=== RUN   TestBackupsRestore/unauthorized
+=== RUN   TestBackupsRestore/authorized_as_regular_user
+--- PASS: TestSharedRateLimitMiddleware (1.17s)
+=== CONT  TestLogView
+=== RUN   TestLogView/unauthorized
+=== RUN   TestBackupsRestore/authorized_as_superuser_(missing_file)
+=== RUN   TestLogView/authorized_as_regular_user
+=== RUN   TestLogView/authorized_as_superuser_(nonexisting_request_log)
+=== RUN   TestLogView/authorized_as_superuser_(existing_request_log)
+--- PASS: TestLogView (0.21s)
+    --- PASS: TestLogView/unauthorized (0.08s)
+    --- PASS: TestLogView/authorized_as_regular_user (0.05s)
+    --- PASS: TestLogView/authorized_as_superuser_(nonexisting_request_log) (0.04s)
+    --- PASS: TestLogView/authorized_as_superuser_(existing_request_log) (0.05s)
+=== CONT  TestBackupsDelete
+=== RUN   TestBackupsDelete/unauthorized
+=== RUN   TestBackupsRestore/authorized_as_superuser_(active_backup_process)
+=== RUN   TestBackupsDelete/authorized_as_regular_user
+--- PASS: TestBackupsRestore (1.08s)
+    --- PASS: TestBackupsRestore/unauthorized (0.24s)
+    --- PASS: TestBackupsRestore/authorized_as_regular_user (0.26s)
+    --- PASS: TestBackupsRestore/authorized_as_superuser_(missing_file) (0.30s)
+    --- PASS: TestBackupsRestore/authorized_as_superuser_(active_backup_process) (0.28s)
+=== CONT  TestLogsList
+=== RUN   TestLogsList/unauthorized
+=== RUN   TestLogsList/authorized_as_regular_user
+=== RUN   TestBackupsDelete/authorized_as_superuser_(missing_file)
+=== RUN   TestLogsList/authorized_as_superuser
+=== RUN   TestLogsList/authorized_as_superuser_+_filter
+=== RUN   TestBackupsDelete/authorized_as_superuser_(existing_file_with_matching_active_backup)
+--- PASS: TestLogsList (0.48s)
+    --- PASS: TestLogsList/unauthorized (0.14s)
+    --- PASS: TestLogsList/authorized_as_regular_user (0.07s)
+    --- PASS: TestLogsList/authorized_as_superuser (0.15s)
+    --- PASS: TestLogsList/authorized_as_superuser_+_filter (0.11s)
+=== CONT  TestBackupsDownload
+=== RUN   TestBackupsDownload/unauthorized
+=== RUN   TestBackupsDownload/with_record_auth_header
+=== RUN   TestBackupsDelete/authorized_as_superuser_(existing_file_and_no_matching_active_backup)
+=== RUN   TestBackupsDelete/authorized_as_superuser_(backup_with_escaped_character)
+=== RUN   TestBackupsDownload/with_superuser_auth_header
+--- PASS: TestBackupsDelete (1.81s)
+    --- PASS: TestBackupsDelete/unauthorized (0.39s)
+    --- PASS: TestBackupsDelete/authorized_as_regular_user (0.27s)
+    --- PASS: TestBackupsDelete/authorized_as_superuser_(missing_file) (0.26s)
+    --- PASS: TestBackupsDelete/authorized_as_superuser_(existing_file_with_matching_active_backup) (0.30s)
+    --- PASS: TestBackupsDelete/authorized_as_superuser_(existing_file_and_no_matching_active_backup) (0.30s)
+    --- PASS: TestBackupsDelete/authorized_as_superuser_(backup_with_escaped_character) (0.30s)
+=== CONT  TestFindOrCreateInstallerSuperuserConcurrently
+=== RUN   TestBackupsDownload/with_empty_or_invalid_token
+--- PASS: TestFindOrCreateInstallerSuperuserConcurrently (0.19s)
+=== CONT  TestBackupUpload
+=== RUN   TestBackupUpload/unauthorized
+=== RUN   TestBackupUpload/authorized_as_regular_user
+=== RUN   TestBackupsDownload/with_valid_record_auth_token
+=== RUN   TestBackupUpload/authorized_as_superuser_(missing_file)
+=== RUN   TestBackupUpload/authorized_as_superuser_(existing_backup_name)
+=== RUN   TestBackupUpload/authorized_as_superuser_(valid_file)
+=== RUN   TestBackupsDownload/with_valid_record_file_token
+=== RUN   TestBackupUpload/ensure_that_the_default_body_limit_is_skipped
+--- PASS: TestBackupUpload (0.48s)
+    --- PASS: TestBackupUpload/unauthorized (0.05s)
+    --- PASS: TestBackupUpload/authorized_as_regular_user (0.04s)
+    --- PASS: TestBackupUpload/authorized_as_superuser_(missing_file) (0.15s)
+    --- PASS: TestBackupUpload/authorized_as_superuser_(existing_backup_name) (0.04s)
+    --- PASS: TestBackupUpload/authorized_as_superuser_(valid_file) (0.04s)
+    --- PASS: TestBackupUpload/ensure_that_the_default_body_limit_is_skipped (0.15s)
+=== CONT  TestHealthAPI
+=== RUN   TestHealthAPI/GET_health_status_(guest)
+=== RUN   TestHealthAPI/GET_health_status_(regular_user)
+=== RUN   TestBackupsDownload/with_valid_superuser_auth_token
+=== RUN   TestHealthAPI/GET_health_status_(superuser)
+=== RUN   TestHealthAPI/GET_health_readiness_(guest)
+=== RUN   TestHealthAPI/GET_health_readiness_(superuser)
+=== RUN   TestHealthAPI/GET_health_readiness_with_a_disconnected_cluster_node
+=== RUN   TestHealthAPI/GET_health_without_readiness_and_a_disconnected_cluster_node
+=== RUN   TestBackupsDownload/with_expired_superuser_file_token
+--- PASS: TestHealthAPI (0.43s)
+    --- PASS: TestHealthAPI/GET_health_status_(guest) (0.04s)
+    --- PASS: TestHealthAPI/GET_health_status_(regular_user) (0.05s)
+    --- PASS: TestHealthAPI/GET_health_status_(superuser) (0.15s)
+    --- PASS: TestHealthAPI/GET_health_readiness_(guest) (0.05s)
+    --- PASS: TestHealthAPI/GET_health_readiness_(superuser) (0.04s)
+    --- PASS: TestHealthAPI/GET_health_readiness_with_a_disconnected_cluster_node (0.05s)
+    --- PASS: TestHealthAPI/GET_health_without_readiness_and_a_disconnected_cluster_node (0.05s)
+=== CONT  TestBackupsCreate
+=== RUN   TestBackupsCreate/unauthorized
+=== RUN   TestBackupsCreate/authorized_as_regular_user
+=== RUN   TestBackupsCreate/authorized_as_superuser_(pending_backup)
+=== RUN   TestBackupsDownload/with_valid_superuser_file_token_but_missing_backup_name
+=== RUN   TestBackupsCreate/authorized_as_superuser_(autogenerated_name)
+=== RUN   TestBackupsCreate/authorized_as_superuser_(invalid_name)
+=== RUN   TestBackupsDownload/with_valid_superuser_file_token
+=== RUN   TestBackupsCreate/authorized_as_superuser_(valid_name)
+--- PASS: TestBackupsCreate (0.61s)
+    --- PASS: TestBackupsCreate/unauthorized (0.14s)
+    --- PASS: TestBackupsCreate/authorized_as_regular_user (0.05s)
+    --- PASS: TestBackupsCreate/authorized_as_superuser_(pending_backup) (0.05s)
+    --- PASS: TestBackupsCreate/authorized_as_superuser_(autogenerated_name) (0.12s)
+    --- PASS: TestBackupsCreate/authorized_as_superuser_(invalid_name) (0.15s)
+    --- PASS: TestBackupsCreate/authorized_as_superuser_(valid_name) (0.11s)
+=== CONT  TestConcurrentThumbsGeneration
+--- PASS: TestConcurrentThumbsGeneration (0.10s)
+=== CONT  TestBackupsList
+=== RUN   TestBackupsList/unauthorized
+=== RUN   TestBackupsDownload/with_valid_superuser_file_token_and_backup_name_with_escaped_char
+=== RUN   TestBackupsList/authorized_as_regular_user
+=== RUN   TestBackupsDownload/with_valid_superuser_file_token_AND_whitelisted_IP
+=== RUN   TestBackupsDownload/with_valid_superuser_file_token_BUT_non-whitelisted_IP
+=== RUN   TestBackupsList/authorized_as_superuser_(empty_list)
+=== RUN   TestBackupsList/authorized_as_superuser
+--- PASS: TestBackupsDownload (3.66s)
+    --- PASS: TestBackupsDownload/unauthorized (0.29s)
+    --- PASS: TestBackupsDownload/with_record_auth_header (0.30s)
+    --- PASS: TestBackupsDownload/with_superuser_auth_header (0.30s)
+    --- PASS: TestBackupsDownload/with_empty_or_invalid_token (0.27s)
+    --- PASS: TestBackupsDownload/with_valid_record_auth_token (0.24s)
+    --- PASS: TestBackupsDownload/with_valid_record_file_token (0.24s)
+    --- PASS: TestBackupsDownload/with_valid_superuser_auth_token (0.30s)
+    --- PASS: TestBackupsDownload/with_expired_superuser_file_token (0.28s)
+    --- PASS: TestBackupsDownload/with_valid_superuser_file_token_but_missing_backup_name (0.27s)
+    --- PASS: TestBackupsDownload/with_valid_superuser_file_token (0.31s)
+    --- PASS: TestBackupsDownload/with_valid_superuser_file_token_and_backup_name_with_escaped_char (0.31s)
+    --- PASS: TestBackupsDownload/with_valid_superuser_file_token_AND_whitelisted_IP (0.28s)
+    --- PASS: TestBackupsDownload/with_valid_superuser_file_token_BUT_non-whitelisted_IP (0.27s)
+=== CONT  TestFileDownload
+=== RUN   TestFileDownload/(HEAD)_missing_collection
+=== RUN   TestFileDownload/missing_collection
+=== RUN   TestFileDownload/(HEAD)_missing_record
+=== RUN   TestFileDownload/missing_record
+--- PASS: TestBackupsList (1.14s)
+    --- PASS: TestBackupsList/unauthorized (0.31s)
+    --- PASS: TestBackupsList/authorized_as_regular_user (0.38s)
+    --- PASS: TestBackupsList/authorized_as_superuser_(empty_list) (0.15s)
+    --- PASS: TestBackupsList/authorized_as_superuser (0.30s)
+=== CONT  TestRealtimeStoreHookAndDeleteEvent_NilDBErrorContract
+--- PASS: TestRealtimeStoreHookAndDeleteEvent_NilDBErrorContract (0.00s)
+=== CONT  TestMemoizeRealtimeGuestAccessCheck
+--- PASS: TestMemoizeRealtimeGuestAccessCheck (0.00s)
+=== RUN   TestFileDownload/(HEAD)_missing_file
+=== RUN   TestFileDownload/missing_file
+=== RUN   TestFileDownload/(HEAD)_existing_image
+=== RUN   TestFileDownload/existing_image
+=== RUN   TestFileDownload/(HEAD)_existing_image_-_missing_thumb_(should_fallback_to_the_original)
+=== RUN   TestFileDownload/existing_image_-_missing_thumb_(should_fallback_to_the_original)
+=== RUN   TestFileDownload/(HEAD)_existing_image_-_existing_thumb_(crop_center)
+=== RUN   TestFileDownload/existing_image_-_existing_thumb_(crop_center)
+=== RUN   TestFileDownload/(HEAD)_existing_image_-_existing_thumb_(crop_top)
+=== RUN   TestFileDownload/existing_image_-_existing_thumb_(crop_top)
+=== RUN   TestFileDownload/(HEAD)_existing_image_-_existing_thumb_(crop_bottom)
+=== RUN   TestFileDownload/existing_image_-_existing_thumb_(crop_bottom)
+=== RUN   TestFileDownload/(HEAD)_existing_image_-_existing_thumb_(fit)
+=== RUN   TestFileDownload/existing_image_-_existing_thumb_(fit)
+=== RUN   TestFileDownload/(HEAD)_existing_image_-_existing_thumb_(zero_width)
+=== RUN   TestFileDownload/existing_image_-_existing_thumb_(zero_width)
+=== RUN   TestFileDownload/(HEAD)_existing_image_-_existing_thumb_(zero_height)
+=== RUN   TestFileDownload/existing_image_-_existing_thumb_(zero_height)
+=== RUN   TestFileDownload/(HEAD)_existing_non_image_file_-_thumb_parameter_should_be_ignored
+=== RUN   TestFileDownload/existing_non_image_file_-_thumb_parameter_should_be_ignored
+=== RUN   TestFileDownload/(HEAD)_protected_file_-_superuser_with_expired_file_token
+=== RUN   TestFileDownload/protected_file_-_superuser_with_expired_file_token
+=== RUN   TestFileDownload/(HEAD)_protected_file_-_superuser_with_valid_file_token
+=== RUN   TestFileDownload/protected_file_-_superuser_with_valid_file_token
+=== RUN   TestFileDownload/(HEAD)_protected_file_-_superuser_with_non-whitelisted_IP
+=== RUN   TestFileDownload/protected_file_-_superuser_with_non-whitelisted_IP
+=== RUN   TestFileDownload/(HEAD)_protected_file_-_superuser_with_whitelisted_IP
+=== RUN   TestFileDownload/protected_file_-_superuser_with_whitelisted_IP
+=== RUN   TestFileDownload/(HEAD)_protected_file_-_guest_without_view_access
+=== RUN   TestFileDownload/protected_file_-_guest_without_view_access
+=== RUN   TestFileDownload/(HEAD)_protected_file_-_guest_with_view_access
+=== RUN   TestFileDownload/protected_file_-_guest_with_view_access
+=== RUN   TestFileDownload/(HEAD)_protected_file_-_auth_record_without_view_access
+=== RUN   TestFileDownload/protected_file_-_auth_record_without_view_access
+=== RUN   TestFileDownload/(HEAD)_protected_file_-_auth_record_with_view_access
+=== RUN   TestFileDownload/protected_file_-_auth_record_with_view_access
+=== RUN   TestFileDownload/(HEAD)_protected_file_in_view_(view's_View_API_rule_failure)
+=== RUN   TestFileDownload/protected_file_in_view_(view's_View_API_rule_failure)
+=== RUN   TestFileDownload/(HEAD)_protected_file_in_view_(view's_View_API_rule_success)
+=== RUN   TestFileDownload/protected_file_in_view_(view's_View_API_rule_success)
+=== RUN   TestFileDownload/(HEAD)_RateLimit_rule_-_users:file
+=== RUN   TestFileDownload/RateLimit_rule_-_users:file
+=== RUN   TestFileDownload/(HEAD)_RateLimit_rule_-_*:file
+=== RUN   TestFileDownload/RateLimit_rule_-_*:file
+--- PASS: TestFileDownload (2.30s)
+    --- PASS: TestFileDownload/(HEAD)_missing_collection (0.06s)
+    --- PASS: TestFileDownload/missing_collection (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_missing_record (0.05s)
+    --- PASS: TestFileDownload/missing_record (0.05s)
+    --- PASS: TestFileDownload/(HEAD)_missing_file (0.03s)
+    --- PASS: TestFileDownload/missing_file (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_existing_image (0.04s)
+    --- PASS: TestFileDownload/existing_image (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_existing_image_-_missing_thumb_(should_fallback_to_the_original) (0.03s)
+    --- PASS: TestFileDownload/existing_image_-_missing_thumb_(should_fallback_to_the_original) (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_existing_image_-_existing_thumb_(crop_center) (0.03s)
+    --- PASS: TestFileDownload/existing_image_-_existing_thumb_(crop_center) (0.15s)
+    --- PASS: TestFileDownload/(HEAD)_existing_image_-_existing_thumb_(crop_top) (0.04s)
+    --- PASS: TestFileDownload/existing_image_-_existing_thumb_(crop_top) (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_existing_image_-_existing_thumb_(crop_bottom) (0.04s)
+    --- PASS: TestFileDownload/existing_image_-_existing_thumb_(crop_bottom) (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_existing_image_-_existing_thumb_(fit) (0.03s)
+    --- PASS: TestFileDownload/existing_image_-_existing_thumb_(fit) (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_existing_image_-_existing_thumb_(zero_width) (0.04s)
+    --- PASS: TestFileDownload/existing_image_-_existing_thumb_(zero_width) (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_existing_image_-_existing_thumb_(zero_height) (0.04s)
+    --- PASS: TestFileDownload/existing_image_-_existing_thumb_(zero_height) (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_existing_non_image_file_-_thumb_parameter_should_be_ignored (0.03s)
+    --- PASS: TestFileDownload/existing_non_image_file_-_thumb_parameter_should_be_ignored (0.03s)
+    --- PASS: TestFileDownload/(HEAD)_protected_file_-_superuser_with_expired_file_token (0.04s)
+    --- PASS: TestFileDownload/protected_file_-_superuser_with_expired_file_token (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_protected_file_-_superuser_with_valid_file_token (0.16s)
+    --- PASS: TestFileDownload/protected_file_-_superuser_with_valid_file_token (0.06s)
+    --- PASS: TestFileDownload/(HEAD)_protected_file_-_superuser_with_non-whitelisted_IP (0.04s)
+    --- PASS: TestFileDownload/protected_file_-_superuser_with_non-whitelisted_IP (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_protected_file_-_superuser_with_whitelisted_IP (0.04s)
+    --- PASS: TestFileDownload/protected_file_-_superuser_with_whitelisted_IP (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_protected_file_-_guest_without_view_access (0.04s)
+    --- PASS: TestFileDownload/protected_file_-_guest_without_view_access (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_protected_file_-_guest_with_view_access (0.04s)
+    --- PASS: TestFileDownload/protected_file_-_guest_with_view_access (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_protected_file_-_auth_record_without_view_access (0.04s)
+    --- PASS: TestFileDownload/protected_file_-_auth_record_without_view_access (0.14s)
+    --- PASS: TestFileDownload/(HEAD)_protected_file_-_auth_record_with_view_access (0.05s)
+    --- PASS: TestFileDownload/protected_file_-_auth_record_with_view_access (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_protected_file_in_view_(view's_View_API_rule_failure) (0.04s)
+    --- PASS: TestFileDownload/protected_file_in_view_(view's_View_API_rule_failure) (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_protected_file_in_view_(view's_View_API_rule_success) (0.04s)
+    --- PASS: TestFileDownload/protected_file_in_view_(view's_View_API_rule_success) (0.15s)
+    --- PASS: TestFileDownload/(HEAD)_RateLimit_rule_-_users:file (0.05s)
+    --- PASS: TestFileDownload/RateLimit_rule_-_users:file (0.04s)
+    --- PASS: TestFileDownload/(HEAD)_RateLimit_rule_-_*:file (0.03s)
+    --- PASS: TestFileDownload/RateLimit_rule_-_*:file (0.04s)
+PASS

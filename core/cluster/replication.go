@@ -174,12 +174,13 @@ type ReplicationConfig struct {
 
 // RealtimeEvent is a stored realtime event.
 type RealtimeEvent struct {
-	Id           string `db:"id"`
-	Source       string `db:"source"`
-	Op           string `db:"op"`
-	CollectionId string `db:"collection_id"`
-	RecordId     string `db:"record_id"`
-	Snapshot     string `db:"snapshot"` // json, only for the deleted records
+	Id           string    `db:"id"`
+	Source       string    `db:"source"`
+	Op           string    `db:"op"`
+	CollectionId string    `db:"collection_id"`
+	RecordId     string    `db:"record_id"`
+	Snapshot     string    `db:"snapshot"` // json, only for the deleted records
+	Created      time.Time `db:"created"`  // journal position, loaded on receipt
 }
 
 type replicationState struct {
@@ -882,7 +883,7 @@ func (c *Cluster) FindRealtimeEvents(ids []string) ([]*RealtimeEvent, error) {
 
 	events := []*RealtimeEvent{}
 
-	err = db.Select("id", "source", "op", "collection_id", "record_id", "COALESCE(snapshot::text, '') AS snapshot").
+	err = db.Select("id", "source", "op", "collection_id", "record_id", "created", "COALESCE(snapshot::text, '') AS snapshot").
 		From(RealtimeEventsTable).
 		Where(dbx.In("id", values...)).
 		OrderBy("id ASC").

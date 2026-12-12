@@ -964,3 +964,39 @@ func TestRecordFieldResolverResolveStaticRequestInfoFields(t *testing.T) {
 		t.Fatalf("Expected the original authRecord email to not be exported, got %q", v)
 	}
 }
+
+func TestRecordFieldResolverRequestAuthTenantIdStatic(t *testing.T) {
+	t.Parallel()
+
+	authCol := core.NewAuthCollection("users")
+	authCol.Fields.Add(&core.TextField{Name: core.TenantIdField})
+
+	authRec := core.NewRecord(authCol)
+	authRec.Id = "user12345678901"
+	authRec.Set(core.TenantIdField, "ten_abc12345678")
+
+	itemCol := core.NewBaseCollection("tenant_items")
+	itemCol.Fields.Add(
+		&core.TextField{Name: core.TenantIdField},
+		&core.RelationField{Name: "owner", CollectionId: authCol.Id, MaxSelect: 1},
+	)
+
+	reqInfo := &core.RequestInfo{Auth: authRec}
+
+	r := core.NewRecordFieldResolver(nil, itemCol, reqInfo, true)
+	res, err := r.Resolve("@request.auth.tenant_id")
+	if err != nil {
+		t.Fatalf("unexpected error resolving @request.auth.tenant_id: %v", err)
+	}
+	if r.HasJoins() {
+		t.Fatalf("expected zero joins for static @request.auth.tenant_id, got HasJoins()=true")
+	}
+	if len(res.Params) != 1 {
+		t.Fatalf("expected 1 bound param, got %v", res.Params)
+	}
+	for _, v := range res.Params {
+		if v != "ten_abc12345678" {
+			t.Fatalf("expected tenant_id param %q, got %#v", "ten_abc12345678", v)
+		}
+	}
+}

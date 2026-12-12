@@ -22,6 +22,11 @@ const (
 	maxDevPostgresJarSize = 200 << 20
 
 	devPostgresDownloadTimeout = 10 * time.Minute
+
+	// Maven Central rate-limits shared CI runner addresses with HTTP 429 on all
+	// endpoints at once, so a single pass over the endpoints is not enough.
+	devPostgresFetchRounds     = 4
+	devPostgresFetchRetryDelay = 5 * time.Second
 )
 
 // devPostgresJarSHA256 are the SHA-256 checksums of the zonky embedded Postgres
@@ -100,15 +105,18 @@ func ensureDevPostgresBinaries(repositoryURL string, cacheDir string, platform s
 
 	client := &http.Client{Timeout: devPostgresDownloadTimeout}
 
-	resp, err := client.Get(jarURL)
+	urls := []string{jarURL}
+	// Both endpoints are Maven Central; the pinned digest is unchanged.
+	// Custom repositories (including tests) never fall back to the internet.
+	if strings.TrimSuffix(repositoryURL, "/") == devPostgresRepositoryURL {
+		urls = append(urls, strings.Replace(jarURL, devPostgresRepositoryURL, "https://repo.maven.apache.org/maven2", 1))
+	}
+	resp, err := fetchDevPostgresJarWithRetry(client, urls, devPostgresFetchRounds, devPostgresFetchRetryDelay)
 	if err != nil {
-		return fmt.Errorf("failed to download the Postgres binaries: %w", err)
+		return err
 	}
 	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("failed to download the Postgres binaries from %s: status %d", jarURL, resp.StatusCode)
-	}
+	jarURL = resp.Request.URL.String()
 
 	jar, err := io.ReadAll(io.LimitReader(resp.Body, maxDevPostgresJarSize+1))
 	if err != nil {
@@ -137,6 +145,54 @@ func ensureDevPostgresBinaries(repositoryURL string, cacheDir string, platform s
 	}
 
 	return errors.New("the Postgres binaries jar doesn't contain a .txz archive")
+}
+
+// fetchDevPostgresJarWithRetry repeats the whole endpoint list, with a linearly
+// growing delay, only while every endpoint reported a transient failure.
+// The pinned digest is still verified by the caller; this never accepts different bytes.
+func fetchDevPostgresJarWithRetry(client *http.Client, urls []string, rounds int, delay time.Duration) (*http.Response, error) {
+	var err error
+	for round := 1; round <= rounds; round++ {
+		var resp *http.Response
+		var transient bool
+		resp, transient, err = fetchDevPostgresJarRound(client, urls)
+		if err == nil || !transient {
+			return resp, err
+		}
+		if round < rounds {
+			time.Sleep(time.Duration(round) * delay)
+		}
+	}
+	return nil, err
+}
+
+// fetchDevPostgresJar tries at most the supplied endpoints, and only
+// falls back for a rate limit or upstream server failure. The caller
+// still verifies the pinned digest before extracting any bytes.
+func fetchDevPostgresJar(client *http.Client, urls []string) (*http.Response, error) {
+	resp, _, err := fetchDevPostgresJarRound(client, urls)
+	return resp, err
+}
+
+// fetchDevPostgresJarRound is one pass over urls; transient reports whether the
+// final failure was a rate limit or upstream server failure (worth retrying).
+func fetchDevPostgresJarRound(client *http.Client, urls []string) (resp *http.Response, transient bool, err error) {
+	for i, jarURL := range urls {
+		resp, err := client.Get(jarURL)
+		if err != nil {
+			return nil, false, fmt.Errorf("failed to download the Postgres binaries: %w", err)
+		}
+		if resp.StatusCode == http.StatusOK {
+			return resp, false, nil
+		}
+		_ = resp.Body.Close()
+		transient = resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500
+		if i+1 < len(urls) && transient {
+			continue
+		}
+		return nil, transient, fmt.Errorf("failed to download the Postgres binaries from %s: status %d", jarURL, resp.StatusCode)
+	}
+	return nil, false, errors.New("no Postgres binaries repository configured")
 }
 
 // writeDevPostgresArchive extracts the zip file to path (through a temporary file,

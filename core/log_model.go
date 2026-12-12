@@ -55,7 +55,7 @@ func (l *Log) DBExport(app App) (map[string]any, error) {
 	if len(l.Data) == 0 {
 		result["data"] = l.Data
 	} else {
-		maxDataSize := app.Settings().Logs.MaxDataSize
+		maxDataSize := app.Settings().logsConfig().MaxDataSize
 		if maxDataSize == 0 {
 			maxDataSize = defaultMaxLogDataSize
 		}

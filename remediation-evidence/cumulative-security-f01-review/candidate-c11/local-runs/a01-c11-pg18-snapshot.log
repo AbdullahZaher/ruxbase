@@ -1,0 +1,8 @@
+=== RUN   TestA11SnapshotJoinedAuthorityErrorStopsCursor
+    realtime_snapshot_join_error_test.go:64: positive authorization=true; joined lookup interrupted=true; received=[]; discarded=true
+--- PASS: TestA11SnapshotJoinedAuthorityErrorStopsCursor (0.27s)
+=== RUN   TestA11SnapshotJoinedAuthorityNoFaultControl
+    realtime_snapshot_join_error_test.go:124: positive authorization=true; joined lookup interrupted=false; received=[first-cursor second-cursor]; discarded=false
+--- PASS: TestA11SnapshotJoinedAuthorityNoFaultControl (0.21s)
+PASS
+ok  	github.com/AbdullahZaher/ruxbase/apis	1.358s

@@ -1,0 +1,15 @@
+waiting for server to start.... done
+server started
+CREATE ROLE
+CREATE DATABASE
+CREATE EXTENSION
+CREATE EXTENSION
+=== RUN   TestRealtimeCapture_MigrationFailureRollsBackAndRecovers
+=== RUN   TestRealtimeCapture_MigrationFailureRollsBackAndRecovers/populated=false
+=== RUN   TestRealtimeCapture_MigrationFailureRollsBackAndRecovers/populated=true
+--- PASS: TestRealtimeCapture_MigrationFailureRollsBackAndRecovers (0.62s)
+    --- PASS: TestRealtimeCapture_MigrationFailureRollsBackAndRecovers/populated=false (0.39s)
+    --- PASS: TestRealtimeCapture_MigrationFailureRollsBackAndRecovers/populated=true (0.22s)
+=== RUN   TestCumulativeTenant_PolicyMigrationFailureRollsBackAndRecovers
+--- PASS: TestCumulativeTenant_PolicyMigrationFailureRollsBackAndRecovers (0.25s)
+PASS

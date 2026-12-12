@@ -94,3 +94,64 @@ For short non-qualifying engineering smoke runs, pass `--dev-non-qualifying` on 
 - **Storage-object payloads:** `pg_dump`/`pg_restore` restores `_storage_objects` SQL metadata rows (`storagePayloadsRestored: false`), **not** the binary file bytes residing on the Ruxbase storage volume (`/app/ruxbase_data/storage`). Full payload recovery requires `ruxbase backup create` / `ruxbase restore` (which packages both `data.dump` and storage files) or consistent filesystem/S3 volume snapshots.
 - **Incomplete restoration proof:** Both `state.BackupRecord.ValidateComplete()` and `verifier` reject `passed: true` backup entries that omit mandatory restoration verification booleans (`rolesVerified`, `ownershipVerified`, `grantsVerified`, `policiesVerified`, `tenantIsolationVerified`, `dataIntegrityVerified`, `storageMetadataVerified`, `rlsEnabled`, `databaseRestored`) or PostgreSQL/runtime telemetry metrics.
 - **Ephemeral `soak-engine` service discovery:** `docker-compose.staging.yml` configures `monitoring_internal.aliases: [soak-engine]`, and `run-pilot-and-launch.sh` launches ephemeral `soak-engine` runs with `--use-aliases` so Prometheus scrapes `soak-engine:9108` reliably in both pilot/dev runs and 168-hour supervised runs.
+
+## Formal qualification profile (W11-05-FORMAL-REALTIME-V1)
+
+A qualifying (non-`--dev-non-qualifying`) campaign is bound to the profile compiled into the tool: `freeze` records it
+in the candidate manifest, `pilot`/`run` record it in the checkpoint and **refuse to start** without
+`--sse-recovery-evidence` and `--sse-recovery-trust-file`, and `reconcile`/`audit` enforce it independent of any flag:
+SSE coverage, signed schema-V2 recovery evidence (replay and recovery outcomes from independently reconciled runtime
+evidence) and process-restart continuity must all be evaluated and satisfied. `--require-sse-recovery-evidence` has no
+effect on a formal campaign; it only matters for diagnostic reconciliation. Supply the external trust file to
+`reconcile`, `audit` and `freeze --pilot-dir`. Restart continuity restores replay cursors from `sse-recovery-state.json`
+only when its anchor is an ancestor of the verified signed ledger; otherwise the evidence is invalid.
+
+Prefer `--sse-recovery-key-file` when launching a runner under a service account. Mount an owner-only (`0400` or `0600`)
+regular file containing the base64 Ed25519 private key, read-only for the runner, outside the checkout and evidence tree.
+Do not also set the signing-key environment variable. Keep the public `--sse-recovery-trust-file` in a separate external
+location writable by the producer for its first publication; the verifier needs only this public trust file, not the key.
+
+### Independent evidence producer (`--sse-formal-evidence`)
+
+The SSEPool itself produces the signed schema-V2 outcomes; a formal campaign always enables it (it cannot be omitted), and
+a disposable `--dev-non-qualifying` diagnostic can enable it with `--sse-recovery-evidence --sse-formal-evidence` to obtain
+a V2 ledger. After every subscribed connection the pool reconciles, from inputs that are not the stream being verified:
+
+* the server's qualification observation of the connection (`RUXBASE_REALTIME_QUALIFICATION_OBSERVER=true` on the app,
+  read with the superuser token; keep it off outside qualification);
+* the journal inventory and the authorization facts of each journal row, read directly from PostgreSQL with `--db`
+  (a row is allowed when its record, or the snapshot of its delete row, belongs to the subscriber's tenant);
+* for a recovery after `PB_RESYNC_REQUIRED`, the paginated REST baseline (read only after the bind response), the
+  independently read authorized end state, and whether the principal's membership is active and its credential unrotated.
+
+It records `replay_reconciled` (a chain of the previous and the current connection) and `recovery_verified` (a fresh
+connection without a cursor) with the verdict of the reconciliation, never a verdict the reconciler could not establish.
+The pool advances its checkpoint cursor only for a complete frame on a binding the subscribe POST acknowledged.
+A frame without confirmed receipt at a planned close is preserved as a gap, including whether the server wrote it.
+It earns credit only if the immediate successor replays the exact authorized journal event on the same topic, under the
+same principal, tenant and recovery generation, and the client confirms receipt. A missing or unverified successor leaves
+it unresolved. A subscriber that resynchronized stays on fresh connections (no replay cursor) for the rest of the process.
+The runner retains credential-free JSON for chains with a close gap or a non-complete verdict. `RUXBASE_SOAK_FORMAL_DUMP_DIR`
+overrides the output directory. The observer bounds frames per connection
+(`RealtimeObserverConfig.MaxFramesPerConnection`); a truncated observation makes the outcome ambiguous.
+
+See `AUDIT10-SSE-RESYNC-CONTAINMENT.md` for the evidence contract, measured limits and the remaining blockers.
+
+### Fault-tolerance lab (`scripts/audit10-fault-lab.sh`, disposable environments only)
+
+Two real cluster-mode application containers (non-root, read-only, restricted database role) share one disposable
+PostgreSQL. `faultlab lb` is a fault-injecting HTTP balancer in front of the clients (failover, partitions, a one-shot
+kill armed on a matching request), `faultlab pgproxy` a TCP proxy in front of each node's database connection (pause or
+reset), and `faultlab drive` generates tenant traffic and runs an **independent oracle**: every authorized journal row
+read from PostgreSQL after a subscriber's bind must have been parsed by that subscriber (unless its record is gone), the
+state rebuilt from a keyset-paginated baseline plus the stream must converge to the database, no record of another tenant
+may arrive, and nothing created after a revocation may reach the revoked subscriber. A difference is "explained" only
+by a write that was never acknowledged (a node killed mid-request) and is reported separately; everything else fails.
+Scenarios: `s1` SIGKILL during live delivery with restart, `s2` SIGKILL while the first bind (replay) reaches the node,
+`s3` SIGKILL during baseline recovery after a forced resynchronization, `s4` PostgreSQL connection partitions per node,
+`s5` client partitions, `s6` revocation while the serving node cannot reach PostgreSQL, `s8` a stalled journal insert (commit, rollback,
+lost backend), `s10` backend termination, `s7`/`s9`/`s11` the signed V2 campaign through the balancer with node kills,
+a forced resynchronization with a kill during the baseline recovery, and the approved LISTEN-backend drill, and `n1` a
+negative control (writes that bypass the application must be reported as unexplained). It does not prove PostgreSQL
+failover, exactly-once delivery or any formal budget. `scripts/audit10-upgrade-check.sh` rehearses the migration, a
+legacy cursor, the rollback of the binary and the return to the candidate on one database.

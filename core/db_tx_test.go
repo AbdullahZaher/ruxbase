@@ -529,3 +529,39 @@ func TestRunInTransactionWithContext_AfterFuncPromotion(t *testing.T) {
 		t.Fatalf("unexpected afterFunc execution order: %v", order)
 	}
 }
+
+func TestRunInTransactionWithContext_SavepointFailureForcesRollback(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+
+	col, err := app.FindCollectionByNameOrId("demo2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := core.NewRecord(col)
+	rec.Set("title", "savepoint rollback guard")
+	err = app.RunInTransaction(func(txApp core.App) error {
+		if err := txApp.Save(rec); err != nil {
+			return err
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		childErr := txApp.RunInTransactionWithContext(ctx, func(core.App) error {
+			cancel()
+			return nil
+		})
+		if !errors.Is(childErr, core.ErrSavepointRecovery) {
+			t.Errorf("expected savepoint recovery error, got %v", childErr)
+		}
+		return nil // deliberately swallow the nested error
+	})
+	if !errors.Is(err, core.ErrSavepointRecovery) {
+		t.Fatalf("expected root rollback, got %v", err)
+	}
+	if found, err := app.FindRecordById(col, rec.Id); err == nil || found != nil {
+		t.Fatal("outer record committed despite savepoint failure")
+	}
+}

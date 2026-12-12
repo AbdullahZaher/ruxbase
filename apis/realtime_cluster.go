@@ -1,13 +1,12 @@
 package apis
 
 import (
+	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
-	"sync"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
@@ -17,16 +16,16 @@ import (
 	"github.com/AbdullahZaher/ruxbase/tools/inflector"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
-	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
 )
 
 // Realtime events between the app instances (nodes) that share the same database
 // (the "hooks" realtime source).
 //
-// The node that changes a record broadcasts the event to its own clients
-// (see bindRealtimeEvents) and in cluster mode it also publishes a cluster message:
-//   - for a created or updated record the message has only the record ids
-//     and the other nodes load the current record from the database;
+// Collection row triggers capture the journal atomically with mutations.
+// After commit a node wakes ordered release,
+// before broadcasting to its own clients or notifying the other nodes:
+//   - create/update snapshots preserve the mutation payload; subscription
+//     authorization is evaluated against current state;
 //   - for a deleted record the node stores a snapshot of the deleted row in the
 //     _realtime_events table (taken inside the delete transaction) and the message
 //     has only the event id. The other nodes load the record from the snapshot and
@@ -46,8 +45,8 @@ const (
 
 // bindRealtimeClusterEvents registers the cluster realtime event hooks and handlers.
 func bindRealtimeClusterEvents(app core.App) {
-	// the deleted records snapshots (dry cache key -> snapshot)
-	snapshots := &sync.Map{}
+	// ruxbase: ordered, commit-fenced release of the hooks journal (see realtime_frontier.go)
+	frontier := bindRealtimeFrontier(app)
 
 	// receive
 	// ---------------------------------------------------------------
@@ -106,59 +105,7 @@ func bindRealtimeClusterEvents(app core.App) {
 		}
 	})
 
-	app.Cluster().SubscribeData(clusterTopicRealtimeBroadcast, func(msg cluster.Message) {
-		if msg.NodeId == app.Cluster().NodeId() {
-			return // already handled locally
-		}
-
-		parts := strings.SplitN(msg.Payload, "|", 5)
-		if len(parts) == 5 {
-			channel := parts[0]
-			event := parts[1]
-			sender := parts[2]
-			tenantId := parts[3]
-			rawPayload := parts[4]
-			var payload any
-			_ = json.Unmarshal([]byte(rawPayload), &payload)
-
-			dataBytes, err := json.Marshal(map[string]any{
-				"event":   event,
-				"channel": channel,
-				"payload": payload,
-				"sender":  sender,
-			})
-			if err == nil {
-				topic := "broadcast:" + channel
-				eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
-				outMsg := subscriptions.Message{
-					Id:   eventId,
-					Name: topic,
-					Data: dataBytes,
-				}
-				_ = realtimeDispatchToTopic(app, topic, tenantId, outMsg)
-			}
-		}
-	})
-
-	app.Cluster().SubscribeData(clusterTopicRealtimePresence, func(msg cluster.Message) {
-		if msg.NodeId == app.Cluster().NodeId() {
-			return // already handled locally
-		}
-
-		parts := strings.SplitN(msg.Payload, "|", 2)
-		if len(parts) == 2 {
-			channel := parts[0]
-			dataBytes := []byte(parts[1])
-			topic := "presence:" + channel
-			eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
-			outMsg := subscriptions.Message{
-				Id:   eventId,
-				Name: topic,
-				Data: dataBytes,
-			}
-			_ = realtimeDispatchToTopic(app, topic, "", outMsg)
-		}
-	})
+	bindRealtimeEphemeralCluster(app)
 
 	// the replication events (published by the replication leader, eg. the current node)
 	dedup := cluster.NewEventsDeduplicator(10000)
@@ -229,89 +176,62 @@ func bindRealtimeClusterEvents(app core.App) {
 		Priority: -99,
 	})
 
-	app.OnModelAfterCreateSuccess().Bind(&hook.Handler[*core.ModelEvent]{
-		Func: func(e *core.ModelEvent) error {
-			if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
-				realtimeStoreHookEvent(e.App, "create", collection.Id, fmt.Sprint(e.Model.PK()))
-				if app.Cluster().Enabled() && !realtimeFromReplication(app) {
-					notify(clusterTopicRealtimeRecord, realtimeRecordPayload("create", collection, e.Model.PK()))
-				}
+	// Journal capture is now synchronous with the source SQL statement. Hooks
+	// only wake discovery and wait for the already committed row; losing this
+	// process or its acknowledgement cannot lose the durable event.
+	wakeCaptured := func(op string) *hook.Handler[*core.ModelEvent] {
+		return &hook.Handler[*core.ModelEvent]{Priority: -99, Func: func(e *core.ModelEvent) error {
+			collection := realtimeResolveRecordCollection(e.App, e.Model)
+			if collection == nil || realtimeFromReplication(app) {
+				return e.Next()
 			}
-			return e.Next()
-		},
-		Priority: -99,
-	})
-
-	app.OnModelAfterUpdateSuccess().Bind(&hook.Handler[*core.ModelEvent]{
-		Func: func(e *core.ModelEvent) error {
-			if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
-				realtimeStoreHookEvent(e.App, "update", collection.Id, fmt.Sprint(e.Model.PK()))
-				if app.Cluster().Enabled() && !realtimeFromReplication(app) {
-					notify(clusterTopicRealtimeRecord, realtimeRecordPayload("update", collection, e.Model.PK()))
-				}
-			}
-			return e.Next()
-		},
-		Priority: -99,
-	})
-
-	// delete: snapshot the record row before the delete (inside the delete transaction)
-	app.OnModelDelete().Bind(&hook.Handler[*core.ModelEvent]{
-		Func: func(e *core.ModelEvent) error {
-			if !realtimeFromReplication(app) {
-				if collection := realtimeResolveRecordCollection(e.App, e.Model); collection != nil {
-					snapshot, err := realtimeRecordSnapshot(e.App, collection, e.Model.PK())
-					if err != nil {
-						app.Logger().Debug(
-							"Failed to snapshot the deleted record for the cluster realtime event",
-							slog.Any("id", e.Model.PK()),
-							slog.String("collectionName", collection.Name),
-							slog.String("error", err.Error()),
-						)
-					} else {
-						snapshots.Store(getDryCacheKey("delete", e.Model), snapshot)
+			var stored realtimeReplayStoredEvent
+			ctx, cancel := context.WithTimeout(context.Background(), realtimeJournalInsertTimeout)
+			defer cancel()
+			err := app.ConcurrentDB().NewQuery(`
+			 UPDATE public._realtime_events AS event
+			 SET capture_expires_at = CASE WHEN event.id LIKE 'rt.capture.%'
+			  THEN coalesce(event.capture_expires_at, clock_timestamp() + interval '5 minutes') ELSE event.capture_expires_at END
+			 WHERE event.id = (SELECT id FROM public._realtime_events
+			  WHERE source = 'hooks' AND op = {:op} AND collection_id = {:c} AND record_id = {:r}
+			  ORDER BY commit_xid DESC, created DESC, id COLLATE "C" DESC LIMIT 1)
+			 RETURNING event.id, event.created, event.commit_xid::text AS xid_text, coalesce(event.snapshot::text,'') AS snapshot
+			`).Bind(dbx.Params{"op": op, "c": collection.Id, "r": fmt.Sprint(e.Model.PK())}).WithContext(ctx).One(&stored)
+			anchor := stored.realtimeJournalAnchor
+			if err == nil {
+				// Reuse the bounded local fast path, but bind it to the
+				// committed row's own snapshot rather than a later model state.
+				if op != "delete" && stored.Snapshot != "" && anchor.key().after(frontier.position()) && app.SubscriptionsBroker().TotalClients() > 0 {
+					if record, err := realtimeCapturedRecord(collection, stored.Snapshot); err == nil {
+						frontier.registerLocal(anchor.Id, record, "")
 					}
 				}
-			}
-
-			return e.Next()
-		},
-		Priority: 99, // execute as later as possible
-	})
-
-	// delete: store the snapshot and publish the event id
-	app.OnModelAfterDeleteSuccess().Bind(&hook.Handler[*core.ModelEvent]{
-		Func: func(e *core.ModelEvent) error {
-			snapshot, ok := snapshots.LoadAndDelete(getDryCacheKey("delete", e.Model))
-			if ok {
-				collection := realtimeResolveRecordCollection(e.App, e.Model)
-				if collection != nil {
-					eventId, err := realtimeStoreDeleteEvent(app, collection.Id, e.Model.PK(), snapshot.(string))
-					if err != nil {
-						app.Logger().Warn(
-							"Failed to store the cluster realtime delete event",
-							slog.Any("id", e.Model.PK()),
-							slog.String("collectionName", collection.Name),
-							slog.String("error", err.Error()),
-						)
-					} else if app.Cluster().Enabled() {
-						notify(clusterTopicRealtimeRecord, "delete|"+eventId+"|"+collection.Name)
+				if op == "delete" && !anchor.key().after(frontier.position()) {
+					// A fast release may have used the durable snapshot already.
+					_ = realtimeUnsetDryCacheKey(app, getDryCacheKey("delete", e.Model))
+				}
+				if app.Cluster().Enabled() {
+					notify(clusterTopicRealtimeRecord, "journal|"+anchor.Id)
+				}
+				frontier.publish(anchor)
+				if !anchor.key().after(frontier.position()) {
+					frontier.takeLocal(anchor.Id)
+					if op == "delete" {
+						_ = realtimeUnsetDryCacheKey(app, getDryCacheKey("delete", e.Model))
 					}
 				}
+			} else {
+				// The committed trigger row remains recoverable on any node.
+				app.Cluster().AddRealtimeFailure()
+				app.Logger().Warn("Failed to discover committed realtime capture", slog.String("error", err.Error()))
+				frontier.wake()
 			}
-
 			return e.Next()
-		},
-		Priority: -99,
-	})
-
-	app.OnModelAfterDeleteError().Bind(&hook.Handler[*core.ModelErrorEvent]{
-		Func: func(e *core.ModelErrorEvent) error {
-			snapshots.Delete(getDryCacheKey("delete", e.Model))
-			return e.Next()
-		},
-		Priority: -99,
-	})
+		}}
+	}
+	app.OnModelAfterCreateSuccess().Bind(wakeCaptured("create"))
+	app.OnModelAfterUpdateSuccess().Bind(wakeCaptured("update"))
+	app.OnModelAfterDeleteSuccess().Bind(wakeCaptured("delete"))
 }
 
 // realtimeNotifyAuthCollectionChange notifies the other nodes (after the
@@ -350,12 +270,6 @@ func realtimeNotifyAuthRevoke(app core.App, collectionName string, recordId stri
 	})
 }
 
-// realtimeRecordPayload returns the create/update cluster message payload
-// (action|collectionId|collectionName|recordId).
-func realtimeRecordPayload(action string, collection *core.Collection, pk any) string {
-	return action + "|" + collection.Id + "|" + collection.Name + "|" + fmt.Sprint(pk)
-}
-
 // realtimeFindClusterCollection finds the collection of a cluster record event.
 //
 // The collection is searched also by name because the node that published the
@@ -372,9 +286,14 @@ func realtimeFindClusterCollection(app core.App, collectionId string, collection
 
 // realtimeRecordSnapshot returns the json representation of the stored record row.
 func realtimeRecordSnapshot(app core.App, collection *core.Collection, pk any) (string, error) {
+	db := app.DB()
+	if db == nil {
+		return "", errors.New("app database is closed")
+	}
+
 	var snapshot string
 
-	err := app.DB().NewQuery(fmt.Sprintf(
+	err := db.NewQuery(fmt.Sprintf(
 		"SELECT to_jsonb([[t]])::text FROM {{%s}} [[t]] WHERE [[t.id]] = {:id}",
 		inflector.Columnify(collection.Name),
 	)).Bind(dbx.Params{"id": fmt.Sprint(pk)}).Row(&snapshot)
@@ -383,43 +302,52 @@ func realtimeRecordSnapshot(app core.App, collection *core.Collection, pk any) (
 }
 
 // realtimeStoreHookEvent records an event in _realtime_events for cursor-based replay.
-func realtimeStoreHookEvent(app core.App, op string, collectionId string, recordId string) string {
-	eventId := fmt.Sprintf("%d_%s", time.Now().UnixMilli(), security.RandomString(10))
-	_, err := app.DB().NewQuery(`
-		INSERT INTO {{_realtime_events}} ([[id]], [[source]], [[op]], [[collection_id]], [[record_id]])
-		VALUES ({:id}, {:source}, {:op}, {:collectionId}, {:recordId})
-		ON CONFLICT ([[id]]) DO NOTHING
+func realtimeStoreHookEvent(app core.App, op, collectionId, recordId string) (realtimeJournalAnchor, error) {
+	return realtimeInsertHookEvent(app.DB(), op, collectionId, recordId, nil)
+}
+
+// realtimeStoreDeleteEvent must use the main app, not the completed delete transaction.
+func realtimeStoreDeleteEvent(app core.App, collectionId string, pk any, snapshot string, journalID ...string) (realtimeJournalAnchor, error) {
+	id := newRealtimeHookJournalID()
+	if len(journalID) > 0 {
+		id = journalID[0]
+	}
+	return realtimeInsertHookEventWithID(app.NonconcurrentDB(), id, "delete", collectionId, fmt.Sprint(pk), snapshot)
+}
+
+func newRealtimeHookJournalID() string {
+	return realtimeHookJournalIDPrefix + security.RandomStringWithAlphabet(24, "abcdefghijklmnopqrstuvwxyz0123456789")
+}
+
+func realtimeInsertHookEvent(db dbx.Builder, op, collectionId, recordId string, snapshot any) (realtimeJournalAnchor, error) {
+	return realtimeInsertHookEventWithID(db, newRealtimeHookJournalID(), op, collectionId, recordId, snapshot)
+}
+
+func realtimeInsertHookEventWithID(db dbx.Builder, id, op, collectionId, recordId string, snapshot any) (realtimeJournalAnchor, error) {
+	if db == nil {
+		return realtimeJournalAnchor{}, errors.New("app database is closed")
+	}
+	var anchor realtimeJournalAnchor
+	// A journal insert that cannot finish holds the release of every later row, so
+	// its duration is bounded: on timeout it aborts and the caller records a gap.
+	ctx, cancel := context.WithTimeout(context.Background(), realtimeJournalInsertTimeout)
+	defer cancel()
+	err := db.NewQuery(`
+		INSERT INTO {{_realtime_events}} ([[id]], [[source]], [[op]], [[collection_id]], [[record_id]], [[snapshot]])
+		VALUES ({:id}, {:source}, {:op}, {:collectionId}, {:recordId}, {:snapshot}::jsonb)
+		RETURNING [[id]], [[created]], [[commit_xid]]::text AS [[xid_text]]
 	`).Bind(dbx.Params{
-		"id":           eventId,
+		"id":           id,
 		"source":       realtimeSourceHooks,
 		"op":           op,
 		"collectionId": collectionId,
 		"recordId":     recordId,
-	}).Execute()
-	if err != nil {
-		app.Logger().Warn("Failed to store realtime hook event", slog.String("error", err.Error()))
-	}
-	return eventId
-}
-
-// realtimeStoreDeleteEvent stores the deleted record snapshot and returns the new event id.
-func realtimeStoreDeleteEvent(app core.App, collectionId string, pk any, snapshot string) (string, error) {
-	eventId := security.RandomStringWithAlphabet(20, "abcdefghijklmnopqrstuvwxyz0123456789")
-
-	// note: app is expected to be the main app instance and not the
-	// (already committed) delete transaction app
-	_, err := app.NonconcurrentDB().NewQuery(`
-		INSERT INTO {{_realtime_events}} ([[id]], [[source]], [[op]], [[collection_id]], [[record_id]], [[snapshot]])
-		VALUES ({:id}, {:source}, 'delete', {:collectionId}, {:recordId}, {:snapshot}::jsonb)
-	`).Bind(dbx.Params{
-		"id":           eventId,
-		"source":       realtimeSourceHooks,
-		"collectionId": collectionId,
-		"recordId":     fmt.Sprint(pk),
 		"snapshot":     snapshot,
-	}).Execute()
-
-	return eventId, err
+	}).WithContext(ctx).One(&anchor)
+	if err != nil {
+		return realtimeJournalAnchor{}, err
+	}
+	return anchor, nil
 }
 
 // realtimeHandleClusterRecordMessage broadcasts a record event of another node to the local clients.
@@ -428,6 +356,8 @@ func realtimeHandleClusterRecordMessage(app core.App, payload string) error {
 	parts := strings.SplitN(payload, "|", 4)
 
 	switch {
+	case len(parts) == 2 && parts[0] == "journal":
+		return realtimeWakeFrontier(app)
 	case len(parts) == 4 && (parts[0] == "create" || parts[0] == "update"):
 		action, collectionId, collectionName, recordId := parts[0], parts[1], parts[2], parts[3]
 
@@ -450,59 +380,46 @@ func realtimeHandleClusterRecordMessage(app core.App, payload string) error {
 			}
 		}
 
-		return realtimeBroadcastRecord(app, action, record, false)
+		return realtimeBroadcastRecord(app, action, record, false, realtimeUnbackedCursor())
 	case len(parts) == 3 && parts[0] == "delete":
 		// delete|eventId|collectionName
-		return realtimeBroadcastClusterDeleteEvent(app, parts[1], parts[2])
+		return realtimeWakeFrontier(app)
 	default:
 		return errors.New("invalid realtime record message")
 	}
 }
 
-func realtimeBroadcastClusterDeleteEvent(app core.App, eventId string, collectionName string) error {
-	event := struct {
-		CollectionId string `db:"collection_id"`
-		Snapshot     string `db:"snapshot"`
-	}{}
-
-	err := app.ConcurrentDB().NewQuery(`
-		SELECT [[collection_id]], [[snapshot]]::text AS [[snapshot]] FROM {{_realtime_events}}
-		WHERE [[id]] = {:id}
-	`).Bind(dbx.Params{"id": eventId}).One(&event)
-	if err != nil {
-		return err
-	}
-
-	collection, err := realtimeFindClusterCollection(app, event.CollectionId, collectionName)
-	if err != nil {
-		return err
-	}
-
-	return realtimeBroadcastDeletedSnapshot(app, collection, event.Snapshot)
-}
-
 // realtimeBroadcastDeletedSnapshot broadcasts the delete event of a record
 // loaded from its snapshot (the API rules are checked against the snapshot).
-func realtimeBroadcastDeletedSnapshot(app core.App, collection *core.Collection, snapshot string) error {
+func realtimeBroadcastDeletedSnapshot(app core.App, collection *core.Collection, snapshot, cursor string) error {
+	deliver, err := realtimeDeletedSnapshotDelivery(app, collection, snapshot, cursor, nil)
+	if err != nil {
+		return err
+	}
+	return realtimeFanOut(app, []realtimeClientDelivery{deliver}, false)
+}
+
+// realtimeDeletedSnapshotDelivery prepares the delete event of a record loaded from its snapshot.
+func realtimeDeletedSnapshotDelivery(app core.App, collection *core.Collection, snapshot, cursor string, order *realtimeJournalKey) (realtimeClientDelivery, error) {
 	withFrom, params := realtimeSnapshotCTE(collection.Name, collection.Name, snapshot)
 
 	record := core.NewRecord(collection)
 	err := app.RecordQuery(collection).PreFragment(withFrom).Bind(params).Limit(1).One(record)
 	if err != nil {
-		return err
+		return realtimeClientDelivery{}, err
 	}
 
 	if collection.IsAuth() {
 		if err := realtimeUnsetClientsAuthByRecordModelOrProxy(app, record); err != nil {
-			return err
+			return realtimeClientDelivery{}, err
 		}
 	}
 
-	canAccess := func(record *core.Record, requestInfo *core.RequestInfo, rule *string) bool {
-		return realtimeCanAccessRecordSnapshot(app, record, snapshot, requestInfo, rule)
+	canAccess := func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
+		return realtimeCheckRecordSnapshotAccess(app, record, snapshot, requestInfo, rule)
 	}
 
-	return realtimeBroadcastRecordWithAccessCheck(app, "delete", record, false, canAccess)
+	return realtimeRecordDeliverer(app, "delete", record, false, canAccess, cursor, order)
 }
 
 // realtimeSnapshotCTE returns a "WITH" fragment that defines cteName
@@ -524,40 +441,53 @@ func realtimeSnapshotCTE(cteName string, collectionName string, snapshot string)
 	return withFrom, dbx.Params{param: snapshot}
 }
 
-// realtimeCanAccessRecordSnapshot is similar to realtimeCanAccessRecord but the
+// realtimeCheckRecordSnapshotAccess is similar to realtimeCheckRecordAccess but the
 // API rule and the client filter are checked against the record snapshot
 // (eg. for an already deleted record).
-func realtimeCanAccessRecordSnapshot(
+func realtimeCheckRecordSnapshotAccess(
 	app core.App,
 	record *core.Record,
 	snapshot string,
 	requestInfo *core.RequestInfo,
 	accessRule *string,
-) bool {
+) (bool, error) {
 	if requestInfo.HasSuperuserAuth() {
 		return realtimeSnapshotMatchesFilter(app, record, snapshot, requestInfo)
 	}
 
-	if accessRule == nil {
-		return false
+	// ruxbase: snapshot authorization has the same tenant boundary as live reads.
+	if record.Collection().IsTenantScoped() {
+		tenant, err := core.CheckRequestTenantId(app, requestInfo)
+		if err != nil {
+			return false, err
+		}
+		if tenant == "" || record.GetString(core.TenantIdField) != tenant {
+			return false, nil
+		}
 	}
 
-	if *accessRule != "" && !realtimeSnapshotMatches(app, record, snapshot, requestInfo, *accessRule, true) {
-		return false
+	if accessRule == nil {
+		return false, nil
+	}
+
+	if *accessRule != "" {
+		if allowed, err := realtimeSnapshotMatches(app, record, snapshot, requestInfo, *accessRule, true); err != nil || !allowed {
+			return false, err
+		}
 	}
 
 	return realtimeSnapshotMatchesFilter(app, record, snapshot, requestInfo)
 }
 
 // realtimeSnapshotMatchesFilter checks the subscription client-side filter (if any).
-func realtimeSnapshotMatchesFilter(app core.App, record *core.Record, snapshot string, requestInfo *core.RequestInfo) bool {
+func realtimeSnapshotMatchesFilter(app core.App, record *core.Record, snapshot string, requestInfo *core.RequestInfo) (bool, error) {
 	filter := requestInfo.Query[search.FilterQueryParam]
 	if filter == "" {
-		return true
+		return true, nil
 	}
 
 	if err := checkForSuperuserOnlyRuleFields(requestInfo); err != nil {
-		return false
+		return false, nil
 	}
 
 	return realtimeSnapshotMatches(app, record, snapshot, requestInfo, filter, false)
@@ -570,7 +500,7 @@ func realtimeSnapshotMatches(
 	requestInfo *core.RequestInfo,
 	filter string,
 	allowHiddenFields bool,
-) bool {
+) (bool, error) {
 	collection := record.Collection()
 
 	// a different name so that the collection table can be still
@@ -588,18 +518,22 @@ func realtimeSnapshotMatches(
 
 	expr, err := search.FilterData(filter).BuildExpr(resolver)
 	if err != nil {
-		return false
+		return false, nil
 	}
 	query.AndWhere(expr)
 
 	if err := resolver.UpdateQuery(query); err != nil {
-		return false
+		return false, err
 	}
 
 	var exists int
 	err = query.Limit(1).Row(&exists)
 
-	return err == nil && exists > 0
+	// An absent row is a definite denial; a failed query leaves access undecided.
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+	return err == nil && exists > 0, nil
 }
 
 // warnMixedRealtimeSources warns that the nodes use different realtime sources:
@@ -707,8 +641,9 @@ func realtimeBroadcastReplicationEvent(app core.App, event *cluster.RealtimeEven
 		return err
 	}
 
+	cursor := (realtimeJournalAnchor{Id: event.Id, Created: event.Created}).cursor()
 	if event.Op == "delete" {
-		return realtimeBroadcastDeletedSnapshot(app, collection, event.Snapshot)
+		return realtimeBroadcastDeletedSnapshot(app, collection, event.Snapshot, cursor)
 	}
 
 	record, ok := records[event.CollectionId+"/"+event.RecordId]
@@ -722,5 +657,5 @@ func realtimeBroadcastReplicationEvent(app core.App, event *cluster.RealtimeEven
 		}
 	}
 
-	return realtimeBroadcastRecord(app, event.Op, record, false)
+	return realtimeBroadcastRecord(app, event.Op, record, false, cursor)
 }

@@ -2,6 +2,7 @@ package mailer
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"net/mail"
 
@@ -27,6 +28,26 @@ type Message struct {
 type Mailer interface {
 	// Send sends an email with the provided Message.
 	Send(message *Message) error
+}
+
+// ruxbase: ContextMailer is an optional extension; existing custom mailers
+// remain compatible with Mailer.
+type ContextMailer interface {
+	Mailer
+	SendContext(context.Context, *Message) error
+}
+
+// SendContext uses cooperative cancellation where supported. A legacy custom
+// mailer runs synchronously so that shutdown cannot mistake a still-running
+// delivery for a completed task.
+func SendContext(ctx context.Context, client Mailer, message *Message) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if contextual, ok := client.(ContextMailer); ok {
+		return contextual.SendContext(ctx, message)
+	}
+	return client.Send(message)
 }
 
 // SendInterceptor is optional interface for registering mail send hooks.

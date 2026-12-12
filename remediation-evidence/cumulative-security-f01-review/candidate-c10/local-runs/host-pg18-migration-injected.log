@@ -1,0 +1,10 @@
+=== RUN   TestRealtimeCapture_MigrationFailureRollsBackAndRecovers
+=== RUN   TestRealtimeCapture_MigrationFailureRollsBackAndRecovers/populated=false
+=== RUN   TestRealtimeCapture_MigrationFailureRollsBackAndRecovers/populated=true
+--- PASS: TestRealtimeCapture_MigrationFailureRollsBackAndRecovers (0.29s)
+    --- PASS: TestRealtimeCapture_MigrationFailureRollsBackAndRecovers/populated=false (0.16s)
+    --- PASS: TestRealtimeCapture_MigrationFailureRollsBackAndRecovers/populated=true (0.13s)
+=== RUN   TestCumulativeTenant_PolicyMigrationFailureRollsBackAndRecovers
+--- PASS: TestCumulativeTenant_PolicyMigrationFailureRollsBackAndRecovers (0.14s)
+PASS
+ok  	github.com/AbdullahZaher/ruxbase/tests/e2e	0.904s

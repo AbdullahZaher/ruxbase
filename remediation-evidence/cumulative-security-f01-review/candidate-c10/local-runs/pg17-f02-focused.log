@@ -1,0 +1,21 @@
+waiting for server to start.... done
+server started
+CREATE ROLE
+CREATE DATABASE
+CREATE EXTENSION
+CREATE EXTENSION
+=== RUN   TestTenantMemberIDLookupPreservesMembershipTableErrors
+--- PASS: TestTenantMemberIDLookupPreservesMembershipTableErrors (0.29s)
+=== RUN   TestAuthRecordCreatePreservesTenantMembershipLookupFailure
+=== RUN   TestAuthRecordCreatePreservesTenantMembershipLookupFailure/auth_ID_lookup_failure_preserves_identity_reservation
+    golden.go:446: Failed to resolve the golden file path: go.mod not found
+=== RUN   TestAuthRecordCreatePreservesTenantMembershipLookupFailure/auth_ID_lookup_failure_preserves_identity_reservation#01
+    golden.go:446: Failed to resolve the golden file path: go.mod not found
+=== NAME  TestAuthRecordCreatePreservesTenantMembershipLookupFailure
+    realtime_tenant_join_error_test.go:81: the positive control did not complete the membership lookup
+--- FAIL: TestAuthRecordCreatePreservesTenantMembershipLookupFailure (0.39s)
+    --- FAIL: TestAuthRecordCreatePreservesTenantMembershipLookupFailure/auth_ID_lookup_failure_preserves_identity_reservation (0.10s)
+    --- FAIL: TestAuthRecordCreatePreservesTenantMembershipLookupFailure/auth_ID_lookup_failure_preserves_identity_reservation#01 (0.09s)
+=== RUN   TestRealtimeTenantJoinAuthorityFailureStopsConnectedStream
+--- PASS: TestRealtimeTenantJoinAuthorityFailureStopsConnectedStream (0.09s)
+FAIL

@@ -333,6 +333,8 @@ SELECT n.nspname, pg_catalog.quote_ident(p.proname) || '(' ||
 FROM pg_catalog.pg_proc p
 JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
 WHERE n.nspname IN ('public', '_aux')
+  -- Internal trigger routines have no direct runtime EXECUTE grant.
+  AND NOT (n.nspname = 'public' AND p.proname = '_realtime_capture_row')
 `)
 	if err != nil {
 		t.Fatal(err)
