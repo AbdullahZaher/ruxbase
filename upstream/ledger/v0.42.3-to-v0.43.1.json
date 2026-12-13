@@ -1,0 +1,549 @@
+{
+  "schema_version": 1,
+  "project": "ruxbase",
+  "upstream_module": "ganigeorgiev.com/pocketbase/pocketbase",
+  "upstream_repository_web": "https://ganigeorgiev.com/pocketbase/pocketbase",
+  "upstream_git_url": "https://ganigeorgiev.com/git/pocketbase/pocketbase",
+  "upstream_legacy_repository": "https://github.com/pocketbase/pocketbase",
+  "baseline_release": "v0.42.3",
+  "baseline_commit": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+  "target_release": "v0.43.1",
+  "target_commit": "8e44a21343687c926bc03aadf19e64cf2065ad5d",
+  "ruxbase_base_commit": "45184bc3ee5eb05ea30e58bac8374c1bd958febf",
+  "ruxbase_base_tree": "f7ffe38d0123f3fab5e06da25e7f790314821c91",
+  "total_upstream_commits": 14,
+  "classification_summary": {
+    "ADAPTED_IMPORT": 5,
+    "NOT_APPLICABLE": 3,
+    "DIRECT_IMPORT": 3,
+    "DEPENDENCY_UPDATE": 3
+  },
+  "releases_covered": [
+    {
+      "tag": "v0.42.3",
+      "commit": "c5003ce63deee71cc6821f338f0d4e1994b3db40",
+      "tree": "b703b2ae9aa9663291b424a99d9d68ef2bc4d802"
+    },
+    {
+      "tag": "v0.43.0",
+      "commit": "928fa9bcfc4744c5c3dc057d3766dd28984c2e99",
+      "tree": "cb343f0e36a269dc1c60fd029a48ef9e63493f2d"
+    },
+    {
+      "tag": "v0.43.1",
+      "commit": "8e44a21343687c926bc03aadf19e64cf2065ad5d",
+      "tree": "14bf3dca001b0222e4063644e2a559ea08b63ce7"
+    }
+  ],
+  "dependency_migrations": [
+    {
+      "old_module": "ganigeorgiev.com/pocketbase/dbx",
+      "old_version": "v1.13.0",
+      "new_module": "ganigeorgiev.com/pocketbase/dbx",
+      "new_version": "v1.14.0",
+      "verification": "planned: merge into Ruxbase go.mod during sync (keep Ruxbase-only deps), go mod tidy + full build/test verification in sync candidate"
+    },
+    {
+      "old_module": "golang.org/x/crypto",
+      "old_version": "v0.59.0",
+      "new_module": "golang.org/x/crypto",
+      "new_version": "v0.60.0",
+      "verification": "planned: merge into Ruxbase go.mod during sync (keep Ruxbase-only deps), go mod tidy + full build/test verification in sync candidate"
+    },
+    {
+      "old_module": "golang.org/x/mod",
+      "old_version": "v0.42.0",
+      "new_module": "golang.org/x/mod",
+      "new_version": "v0.43.0",
+      "verification": "planned: merge into Ruxbase go.mod during sync (keep Ruxbase-only deps), go mod tidy + full build/test verification in sync candidate"
+    },
+    {
+      "old_module": "golang.org/x/net",
+      "old_version": "v0.62.0",
+      "new_module": "golang.org/x/net",
+      "new_version": "v0.63.0",
+      "verification": "planned: merge into Ruxbase go.mod during sync (keep Ruxbase-only deps), go mod tidy + full build/test verification in sync candidate"
+    },
+    {
+      "old_module": "golang.org/x/tools",
+      "old_version": "v0.52.0",
+      "new_module": "golang.org/x/tools",
+      "new_version": "v0.53.0",
+      "verification": "planned: merge into Ruxbase go.mod during sync (keep Ruxbase-only deps), go mod tidy + full build/test verification in sync candidate"
+    },
+    {
+      "old_module": "modernc.org/sqlite",
+      "old_version": "v1.62.0",
+      "new_module": "modernc.org/sqlite",
+      "new_version": "v1.64.0",
+      "verification": "planned: merge into Ruxbase go.mod during sync (keep Ruxbase-only deps), go mod tidy + full build/test verification in sync candidate"
+    }
+  ],
+  "commits": [
+    {
+      "index": 1,
+      "upstream_commit": "b192382c73a0ea70e5cd6ee5d6c08e802276bb70",
+      "author_date": "2026-11-18T18:08:56+02:00",
+      "git_refs": "v0.43.0, v0.43.1",
+      "subject": "added App.WithContext(ctx)",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tapis/backup.go",
+        "M\tapis/backup_create.go",
+        "M\tapis/backup_test.go",
+        "M\tapis/realtime_test.go",
+        "M\tapis/record_auth_with_oauth2.go",
+        "M\tapis/serve.go",
+        "M\tapis/sql.go",
+        "M\tcore/app.go",
+        "M\tcore/auth_origin_model.go",
+        "M\tcore/backup.go",
+        "M\tcore/backup_create.go",
+        "M\tcore/backup_restore.go",
+        "M\tcore/backup_test.go",
+        "M\tcore/base.go",
+        "M\tcore/base_test.go",
+        "M\tcore/collection_import.go",
+        "M\tcore/collection_model_test.go",
+        "M\tcore/collection_validate.go",
+        "M\tcore/db.go",
+        "M\tcore/db_builder.go",
+        "A\tcore/db_context_builder.go",
+        "M\tcore/db_retry.go",
+        "M\tcore/db_retry_test.go",
+        "M\tcore/db_test.go",
+        "M\tcore/db_tx.go",
+        "M\tcore/events.go",
+        "M\tcore/external_auth_model.go",
+        "M\tcore/field.go",
+        "M\tcore/field_autodate.go",
+        "M\tcore/field_autodate_test.go",
+        "M\tcore/field_bool.go",
+        "M\tcore/field_bool_test.go",
+        "M\tcore/field_date.go",
+        "M\tcore/field_date_test.go",
+        "M\tcore/field_editor.go",
+        "M\tcore/field_editor_test.go",
+        "M\tcore/field_email.go",
+        "M\tcore/field_email_test.go",
+        "M\tcore/field_file.go",
+        "M\tcore/field_file_test.go",
+        "M\tcore/field_geo_point.go",
+        "M\tcore/field_geo_point_test.go",
+        "M\tcore/field_json.go",
+        "M\tcore/field_json_test.go",
+        "M\tcore/field_number.go",
+        "M\tcore/field_number_test.go",
+        "M\tcore/field_password.go",
+        "M\tcore/field_password_test.go",
+        "M\tcore/field_relation.go",
+        "M\tcore/field_relation_test.go",
+        "M\tcore/field_select.go",
+        "M\tcore/field_select_test.go",
+        "M\tcore/field_test.go",
+        "M\tcore/field_text.go",
+        "M\tcore/field_text_test.go",
+        "M\tcore/field_url.go",
+        "M\tcore/field_url_test.go",
+        "M\tcore/mfa_model.go",
+        "M\tcore/otp_model.go",
+        "M\tcore/record_model.go",
+        "M\tcore/record_model_auth_test.go",
+        "M\tcore/record_model_test.go",
+        "M\tcore/record_query.go",
+        "M\tcore/settings_model.go",
+        "M\tcore/view.go",
+        "M\tforms/record_upsert.go",
+        "M\tgo.mod",
+        "M\tgo.sum",
+        "M\tplugins/ghupdate/ghupdate.go",
+        "M\tplugins/jsvm/binds.go",
+        "M\tplugins/jsvm/binds_test.go",
+        "M\tplugins/jsvm/internal/types/generated/types.d.ts",
+        "M\tplugins/jsvm/internal/types/types.go",
+        "M\tplugins/update/update.go",
+        "M\tui/.env",
+        "R099\tui/dist/assets/index-C2y6DcSI.js\tui/dist/assets/index-CRaltQ4q.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-C4vAGvP7.js\tui/dist/assets/pageConfirmEmailChange-DQOzQXGp.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-C7jeqdmC.js\tui/dist/assets/pageConfirmPasswordReset-BMjHjVYS.js",
+        "R096\tui/dist/assets/pageConfirmVerification-C2FDtbtc.js\tui/dist/assets/pageConfirmVerification-DYGf9NN4.js",
+        "R098\tui/dist/assets/pageInstaller-CNGMGdbe.js\tui/dist/assets/pageInstaller-9KDfDI9V.js",
+        "M\tui/dist/index.html"
+      ],
+      "release": "v0.43.0",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [],
+      "workstreams": [
+        "upstream-sync-v0.43.1"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "reviewed in sync implementation",
+      "api_contract_impact": "breaking: removes *WithContext app methods and event Context fields; adds app.Context()/WithContext()",
+      "commit_group": "commit-1",
+      "implementation_status": "planned_not_yet_applied",
+      "rationale": "Core context-API overhaul: adds app.Context()/WithContext(), removes *WithContext methods and hook-event Context fields, new core/db_context_builder.go; touches Ruxbase-modified realtime/backup/oauth/sql/field code \u2014 selective adapted port preserves F01-F04 and Phase 1 cron drain. Overlaps Ruxbase-touched files: apis/backup.go, apis/backup_create.go, apis/backup_test.go, apis/realtime_test.go, apis/record_auth_with_oauth2.go, apis/serve.go, apis/sql.go, core/app.go."
+    },
+    {
+      "index": 2,
+      "upstream_commit": "8cd2680d604f6d3128c6503ada289665d4ab0503",
+      "author_date": "2026-11-23T12:55:38+02:00",
+      "git_refs": "v0.43.0, v0.43.1",
+      "subject": "call Unwrap for just in case of a wrapped builder",
+      "files_touched": [
+        "M\tcore/base.go"
+      ],
+      "release": "v0.43.0",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [],
+      "workstreams": [
+        "upstream-sync-v0.43.1"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "reviewed in sync implementation",
+      "api_contract_impact": "none",
+      "commit_group": "commit-2",
+      "implementation_status": "planned_not_yet_applied",
+      "rationale": "Unwrap wrapped DB builders in core/base.go (Ruxbase-overlap file) \u2014 adapted port. Overlaps Ruxbase-touched files: core/base.go."
+    },
+    {
+      "index": 3,
+      "upstream_commit": "d0ee78849452b36d862febd6d15eb2d5cbd204ae",
+      "author_date": "2026-11-23T17:57:05+02:00",
+      "git_refs": "v0.43.0, v0.43.1",
+      "subject": "updated changelog",
+      "files_touched": [
+        "M\tCHANGELOG.md"
+      ],
+      "release": "v0.43.0",
+      "classification": "NOT_APPLICABLE",
+      "secondary_tags": [],
+      "workstreams": [
+        "upstream-sync-v0.43.1"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-3",
+      "implementation_status": "planned_not_yet_applied",
+      "rationale": "Docs/version/UI-asset only; no runtime behavior port (UI dist rebuilt from sources at sync verification)."
+    },
+    {
+      "index": 4,
+      "upstream_commit": "bcdd326de023d915c1fa16267b05077cfedf1137",
+      "author_date": "2026-11-27T21:27:53+02:00",
+      "git_refs": "v0.43.0, v0.43.1",
+      "subject": "[#7758] refactored all-in-one oauth2 redirect handler",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "A\tapis/internal/systemui/systemui.go",
+        "A\tapis/internal/systemui/templates/layout.html",
+        "A\tapis/internal/systemui/templates/oauth2RedirectConfirm.html",
+        "A\tapis/internal/systemui/templates/oauth2RedirectFailure.html",
+        "A\tapis/internal/systemui/templates/oauth2RedirectSuccess.html",
+        "M\tapis/realtime.go",
+        "M\tapis/realtime_test.go",
+        "M\tapis/record_auth.go",
+        "M\tapis/record_auth_with_oauth2_redirect.go",
+        "M\tapis/record_auth_with_oauth2_redirect_test.go",
+        "M\tcore/base.go",
+        "M\tcore/base_test.go",
+        "M\tcore/db_context_builder.go",
+        "M\tui/README.md",
+        "R099\tui/dist/assets/index-CRaltQ4q.js\tui/dist/assets/index-Ec386Kpa.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-DQOzQXGp.js\tui/dist/assets/pageConfirmEmailChange-DlQuCMY2.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-BMjHjVYS.js\tui/dist/assets/pageConfirmPasswordReset-CUSLSTJR.js",
+        "R096\tui/dist/assets/pageConfirmVerification-DYGf9NN4.js\tui/dist/assets/pageConfirmVerification-D5cIFa--.js",
+        "R098\tui/dist/assets/pageInstaller-9KDfDI9V.js\tui/dist/assets/pageInstaller-kuU3Ec8Y.js",
+        "D\tui/dist/assets/pageOAuth2RedirectFailure-CRvz4PXa.js",
+        "D\tui/dist/assets/pageOAuth2RedirectSuccess-DmZV1eyz.js",
+        "M\tui/dist/index.html",
+        "D\tui/src/auth/pageOAuth2RedirectFailure.js",
+        "D\tui/src/auth/pageOAuth2RedirectSuccess.js",
+        "M\tui/src/router.js"
+      ],
+      "release": "v0.43.0",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [],
+      "workstreams": [
+        "upstream-sync-v0.43.1"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "reviewed in sync implementation",
+      "api_contract_impact": "none",
+      "commit_group": "commit-4",
+      "implementation_status": "planned_not_yet_applied",
+      "rationale": "OAuth2 redirect handler refactored into apis/internal/systemui templates; touches Ruxbase-overlap apis/realtime.go and oauth2 redirect files \u2014 adapted port; deleted ui oauth redirect pages rebuilt from upstream sources. Overlaps Ruxbase-touched files: apis/realtime.go, apis/realtime_test.go, apis/record_auth_with_oauth2_redirect.go, core/base.go, core/base_test.go."
+    },
+    {
+      "index": 5,
+      "upstream_commit": "b82f4d681fbe7d2a49d718facdb2162280760054",
+      "author_date": "2026-11-29T20:18:56+02:00",
+      "git_refs": "v0.43.0, v0.43.1",
+      "subject": "changed the concatenation alias delimiter to hyphen",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tCHANGELOG_16_22.md",
+        "M\tcore/record_field_resolver_runner.go",
+        "M\tcore/record_field_resolver_test.go"
+      ],
+      "release": "v0.43.0",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [],
+      "workstreams": [
+        "upstream-sync-v0.43.1"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "reviewed in sync implementation",
+      "api_contract_impact": "none",
+      "commit_group": "commit-5",
+      "implementation_status": "planned_not_yet_applied",
+      "rationale": "Concatenation alias delimiter changed to hyphen in record_field_resolver_runner (Ruxbase-overlap) \u2014 adapted port; verify PG identifier quoting/alias behavior in sync tests. Overlaps Ruxbase-touched files: core/record_field_resolver_runner.go."
+    },
+    {
+      "index": 6,
+      "upstream_commit": "3479f09696803dbf502e6b18b4f1f78625270b9d",
+      "author_date": "2026-11-30T08:28:01+02:00",
+      "git_refs": "v0.43.0, v0.43.1",
+      "subject": "fixed the search dropdown width to avoid layout jumps",
+      "files_touched": [
+        "R060\tui/dist/assets/index-Ec386Kpa.js\tui/dist/assets/index-CgJGdITe.js",
+        "R073\tui/dist/assets/index-Cx1HYrDT.css\tui/dist/assets/index-DaUYoOaI.css",
+        "R097\tui/dist/assets/pageConfirmEmailChange-DlQuCMY2.js\tui/dist/assets/pageConfirmEmailChange-DEKJ9ZFr.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-CUSLSTJR.js\tui/dist/assets/pageConfirmPasswordReset-D1fWP8eA.js",
+        "R096\tui/dist/assets/pageConfirmVerification-D5cIFa--.js\tui/dist/assets/pageConfirmVerification-CULr0gmi.js",
+        "R098\tui/dist/assets/pageInstaller-kuU3Ec8Y.js\tui/dist/assets/pageInstaller-C_5LLR0k.js",
+        "M\tui/dist/index.html",
+        "M\tui/src/css/dropdown.css"
+      ],
+      "release": "v0.43.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [],
+      "workstreams": [
+        "upstream-sync-v0.43.1"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-6",
+      "implementation_status": "planned_not_yet_applied",
+      "rationale": "Upstream improvement with no Ruxbase-touched files; direct import of final upstream file versions in sync (ui/dist rebuilt, not copied)."
+    },
+    {
+      "index": 7,
+      "upstream_commit": "067a463803457d464fd891459fb43d675245c95f",
+      "author_date": "2026-11-30T08:28:23+02:00",
+      "git_refs": "v0.43.0, v0.43.1",
+      "subject": "bumped golang.org/x/* deps",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tgo.mod",
+        "M\tgo.sum"
+      ],
+      "release": "v0.43.0",
+      "classification": "DEPENDENCY_UPDATE",
+      "secondary_tags": [],
+      "workstreams": [
+        "upstream-sync-v0.43.1"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-7",
+      "implementation_status": "planned_not_yet_applied",
+      "rationale": "Dependency-only bump (go.mod/go.sum); merge into Ruxbase go.mod preserving Ruxbase-only deps; verify with go mod tidy + full build."
+    },
+    {
+      "index": 8,
+      "upstream_commit": "7cbf47d34e4a1e15deef6fb9374352ea5f28da5c",
+      "author_date": "2026-11-30T09:36:08+02:00",
+      "git_refs": "v0.43.0, v0.43.1",
+      "subject": "added noscript tag",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tui/dist/index.html",
+        "M\tui/index.html"
+      ],
+      "release": "v0.43.0",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [],
+      "workstreams": [
+        "upstream-sync-v0.43.1"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "reviewed in sync implementation",
+      "api_contract_impact": "none",
+      "commit_group": "commit-8",
+      "implementation_status": "planned_not_yet_applied",
+      "rationale": "Upstream improvement with no Ruxbase-touched files; direct import of final upstream file versions in sync (ui/dist rebuilt, not copied)."
+    },
+    {
+      "index": 9,
+      "upstream_commit": "928fa9bcfc4744c5c3dc057d3766dd28984c2e99",
+      "author_date": "2026-11-30T17:43:45+02:00",
+      "git_refs": "v0.43.0, v0.43.1",
+      "subject": "bumped app version",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tui/.env",
+        "R099\tui/dist/assets/index-CgJGdITe.js\tui/dist/assets/index-BLcYUa-S.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-DEKJ9ZFr.js\tui/dist/assets/pageConfirmEmailChange-CgBvlzm8.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-D1fWP8eA.js\tui/dist/assets/pageConfirmPasswordReset-BNywWoi2.js",
+        "R096\tui/dist/assets/pageConfirmVerification-CULr0gmi.js\tui/dist/assets/pageConfirmVerification-B9Ovqn_j.js",
+        "R098\tui/dist/assets/pageInstaller-C_5LLR0k.js\tui/dist/assets/pageInstaller-BSME7M9K.js",
+        "M\tui/dist/index.html"
+      ],
+      "release": "v0.43.0",
+      "classification": "NOT_APPLICABLE",
+      "secondary_tags": [],
+      "workstreams": [
+        "upstream-sync-v0.43.1"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-9",
+      "implementation_status": "planned_not_yet_applied",
+      "rationale": "Docs/version/UI-asset only; no runtime behavior port (UI dist rebuilt from sources at sync verification)."
+    },
+    {
+      "index": 10,
+      "upstream_commit": "58c9c618b1c4a44751178bc4258bbc7c19a0c959",
+      "author_date": "2026-12-03T23:07:18+02:00",
+      "git_refs": "v0.43.1",
+      "subject": "disallow expand of hidden relation field even when the user has access to the expanded record",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tapis/record_helpers.go",
+        "M\tapis/record_helpers_test.go",
+        "M\tcore/record_query_expand.go",
+        "M\tcore/record_query_expand_test.go"
+      ],
+      "release": "v0.43.1",
+      "classification": "ADAPTED_IMPORT",
+      "secondary_tags": [],
+      "workstreams": [
+        "upstream-sync-v0.43.1"
+      ],
+      "security_impact": "security fix: disallow expand of hidden relation fields for non-superusers",
+      "postgres_rls_impact": "reviewed in sync implementation",
+      "api_contract_impact": "none",
+      "commit_group": "commit-10",
+      "implementation_status": "planned_not_yet_applied",
+      "rationale": "Security fix (v0.43.1): disallow expand of hidden relation fields for non-superusers even with related-collection View access; apis/record_helpers.go is Ruxbase-overlap \u2014 adapted port first in sync order; ExpandRecords optFetchFunc signature also changed upstream in this release line. Overlaps Ruxbase-touched files: apis/record_helpers.go."
+    },
+    {
+      "index": 11,
+      "upstream_commit": "fcd7f7ffb3a83149030206563816a51456fa77af",
+      "author_date": "2026-12-04T12:55:13+02:00",
+      "git_refs": "v0.43.1",
+      "subject": "fix logs 'Load more' overlap",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tui/.env",
+        "R098\tui/dist/assets/index-BLcYUa-S.js\tui/dist/assets/index-D9XCMdjF.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-CgBvlzm8.js\tui/dist/assets/pageConfirmEmailChange-DVDEjpRN.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-BNywWoi2.js\tui/dist/assets/pageConfirmPasswordReset-CEV-NuOB.js",
+        "R096\tui/dist/assets/pageConfirmVerification-B9Ovqn_j.js\tui/dist/assets/pageConfirmVerification-UFzKwDlF.js",
+        "R098\tui/dist/assets/pageInstaller-BSME7M9K.js\tui/dist/assets/pageInstaller-VkdqM4Lc.js",
+        "M\tui/dist/index.html",
+        "M\tui/src/logs/logsChart.js",
+        "M\tui/src/logs/logsList.js"
+      ],
+      "release": "v0.43.1",
+      "classification": "DIRECT_IMPORT",
+      "secondary_tags": [],
+      "workstreams": [
+        "upstream-sync-v0.43.1"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "reviewed in sync implementation",
+      "api_contract_impact": "none",
+      "commit_group": "commit-11",
+      "implementation_status": "planned_not_yet_applied",
+      "rationale": "Upstream improvement with no Ruxbase-touched files; direct import of final upstream file versions in sync (ui/dist rebuilt, not copied)."
+    },
+    {
+      "index": 12,
+      "upstream_commit": "985d92353a27ef50a9037cd666387ddfb83d4a6e",
+      "author_date": "2026-12-04T12:57:20+02:00",
+      "git_refs": "v0.43.1",
+      "subject": "bumped modernc.org/sqlite",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tgo.mod",
+        "M\tgo.sum",
+        "M\tmodernc_versions_check.go"
+      ],
+      "release": "v0.43.1",
+      "classification": "DEPENDENCY_UPDATE",
+      "secondary_tags": [],
+      "workstreams": [
+        "upstream-sync-v0.43.1"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-12",
+      "implementation_status": "planned_not_yet_applied",
+      "rationale": "Dependency-only bump (go.mod/go.sum); merge into Ruxbase go.mod preserving Ruxbase-only deps; verify with go mod tidy + full build."
+    },
+    {
+      "index": 13,
+      "upstream_commit": "69aeebfaaccbc89ba28acc1b15612fa58fe93086",
+      "author_date": "2026-12-08T09:38:01+02:00",
+      "git_refs": "v0.43.1",
+      "subject": "fixed outdated contributing.md",
+      "files_touched": [
+        "M\tCONTRIBUTING.md"
+      ],
+      "release": "v0.43.1",
+      "classification": "NOT_APPLICABLE",
+      "secondary_tags": [],
+      "workstreams": [
+        "upstream-sync-v0.43.1"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "none",
+      "api_contract_impact": "none",
+      "commit_group": "commit-13",
+      "implementation_status": "planned_not_yet_applied",
+      "rationale": "Docs/version/UI-asset only; no runtime behavior port (UI dist rebuilt from sources at sync verification)."
+    },
+    {
+      "index": 14,
+      "upstream_commit": "8e44a21343687c926bc03aadf19e64cf2065ad5d",
+      "author_date": "2026-12-08T19:39:31+02:00",
+      "git_refs": "v0.43.1",
+      "subject": "bumped golang.org/x/ deps and app version",
+      "files_touched": [
+        "M\tCHANGELOG.md",
+        "M\tCHANGELOG_16_22.md",
+        "M\tgo.mod",
+        "M\tgo.sum",
+        "M\tui/.env",
+        "R098\tui/dist/assets/index-D9XCMdjF.js\tui/dist/assets/index-DfS2WaVp.js",
+        "R097\tui/dist/assets/pageConfirmEmailChange-DVDEjpRN.js\tui/dist/assets/pageConfirmEmailChange-BqQhrYQX.js",
+        "R097\tui/dist/assets/pageConfirmPasswordReset-CEV-NuOB.js\tui/dist/assets/pageConfirmPasswordReset-BkCE5eC6.js",
+        "R096\tui/dist/assets/pageConfirmVerification-UFzKwDlF.js\tui/dist/assets/pageConfirmVerification-BF3KCN5T.js",
+        "R098\tui/dist/assets/pageInstaller-VkdqM4Lc.js\tui/dist/assets/pageInstaller-PEMCvYCb.js",
+        "M\tui/dist/index.html",
+        "M\tui/src/logs/logsList.js"
+      ],
+      "release": "v0.43.1",
+      "classification": "DEPENDENCY_UPDATE",
+      "secondary_tags": [
+        "DIRECT_IMPORT"
+      ],
+      "workstreams": [
+        "upstream-sync-v0.43.1"
+      ],
+      "security_impact": "none",
+      "postgres_rls_impact": "reviewed in sync implementation",
+      "api_contract_impact": "none",
+      "commit_group": "commit-14",
+      "implementation_status": "planned_not_yet_applied",
+      "rationale": "Dependency bump (golang.org/x/*) + app version + ui/dist rename + one-line ui log fix: deps merged in sync tranche; ui parts rebuilt/reconciled with dashboard build. Upstream improvement with no Ruxbase-touched files; direct import of final upstream file versions in sync (ui/dist rebuilt, not copied)."
+    }
+  ],
+  "notes": "Retrieved 2026-12-12 by shallow-deepened tag fetch from canonical ganigeorgiev endpoint (full clone EOFs on server pack generation; deepen by 100 from v0.43.1 reached v0.42.3 ancestry). 111-file tree delta measured v0.42.3..v0.43.1; 39 changed files overlap Ruxbase-touched inherited files. Implementation not yet applied; this ledger is the mandatory commit-level provenance plan for issue #83."
+}
