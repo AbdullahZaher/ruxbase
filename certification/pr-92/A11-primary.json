@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 92,
+  "role": "primary",
+  "candidate": {
+    "commit": "4831ded99da65c46853913e2dcdaf7f4dd7e9523",
+    "tree": "91609631a056ecc4f9f60513aa96889028dc247d",
+    "base": "4e8dbb4e718edc2ec54d55ef7ed81450f4ab62d8"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "DeepSeek V4.1 Flash Free (opencode/deepseek-v4.1-flash-free)",
+    "session_id": "ses_d9295ae69ffeosIkdU7Wx4m5IE",
+    "invoked_at": "2026-12-13T06:12:23Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "ses_d949ae040ffepymIJM8iENIQ1a"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "categories": [
+      "cron-lifecycle",
+      "shutdown",
+      "testing",
+      "bootstrap-teardown",
+      "reference-evidence"
+    ]
+  },
+  "inspected_files": [
+    "core/base.go",
+    "core/base_cron_drain_test.go",
+    "core/mfa_model.go",
+    "core/otp_model.go",
+    "core/prepared_bootstrap.go",
+    "docs/contracts/reference.json",
+    "scripts/agent_certification_gate.py",
+    "scripts/check-recovered-panics.sh",
+    "tools/cron/cron.go",
+    "tools/cron/cron_drain_test.go",
+    "tools/cron/cron_test.go",
+    "tools/cron/job.go",
+    "tools/hook/hook.go",
+    "tools/routine/routine.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-92/A11-primary.md",
+      "sha256": "15b7035b0318c55cefedd2c7a67598d23280c416adc0ae9da2276d2e6b7f1053"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "git rev-parse HEAD / HEAD^{tree} / HEAD^, git status --porcelain, git diff --name-status 4e8dbb4e..4831ded9, git diff --stat f297d964..4831ded9 in /private/tmp/a11-cron-primary-v7",
+      "outcome": "pass",
+      "detail": "exact commit 4831ded99da65c46853913e2dcdaf7f4dd7e9523, tree 91609631a056ecc4f9f60513aa96889028dc247d, clean detached worktree; 6-file delta vs base; 5 files vs f297d964 (cron.go Begin/EndTeardown, cron_drain_test.go, base.go Begin+defer End, base_cron_drain_test.go window test, pin line); no apis/golden changes"
+    },
+    {
+      "command": "python3 recomputation of all 57 docs/contracts/reference.json evidence git blob hashes against tree 91609631a056ecc4f9f60513aa96889028dc247d; sha256 of scripts/check-recovered-panics.sh in base and candidate",
+      "outcome": "pass",
+      "detail": "57 of 57 pins match; only core/base.go pin changed vs base (=f0fbd1905c895829d5ab518706d9bcb51900edc9); checker sha256 identical to base (31e7a92df5aaf19304b2a8e8be601d80aaba890453a6b5b1e6ed973dbfbe5aa1)"
+    },
+    {
+      "command": "gofmt -l on touched Go files; go vet ./tools/cron/ ./core/; go build ./tools/cron/ ./core/",
+      "outcome": "pass",
+      "detail": "no files listed by gofmt, no vet/build diagnostics"
+    },
+    {
+      "command": "go test ./tools/cron/ -count=1 -race",
+      "outcome": "pass",
+      "detail": "ok github.com/AbdullahZaher/ruxbase/tools/cron 1.467s on candidate tree (go1.27.0), including TestCronBeginTeardownHoldsAdmission"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55417/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./core/ -run '^TestClearBootstrapDrain|^TestClearBootstrapTeardownWindow' -count=1 -race -v",
+      "outcome": "pass",
+      "detail": "all three PASS on PG17: drains-before-teardown 2.60s; timeout-retains-DBs-and-retry 15.26s; teardown-window-rejects-start 0.19s; package ok 19.695s"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55417/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./core/ -run 'TestBaseApp|Bootstrap|Cron' -count=1",
+      "outcome": "pass",
+      "detail": "ok 26.607s strict PG17 including all three drain tests; pre-existing dual-builder skips"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55417/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./apis/ -run '^TestCollectionUpdate$' -count=1 -json; bash scripts/check-recovered-panics.sh <apis-json-output>",
+      "outcome": "pass",
+      "detail": "TestCollectionUpdate pass; checker exit 0, zero RECOVERED FROM PANIC lines"
+    },
+    {
+      "command": "RED checks on f297d964 export (/private/tmp/a11-cron-v7-redf297, only candidate test files copied in): cron TestCronBeginTeardownHoldsAdmission compile; core TestClearBootstrapTeardownWindowRejectsStartAdmission PG17 strict",
+      "outcome": "pass",
+      "detail": "executed as designed on predecessor: cron compile failure (BeginTeardown/EndTeardown undefined - compile-level RED for new API, reported honestly); core window test FAIL in 0.13s at base_cron_drain_test.go:283 'Start resurrects scheduling during teardown window' via deterministic blocking shutdown module; same tests pass on candidate"
+    },
+    {
+      "command": "gh pr view 92 --json headRefOid,isDraft,state; gh pr checks 92 (read-only, exact head 4831ded99da65c46853913e2dcdaf7f4dd7e9523, cutoff 2026-12-13T06:14:21Z)",
+      "outcome": "pass",
+      "detail": "PR ready/open on 4831ded9; build PASS (run 49075434146), lighthouse PASS, compose/foundation/quickstart/sdk/trace/ui/dev ubuntu+macos+windows PASS; lint/test17/test18/release-snapshot/starter-integration/second build pending, Graphify skipping; agent-certification/gate red only for missing evidence commits under certification/pr-92/ (expected pre-evidence)"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-PR92-0",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Supersession chain 5aa4f9cb -> b60e0952 -> 7e5f92a2 -> b634a4e1 -> cd94ff5a -> f297d964 -> 4831ded9 (BeginTeardown/EndTeardown admission hold). Verified 6-file delta vs base, 5-file delta vs predecessor, 57/57 reference pins match tree 91609631a056ecc4f9f60513aa96889028dc247d, checker byte-identical to base, hosted build/lighthouse pass at exact head. This record certifies only 4831ded99da65c46853913e2dcdaf7f4dd7e9523."
+    },
+    {
+      "id": "A11-PR92-9",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Concurrent StopAndDrain admission race remains RESOLVED (drainRefs refcount untouched except Start guard widened to also consult teardownHolds), and the successor post-drain/pre-teardown window edge is now closed locally: BeginTeardown increments teardownHolds under mux before waiting (hold retained on idle fast path and wait success; exactly-one self-release on ctx expiry), EndTeardown decrements under mux with >0 underflow guard, Start/SetInterval rejected while drainRefs>0 OR teardownHolds>0 with clean mux linearization against Begin entry and last decrements. Behavioural RED of the window test at f297d964 (0.13s) and GREEN here; cron hold test compile-RED pre-fix, GREEN here."
+    },
+    {
+      "id": "A11-PR92-11",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Hold-API contract precision (info): a standalone BeginTeardown caller that forgets EndTeardown permanently blocks Start (documented MUST-call; sole in-repo caller ClearBootstrap defers EndTeardown on the success path, abort path self-releases before the defer registers so double-release is impossible, and End also runs on panic unwind); an unmatched EndTeardown while another holder is active would release that holder's reference early (exactly-once contract, underflow-guarded); nil-context caller panic at ctx.Done() would leak a hold/reference (shared with Drain/StopAndDrain, no in-repo nil callers)."
+    },
+    {
+      "id": "A11-PR92-3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Child-goroutine residual unchanged: Stop-from-child remains non-blocking/safe; Drain/StopAndDrain/BeginTeardown from a job-spawned child with an unbounded context while the parent waits for the child can still deadlock until that context ends. Bounded contexts (ClearBootstrap 15s) bound it; caller-ctx responsibility."
+    },
+    {
+      "id": "A11-PR92-4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Manual Job.Run() executions are not counted in inflight/idleCh, so Drain/StopAndDrain/BeginTeardown do not wait for them. Scheduled runDue jobs on claim and no-claim paths are counted (inflight++ under mux before launch, jobFinished deferred including on panic); generation-tagged ticks reject stale launches; stopped is cleared only by an admitted Start (grep-verified), so aborted teardown leaves scheduling stopped until explicit Start."
+    },
+    {
+      "id": "A11-PR92-5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "clearPreparedBootstrap (PreparedRuntimeRole profile) closes builders without BeginTeardown; that profile states no legacy hooks/background workers run there and the candidate does not change it, so certification relies on that profile invariant."
+    },
+    {
+      "id": "A11-PR92-10",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Minor test-quality residuals on failure paths only, carried from prior cycles: concurrent-admission test entry window relies on goroutine scheduling within the 200ms timeout (pass path unaffected, count=3 stable last cycle), predecessor Start-test defer does not close(release) on failure paths. The new window test itself is deterministic (blocking module entered channel, releaseOnce cleanup ordered before app Cleanup via LIFO)."
+    },
+    {
+      "id": "A11-PR92-2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "All prior Graphify thread dispositions stand unchanged (stale tick FIXED via generations; sleep sync FIXED; cycles ordering FIXED; ClearBootstrap error asserted FIXED; leak-on-failure FIXED; ClearBootstrap-from-job T6 FIXED by bounded abort - BeginTeardown from a job times out bounded, self-releases, retains DBs; child Stop FIXED; panic ordering FIXED). Standalone StopAndDrain transient semantics unchanged by design; BeginTeardown is the boundary-holding primitive ClearBootstrap uses."
+    }
+  ],
+  "limitations": [
+    "qualificationPass=false; production NO-GO. This record certifies only the exact frozen candidate 4831ded99da65c46853913e2dcdaf7f4dd7e9523 (tree 91609631a056ecc4f9f60513aa96889028dc247d) for PR #92. No merge or deployment was performed by this agent.",
+    "Open non-mandatory residuals (all info): hold API exactly-once contract edges (forgotten End blocks Start permanently for standalone callers; unmatched End can release another holder early; nil-ctx panic leaks a reference), unbounded child-goroutine drain calls, manual Job.Run untracked, prepared-bootstrap invariant, minor failure-path test synchronization gaps. A11-PR92-9 remains resolved and the post-drain window edge is closed by teardownHolds.",
+    "Hosted CI at cutoff 2026-12-13T06:14:21Z on exact head 4831ded9: build and lighthouse PASS; lint, test (17), test (18), release-snapshot, starter-integration and second build listing pending; Graphify skipping; agent-certification/gate red solely for missing evidence commits. Pending results were observed, not claimed green.",
+    "Local database verification used the assigned PostgreSQL 17 at localhost:55417 only (strict for core tests). PostgreSQL 18 and full make test-accept were not run locally by this agent.",
+    "RED scratch used a git-archive export of f297d964 with only candidate test files copied in: compile-level RED for Begin/EndTeardown API (reported honestly) and behavioural RED for the core window test in 0.13s via a deterministically parked shutdown module. The frozen candidate worktree was never modified.",
+    "Independence is role- and session-based: this agent did not participate in implementation (implementer session ses_d949ae040ffepymIJM8iENIQ1a excluded) and operated read-only in the candidate worktrees."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-92/A11-primary.md",
+    "sha256": "15b7035b0318c55cefedd2c7a67598d23280c416adc0ae9da2276d2e6b7f1053"
+  }
+}

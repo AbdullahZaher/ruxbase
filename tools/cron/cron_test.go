@@ -524,6 +524,13 @@ func TestCronStopDuringJobExecution(t *testing.T) {
 	}
 
 	// While job is running, call Stop(). This must NOT deadlock!
+	// ruxbase: Stop only cancels scheduling (draining is the separate Drain
+	// call used by app shutdown); also release the job on failure paths so
+	// neither goroutine leaks when this assertion fails (cron drain fix).
+	var releaseOnce sync.Once
+	releaseJob := func() { releaseOnce.Do(func() { close(jobCanFinish) }) }
+	defer releaseJob()
+
 	stopDone := make(chan struct{})
 	go func() {
 		c.Stop()
@@ -537,7 +544,7 @@ func TestCronStopDuringJobExecution(t *testing.T) {
 	}
 
 	// Unblock job and verify it cleanly completes
-	close(jobCanFinish)
+	releaseJob()
 
 	select {
 	case <-jobFinished:
