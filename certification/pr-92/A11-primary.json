@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 92,
+  "role": "primary",
+  "candidate": {
+    "commit": "7e5f92a265ecd99f1c555db114c994104172fd23",
+    "tree": "d439ef1d023e44f9e2a86f516c946eebbe3cb16b",
+    "base": "4e8dbb4e718edc2ec54d55ef7ed81450f4ab62d8"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "DeepSeek V4.1 Flash Free (opencode/deepseek-v4.1-flash-free)",
+    "session_id": "ses_d9295ae69ffeosIkdU7Wx4m5IE",
+    "invoked_at": "2026-12-13T03:24:39Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "ses_d949ae040ffepymIJM8iENIQ1a"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "categories": [
+      "cron-lifecycle",
+      "shutdown",
+      "testing",
+      "bootstrap-teardown",
+      "reference-evidence"
+    ]
+  },
+  "inspected_files": [
+    "core/base.go",
+    "core/base_cron_drain_test.go",
+    "core/mfa_model.go",
+    "core/otp_model.go",
+    "core/prepared_bootstrap.go",
+    "docs/contracts/reference.json",
+    "scripts/agent_certification_gate.py",
+    "scripts/check-recovered-panics.sh",
+    "tools/cron/cron.go",
+    "tools/cron/cron_drain_test.go",
+    "tools/cron/cron_test.go",
+    "tools/cron/job.go",
+    "tools/hook/hook.go",
+    "tools/routine/routine.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-92/A11-primary.md",
+      "sha256": "1dd399b8f3115d80623b6182b337fed4c004e2c8e51c06890be850fa4a9d455d"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "git rev-parse HEAD / HEAD^{tree} / HEAD^, git status --porcelain, git diff --name-status 4e8dbb4e..7e5f92a2, git diff b60e0952..7e5f92a2, exported-method list diff base vs candidate in /private/tmp/a11-cron-primary-v3",
+      "outcome": "pass",
+      "detail": "exact commit 7e5f92a265ecd99f1c555db114c994104172fd23, tree d439ef1d023e44f9e2a86f516c946eebbe3cb16b, clean detached worktree; delta vs base exactly 6 files; vs b60e0952 only tools/cron/cron.go (+25/-5 region) and tools/cron/cron_drain_test.go changed; public Cron signatures unchanged"
+    },
+    {
+      "command": "python3 recomputation of all 57 docs/contracts/reference.json evidence git blob hashes against tree d439ef1d023e44f9e2a86f516c946eebbe3cb16b; git rev-parse 7e5f92a2:core/base.go vs b60e0952:core/base.go; sha256 of scripts/check-recovered-panics.sh in base and candidate",
+      "outcome": "pass",
+      "detail": "57 of 57 pins match, zero mismatches; core/base.go blob 44d3cee452b1fdc2b31f71492a480e2b2d8b83c6 unchanged from b60e0952 so pin remains valid; checker sha256 identical to base (31e7a92df5aaf19304b2a8e8be601d80aaba890453a6b5b1e6ed973dbfbe5aa1)"
+    },
+    {
+      "command": "go test ./tools/cron/ -count=1 -race",
+      "outcome": "pass",
+      "detail": "ok github.com/AbdullahZaher/ruxbase/tools/cron 1.490s on candidate tree (go1.27.0)"
+    },
+    {
+      "command": "go test ./tools/cron/ -run 'TestCronJobStopDuringExternalDrainDoesNotDeadlock|TestCronJobStartDuringExternalDrainDoesNotDeadlock|TestCronStopFromWithinJobDoesNotDeadlock|TestCronStopDrainsInflightJob' -count=1 -race -v",
+      "outcome": "pass",
+      "detail": "all four PASS on candidate (external-drain Stop 0.15s, external-drain Start 0.15s, self-Stop 0.00s, drain 0.20s)"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55417/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./core/ -run '^TestClearBootstrapDrainsInflightCronJobBeforeDBTeardown$' -count=1 -race -v",
+      "outcome": "pass",
+      "detail": "TestClearBootstrapDrainsInflightCronJobBeforeDBTeardown PASS (0.49s) on PG17"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55417/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./apis/ -run '^TestCollectionUpdate$' -count=1 -json; bash scripts/check-recovered-panics.sh <apis-json-output>",
+      "outcome": "pass",
+      "detail": "TestCollectionUpdate pass; recovered-panic checker exit 0 with zero RECOVERED FROM PANIC lines"
+    },
+    {
+      "command": "go vet ./tools/cron/ ./core/ && go build ./tools/cron/ ./core/",
+      "outcome": "pass",
+      "detail": "no diagnostics on candidate tree"
+    },
+    {
+      "command": "RED at b60e0952: git archive b60e095243394fc57f6dce4b10ef1e06cf8649d0 to /private/tmp/a11-cron-b60-check, copy only tools/cron/cron_drain_test.go from candidate, run TestCronJobStopDuringExternalDrainDoesNotDeadlock and TestCronJobStartDuringExternalDrainDoesNotDeadlock with -timeout 60s",
+      "outcome": "pass",
+      "detail": "executed as designed on b60e0952: both tests errored after 5.15s timeouts (job calling Stop/Start during external drain deadlocked), package FAIL; same tests pass on 7e5f92a2"
+    },
+    {
+      "command": "RED on base re-verified: git archive base export at /private/tmp/a11-cron-base-check with candidate test files copied in; run TestCronStopDrainsInflightJob, the two new external-drain tests, and core TestClearBootstrapDrainsInflightCronJobBeforeDBTeardown on PG17",
+      "outcome": "pass",
+      "detail": "executed as designed on base: cron drain test errored (Stop returned while the job was still in flight) and core drain test errored (ClearBootstrap returned while the cron job was still in flight); the two new deadlock tests passed on base because the pre-drain Stop did not block - they target the intermediate b60e0952 deadlock"
+    },
+    {
+      "command": "gh pr view 92 --json headRefOid,isDraft,state; gh pr checks 92 (read-only, exact head 7e5f92a265ecd99f1c555db114c994104172fd23, cutoff 2026-12-13T03:25:54Z)",
+      "outcome": "pass",
+      "detail": "PR draft/open on 7e5f92a2; completed code checks green (incl. build run 49061361290, sdk, ui, foundation, quickstart, trace, dev ubuntu/macos); several checks still pending; agent-certification/gate red only for missing evidence commits under certification/pr-92/ on top of the candidate (expected pre-evidence state, not a code failure)"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-PR92-0",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Supersession chain 5aa4f9cb -> b60e0952 (pin-only reference.json refresh) -> 7e5f92a2 (cron.go gid-first Stop + TryLock Start + 2 deadlock regression tests). Verified: 6-file delta vs base, only tools/cron/cron.go and tools/cron/cron_drain_test.go differ from b60e0952, core/base.go blob unchanged (44d3cee452b1fdc2b31f71492a480e2b2d8b83c6) so the pin stays valid, all 57 pins recomputed match tree d439ef1d023e44f9e2a86f516c946eebbe3cb16b. This record certifies only 7e5f92a265ecd99f1c555db114c994104172fd23."
+    },
+    {
+      "id": "A11-PR92-1",
+      "severity": "medium",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Direct job-goroutine lifecycle deadlock during external drain, confirmed RED at b60e0952 (both new tests timed out at 5s) and fixed in 7e5f92a2: Stop checks jobGIDs before lifecycleMux and stops scheduling under mux only; Start from a job goroutine uses TryLock and skips the start when an external drain holds the lock, otherwise performs the full start. External Start/Stop blocking behaviour is unchanged. No in-repo scheduled job calls lifecycle methods during a drain."
+    },
+    {
+      "id": "A11-PR92-1R",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Residual narrowing of A11-PR92-1: lifecycle calls from a child goroutine spawned by a job (gid not in jobGIDs) during an external drain can still block on lifecycleMux and deadlock if the parent job waits for that child. Job-initiated Start is now best-effort (skip when busy; SetInterval from a job during drain updates the interval but skips the restart), and a job calling ClearBootstrap on itself remains self-defeating by construction. Direct job calls are fixed and tested."
+    },
+    {
+      "id": "A11-PR92-2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Unbounded drain unchanged in 7e5f92a2: external Stop waits on jobsWG with no timeout, so a wedged job hangs Stop/ClearBootstrap indefinitely. Disposition remains low/non-mandatory: drain-before-teardown is the requested semantics, no timeout was specified, and waiting is safer than the previous immediate return."
+    },
+    {
+      "id": "A11-PR92-3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Manual Job.Run() executions are not tracked by jobsWG/jobGIDs, so Stop does not drain them. Scheduled runDue jobs, including the claim-func path evaluated inside the tracked wrapper, are tracked, covering the __pbOTPCleanup__ mechanism behind the original panic."
+    },
+    {
+      "id": "A11-PR92-4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "clearPreparedBootstrap (PreparedRuntimeRole profile) closes builders without an explicit cron stop; that profile states no legacy hooks/background workers run there and the candidate does not change it, so certification relies on that profile invariant."
+    },
+    {
+      "id": "A11-PR92-5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Compatibility re-verified: exported Cron signatures unchanged vs base (only unexported helpers added); no apis/ or tests/golden/ changes; scripts/check-recovered-panics.sh byte-identical to base; TestCronStopDuringJobExecution strengthening retained; WaitGroup Add serialized against Wait by stopped under mux.RLock vs mux.Lock plus lifecycleMux for external Start/Stop; ClearBootstrap explicit Cron().Stop() before DB teardown safe with or without the priority-999 __pbCronStop__ hook."
+    }
+  ],
+  "limitations": [
+    "qualificationPass=false; production NO-GO. This record certifies only the exact frozen candidate 7e5f92a265ecd99f1c555db114c994104172fd23 (tree d439ef1d023e44f9e2a86f516c946eebbe3cb16b) for PR #92. No merge or deployment was performed by this agent.",
+    "Open non-mandatory residuals: A11-PR92-2 (low, unbounded drain), A11-PR92-1R (info, child-goroutine lifecycle calls during drain), A11-PR92-3 (info, manual Job.Run untracked), A11-PR92-4 (info, prepared-bootstrap profile invariant). A11-PR92-1 (direct job lifecycle deadlock) is resolved in this candidate and was RED at b60e0952, GREEN here.",
+    "Hosted CI at cutoff 2026-12-13T03:25:54Z on exact head 7e5f92a2 had several checks still pending and agent-certification red solely for missing evidence commits; pending results were observed via gh pr checks and are not claimed green.",
+    "Local database verification used the assigned PostgreSQL 17 at localhost:55417 only. PostgreSQL 18, full make test-accept, the full apis suite, and multi-node scenarios were not run locally by this agent.",
+    "RED checks used git-archive exports (base at /private/tmp/a11-cron-base-check, b60e0952 at /private/tmp/a11-cron-b60-check) with only candidate test files copied in, leaving the frozen candidate worktree untouched and clean.",
+    "Independence is role- and session-based: this agent did not participate in implementation (implementer session ses_d949ae040ffepymIJM8iENIQ1a excluded) and operated read-only in the candidate worktrees."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-92/A11-primary.md",
+    "sha256": "1dd399b8f3115d80623b6182b337fed4c004e2c8e51c06890be850fa4a9d455d"
+  }
+}

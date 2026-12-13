@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 92,
+  "role": "secondary",
+  "candidate": {
+    "commit": "7e5f92a265ecd99f1c555db114c994104172fd23",
+    "tree": "d439ef1d023e44f9e2a86f516c946eebbe3cb16b",
+    "base": "4e8dbb4e718edc2ec54d55ef7ed81450f4ab62d8"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "DeepSeek V4.1 Flash Free (opencode/deepseek-v4.1-flash-free)",
+    "session_id": "ses_d9295ae0bffeY23hWgbhZwL4pt",
+    "invoked_at": "2026-12-13T03:25:53Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "ses_d949ae040ffepymIJM8iENIQ1a"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "categories": [
+      "cron-lifecycle",
+      "shutdown",
+      "testing"
+    ]
+  },
+  "inspected_files": [
+    "core/base.go",
+    "core/base_cron_drain_test.go",
+    "docs/contracts/reference.json",
+    "tools/cron/cron.go",
+    "tools/cron/cron_drain_test.go",
+    "tools/cron/cron_test.go",
+    "scripts/check-recovered-panics.sh",
+    "scripts/agent_certification_gate.py",
+    "website/scripts/export-references.mjs",
+    "tools/cron/job.go",
+    "tools/routine/routine.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-92/A11-secondary.md",
+      "sha256": "4a656320490ed3df66f7f18e27dd15829921de3a7bd30c95d478b276083599be"
+    }
+  ],
+  "report": {
+    "path": "certification/pr-92/A11-secondary.md",
+    "sha256": "4a656320490ed3df66f7f18e27dd15829921de3a7bd30c95d478b276083599be"
+  },
+  "tests_executed": [
+    {
+      "command": "gofmt -l tools/cron/cron.go tools/cron/cron_drain_test.go tools/cron/cron_test.go core/base.go core/base_cron_drain_test.go",
+      "outcome": "pass"
+    },
+    {
+      "command": "go build ./tools/cron/ ./core/",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./tools/cron/ ./core/",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./tools/cron/ -count=1 -race -v",
+      "outcome": "pass"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55418/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./core/ -run '^TestClearBootstrapDrainsInflightCronJobBeforeDBTeardown$' -count=1 -race -v",
+      "outcome": "pass"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55418/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./apis/ -run '^TestCollectionUpdate$' -count=1 -json",
+      "outcome": "pass"
+    },
+    {
+      "command": "bash scripts/check-recovered-panics.sh on the -json output of the TestCollectionUpdate run (exit 0, zero fail events, no unexpected recovered panics)",
+      "outcome": "pass"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55418/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./apis/ -run '^TestCron' -count=1",
+      "outcome": "pass"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-S92-00",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Supersession chain 5aa4f9cb -> b60e0952 -> 7e5f92a2; only 7e5f92a2 is certified",
+      "description": "5aa4f9cb35cfec8651ae7849bc5c3df334ab3f4a was superseded after hosted website build/lighthouse failed on a stale docs/contracts/reference.json pin for core/base.go. b60e095243394fc57f6dce4b10ef1e06cf8649d0 fixed only that pin (core/base.go blob 44d3cee452b1fdc2b31f71492a480e2b2d8b83c6; all 57 evidence pins recompute against this tree and core/base.go is unchanged here). b60e0952 was then superseded by 7e5f92a265ecd99f1c555db114c994104172fd23, which changes only tools/cron/cron.go and tools/cron/cron_drain_test.go versus b60e0952. Neither earlier candidate is certified by this record."
+    },
+    {
+      "id": "A11-S92-01",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Job calling Stop/Start during an external drain deadlocked on lifecycleMux (b60e0952 residual, fixed here)",
+      "description": "In b60e0952 the self-goroutine check in Stop() sat after lifecycleMux acquisition and Start() had no guard, so a job invoking Stop/Start/SetInterval while an external Stop held lifecycleMux draining (waiting on jobsWG for that job) deadlocked. In 7e5f92a2 Stop() checks isJobGoroutine before lifecycleMux and takes only mux briefly on the job path, and Start() uses TryLock on the job path (skipping the start if the mutex is held) while external Start keeps blocking Lock semantics. Negative control executed by this reviewer: both new tests deadlock-fail at b60e0952 (5.15s bounds) and pass on this candidate (~0.15s). Resolved."
+    },
+    {
+      "id": "A11-S92-02",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Unbounded drain for wedged jobs; ClearBootstrap-from-job remains unsupported",
+      "description": "External Stop/ClearBootstrap wait indefinitely for a wedged in-flight job (no timeout); hanging at shutdown is the accepted safe direction versus tearing down DB builders under a live job. Calling ClearBootstrap from inside a job no longer deadlocks on the cron lifecycle mutex but remains unsupported usage. No built-in job exercises either path."
+    }
+  ],
+  "limitations": [
+    "qualificationPass=false; this record is a secondary A11 assessment of the frozen candidate only",
+    "Production status NO-GO; no merge, deployment, tag, or release was performed or is implied; only read-only GitHub queries were made",
+    "A11-S92-02 remains open at info level: wedged jobs block Stop/ClearBootstrap without a timeout by design of the drain requirement, and ClearBootstrap-from-job remains unsupported",
+    "Manual Job.Run() executions remain untracked by design; callers racing manual runs against teardown keep the pre-existing synchronization responsibility",
+    "Goroutine-id guard depends on parsing the runtime.Stack header; the -1 parse-failure sentinel is theoretical at the current buffer size and was not reproduced. The two deadlock tests use a 150ms grace sleep before signalling the job; observed red at b60e0952 and green here",
+    "Hosted code checks were still pending at the 2026-12-13T03:25:30Z cutoff; agent-certification red at cutoff is the expected pre-evidence state, and earlier website reds belonged to superseded candidates"
+  ],
+  "qualificationPass": false,
+  "verdict": "PASS"
+}
