@@ -225,16 +225,22 @@ func (c *Cron) stop() {
 // bootstrap teardown (cron drain fix). Calling Stop from within a job only
 // stops scheduling and returns without self-waiting.
 func (c *Cron) Stop() {
+	// ruxbase: a job stopping its own Cron must not block on lifecycleMux:
+	// an external Stop may hold it while draining (waiting for this job).
+	// Stop scheduling and return instead (cron drain fix).
+	if c.isJobGoroutine(currentGoroutineID()) {
+		c.mux.Lock()
+		c.stop()
+		c.mux.Unlock()
+		return
+	}
+
 	c.lifecycleMux.Lock()
 	defer c.lifecycleMux.Unlock()
 
 	c.mux.Lock()
 	c.stop()
 	c.mux.Unlock()
-
-	if c.isJobGoroutine(currentGoroutineID()) {
-		return
-	}
 
 	c.jobsWG.Wait()
 }
@@ -246,7 +252,16 @@ func (c *Cron) Stop() {
 // ruxbase: atomically stops previous run and initializes cancellation channel (RB-CRON-01)
 // ruxbase: serialized with Stop via lifecycleMux; clears the stopped flag (cron drain fix)
 func (c *Cron) Start() {
-	c.lifecycleMux.Lock()
+	// ruxbase: a job starting its own Cron while an external Stop is
+	// draining would deadlock on lifecycleMux (the drain waits for this
+	// job); skip the start instead (cron drain fix).
+	if c.isJobGoroutine(currentGoroutineID()) {
+		if !c.lifecycleMux.TryLock() {
+			return
+		}
+	} else {
+		c.lifecycleMux.Lock()
+	}
 	defer c.lifecycleMux.Unlock()
 
 	c.mux.Lock()

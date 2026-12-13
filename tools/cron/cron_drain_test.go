@@ -82,6 +82,110 @@ func TestCronStopFromWithinJobDoesNotDeadlock(t *testing.T) {
 	}
 }
 
+// A job calling Stop while another goroutine is already draining in Stop
+// must return promptly (stop scheduling only) instead of deadlocking on the
+// lifecycle lock held by the draining Stop, which itself waits for this job.
+func TestCronJobStopDuringExternalDrainDoesNotDeadlock(t *testing.T) {
+	t.Parallel()
+
+	c := New()
+	started := make(chan struct{})
+	jobStopRequested := make(chan struct{})
+	jobStopReturned := make(chan struct{})
+	release := make(chan struct{})
+
+	c.MustAdd("slow", "* * * * *", func() {
+		close(started)
+		<-jobStopRequested
+		c.Stop()
+		close(jobStopReturned)
+		<-release
+	})
+
+	c.runDue(time.Now())
+
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("job did not start")
+	}
+
+	externalStopped := make(chan struct{})
+	go func() {
+		c.Stop()
+		close(externalStopped)
+	}()
+
+	// Give the external Stop a chance to enter its drain wait.
+	time.Sleep(150 * time.Millisecond)
+	close(jobStopRequested)
+
+	select {
+	case <-jobStopReturned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("job calling Stop during external drain deadlocked")
+	}
+
+	close(release)
+
+	select {
+	case <-externalStopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("external Stop did not return after job finished")
+	}
+}
+
+// A job calling Start while another goroutine is draining in Stop must not
+// deadlock either (it must not block on the lifecycle lock the drain holds).
+func TestCronJobStartDuringExternalDrainDoesNotDeadlock(t *testing.T) {
+	t.Parallel()
+
+	c := New()
+	started := make(chan struct{})
+	jobStartRequested := make(chan struct{})
+	jobStartReturned := make(chan struct{})
+	release := make(chan struct{})
+
+	c.MustAdd("slow", "* * * * *", func() {
+		close(started)
+		<-jobStartRequested
+		c.Start()
+		close(jobStartReturned)
+		<-release
+	})
+
+	c.runDue(time.Now())
+
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("job did not start")
+	}
+
+	externalStopped := make(chan struct{})
+	go func() {
+		c.Stop()
+		close(externalStopped)
+	}()
+
+	time.Sleep(150 * time.Millisecond)
+	close(jobStartRequested)
+
+	select {
+	case <-jobStartReturned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("job calling Start during external drain deadlocked")
+	}
+
+	close(release)
+
+	select {
+	case <-externalStopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("external Stop did not return after job finished")
+	}
+}
+
 // Rapid Start/Stop cycles with in-flight jobs must remain safe.
 func TestCronStartStopCyclesWithInflightJobs(t *testing.T) {
 	t.Parallel()
