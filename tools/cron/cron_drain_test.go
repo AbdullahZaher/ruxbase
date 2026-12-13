@@ -513,3 +513,77 @@ func TestCronStartRejectedDuringStopAndDrain(t *testing.T) {
 	}
 	_ = c.Drain(context.Background())
 }
+
+// While any StopAndDrain drain is active, Start must not resurrect
+// scheduling — not even after an earlier concurrent StopAndDrain caller has
+// already timed out and returned. Admission reopens only via an explicit
+// Start after all drains complete.
+func TestCronConcurrentStopAndDrainKeepsAdmissionClosed(t *testing.T) {
+	t.Parallel()
+
+	c := New()
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var once sync.Once
+	var runs atomic.Int64
+
+	c.MustAdd("slow", "* * * * *", func() {
+		runs.Add(1)
+		once.Do(func() { close(started) })
+		<-release
+	})
+
+	c.runDue(c.currentGen(), time.Now())
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("job did not start")
+	}
+
+	// First drainer times out quickly; second drainer stays active.
+	firstDone := make(chan error, 1)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		defer cancel()
+		firstDone <- c.StopAndDrain(ctx)
+	}()
+	secondDone := make(chan error, 1)
+	go func() { secondDone <- c.StopAndDrain(context.Background()) }()
+
+	select {
+	case err := <-firstDone:
+		if err == nil {
+			t.Fatal("first StopAndDrain returned nil while job in flight")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("first StopAndDrain did not time out")
+	}
+
+	// The second drain is still active: Start must be rejected (no-op).
+	c.Start()
+	if c.HasStarted() {
+		t.Fatal("Start resurrected scheduling while second drain still active")
+	}
+	if got := runs.Load(); got != 1 {
+		t.Fatalf("job launched while admission should be closed: runs=%d", got)
+	}
+
+	close(release)
+
+	select {
+	case err := <-secondDone:
+		if err != nil {
+			t.Fatalf("second StopAndDrain error: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("second StopAndDrain did not return after job finished")
+	}
+
+	// Explicit safe restart reopens admission.
+	c.Start()
+	defer c.Stop()
+	if !c.HasStarted() {
+		t.Fatal("explicit Start after drains completed did not restart scheduling")
+	}
+	_ = c.Drain(context.Background())
+}

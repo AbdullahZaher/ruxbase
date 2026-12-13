@@ -44,10 +44,12 @@ type Cron struct {
 	// which is what Drain waits on (cron drain fix).
 	inflight int
 	idleCh   chan struct{}
-	// ruxbase: draining is set by StopAndDrain while it waits; Start is a
-	// no-op during that window so no new scheduling is admitted across the
-	// protected teardown boundary (cron drain fix).
-	draining bool
+	// ruxbase: drainRefs counts active StopAndDrain callers (mirrors the
+	// bgTaskScope closing pattern in core); Start is a no-op while any drain
+	// is active so concurrent callers cannot reopen admission across the
+	// protected teardown boundary. Admission reopens only via an explicit
+	// Start after the last drain finishes (cron drain fix).
+	drainRefs int
 }
 
 // ClaimFunc is called before running a scheduled job.
@@ -243,13 +245,13 @@ func (c *Cron) Stop() {
 func (c *Cron) StopAndDrain(ctx context.Context) error {
 	c.mux.Lock()
 	c.stop()
-	c.draining = true
+	c.drainRefs++
 	ch := c.idleCh
 	c.mux.Unlock()
 
 	if ch == nil {
 		c.mux.Lock()
-		c.draining = false
+		c.drainRefs--
 		c.mux.Unlock()
 		return nil
 	}
@@ -262,7 +264,7 @@ func (c *Cron) StopAndDrain(ctx context.Context) error {
 	}
 
 	c.mux.Lock()
-	c.draining = false
+	c.drainRefs--
 	c.mux.Unlock()
 
 	return err
@@ -303,9 +305,10 @@ func (c *Cron) Start() {
 	c.mux.Lock()
 	defer c.mux.Unlock()
 
-	// ruxbase: no new scheduling while a StopAndDrain teardown boundary is
-	// active (cron drain fix).
-	if c.draining {
+	// ruxbase: no new scheduling while any StopAndDrain teardown boundary is
+	// active; concurrent drainers hold admission closed refcounted
+	// (cron drain fix).
+	if c.drainRefs > 0 {
 		return
 	}
 

@@ -197,6 +197,9 @@ func TestClearBootstrapDrainTimeoutRetainsDBsAndRetrySucceeds(t *testing.T) {
 	if !app.IsBootstrapped() {
 		t.Fatal("app no longer bootstrapped after aborted teardown")
 	}
+	if app.Cron().HasStarted() {
+		t.Fatal("cron scheduling not left stopped after aborted teardown")
+	}
 
 	releaseJob()
 
