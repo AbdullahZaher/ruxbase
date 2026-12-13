@@ -31,14 +31,15 @@ var retryableSQLStates = []string{
 // statement executed in an already aborted transaction.
 const sqlStateInFailedTransaction = "25P02"
 
-func execLockRetry(timeout time.Duration, maxRetries int) dbx.ExecHookFunc {
+func execLockRetry(app *BaseApp, maxRetries int) dbx.ExecHookFunc {
 	return func(q *dbx.Query, op func() error) error {
-		if q.Context() == nil {
-			cancelCtx, cancel := context.WithTimeout(context.Background(), timeout)
+		// wrap with the default timeout context if no custom context is set
+		qCtx := q.Context()
+		if qCtx == nil || qCtx == baseAppCtx {
+			cancelCtx, cancel := context.WithTimeout(app.Context(), app.config.QueryTimeout)
 			defer func() {
 				cancel()
-				//nolint:staticcheck
-				q.WithContext(nil) // reset
+				q.WithContext(qCtx) // restore
 			}()
 			q.WithContext(cancelCtx)
 		}

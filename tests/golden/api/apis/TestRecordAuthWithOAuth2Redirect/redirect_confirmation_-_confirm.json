@@ -1,0 +1,5 @@
+{
+  "bodyText": "<!DOCTYPE html>\n<html>\n<head>\n    <meta charset=\"utf-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <title>Authentication completed</title>\n\n    \n    \n    <link rel=\"stylesheet\" type=\"text/css\" href=\"/_/assets/index-768rxi86.css\">\n    \n</head>\n<body>\n    \n<div class=\"wrapper p-base txt-center\">\n    <h3>Authentication completed</h3>\n    <main class=\"m-t-base txt-lg\">\n        <p>You can close this window and go back to the app.</p>\n    </main>\n    <script>window.close()</script>\n</div>\n\n</body>\n</html>\n",
+  "contentType": "text/html; charset=utf-8",
+  "status": 200
+}

@@ -65,7 +65,7 @@ func TestPostgreSQL_SyncJournalSnapshotWindows(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		done <- app.RunInTransactionWithContext(ctx, func(txApp core.App) error {
-			tx := txApp.DB().(*dbx.Tx)
+			tx := txApp.DB().Unwrap().(*dbx.Tx)
 			if err := appendRecord(tx, "docs", "late"); err != nil {
 				return err
 			}
@@ -200,14 +200,14 @@ func TestPostgreSQL_SyncJournalPageBoundary(t *testing.T) {
 		`).WithContext(ctx).Execute(); err != nil {
 			return err
 		}
-		return syncjournal.Append(ctx, txApp.DB().(*dbx.Tx), "docs", "deleted-record", "delete")
+		return syncjournal.Append(ctx, txApp.DB().Unwrap().(*dbx.Tx), "docs", "deleted-record", "delete")
 	}); err != nil {
 		t.Fatal(err)
 	}
 	rollback := errors.New("nested rollback")
 	if err := app.RunInTransactionWithContext(ctx, func(txApp core.App) error {
 		err := txApp.RunInTransactionWithContext(ctx, func(nested core.App) error {
-			if err := syncjournal.Append(ctx, nested.DB().(*dbx.Tx), "docs", "nested-rollback", "delete"); err != nil {
+			if err := syncjournal.Append(ctx, nested.DB().Unwrap().(*dbx.Tx), "docs", "nested-rollback", "delete"); err != nil {
 				return err
 			}
 			return rollback
@@ -215,7 +215,7 @@ func TestPostgreSQL_SyncJournalPageBoundary(t *testing.T) {
 		if !errors.Is(err, rollback) {
 			return errors.New("expected nested rollback")
 		}
-		return syncjournal.Append(ctx, txApp.DB().(*dbx.Tx), "docs", "after-rollback", "create")
+		return syncjournal.Append(ctx, txApp.DB().Unwrap().(*dbx.Tx), "docs", "after-rollback", "create")
 	}); err != nil {
 		t.Fatal(err)
 	}

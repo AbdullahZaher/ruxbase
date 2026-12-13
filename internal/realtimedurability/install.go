@@ -10,7 +10,7 @@ import (
 // Install executes the production migration DDL in a caller-owned physical
 // transaction. SET LOGGED rewrites the legacy table under an exclusive lock.
 func Install(ctx context.Context, db dbx.Builder) error {
-	tx, ok := db.(*dbx.Tx)
+	tx, ok := db.Unwrap().(*dbx.Tx)
 	if !ok || tx == nil {
 		return errors.New("realtime durability migration requires a transaction")
 	}

@@ -1,24 +1,24 @@
 # Compatibility with PocketBase
 
-ruxbase is a fork of PocketBase (canonical upstream `ganigeorgiev.com/pocketbase/pocketbase`, synchronized through `v0.42.3` from initial `v0.40.6` ancestry) that runs only on PostgreSQL 17+.
+ruxbase is a fork of PocketBase (canonical upstream `ganigeorgiev.com/pocketbase/pocketbase`, synchronized through `v0.43.1` from initial `v0.40.6` ancestry) that runs only on PostgreSQL 17+.
 
 The REST API, the JSON responses, the filter syntax and the official JS and Dart
 SDKs are compatible with PocketBase. This document lists the known differences.
 
 How the compatibility is checked:
 
-- the API test scenarios are compared with the responses of PocketBase v0.42.3
+- the API test scenarios are compared with the responses of PocketBase v0.43.1
   (`tests/golden/api`); the accepted differences are listed in
   `tests/golden/accepted.txt` and each of them is explained here;
-- every test of PocketBase v0.42.3 must pass in ruxbase or be skipped with a
-  documented reason (`tests/golden/pocketbase-v0.42.3-tests.txt`);
+- every test of PocketBase v0.43.1 must pass in ruxbase or be skipped with a
+  documented reason (`tests/golden/pocketbase-v0.43.1-tests.txt`);
 - the official JS SDK (`pocketbase` 0.29.x) runs its compatibility suite against
   a ruxbase server in the CI (`tests/sdk/js`): auth, records CRUD with the API
   rules, files, filters, expand and realtime.
 
 ## Versioning
 
-Ruxbase follows **upstream-aligned versioning** tied 1:1 to the qualified PocketBase release (`v0.42.3` for this baseline), with optional `-rN` maintenance revisions (`v0.42.3-r1`, `v0.42.3-r2`) for Ruxbase-specific fixes (see `docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md` and `docs/releases/RELEASE-PROCESS.md` in the repository). The compatibility target is the PocketBase v0.42.3 REST API and the JS SDK 0.29.x; Go library consumers targeting maintenance patches should pin exact tags (e.g. `@v0.42.3-r1`). Historical pre-policy Git tags (`v1.0.0`, `v1.1.0`) remain immutable archive releases anchored on PocketBase `v0.40.6`.
+Ruxbase follows **upstream-aligned versioning** tied 1:1 to the qualified PocketBase release (`v0.43.1` for this baseline), with optional `-rN` maintenance revisions (`v0.43.1-r1`, `v0.43.1-r2`) for Ruxbase-specific fixes (see `docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md` and `docs/releases/RELEASE-PROCESS.md` in the repository). The compatibility target is the PocketBase v0.43.1 REST API and the JS SDK 0.29.x; Go library consumers targeting maintenance patches should pin exact tags (e.g. `@v0.43.1-r1`). Historical pre-policy Git tags (`v1.0.0`, `v1.1.0`) remain immutable archive releases anchored on PocketBase `v0.40.6`.
 
 ## Database
 

@@ -38,7 +38,7 @@ export async function buildCoverage(root,refs){
   }
  }
  assert([...ops].every(key=>seen.has(key)),'OpenAPI operation missing from inventory');
- assert(routes.length===60,'Static route count changed: '+routes.length);
+ assert(routes.length===61,'Static route count changed: '+routes.length);
  const protocol=routes.filter(r=>r.status==='separate-protocol-guide');
  assert(protocol.length===3&&protocol.every(r=>r.source==='apis/mcp_api.go'),'MCP scope mismatch');
  const unrepresented=routes.filter(r=>r.status==='not-yet-in-openapi');

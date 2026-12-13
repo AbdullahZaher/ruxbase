@@ -118,7 +118,7 @@ func TestBackupAndRestore(t *testing.T) {
 		t.Fatalf("Unexpected RLS state of the test app: %+v", expectedRLS)
 	}
 
-	if err := app.CreateBackup(context.Background(), "e2e_backup.zip"); err != nil {
+	if err := app.CreateBackup("e2e_backup.zip"); err != nil {
 		t.Fatalf("Failed to create the backup: %v", err)
 	}
 
@@ -210,7 +210,7 @@ func TestBackupAndRestore(t *testing.T) {
 	}
 
 	// the app restore is not supported (only the CLI command)
-	if err := app.RestoreBackup(context.Background(), "e2e_backup.zip"); err != core.ErrRestoreNotSupported {
+	if err := app.RestoreBackup("e2e_backup.zip"); err != core.ErrRestoreNotSupported {
 		t.Fatalf("Expected ErrRestoreNotSupported, got %v", err)
 	}
 }

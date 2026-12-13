@@ -37,7 +37,7 @@ func lockRegistry(ctx context.Context, db dbx.Builder) error {
 // registered collection or physical relation. The caller must retain the
 // transaction until the schema operation finishes.
 func GuardCollectionChange(ctx context.Context, db dbx.Builder, collectionID, tableName string) error {
-	if _, ok := db.(*dbx.Tx); !ok {
+	if _, ok := db.Unwrap().(*dbx.Tx); !ok {
 		return errors.New("sync schema guard requires a transaction")
 	}
 	var installed bool

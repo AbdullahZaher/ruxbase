@@ -2,6 +2,26 @@
 > For the most recent versions, please refer to [CHANGELOG.md](./CHANGELOG.md)
 ---
 
+## v0.22.61
+
+- (_Backported from v0.43.1_) - Bumped `golang.org/x/*` dependencies and use Go 1.27.5 to generate the prebuilt binaries since it has some [minor security fixes](https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI/m/aUSQXs10AQA) _(mostly resource exhaustion related)_.
+
+
+## v0.22.60
+
+- (_Backported from v0.43.0_) Changed the internal JOIN alias concatenation delimiter to prevent accidental collisions with the collection and field names.
+
+
+## v0.22.59
+
+- (_Backported from v0.42.0_) Bumped `golang.org/x/*` dependencies and use Go 1.27.4 to generate the prebuilt binaries since it has some [minor security fixes](https://groups.google.com/g/golang-announce/c/iY8TY0wWgbM) _(none of them are critical for PocketBase but nevertheless it is advised to update)_.
+
+
+## v0.22.58
+
+- (_Backported from v0.41.1_) Bumped `golang.org/x/net` since it has some [minor security fixes](https://groups.google.com/g/golang-announce/c/sqrs2vTx_Xs).
+
+
 ## v0.22.57
 
 - (_Backported from v0.40.6_) Added a global restriction for the max `WxH` pixels size when generating a thumb to reduce the risk of excessive memory usage.

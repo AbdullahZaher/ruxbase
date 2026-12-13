@@ -109,7 +109,7 @@ func TestPostgreSQL_SyncJournalSchemaLifecycle(t *testing.T) {
 
 	// Detach, alter and reattach under the same physical transaction.
 	if err := app.RunInTransactionWithContext(ctx, func(txApp core.App) error {
-		tx := txApp.DB().(*dbx.Tx)
+		tx := txApp.DB().Unwrap().(*dbx.Tx)
 		if err := syncjournal.DetachCapture(ctx, tx, col.Id); err != nil {
 			return err
 		}
@@ -137,7 +137,7 @@ func TestPostgreSQL_SyncJournalSchemaLifecycle(t *testing.T) {
 	captureFixtureExec(t, ctx, db, "UPDATE public.capture_lifecycle_renamed SET title = 'renamed'")
 	captureFixtureChanges(t, ctx, db, col.Id, lower, "update:"+record.Id)
 	if err := app.RunInTransactionWithContext(ctx, func(txApp core.App) error {
-		if err := syncjournal.DetachCapture(ctx, txApp.DB().(*dbx.Tx), col.Id); err != nil {
+		if err := syncjournal.DetachCapture(ctx, txApp.DB().Unwrap().(*dbx.Tx), col.Id); err != nil {
 			return err
 		}
 		return txApp.Delete(col)

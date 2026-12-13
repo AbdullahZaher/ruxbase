@@ -218,7 +218,7 @@ func TestAudit10ScopeABackupRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	backupStart := time.Now()
-	if err := source.CreateBackup(ctx, "audit10-scope-a.zip"); err != nil {
+	if err := source.CreateBackup("audit10-scope-a.zip"); err != nil {
 		t.Fatal(err)
 	}
 	backupFinished := time.Now()

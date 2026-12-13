@@ -3,7 +3,6 @@ package core
 import (
 	"archive/zip"
 	"compress/flate"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -63,7 +62,7 @@ var errIsDir = errors.New("the specified path is a directory and not a regular f
 // While there is a risk for a race condition between steps 1, 2 and 3, it is an
 // acceptable trade-off between performance and correctness because in
 // the worst case there will be some unused storage files in the backup that don't do any harm.
-func (app *BaseApp) CreateBackup(ctx context.Context, name string) error {
+func (app *BaseApp) CreateBackup(name string) error {
 	errActiveBackup := errors.New("try again later - another backup/restore operation has already been started")
 
 	if app.Store().Has(StoreKeyActiveBackup) {
@@ -71,7 +70,7 @@ func (app *BaseApp) CreateBackup(ctx context.Context, name string) error {
 	}
 
 	// ruxbase: prevent concurrent backups by the other app instances (nodes)
-	unlock, err := app.Cluster().TryLock(ctx, backupLockName)
+	unlock, err := app.Cluster().TryLock(app.Context(), backupLockName)
 	if err != nil {
 		return fmt.Errorf("failed to acquire the backup lock: %w", err)
 	}
@@ -96,7 +95,6 @@ func (app *BaseApp) CreateBackup(ctx context.Context, name string) error {
 
 	event := new(BackupEvent)
 	event.App = app
-	event.Context = ctx
 	event.Name = name
 	// default root dir entries to exclude from the backup generation
 	event.Exclude = []string{
@@ -131,8 +129,6 @@ func (app *BaseApp) CreateBackup(ctx context.Context, name string) error {
 			return err
 		}
 		defer fsys.Close()
-
-		fsys.SetContext(e.Context)
 
 		file, err := filesystem.NewFileFromPath(tempZipPath)
 		if err != nil {
@@ -235,7 +231,7 @@ func createZip(be *BackupEvent, tempZipPath string) error {
 	dataStartTime := time.Now()
 	tempDataDBPath := filepath.Join(localTempDir, backupDataDumpFilename)
 
-	err = dumpDatabase(be.Context, urls.DatabaseURL(), tempDataDBPath)
+	err = dumpDatabase(be.App.Context(), urls.DatabaseURL(), tempDataDBPath)
 	if err != nil {
 		return err
 	}
@@ -281,7 +277,7 @@ func createZip(be *BackupEvent, tempZipPath string) error {
 		auxStartTime := time.Now()
 		tempAuxDBPath := filepath.Join(localTempDir, backupAuxDumpFilename)
 
-		err = dumpDatabase(be.Context, logsURL, tempAuxDBPath)
+		err = dumpDatabase(be.App.Context(), logsURL, tempAuxDBPath)
 		if err != nil {
 			return err
 		}

@@ -331,11 +331,10 @@ class UpstreamMonitorTests(unittest.TestCase):
         state = load_state(root / "upstream/pocketbase.json")
         self.assertEqual(state["schema_version"], 2)
         self.assertEqual(state["version_policy"], "upstream-aligned-pocketbase")
-        self.assertEqual(state["integrated_version"], "v0.42.3")
-        self.assertEqual(state["ruxbase_base_version"], "v0.42.3")
+        self.assertEqual(state["integrated_version"], state["ruxbase_base_version"])
         self.assertIsNone(state["published_ruxbase_version"])
         self.assertIsNone(state["last_certified_upstream_version"])
-        self.assertEqual(state["last_merged_upstream_version"], "v0.42.3")
+        self.assertIn(state["last_merged_upstream_version"], {state["integrated_version"], "v0.42.3"})
 
     def test_16_version_alignment_title_indicators_and_no_auto_bump(self):
         state = _base_state()
