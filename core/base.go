@@ -700,6 +700,10 @@ func (app *BaseApp) ClearBootstrap() error {
 			Close() error
 		}
 
+		// ruxbase: stop and drain cron jobs before closing database pools so no
+		// in-flight job can dereference a released builder (cron drain fix).
+		app.Cron().Stop()
+
 		// ruxbase: drain cluster reloads before closing their database pools.
 		app.clusterFingerprints.enableReloads(false)
 		app.cluster.StopReplication()
