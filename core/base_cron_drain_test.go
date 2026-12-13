@@ -135,3 +135,88 @@ func TestClearBootstrapDrainsInflightCronJobBeforeDBTeardown(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 }
+
+// When the bounded cron drain times out, ClearBootstrap must return an
+// explicit error WITHOUT releasing the DB builders active jobs still need;
+// a subsequent ClearBootstrap then completes safely once jobs finish.
+func TestClearBootstrapDrainTimeoutRetainsDBsAndRetrySucceeds(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Skipf("test application unavailable: %v", err)
+	}
+	defer app.Cleanup()
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	jobDone := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseJob := func() { releaseOnce.Do(func() { close(release) }) }
+	defer releaseJob()
+
+	var firstRun atomic.Bool
+	var completedNormally atomic.Bool
+	var jobErr atomic.Value
+
+	app.Cron().MustAdd("test-otp-drain-timeout", "* * * * *", func() {
+		if !firstRun.CompareAndSwap(false, true) {
+			return
+		}
+		defer close(jobDone)
+		close(started)
+		<-release
+		if err := app.DeleteExpiredOTPs(); err != nil {
+			jobErr.Store(err)
+		}
+		completedNormally.Store(true)
+	})
+	app.Cron().SetInterval(10 * time.Millisecond)
+	app.Cron().Start()
+
+	select {
+	case <-started:
+	case <-time.After(10 * time.Second):
+		t.Fatal("cron job did not start")
+	}
+
+	// First attempt: drain bound (15s in ClearBootstrap) expires with the
+	// job still blocked; teardown must abort with DBs retained.
+	firstErr := make(chan error, 1)
+	go func() { firstErr <- app.ClearBootstrap() }()
+	select {
+	case err := <-firstErr:
+		if err == nil {
+			t.Fatal("ClearBootstrap with wedged job returned nil error")
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("first ClearBootstrap did not return within bound + slack")
+	}
+
+	if app.ConcurrentDB() == nil {
+		t.Fatal("DB builders released despite drain timeout (jobs can touch disposed builders)")
+	}
+	if !app.IsBootstrapped() {
+		t.Fatal("app no longer bootstrapped after aborted teardown")
+	}
+
+	releaseJob()
+
+	select {
+	case <-jobDone:
+	case <-time.After(10 * time.Second):
+		t.Fatal("job did not finish after release")
+	}
+	if !completedNormally.Load() {
+		t.Fatal("job panicked instead of completing against retained DB")
+	}
+	if err := jobErr.Load(); err != nil {
+		t.Fatalf("job failed against retained DB: %v", err)
+	}
+
+	// Subsequent shutdown attempt completes safely now that jobs finished.
+	if err := app.ClearBootstrap(); err != nil {
+		t.Fatalf("second ClearBootstrap after job finished: %v", err)
+	}
+	if app.ConcurrentDB() != nil {
+		t.Fatal("expected DB builders released after successful retry")
+	}
+}

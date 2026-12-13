@@ -405,3 +405,111 @@ func TestCronStartStopCyclesWithInflightJobs(t *testing.T) {
 		t.Fatal("expected at least one job run")
 	}
 }
+
+// StopAndDrain with a bounded context returns the context error while a job
+// is wedged, leaves scheduling stopped, and a later StopAndDrain succeeds
+// once the job finishes.
+func TestCronStopAndDrainTimeoutThenSuccess(t *testing.T) {
+	t.Parallel()
+
+	c := New()
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var once sync.Once
+
+	c.MustAdd("slow", "* * * * *", func() {
+		once.Do(func() { close(started) })
+		<-release
+	})
+
+	c.runDue(c.currentGen(), time.Now())
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("job did not start")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	if err := c.StopAndDrain(ctx); err == nil {
+		t.Fatal("StopAndDrain with timeout returned nil while job in flight")
+	}
+	if c.HasStarted() {
+		t.Fatal("cron scheduling not stopped after StopAndDrain timeout")
+	}
+
+	close(release)
+
+	if err := c.StopAndDrain(context.Background()); err != nil {
+		t.Fatalf("second StopAndDrain after job finished: %v", err)
+	}
+}
+
+// While a StopAndDrain is waiting, concurrent Start must not resurrect
+// scheduling (no new launches, no deadlock); Start works again afterwards.
+func TestCronStartRejectedDuringStopAndDrain(t *testing.T) {
+	t.Parallel()
+
+	c := New()
+	c.SetInterval(10 * time.Millisecond)
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var once sync.Once
+	var runs atomic.Int64
+
+	c.MustAdd("slow", "* * * * *", func() {
+		runs.Add(1)
+		once.Do(func() { close(started) })
+		<-release
+	})
+
+	c.runDue(c.currentGen(), time.Now())
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("job did not start")
+	}
+
+	drainDone := make(chan error, 1)
+	go func() { drainDone <- c.StopAndDrain(context.Background()) }()
+
+	startReturned := make(chan struct{})
+	go func() {
+		c.Start()
+		close(startReturned)
+	}()
+	select {
+	case <-startReturned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Start during StopAndDrain deadlocked")
+	}
+
+	close(release)
+
+	select {
+	case err := <-drainDone:
+		if err != nil {
+			t.Fatalf("StopAndDrain error: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("StopAndDrain did not return after job finished")
+	}
+
+	if got := runs.Load(); got != 1 {
+		t.Fatalf("Start during drain launched jobs: runs=%d, want 1", got)
+	}
+
+	// Scheduling admission works again after the drain completes.
+	c.Start()
+	defer c.Stop()
+	c.runDue(c.currentGen(), time.Now())
+	deadline := time.Now().Add(5 * time.Second)
+	for runs.Load() < 2 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	// The restarted ticker may launch further runs; admission is proven by >= 2.
+	if runs.Load() < 2 {
+		t.Fatalf("expected job to run again after post-drain Start, runs=%d", runs.Load())
+	}
+	_ = c.Drain(context.Background())
+}

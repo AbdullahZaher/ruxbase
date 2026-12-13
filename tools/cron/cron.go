@@ -44,6 +44,10 @@ type Cron struct {
 	// which is what Drain waits on (cron drain fix).
 	inflight int
 	idleCh   chan struct{}
+	// ruxbase: draining is set by StopAndDrain while it waits; Start is a
+	// no-op during that window so no new scheduling is admitted across the
+	// protected teardown boundary (cron drain fix).
+	draining bool
 }
 
 // ClaimFunc is called before running a scheduled job.
@@ -228,6 +232,42 @@ func (c *Cron) Stop() {
 	c.mux.Unlock()
 }
 
+// StopAndDrain stops scheduling atomically with marking the cron draining
+// (Start is a no-op until the drain finishes, so no new jobs can be admitted
+// across the teardown boundary), then waits for the jobs in flight at
+// snapshot time or ctx expiry.
+//
+// ruxbase: on ctx expiry it returns the context error with scheduling left
+// stopped and resources untouched, so a later StopAndDrain (or Start) can
+// complete safely (cron drain fix).
+func (c *Cron) StopAndDrain(ctx context.Context) error {
+	c.mux.Lock()
+	c.stop()
+	c.draining = true
+	ch := c.idleCh
+	c.mux.Unlock()
+
+	if ch == nil {
+		c.mux.Lock()
+		c.draining = false
+		c.mux.Unlock()
+		return nil
+	}
+
+	var err error
+	select {
+	case <-ch:
+	case <-ctx.Done():
+		err = ctx.Err()
+	}
+
+	c.mux.Lock()
+	c.draining = false
+	c.mux.Unlock()
+
+	return err
+}
+
 // Drain waits until the jobs that were in flight when Drain was called have
 // finished, or ctx is done.
 //
@@ -262,6 +302,12 @@ func (c *Cron) Drain(ctx context.Context) error {
 func (c *Cron) Start() {
 	c.mux.Lock()
 	defer c.mux.Unlock()
+
+	// ruxbase: no new scheduling while a StopAndDrain teardown boundary is
+	// active (cron drain fix).
+	if c.draining {
+		return
+	}
 
 	c.stop()
 	c.gen++

@@ -689,6 +689,19 @@ func (app *BaseApp) ClearBootstrap() error {
 	return app.OnBootstrapClear().Trigger(event, func(e *BootstrapEvent) error {
 		var errs []error
 
+		// ruxbase: stop scheduling and drain in-flight cron jobs BEFORE any
+		// teardown; on drain failure abort with resources retained (DB
+		// builders and bootstrap state intact) so a later ClearBootstrap can
+		// complete safely once jobs finish (cron drain fix).
+		{
+			drainCtx, drainCancel := context.WithTimeout(context.Background(), 15*time.Second)
+			err := app.Cron().StopAndDrain(drainCtx)
+			drainCancel()
+			if err != nil {
+				return fmt.Errorf("ruxbase: drain cron jobs before bootstrap teardown: %w", err)
+			}
+		}
+
 		// ruxbase: gracefully shutdown modules in reverse order
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
@@ -699,16 +712,6 @@ func (app *BaseApp) ClearBootstrap() error {
 		type closer interface {
 			Close() error
 		}
-
-		// ruxbase: stop scheduling and drain in-flight cron jobs (bounded)
-		// before closing database pools so no job can dereference a released
-		// builder (cron drain fix).
-		app.Cron().Stop()
-		drainCtx, drainCancel := context.WithTimeout(context.Background(), 15*time.Second)
-		if err := app.Cron().Drain(drainCtx); err != nil {
-			errs = append(errs, err)
-		}
-		drainCancel()
 
 		// ruxbase: drain cluster reloads before closing their database pools.
 		app.clusterFingerprints.enableReloads(false)

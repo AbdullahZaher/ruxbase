@@ -12,7 +12,7 @@
     "apis/health.go": "6d0fbdeb5438e46ac24ec09a6ef01cfb5d4ddd13",
     "apis/health_test.go": "e05fda6ff697b3ce965aadd75231262f0eb9b080",
     "cmd/serve.go": "58cfd8101ae7187c65db1c7c71522079910806ff",
-    "core/base.go": "21cb7516bb84b58ef352549d5d909bd5e77e8213",
+    "core/base.go": "a1d635f0a51fa7f1e88f569a5e010c4c171be776",
     "docs/CLUSTER.md": "53140c0f0124e3e570c053364dba0f93455078b2",
     "docs/COMPATIBILITY.md": "be69dce9e6626a319436f105d86c4d480b6952b4",
     "docs/DEV.md": "5e3626f4f111de2a71edc83eb9dbac9741cebc8f",
