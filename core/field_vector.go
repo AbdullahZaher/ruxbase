@@ -1,7 +1,6 @@
 package core
 
 import (
-	"context"
 	"fmt"
 	"slices"
 	"strconv"
@@ -173,7 +172,7 @@ func (f *VectorField) PrepareValue(record *Record, raw any) (any, error) {
 }
 
 // ValidateValue implements [Field.ValidateValue] interface method.
-func (f *VectorField) ValidateValue(ctx context.Context, app App, record *Record) error {
+func (f *VectorField) ValidateValue(app App, record *Record) error {
 	val, ok := record.GetRaw(f.Name).(types.Vector)
 	if !ok {
 		return validators.ErrUnsupportedValueType
@@ -197,7 +196,7 @@ func (f *VectorField) ValidateValue(ctx context.Context, app App, record *Record
 }
 
 // ValidateSettings implements [Field.ValidateSettings] interface method.
-func (f *VectorField) ValidateSettings(ctx context.Context, app App, collection *Collection) error {
+func (f *VectorField) ValidateSettings(app App, collection *Collection) error {
 	maxDimensions := VectorMaxDimensions
 	if f.Index {
 		maxDimensions = VectorMaxIndexDimensions

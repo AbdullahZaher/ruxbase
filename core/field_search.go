@@ -1,7 +1,6 @@
 package core
 
 import (
-	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -184,12 +183,12 @@ func (f *SearchField) PrepareValue(record *Record, raw any) (any, error) {
 }
 
 // ValidateValue implements [Field.ValidateValue] interface method.
-func (f *SearchField) ValidateValue(ctx context.Context, app App, record *Record) error {
+func (f *SearchField) ValidateValue(app App, record *Record) error {
 	return nil
 }
 
 // ValidateSettings implements [Field.ValidateSettings] interface method.
-func (f *SearchField) ValidateSettings(ctx context.Context, app App, collection *Collection) error {
+func (f *SearchField) ValidateSettings(app App, collection *Collection) error {
 	return validation.ValidateStruct(f,
 		validation.Field(&f.Id, validation.By(DefaultFieldIdValidationRule)),
 		validation.Field(&f.Name, validation.By(DefaultFieldNameValidationRule)),

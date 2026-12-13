@@ -69,7 +69,7 @@ func (app *BaseApp) runInTransactionWithContext(ctx context.Context, db dbx.Buil
 		return err
 	}
 
-	switch txOrDB := db.(type) {
+	switch txOrDB := db.Unwrap().(type) {
 	case *dbx.Tx:
 		if app.txInfo == nil {
 			return errors.New("missing physical transaction state")
@@ -175,11 +175,11 @@ func (app *BaseApp) createTxApp(tx *dbx.Tx, isForAuxDB bool) *BaseApp {
 	clone := *app
 
 	if isForAuxDB {
-		clone.auxConcurrentDB = tx
-		clone.auxNonconcurrentDB = tx
+		clone.auxConcurrentDB = &contextDBBuilder{tx, app.Context()}
+		clone.auxNonconcurrentDB = clone.auxConcurrentDB
 	} else {
-		clone.concurrentDB = tx
-		clone.nonconcurrentDB = tx
+		clone.concurrentDB = &contextDBBuilder{tx, app.Context()}
+		clone.nonconcurrentDB = clone.concurrentDB
 	}
 
 	clone.txInfo = &TxAppInfo{

@@ -39,13 +39,6 @@ const RealtimeClientAuthKey = "auth"
 // that holds the IP of the client that initialized the realtime connection.
 const RealtimeClientIPKey = "pbRealtimeClientIP"
 
-// RealtimeOAuth2SubscriptionClientIPKey is the name of the realtime client store key
-// that holds the IP of the client that submitted the OAuth2 subscription.
-//
-// Note that this is used mostly as a fallback in the OAuth2 redirect handler checks
-// to minimize false-positives in relation to https://ganigeorgiev.com/pocketbase/discussions/7758#comment-7ccdsr6gi1nd0y3.
-const RealtimeOAuth2SubscriptionClientIPKey = "pbRealtimeOAuth2SubscriptionClientIP"
-
 // RealtimeClientTenantKey is the name of the realtime client store key that holds its active tenant ID.
 const RealtimeClientTenantKey = "pbRealtimeClientTenant"
 
@@ -310,14 +303,6 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 		lockedAuth, _ := e.Client.Get(RealtimeClientAuthKey).(*core.Record)
 		if lockedAuth != nil && !isSameAuth(lockedAuth, e.Auth) {
 			return e.ForbiddenError("The current and the previous request authorization don't match.", nil)
-		}
-
-		// store the IP of the first "@oauth2" subscription request
-		// to allow IP fallback checks in the redirect handler
-		if len(e.Subscriptions) == 1 &&
-			e.Subscriptions[0] == oauth2SubscriptionTopic &&
-			len(e.Client.Subscriptions()) == 0 {
-			e.Client.Set(RealtimeOAuth2SubscriptionClientIPKey, e.RealIP())
 		}
 
 		// ruxbase: validate the current credential, membership and tenant

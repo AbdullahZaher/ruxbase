@@ -1,7 +1,6 @@
 package core_test
 
 import (
-	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -60,7 +59,7 @@ func TestSearchFieldPrepareAndValidateValue(t *testing.T) {
 		t.Fatalf("Expected nil value, got %v (%v)", v, err)
 	}
 
-	if err := f.ValidateValue(context.Background(), app, record); err != nil {
+	if err := f.ValidateValue(app, record); err != nil {
 		t.Fatalf("Expected no validation error, got %v", err)
 	}
 }
@@ -169,7 +168,7 @@ func TestSearchFieldValidateSettings(t *testing.T) {
 			collection := s.collection()
 			collection.Fields.Add(s.field)
 
-			errs := s.field.ValidateSettings(context.Background(), app, collection)
+			errs := s.field.ValidateSettings(app, collection)
 
 			tests.TestValidationErrors(t, errs, s.expectErrors)
 		})

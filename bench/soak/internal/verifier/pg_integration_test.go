@@ -1140,7 +1140,7 @@ func TestPostgreSQL_FreshClusterBackupRestoreAndRLSRegression(t *testing.T) {
 	}
 
 	const backupName = "soak_reg_backup.zip"
-	if err := app1.CreateBackup(ctx, backupName); err != nil {
+	if err := app1.CreateBackup(backupName); err != nil {
 		t.Fatalf("CreateBackup: %v", err)
 	}
 	fullZipPath := filepath.Join(app1.DataDir(), core.LocalBackupsDirName, backupName)

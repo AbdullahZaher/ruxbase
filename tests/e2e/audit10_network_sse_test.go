@@ -248,7 +248,7 @@ func runNetworkSSEWindow(t *testing.T, nodes [2]*tests.TestApp, servers [2]*http
 				rec.Set("id", ids[n])
 				rec.Set(core.TenantIdField, tenant)
 				rec.Set("title", ids[n])
-				err := nodes[worker%2].SaveWithContext(ctx, rec)
+				err := nodes[worker%2].WithContext(ctx).Save(rec)
 				if err != nil {
 					writeErrors <- err
 				} else if rec.Id != ids[n] {

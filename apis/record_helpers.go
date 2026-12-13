@@ -96,6 +96,7 @@ func recordAuthResponse(e *core.RequestEvent, authRecord *core.Record, token str
 		requestInfo.Auth = e.Record
 
 		err = triggerRecordEnrichHooks(e.App, &requestInfo, []*core.Record{e.Record}, func() error {
+			// @todo consider calling outside the finalizer?
 			if e.Record.IsSuperuser() {
 				e.Record.Unhide(e.Record.Collection().Fields.FieldNames()...)
 			}
@@ -379,45 +380,53 @@ func expandFetch(app core.App, originalRequestInfo *core.RequestInfo) core.Expan
 	requestInfoPtr := &requestInfoClone
 	requestInfoPtr.Context = core.RequestInfoContextExpand
 
-	return func(relCollection *core.Collection, relIds []string) ([]*core.Record, error) {
-		ruleFunc := func(q *dbx.SelectQuery) error {
-			if requestInfoPtr.Auth != nil && requestInfoPtr.Auth.IsSuperuser() {
-				return nil // superusers can access everything
-			}
-
-			// ruxbase: tenant isolation
-			whereTenant(app, requestInfoPtr, relCollection, q)
-
-			if relCollection.ViewRule == nil {
-				return fmt.Errorf("only superusers can view collection %q records", relCollection.Name)
-			}
-
-			if *relCollection.ViewRule != "" {
-				resolver := core.NewRecordFieldResolver(app, relCollection, requestInfoPtr, true)
-
-				expr, err := search.FilterData(*(relCollection.ViewRule)).BuildExpr(resolver)
-				if err != nil {
-					return err
-				}
-
-				q.AndWhere(expr)
-
-				err = resolver.UpdateQuery(q)
-				if err != nil {
-					return err
-				}
-			}
-
-			return nil
+	return func(relField *core.RelationField, relIds []string) ([]*core.Record, error) {
+		relCollection, err := app.FindCachedCollectionByNameOrId(relField.CollectionId)
+		if err != nil {
+			return nil, err
 		}
 
 		// ruxbase: with the database tenant restrictions (see core.RunInTenantScope)
 		var records []*core.Record
 		findErr := core.RunInTenantScope(app, requestInfoPtr, relCollection, func(scopedApp core.App) error {
 			var err error
-			records, err = scopedApp.FindRecordsByIds(relCollection, relIds, ruleFunc)
+			records, err = scopedApp.FindRecordsByIds(relCollection, relIds, func(q *dbx.SelectQuery) error {
+				if requestInfoPtr.HasSuperuserAuth() {
+					return nil // superusers can access everything
+				}
+
+				if relField.Hidden {
+					return fmt.Errorf("only superusers can expand hidden field %q", relField.Name)
+				}
+
+				// ruxbase: tenant isolation
+				whereTenant(app, requestInfoPtr, relCollection, q)
+
+				if relCollection.ViewRule == nil {
+					return fmt.Errorf("only superusers can view collection %q records", relCollection.Name)
+				}
+
+				if *relCollection.ViewRule != "" {
+					resolver := core.NewRecordFieldResolver(app, relCollection, requestInfoPtr, true)
+
+					expr, err := search.FilterData(*(relCollection.ViewRule)).BuildExpr(resolver)
+					if err != nil {
+						return err
+					}
+
+					q.AndWhere(expr)
+
+					err = resolver.UpdateQuery(q)
+					if err != nil {
+						return err
+					}
+				}
+
+				return nil
+			})
 			return err
 		})
+
 		if findErr != nil {
 			return nil, findErr
 		}
