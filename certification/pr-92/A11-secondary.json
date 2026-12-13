@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 92,
+  "role": "secondary",
+  "candidate": {
+    "commit": "cd94ff5ac2d385c9fd5e59b5dc10d774a3b2fb33",
+    "tree": "6269d328e2e6161e63c668ad5417ea4724e39200",
+    "base": "4e8dbb4e718edc2ec54d55ef7ed81450f4ab62d8"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "DeepSeek V4.1 Flash Free (opencode/deepseek-v4.1-flash-free)",
+    "session_id": "ses_d9295ae0bffeY23hWgbhZwL4pt",
+    "invoked_at": "2026-12-13T05:12:08Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "ses_d949ae040ffepymIJM8iENIQ1a"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "categories": [
+      "cron-lifecycle",
+      "shutdown",
+      "testing"
+    ]
+  },
+  "inspected_files": [
+    "core/base.go",
+    "core/base_cron_drain_test.go",
+    "docs/contracts/reference.json",
+    "tools/cron/cron.go",
+    "tools/cron/cron_drain_test.go",
+    "tools/cron/cron_test.go",
+    "scripts/check-recovered-panics.sh",
+    "scripts/agent_certification_gate.py",
+    "website/scripts/export-references.mjs",
+    "tools/cron/job.go",
+    "tools/routine/routine.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-92/A11-secondary.md",
+      "sha256": "a66c701e9698c503bde423b273610a63ff97d9558d0ad9782382229676b54365"
+    }
+  ],
+  "report": {
+    "path": "certification/pr-92/A11-secondary.md",
+    "sha256": "a66c701e9698c503bde423b273610a63ff97d9558d0ad9782382229676b54365"
+  },
+  "tests_executed": [
+    {
+      "command": "python3 recompute of all 57 docs/contracts/reference.json evidence pins against HEAD (0 mismatches; core/base.go pin a1d635f0a51fa7f1e88f569a5e010c4c171be776 matches blob)",
+      "outcome": "pass"
+    },
+    {
+      "command": "gofmt -l tools/cron/cron.go tools/cron/cron_drain_test.go tools/cron/cron_test.go core/base.go core/base_cron_drain_test.go",
+      "outcome": "pass"
+    },
+    {
+      "command": "go build ./tools/cron/ ./core/",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./tools/cron/ ./core/",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./tools/cron/ -count=1 -race",
+      "outcome": "pass"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55418/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./core/ -run '^(TestClearBootstrapDrainsInflightCronJobBeforeDBTeardown|TestClearBootstrapDrainTimeoutRetainsDBsAndRetrySucceeds)$' -count=1 -race -v",
+      "outcome": "pass"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55418/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./core/ -run '^(Test.*Cron.*|Test.*Bootstrap.*|Test.*BaseApp.*)$' -count=1",
+      "outcome": "pass"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55418/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./apis/ -run '^TestCollectionUpdate$' -count=1 -json",
+      "outcome": "pass"
+    },
+    {
+      "command": "bash scripts/check-recovered-panics.sh on the -json output of the TestCollectionUpdate run (exit 0, zero fail events, no unexpected recovered panics)",
+      "outcome": "pass"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-S92-00",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Supersession chain 5aa4f9cb -> b60e0952 -> 7e5f92a2 -> b634a4e1 -> cd94ff5a; only cd94ff5a is certified",
+      "description": "Earlier candidates were superseded in turn (stale reference pin, job-lifecycle deadlock, Graphify-thread Stop/Drain redesign, then owner-directed drain-abort correction). This candidate changes only tools/cron/cron.go (StopAndDrain + draining admission guard in Start), tools/cron/cron_drain_test.go, core/base.go (StopAndDrain first in bootstrap-clear; wrapped-error return before any teardown), core/base_cron_drain_test.go (timeout-retains-DBs + retry test) and the core/base.go reference pin versus b634a4e1. Same six files versus base overall. No superseded candidate is certified by this record."
+    },
+    {
+      "id": "A11-S92-01",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "ClearBootstrap after drain timeout closed DB pools under in-flight jobs (b634a4e1 residual, fixed here)",
+      "description": "At b634a4e1 ClearBootstrap appended the drain error and proceeded to close pools; executed negative control at b634a4e1 shows the new core timeout test failing after ~15s with builders released. At cd94ff5a StopAndDrain runs first in the bootstrap-clear handler and any drain error returns immediately with DB builders and bootstrap state retained (IsBootstrapped is builders-non-nil), and a retry succeeds once jobs finish (proven by TestClearBootstrapDrainTimeoutRetainsDBsAndRetrySucceeds). This also upgrades the ClearBootstrap-from-job thread disposition to FIXED for the DB-close hazard: self-teardown now bounded-aborts with resources retained. Resolved."
+    },
+    {
+      "id": "A11-S92-02",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Drain with an unbounded context from a job or its child can self-deadlock by caller choice; concurrent StopAndDrain first-finisher clears admission guard",
+      "description": "Stop from any goroutine including children remains non-blocking. Drain(context.Background()) from inside the drained set still waits on an epoch including the caller job/parent and can deadlock until caller context ends; ClearBootstrap always bounds at 15s and now aborts. Concurrent StopAndDrain callers with differing timeouts: first finisher clears draining while another still waits; new launches then join the open epoch and remain bounded by the remaining caller's context; single-caller teardown unaffected."
+    }
+  ],
+  "limitations": [
+    "qualificationPass=false; this record is a secondary A11 assessment of the frozen candidate only",
+    "Production status NO-GO; no merge, deployment, tag, or release was performed or is implied; only read-only GitHub queries were made",
+    "A11-S92-02 (info, open): unbounded-context Drain from a job/child can self-deadlock by caller choice; concurrent StopAndDrain first-finisher clears the admission guard while another caller may still wait (new launches join the open epoch, bounded by that caller's context)",
+    "Start during an active StopAndDrain is a silent no-op by design and must be re-called after the drain returns; manual Job.Run remains untracked by design",
+    "Minor test residuals: TestCronStartRejectedDuringStopAndDrain lacks an entered-draining signal (reliable under -race here); TestCronStopAndDrainTimeoutThenSuccess lacks release-on-failure cleanup; hosted checks pending at cutoff",
+    "Hosted state at 2026-12-13T05:11:39Z cutoff: website build and lighthouse pass on this head, dev ubuntu/macos/windows pass; test/lint/release-snapshot/CI-build pending; agent-certification red is the expected pre-evidence state"
+  ],
+  "qualificationPass": false,
+  "verdict": "PASS"
+}

@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 92,
+  "role": "primary",
+  "candidate": {
+    "commit": "cd94ff5ac2d385c9fd5e59b5dc10d774a3b2fb33",
+    "tree": "6269d328e2e6161e63c668ad5417ea4724e39200",
+    "base": "4e8dbb4e718edc2ec54d55ef7ed81450f4ab62d8"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "DeepSeek V4.1 Flash Free (opencode/deepseek-v4.1-flash-free)",
+    "session_id": "ses_d9295ae69ffeosIkdU7Wx4m5IE",
+    "invoked_at": "2026-12-13T05:09:18Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "ses_d949ae040ffepymIJM8iENIQ1a"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "categories": [
+      "cron-lifecycle",
+      "shutdown",
+      "testing",
+      "bootstrap-teardown",
+      "reference-evidence"
+    ]
+  },
+  "inspected_files": [
+    "core/base.go",
+    "core/base_cron_drain_test.go",
+    "core/mfa_model.go",
+    "core/otp_model.go",
+    "core/prepared_bootstrap.go",
+    "docs/contracts/reference.json",
+    "scripts/agent_certification_gate.py",
+    "scripts/check-recovered-panics.sh",
+    "tools/cron/cron.go",
+    "tools/cron/cron_drain_test.go",
+    "tools/cron/cron_test.go",
+    "tools/cron/job.go",
+    "tools/hook/hook.go",
+    "tools/routine/routine.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-92/A11-primary.md",
+      "sha256": "601ac6a0047e226160c9e36689f8c23ea5a5ce31eae39571bce931984112c159"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "git rev-parse HEAD / HEAD^{tree} / HEAD^, git status --porcelain, git diff --name-status 4e8dbb4e..cd94ff5a, git diff --stat b634a4e1..cd94ff5a in /private/tmp/a11-cron-primary-v5",
+      "outcome": "pass",
+      "detail": "exact commit cd94ff5ac2d385c9fd5e59b5dc10d774a3b2fb33, tree 6269d328e2e6161e63c668ad5417ea4724e39200, clean detached worktree; 6-file delta vs base; 5 files vs b634a4e1 (cron.go StopAndDrain+draining guard, cron_drain_test.go, base.go abort-on-timeout, base_cron_drain_test.go, pin line); no apis/golden changes"
+    },
+    {
+      "command": "python3 recomputation of all 57 docs/contracts/reference.json evidence git blob hashes against tree 6269d328e2e6161e63c668ad5417ea4724e39200; sha256 of scripts/check-recovered-panics.sh in base and candidate",
+      "outcome": "pass",
+      "detail": "57 of 57 pins match; only core/base.go pin changed vs base (=a1d635f0a51fa7f1e88f569a5e010c4c171be776); checker sha256 identical to base (31e7a92df5aaf19304b2a8e8be601d80aaba890453a6b5b1e6ed973dbfbe5aa1)"
+    },
+    {
+      "command": "gofmt -l on touched Go files; go vet ./tools/cron/ ./core/; go build ./tools/cron/ ./core/",
+      "outcome": "pass",
+      "detail": "no files listed by gofmt, no vet/build diagnostics"
+    },
+    {
+      "command": "go test ./tools/cron/ -count=1 -race",
+      "outcome": "pass",
+      "detail": "ok github.com/AbdullahZaher/ruxbase/tools/cron 1.548s on candidate tree (go1.27.0), including new StopAndDrain timeout and Start-rejection tests"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55417/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./core/ -run '^TestClearBootstrapDrain' -count=1 -race -v",
+      "outcome": "pass",
+      "detail": "both PASS on PG17: drains-before-teardown 2.60s; drain-timeout-retains-DBs-and-retry 15.30s; package ok 19.510s"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55417/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./core/ -run 'TestBaseApp|Bootstrap|Cron' -count=1",
+      "outcome": "pass",
+      "detail": "ok 27.815s strict PG17 including both drain tests; two pre-existing dual-builder skips"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55417/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./apis/ -run '^TestCollectionUpdate$' -count=1 -json; bash scripts/check-recovered-panics.sh <apis-json-output>",
+      "outcome": "pass",
+      "detail": "TestCollectionUpdate pass; checker exit 0, zero RECOVERED FROM PANIC lines"
+    },
+    {
+      "command": "RED compile check: git-archive export of b634a4e1 at /private/tmp/a11-cron-v5-redb634 with only v5 cron_drain_test.go and base_cron_drain_test.go copied in; go test ./tools/cron/ -run TestCronStopAndDrainTimeoutThenSuccess",
+      "outcome": "pass",
+      "detail": "executed as designed on b634a4e1: compile failure (c.StopAndDrain undefined at 3 call sites) - compile-level RED for the new API, reported honestly"
+    },
+    {
+      "command": "RED behavioural check (core, b634a4e1 export): PG17 strict go test ./core/ -run '^TestClearBootstrapDrainTimeoutRetainsDBsAndRetrySucceeds$' -count=1 -v with only v5 core test file copied",
+      "outcome": "pass",
+      "detail": "executed as designed on predecessor: FAIL at base_cron_drain_test.go:195 'DB builders released despite drain timeout' after 15.16s; same test passes on candidate (15.30s) with builders retained and retry succeeding"
+    },
+    {
+      "command": "gh pr view 92 --json headRefOid,isDraft,state; gh pr checks 92 (read-only, exact head cd94ff5ac2d385c9fd5e59b5dc10d774a3b2fb33, cutoff 2026-12-13T05:12:07Z)",
+      "outcome": "pass",
+      "detail": "PR ready/open on cd94ff5a; build (run 49070156913), lighthouse, lint, compose, foundation, quickstart, sdk, trace, starter-integration, ui, dev ubuntu/macos/windows PASS; test (17), test (18), release-snapshot, second build listing and Graphify pending; agent-certification/gate red only for missing evidence commits under certification/pr-92/ (expected pre-evidence)"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-PR92-0",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Supersession chain 5aa4f9cb -> b60e0952 (pin-only) -> 7e5f92a2 (gid/TryLock) -> b634a4e1 (Stop/Drain separation) -> cd94ff5a (StopAndDrain + abort teardown on drain timeout). Verified 6-file delta vs base, 5-file delta vs predecessor, 57/57 reference pins match tree 6269d328e2e6161e63c668ad5417ea4724e39200, checker byte-identical to base, hosted build/lighthouse pass. This record certifies only cd94ff5ac2d385c9fd5e59b5dc10d774a3b2fb33."
+    },
+    {
+      "id": "A11-PR92-1",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "StopAndDrain atomicity and Start admission guard (single teardown caller): stop()+draining=true+idleCh snapshot in one mux section, wait holds no lock, draining cleared under mux on all paths including idle fast path; Start (and SetInterval->Start) is a no-op while draining; Start racing drain completion linearizes under mux with no launch escaping the snapshot while stopped. Thread T6 (PRRT_kwDOV03wXc7DZFcR, ClearBootstrap-from-job) disposition upgraded to FIXED (bounded abort)."
+    },
+    {
+      "id": "A11-PR92-2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "ClearBootstrap abort/retry semantics (thread T6 FIXED): StopAndDrain runs first in the final bootstrap-clear handler, before shutdownModules and DB release; on drain timeout it returns a wrapped error immediately with builders retained (IsBootstrapped is builders-non-nil by definition, asserted in the new core test) and module shutdown never started, so a later ClearBootstrap retry completes cleanly (proven by TestClearBootstrapDrainTimeoutRetainsDBsAndRetrySucceeds, RED at b634a4e1 line 195). Self-initiated ClearBootstrap from a job now aborts bounded at 15s with resources retained instead of closing DBs under the job; retry must originate outside the job after it exits."
+    },
+    {
+      "id": "A11-PR92-9",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Concurrent StopAndDrain callers share a boolean draining flag: the first finisher (shortest ctx expiry) clears it while a second caller still waits, admitting a racing Start across the second caller's boundary (new jobs then also join its wait epoch, still ctx-bounded). Requires concurrent StopAndDrain callers plus a racing Start; sole in-repo caller is ClearBootstrap's single teardown authority. A draining refcount would close it. Non-blocking."
+    },
+    {
+      "id": "A11-PR92-3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Child-goroutine residual unchanged: Stop-from-child remains non-blocking/safe (thread PRRT_kwDOV03wXc7DZFcU FIXED for Stop); Drain/StopAndDrain from a job-spawned child with an unbounded context while the parent waits for the child can still deadlock until that context ends. Bounded contexts (ClearBootstrap 15s) bound it; caller-ctx responsibility per Drain documentation."
+    },
+    {
+      "id": "A11-PR92-4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Manual Job.Run() executions are not counted in inflight/idleCh, so Drain/StopAndDrain do not wait for them. Scheduled runDue jobs on claim and no-claim paths are counted (inflight++ under mux before launch, jobFinished deferred including on panic), and generation-tagged ticks reject stale launches after restart."
+    },
+    {
+      "id": "A11-PR92-5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "clearPreparedBootstrap (PreparedRuntimeRole profile) closes builders without StopAndDrain; that profile states no legacy hooks/background workers run there and the candidate does not change it, so certification relies on that profile invariant."
+    },
+    {
+      "id": "A11-PR92-10",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Minor test-quality residuals on failure paths only: TestCronStartRejectedDuringStopAndDrain launches the StopAndDrain and Start goroutines without confirming draining was entered first, so under extreme scheduling delay a legitimate Start-before-StopAndDrain linearization could flake its runs==1 assertion (code race-free; test ordering assumption); the predecessor Start-test defer does not close(release) on failure paths. No candidate runtime impact; pass path unaffected."
+    },
+    {
+      "id": "A11-PR92-7",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "All other Graphify threads unchanged and re-verified in this tree: stale tick FIXED via generations; 150ms sleep synchronization FIXED (channel-based); cycles release ordering FIXED; ClearBootstrap error asserted FIXED; StopDuringJobExecution leak-on-failure FIXED (releaseOnce defer); panic-log ordering FIXED (completedNormally primary, bounded poll secondary). Start-test cleanup FIXED in substance (defer Stop+Drain), failure-path gap tracked as A11-PR92-10."
+    }
+  ],
+  "limitations": [
+    "qualificationPass=false; production NO-GO. This record certifies only the exact frozen candidate cd94ff5ac2d385c9fd5e59b5dc10d774a3b2fb33 (tree 6269d328e2e6161e63c668ad5417ea4724e39200) for PR #92. No merge or deployment was performed by this agent.",
+    "Open non-mandatory residuals: A11-PR92-9 (low, concurrent StopAndDrain bool flag), A11-PR92-3 (info, unbounded child Drain), A11-PR92-4 (info, manual Job.Run untracked), A11-PR92-5 (info, prepared-bootstrap invariant), A11-PR92-10 (info, failure-path test synchronization gaps). Self-ClearBootstrap now aborts bounded at 15s with DBs retained at the cost of the full bound elapsing in-job; retry must come from outside the job.",
+    "Hosted CI at cutoff 2026-12-13T05:12:07Z on exact head cd94ff5a: build and lighthouse PASS; test (17), test (18), release-snapshot, second build listing and Graphify pending; agent-certification/gate red solely for missing evidence commits. Pending results were observed, not claimed green.",
+    "Local database verification used the assigned PostgreSQL 17 at localhost:55417 only (strict for core tests). PostgreSQL 18 and full make test-accept were not run locally by this agent.",
+    "RED scratch used a git-archive export of b634a4e1 with only candidate test files copied in: compile-level RED for StopAndDrain API (honestly reported) and behavioural RED for the core timeout test at the retained-DB assertion after ~15s. The frozen candidate worktree was never modified.",
+    "Independence is role- and session-based: this agent did not participate in implementation (implementer session ses_d949ae040ffepymIJM8iENIQ1a excluded) and operated read-only in the candidate worktrees."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-92/A11-primary.md",
+    "sha256": "601ac6a0047e226160c9e36689f8c23ea5a5ce31eae39571bce931984112c159"
+  }
+}
