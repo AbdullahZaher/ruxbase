@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 93,
+  "role": "primary",
+  "candidate": {
+    "commit": "559f68893aa66e9c60b6f9947576584f228cb12e",
+    "tree": "531302ba3de7f14f7c1b2c3da734f635e05287f5",
+    "base": "45184bc3ee5eb05ea30e58bac8374c1bd958febf"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "DeepSeek V4.1 Flash Free (opencode/deepseek-v4.1-flash-free)",
+    "session_id": "ses_d91bc631dffem07iJy06sM7eGr",
+    "invoked_at": "2026-12-13T08:35:42Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "ses_d949ae040ffepymIJM8iENIQ1a"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "categories": [
+      "upstream-sync",
+      "context-api",
+      "security",
+      "realtime",
+      "tenant-isolation",
+      "cron-lifecycle"
+    ]
+  },
+  "inspected_files": [
+    ".dockerignore",
+    ".goreleaser.yaml",
+    "CHANGELOG.md",
+    "CHANGELOG_16_22.md",
+    "Makefile",
+    "THIRD-PARTY-LICENSES/modernc-sqlite/v1.64.0/LICENSE",
+    "THIRD-PARTY-LICENSES/modernc-sqlite/v1.64.0/LICENSE-3RD-PARTY.md",
+    "UPSTREAM.lock.json",
+    "UPSTREAM.md",
+    "apis/backup.go",
+    "apis/backup_create.go",
+    "apis/backup_test.go",
+    "apis/internal/systemui/systemui.go",
+    "apis/internal/systemui/templates/layout.html",
+    "apis/internal/systemui/templates/oauth2RedirectConfirm.html",
+    "apis/internal/systemui/templates/oauth2RedirectFailure.html",
+    "apis/internal/systemui/templates/oauth2RedirectSuccess.html",
+    "apis/realtime.go",
+    "apis/realtime_test.go",
+    "apis/record_auth.go",
+    "apis/record_auth_with_oauth2.go",
+    "apis/record_auth_with_oauth2_redirect.go",
+    "apis/record_auth_with_oauth2_redirect_test.go",
+    "apis/record_helpers.go",
+    "apis/record_helpers_test.go",
+    "apis/serve.go",
+    "apis/sql.go",
+    "bench/soak/internal/verifier/pg_integration_test.go",
+    "core/app.go",
+    "core/auth_origin_model.go",
+    "core/backup.go",
+    "core/backup_create.go",
+    "core/backup_restore.go",
+    "core/backup_test.go",
+    "core/base.go",
+    "core/base_test.go",
+    "core/collection_import.go",
+    "core/collection_model_test.go",
+    "core/collection_validate.go",
+    "core/db.go",
+    "core/db_builder.go",
+    "core/db_context_builder.go",
+    "core/db_retry.go",
+    "core/db_retry_test.go",
+    "core/db_test.go",
+    "core/db_tx.go",
+    "core/events.go",
+    "core/external_auth_model.go",
+    "core/field.go",
+    "core/field_autodate.go",
+    "core/field_autodate_test.go",
+    "core/field_bool.go",
+    "core/field_bool_test.go",
+    "core/field_date.go",
+    "core/field_date_test.go",
+    "core/field_editor.go",
+    "core/field_editor_test.go",
+    "core/field_email.go",
+    "core/field_email_test.go",
+    "core/field_file.go",
+    "core/field_file_test.go",
+    "core/field_geo_point.go",
+    "core/field_geo_point_test.go",
+    "core/field_json.go",
+    "core/field_json_test.go",
+    "core/field_number.go",
+    "core/field_number_test.go",
+    "core/field_password.go",
+    "core/field_password_test.go",
+    "core/field_relation.go",
+    "core/field_relation_test.go",
+    "core/field_search.go",
+    "core/field_search_test.go",
+    "core/field_select.go",
+    "core/field_select_test.go",
+    "core/field_test.go",
+    "core/field_text.go",
+    "core/field_text_test.go",
+    "core/field_url.go",
+    "core/field_url_test.go",
+    "core/field_vector.go",
+    "core/field_vector_test.go",
+    "core/mfa_model.go",
+    "core/otp_model.go",
+    "core/record_field_resolver_runner.go",
+    "core/record_field_resolver_test.go",
+    "core/record_model.go",
+    "core/record_model_auth_test.go",
+    "core/record_model_test.go",
+    "core/record_query.go",
+    "core/record_query_expand.go",
+    "core/record_query_expand_test.go",
+    "core/settings_model.go",
+    "core/sync_journal_lifecycle_test.go",
+    "core/sync_journal_test.go",
+    "core/view.go",
+    "docs/COMPATIBILITY.md",
+    "docs/benchmarks/ai-retrieval-questions.json",
+    "docs/contracts/openapi.json",
+    "docs/contracts/reference.json",
+    "docs/public/reference/api.md",
+    "forms/record_upsert.go",
+    "go.mod",
+    "go.sum",
+    "internal/realtimedurability/install.go",
+    "internal/syncjournal/lifecycle.go",
+    "plugins/ghupdate/ghupdate.go",
+    "plugins/jsvm/binds.go",
+    "plugins/jsvm/binds_test.go",
+    "plugins/jsvm/internal/types/generated/types.d.ts",
+    "plugins/jsvm/internal/types/types.go",
+    "plugins/update/update.go",
+    "scripts/ci-test.sh",
+    "scripts/test_release_go_inventory.py",
+    "scripts/test_upstream_monitor.py",
+    "scripts/test_version_alignment_gate.py",
+    "tests/cmd/parity/main.go",
+    "tests/e2e/audit10_backup_restore_test.go",
+    "tests/e2e/audit10_network_sse_test.go",
+    "tests/e2e/backup_test.go",
+    "tests/golden/accepted.txt",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/POST__Apple_user_s_name_json.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/POST__Apple_user_s_name_json__nameKey_error.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/POST__client_with__oauth2_subscription.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/client_with__oauth2_subscription.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/client_with_different_IP.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/client_with_different_IP_and_fallback.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/client_without__oauth2_subscription.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/discarded_client_with__oauth2_subscription.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/error_query_param.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/invalid_or_missing_client.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/no_code_query_param.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/no_state_query_param.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/redirect_confirmation_-_cancel.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/redirect_confirmation_-_client_with_different_IP.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/redirect_confirmation_-_client_with_discarded__oauth2_subscription.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/redirect_confirmation_-_confirm.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/redirect_confirmation_-_confirm__different_key.json",
+    "tests/golden/api/apis/TestRecordAuthWithOAuth2Redirect/redirect_confirmation_-_missing_client.json",
+    "tests/golden/pocketbase-v0.43.1-tests.txt",
+    "tests/golden/rls-fixtures.sql",
+    "ui/dist/assets/index-768rxi86.css",
+    "ui/dist/assets/index-BqdMDYmb.js",
+    "ui/dist/assets/index-D5wVH8_n.css",
+    "ui/dist/assets/index-OomrrWUX.js",
+    "ui/dist/assets/pageConfirmEmailChange-BGNKTLVz.js",
+    "ui/dist/assets/pageConfirmEmailChange-C3sZVnqJ.js",
+    "ui/dist/assets/pageConfirmPasswordReset-BUxxEXzU.js",
+    "ui/dist/assets/pageConfirmPasswordReset-ESaU1bz0.js",
+    "ui/dist/assets/pageConfirmVerification-BeBk_Y4C.js",
+    "ui/dist/assets/pageConfirmVerification-CyP89ypQ.js",
+    "ui/dist/assets/pageInstaller-Bw779IX5.js",
+    "ui/dist/assets/pageInstaller-QeU8yf4n.js",
+    "ui/dist/assets/pageOAuth2RedirectFailure-CRvz4PXa.js",
+    "ui/dist/assets/pageOAuth2RedirectSuccess-DmZV1eyz.js",
+    "ui/dist/index.html",
+    "ui/index.html",
+    "ui/src/auth/pageOAuth2RedirectFailure.js",
+    "ui/src/auth/pageOAuth2RedirectSuccess.js",
+    "ui/src/css/dropdown.css",
+    "ui/src/logs/logsChart.js",
+    "ui/src/logs/logsList.js",
+    "ui/src/router.js",
+    "upstream/ledger/v0.40.6-to-v0.43.1.json",
+    "upstream/ledger/v0.42.3-to-v0.43.1.json",
+    "upstream/pocketbase.json",
+    "website/scripts/export-references.mjs",
+    "website/scripts/route-coverage.mjs"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-93/A11-primary.md",
+      "sha256": "7121b95639858670a3997e565100a5c1793a8e2efa9ae142dff3f659c2b2a265"
+    }
+  ],
+  "report": {
+    "path": "certification/pr-93/A11-primary.md",
+    "sha256": "7121b95639858670a3997e565100a5c1793a8e2efa9ae142dff3f659c2b2a265"
+  },
+  "tests_executed": [
+    {
+      "command": "git rev-parse HEAD/HEAD^{tree}/status in /private/tmp/a11-sync-primary-v13; git diff 70a14fc2..HEAD; git diff --name-only 45184bc3..HEAD",
+      "outcome": "pass",
+      "detail": "exact candidate/tree clean; delta exactly 2 files (.goreleaser.yaml notices, tests/golden/rls-fixtures.sql one line); 162 files vs base"
+    },
+    {
+      "command": "F9 verification: .goreleaser.yaml v1.64.0 notice paths exist + byte-identical to module cache; ci.yml snapshot derivation inspection",
+      "outcome": "pass",
+      "detail": "goreleaser lists modernc-sqlite/v1.64.0 LICENSE + LICENSE-3RD-PARTY.md (0 v1.62.0 refs), paths exist byte-identical to module v1.64.0; ci.yml derives same dir from importer binary dep version; retained v1.62.0 dir is unbundled (goreleaser includes only listed files) so snapshot expectations unaffected"
+    },
+    {
+      "command": "F10 verification: rls-fixtures.sql diff normalization (hyphen->underscore reproduces predecessor line byte-for-byte, line counts equal); PG17 strict go test ./core/ -run TestRLSCompileFixtures",
+      "outcome": "pass",
+      "detail": "exactly 1 changed line, alias-only hyphenation, no policy-logic change; TestRLSCompileFixtures passes PG17 strict"
+    },
+    {
+      "command": "go build ./... && go vet -structtag=false ./... && gofmt -l <changed Go files>",
+      "outcome": "pass",
+      "detail": "clean"
+    },
+    {
+      "command": "go test -race -count=1 ./tools/cron/...; PG17 strict core drain/resolver(incl. joins_collision_check)/expand subsets",
+      "outcome": "pass",
+      "detail": "cron race ok; core subsets ok"
+    },
+    {
+      "command": "PG17 strict go test -count=1 -json ./apis/ hidden-relation/realtime/tenant/collection-update/OAuth2-redirect subset + bash scripts/check-recovered-panics.sh <jsonl>",
+      "outcome": "pass",
+      "detail": "apis exit 0, 97 pass 0 fail, checker clean"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_*.py' in scratch copies of this tree and base, failure-set comparison",
+      "outcome": "pass",
+      "detail": "347 tests both; identical 3 pre-existing env failures; zero new failures vs base"
+    },
+    {
+      "command": "node buildCoverage; docker build --target build; scratch website build + retrieval (npm ci/build/test:retrieval in /private/tmp/a11-bench-v13)",
+      "outcome": "pass",
+      "detail": "routes 61/58/0; docker build stage ok; retrieval 28/30 zero critical failures"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --verify-upstream --server <local ruxbase> --importer <local ruxbase-import>; 57 pins; ledger recompute",
+      "outcome": "pass",
+      "detail": "v0.43.1-dev upstream_verified true; pins 57/57 (changed files not in evidence set); ledger 63 range/last-14 exact"
+    },
+    {
+      "command": "backup tests (apis/backup_test.go, core/backup_test.go, tests/e2e backup)",
+      "outcome": "not_run",
+      "reason": "pg_dump >=17 absent on this host (only Homebrew PostgreSQL 15.13 pg_dump); not counted as local pass"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "detail": "stale OAuth2 goldens \u2014 resolved on a9c6022d, re-verified here"
+    },
+    {
+      "id": "F2",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "detail": "dockerignore embed exclusion \u2014 resolved on a9c6022d, re-verified (docker build passes)"
+    },
+    {
+      "id": "F3",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "detail": "route count 60 assert \u2014 resolved on a9c6022d, re-verified (61/58/0)"
+    },
+    {
+      "id": "F4",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "detail": "retrieval fixture v0.42.3 evidence \u2014 resolved on 3accdd3a, re-verified (scratch retrieval 28/30 zero critical)"
+    },
+    {
+      "id": "F5",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "detail": "Python governance hardcoded baseline + comment sweep \u2014 resolved on 5cb5a2c6, discover identical to base here"
+    },
+    {
+      "id": "F6",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "detail": "modernc-sqlite v1.64.0 snapshot notices in repo \u2014 resolved on 8cf14a0b, retained (both dirs present, byte-identical to modules)"
+    },
+    {
+      "id": "F7",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "detail": "hyphen delimiter collision parity \u2014 resolved on 8cf14a0b, re-verified (joins_collision_check passes PG17)"
+    },
+    {
+      "id": "F8",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "detail": "v1.62.0 registry LICENSE path deleted \u2014 resolved on 70a14fc2 (restored byte-identical alongside v1.64.0), discover identical to base here"
+    },
+    {
+      "id": "F9",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "detail": "secondary: .goreleaser.yaml importer notices still v1.62.0 \u2014 resolved on this candidate: goreleaser now lists v1.64.0 paths (exist, byte-identical to module), matching ci.yml derivation from importer binary; retained v1.62.0 dir unbundled and does not affect snapshot expectations"
+    },
+    {
+      "id": "F10",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "detail": "secondary: RLS golden fixture demo5 aliases still underscore \u2014 resolved on this candidate: exactly one regenerated line, normalization proves alias-only change; TestRLSCompileFixtures passes PG17 strict"
+    }
+  ],
+  "limitations": [
+    "Backup tests not_run locally: pg_dump >=17 absent (only PG15.13); not counted as local pass",
+    "Full Go ./... suite, PG18 strict, SDK/parity not executed; focused PG17 battery, Python base-comparison, Docker build, scratch website build executed",
+    "Goreleaser snapshot not run locally end-to-end; F9 verification is path existence + byte-equality + derivation agreement between .goreleaser.yaml and ci.yml (hosted release-snapshot pending at cutoff)",
+    "Hosted at cutoff on exact head: only agent-cert/gate red (expected pre-evidence), 19 pass, build/test/release-snapshot pending; no hosted pass claimed for pending jobs",
+    "releases_covered superset of known_tags by v0.41.0-rc.1 only; overlapping tag identities identical"
+  ],
+  "verdict": "PASS",
+  "qualificationPass": false,
+  "productionAuthorization": "NO-GO"
+}
