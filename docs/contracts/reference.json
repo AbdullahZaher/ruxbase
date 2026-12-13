@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "documentationStatus": "development",
   "coverage": {
-    "openapi": "57 of 60 static HTTP registrations represented by scoped OpenAPI; three MCP transport methods documented separately. Schemas and runtime behavior remain partial.",
+    "openapi": "58 of 61 static HTTP registrations represented by scoped OpenAPI; three MCP transport methods documented separately. Schemas and runtime behavior remain partial.",
     "cli": "core startup and serve flags; other commands omitted",
     "configuration": "selected database and realtime settings",
     "features": "documented development capabilities; not production certification"
@@ -518,6 +518,12 @@
       "method": "POST",
       "path": "/api/oauth2-redirect",
       "operationId": "oauthRedirectPost",
+      "success": "200"
+    },
+    {
+      "method": "POST",
+      "path": "/api/oauth2-redirect/confirm",
+      "operationId": "oauthRedirectConfirmPost",
       "success": "200"
     },
     {

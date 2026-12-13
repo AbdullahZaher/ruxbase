@@ -7,6 +7,7 @@
 !go.sum
 !upstream/pocketbase.json
 !**/*.go
+!apis/internal/systemui/templates/**
 !ui/dist/**
 !plugins/jsvm/internal/types/generated/types.d.ts
 **/*_test.go

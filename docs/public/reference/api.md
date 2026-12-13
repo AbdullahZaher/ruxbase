@@ -131,6 +131,7 @@ Follow the appropriate SDK and administrator documentation. Sensitive credential
 | POST | `/api/collections/meta/dry-run-view` | 200 |
 | GET | `/api/oauth2-redirect` | 200 |
 | POST | `/api/oauth2-redirect` | 200 |
+| POST | `/api/oauth2-redirect/confirm` | 200 |
 | POST | `/api/collections/{collection}/auth-with-oauth2` | 200 |
 | POST | `/api/collections/{collection}/impersonate/{id}` | 200 |
 | POST | `/api/batch` | 200 |
