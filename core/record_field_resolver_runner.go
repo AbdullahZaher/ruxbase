@@ -26,11 +26,7 @@ const maxNestedRels = 6
 //
 // It deliberately contains invalid collection/field name characters
 // to minimize the risk of accidental collisions.
-//
-// ruxbase: keep "_" as the delimiter (upstream v0.43.0 switched to "-") to
-// preserve the certified PostgreSQL alias shape this fork's resolver tests
-// and tenant-scope alias handling rely on.
-const concatDelimiter = "_"
+const concatDelimiter = "-"
 
 // list of auth filter fields that don't require join with the auth
 // collection or any other extra checks to be resolved.

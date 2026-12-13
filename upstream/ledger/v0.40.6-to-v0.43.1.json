@@ -2261,7 +2261,7 @@
       "api_contract_impact": "none",
       "commit_group": "commit-5",
       "implementation_status": "applied",
-      "rationale": "Concatenation alias delimiter changed to hyphen in record_field_resolver_runner (Ruxbase-overlap) \u2014 adapted port; verify PG identifier quoting/alias behavior in sync tests. Overlaps Ruxbase-touched files: core/record_field_resolver_runner.go."
+      "rationale": "Concatenation alias delimiter changed to hyphen in record_field_resolver_runner (Ruxbase-overlap) \u2014 adapted port: hyphen delimiter adopted (PG quoted identifiers remain valid), PG jsonb paths preserved (jsonb_array_elements_text), PG resolver expectations updated to hyphenated aliases, upstream joins_collision_check scenario restored PG-adapted (collisionTest setup + scenario)."
     },
     {
       "index": 55,
