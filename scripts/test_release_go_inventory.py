@@ -1,3 +1,4 @@
+import json
 import hashlib
 import tempfile
 import unittest
@@ -38,7 +39,7 @@ class ReleaseGoInventoryTest(unittest.TestCase):
         authority = load_version_authority(repo_manifest)
         self.assertIsNotNone(authority)
         self.assertEqual(authority["version_policy"], "upstream-aligned-pocketbase")
-        self.assertEqual(authority["ruxbase_base_version"], "v0.42.3")
+        self.assertEqual(authority["ruxbase_base_version"], json.loads(repo_manifest.read_text())["ruxbase_base_version"])
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "ruxbase_v0.42.3_linux_amd64.zip"
             with ZipFile(path, "w") as archive:
@@ -49,4 +50,4 @@ class ReleaseGoInventoryTest(unittest.TestCase):
                 inv = build_inventory(Path(directory), [path], repo_manifest)
             self.assertEqual(inv["commit"], "abc")
             self.assertEqual(inv["tree"], "def")
-            self.assertEqual(inv["version_authority"]["ruxbase_display_version"], "v0.42.3")
+            self.assertEqual(inv["version_authority"]["ruxbase_display_version"], json.loads(repo_manifest.read_text())["ruxbase_display_version"])
