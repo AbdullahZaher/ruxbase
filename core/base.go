@@ -690,16 +690,18 @@ func (app *BaseApp) ClearBootstrap() error {
 		var errs []error
 
 		// ruxbase: stop scheduling and drain in-flight cron jobs BEFORE any
-		// teardown; on drain failure abort with resources retained (DB
-		// builders and bootstrap state intact) so a later ClearBootstrap can
-		// complete safely once jobs finish (cron drain fix).
+		// teardown, holding admission closed until teardown completes; on
+		// drain failure abort with resources retained (DB builders and
+		// bootstrap state intact) so a later ClearBootstrap can complete
+		// safely once jobs finish (cron drain fix).
 		{
 			drainCtx, drainCancel := context.WithTimeout(context.Background(), 15*time.Second)
-			err := app.Cron().StopAndDrain(drainCtx)
+			err := app.Cron().BeginTeardown(drainCtx)
 			drainCancel()
 			if err != nil {
 				return fmt.Errorf("ruxbase: drain cron jobs before bootstrap teardown: %w", err)
 			}
+			defer app.Cron().EndTeardown()
 		}
 
 		// ruxbase: gracefully shutdown modules in reverse order

@@ -50,6 +50,11 @@ type Cron struct {
 	// protected teardown boundary. Admission reopens only via an explicit
 	// Start after the last drain finishes (cron drain fix).
 	drainRefs int
+	// ruxbase: teardownHolds counts active BeginTeardown holders; Start is
+	// also a no-op while any hold is active, spanning from drain start
+	// until EndTeardown after the caller's teardown completes, so no
+	// scheduling is admitted in the drain-to-teardown window (cron drain fix).
+	teardownHolds int
 }
 
 // ClaimFunc is called before running a scheduled job.
@@ -270,6 +275,47 @@ func (c *Cron) StopAndDrain(ctx context.Context) error {
 	return err
 }
 
+// BeginTeardown stops scheduling, registers a teardown hold (Start stays a
+// no-op while any hold is active), then waits for in-flight jobs like Drain.
+//
+// ruxbase: the caller MUST call EndTeardown exactly once after a successful
+// BeginTeardown, once its teardown completes; on ctx expiry BeginTeardown
+// releases its own hold and returns the error with scheduling left stopped,
+// so a later BeginTeardown can retry safely (cron drain fix).
+func (c *Cron) BeginTeardown(ctx context.Context) error {
+	c.mux.Lock()
+	c.stop()
+	c.teardownHolds++
+	ch := c.idleCh
+	c.mux.Unlock()
+
+	if ch == nil {
+		return nil
+	}
+
+	select {
+	case <-ch:
+		return nil
+	case <-ctx.Done():
+		c.mux.Lock()
+		c.teardownHolds--
+		c.mux.Unlock()
+		return ctx.Err()
+	}
+}
+
+// EndTeardown releases one BeginTeardown hold, reopening Start admission
+// (scheduling itself still requires an explicit Start).
+//
+// ruxbase: counterpart of BeginTeardown (cron drain fix).
+func (c *Cron) EndTeardown() {
+	c.mux.Lock()
+	if c.teardownHolds > 0 {
+		c.teardownHolds--
+	}
+	c.mux.Unlock()
+}
+
 // Drain waits until the jobs that were in flight when Drain was called have
 // finished, or ctx is done.
 //
@@ -305,10 +351,10 @@ func (c *Cron) Start() {
 	c.mux.Lock()
 	defer c.mux.Unlock()
 
-	// ruxbase: no new scheduling while any StopAndDrain teardown boundary is
-	// active; concurrent drainers hold admission closed refcounted
+	// ruxbase: no new scheduling while any StopAndDrain drain or teardown
+	// hold is active; concurrent holders keep admission closed refcounted
 	// (cron drain fix).
-	if c.drainRefs > 0 {
+	if c.drainRefs > 0 || c.teardownHolds > 0 {
 		return
 	}
 

@@ -8,12 +8,14 @@ package core_test
 
 import (
 	"bytes"
+	"context"
 	"log"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
 )
 
@@ -221,5 +223,81 @@ func TestClearBootstrapDrainTimeoutRetainsDBsAndRetrySucceeds(t *testing.T) {
 	}
 	if app.ConcurrentDB() != nil {
 		t.Fatal("expected DB builders released after successful retry")
+	}
+}
+
+// blockingShutdownModule deterministically parks teardown inside
+// shutdownModules (after cron drain, before DB builders are released).
+type blockingShutdownModule struct {
+	entered chan struct{}
+	release chan struct{}
+	once    sync.Once
+}
+
+func (m *blockingShutdownModule) Name() string            { return "test-teardown-window" }
+func (m *blockingShutdownModule) Init(app core.App) error { return nil }
+func (m *blockingShutdownModule) Shutdown(ctx context.Context) error {
+	m.once.Do(func() { close(m.entered) })
+	<-m.release
+	return nil
+}
+
+// While ClearBootstrap is between drain completion and DB teardown, Start
+// must not resurrect scheduling: a job launched in that window would run
+// against builders being released.
+func TestClearBootstrapTeardownWindowRejectsStartAdmission(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Skipf("test application unavailable: %v", err)
+	}
+	defer app.Cleanup()
+
+	mod := &blockingShutdownModule{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	var releaseOnce sync.Once
+	releaseModule := func() { releaseOnce.Do(func() { close(mod.release) }) }
+	defer releaseModule()
+
+	if err := app.RegisterModule(mod); err != nil {
+		t.Fatalf("register blocking module: %v", err)
+	}
+
+	var runs atomic.Int64
+	app.Cron().MustAdd("test-window-job", "* * * * *", func() { runs.Add(1) })
+
+	clearErr := make(chan error, 1)
+	go func() { clearErr <- app.ClearBootstrap() }()
+
+	select {
+	case <-mod.entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("teardown did not reach module shutdown")
+	}
+
+	// Drain has completed; teardown is parked in shutdownModules. Start
+	// must be rejected here.
+	app.Cron().Start()
+	if app.Cron().HasStarted() {
+		t.Fatal("Start resurrects scheduling during teardown window")
+	}
+
+	releaseModule()
+
+	select {
+	case err := <-clearErr:
+		if err != nil {
+			t.Fatalf("ClearBootstrap: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("ClearBootstrap did not finish after module release")
+	}
+
+	if app.ConcurrentDB() != nil {
+		t.Fatal("expected DB builders released after teardown")
+	}
+	if got := runs.Load(); got != 0 {
+		t.Fatalf("job launched during teardown window: runs=%d", got)
 	}
 }

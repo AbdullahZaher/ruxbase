@@ -587,3 +587,36 @@ func TestCronConcurrentStopAndDrainKeepsAdmissionClosed(t *testing.T) {
 	}
 	_ = c.Drain(context.Background())
 }
+
+// BeginTeardown holds scheduling admission from drain start until
+// EndTeardown, across concurrent holders (refcounted), while StopAndDrain's
+// transient drain alone does not hold admission after it returns.
+func TestCronBeginTeardownHoldsAdmission(t *testing.T) {
+	t.Parallel()
+
+	c := New()
+	defer c.Stop()
+
+	if err := c.BeginTeardown(context.Background()); err != nil {
+		t.Fatalf("BeginTeardown: %v", err)
+	}
+	c.Start()
+	if c.HasStarted() {
+		t.Fatal("Start admitted while teardown hold active")
+	}
+
+	if err := c.BeginTeardown(context.Background()); err != nil {
+		t.Fatalf("second BeginTeardown: %v", err)
+	}
+	c.EndTeardown()
+	c.Start()
+	if c.HasStarted() {
+		t.Fatal("Start admitted while second teardown hold still active")
+	}
+
+	c.EndTeardown()
+	c.Start()
+	if !c.HasStarted() {
+		t.Fatal("explicit Start after all holds released did not restart scheduling")
+	}
+}
