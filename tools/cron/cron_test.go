@@ -523,10 +523,14 @@ func TestCronStopDuringJobExecution(t *testing.T) {
 		t.Fatal("Job did not start in time")
 	}
 
-	// While job is running, call Stop().
-	// ruxbase: Stop drains in-flight jobs (cron drain fix) so it must wait for
-	// this job to finish instead of returning immediately; it must still not
-	// deadlock once the job completes.
+	// While job is running, call Stop(). This must NOT deadlock!
+	// ruxbase: Stop only cancels scheduling (draining is the separate Drain
+	// call used by app shutdown); also release the job on failure paths so
+	// neither goroutine leaks when this assertion fails (cron drain fix).
+	var releaseOnce sync.Once
+	releaseJob := func() { releaseOnce.Do(func() { close(jobCanFinish) }) }
+	defer releaseJob()
+
 	stopDone := make(chan struct{})
 	go func() {
 		c.Stop()
@@ -535,18 +539,12 @@ func TestCronStopDuringJobExecution(t *testing.T) {
 
 	select {
 	case <-stopDone:
-		t.Fatal("c.Stop() returned while job was still executing (drain regression)!")
-	case <-time.After(200 * time.Millisecond):
-	}
-
-	// Unblock job and verify it cleanly completes, then Stop returns
-	close(jobCanFinish)
-
-	select {
-	case <-stopDone:
 	case <-time.After(2 * time.Second):
-		t.Fatal("c.Stop() deadlocked after job finished!")
+		t.Fatal("c.Stop() deadlocked while job was executing!")
 	}
+
+	// Unblock job and verify it cleanly completes
+	releaseJob()
 
 	select {
 	case <-jobFinished:

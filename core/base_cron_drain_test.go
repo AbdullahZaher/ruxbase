@@ -1,7 +1,9 @@
 // ruxbase: regression test for the cron lifecycle race found in post-merge
 // CI (in-flight OTP cleanup job dereferencing a nilled DB builder during
 // ClearBootstrap). Deterministic: channel-synchronized, no hourly-boundary
-// wait.
+// wait. ClearBootstrap must drain the in-flight job (bounded) before DB
+// teardown, so the job completes against the live DB and teardown errors
+// are surfaced.
 package core_test
 
 import (
@@ -48,20 +50,27 @@ func TestClearBootstrapDrainsInflightCronJobBeforeDBTeardown(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
 	jobDone := make(chan struct{})
-	var once sync.Once
+	var releaseOnce sync.Once
+	releaseJob := func() { releaseOnce.Do(func() { close(release) }) }
+	// Cleanup on every failure path: unblock the job before app teardown.
+	defer releaseJob()
+
 	var firstRun atomic.Bool
-	var jobErr atomic.Value // error returned by DeleteExpiredOTPs
+	var completedNormally atomic.Bool
+	var jobErr atomic.Value // error returned by DeleteExpiredOTPs, if any
 
 	app.Cron().MustAdd("test-otp-drain", "* * * * *", func() {
 		if !firstRun.CompareAndSwap(false, true) {
 			return // subsequent ticks are no-ops in this test
 		}
 		defer close(jobDone)
-		once.Do(func() { close(started) })
+		close(started)
 		<-release
 		if err := app.DeleteExpiredOTPs(); err != nil {
 			jobErr.Store(err)
 		}
+		// Reached only when DeleteExpiredOTPs returned without panicking.
+		completedNormally.Store(true)
 	})
 	app.Cron().SetInterval(10 * time.Millisecond)
 	app.Cron().Start()
@@ -72,33 +81,39 @@ func TestClearBootstrapDrainsInflightCronJobBeforeDBTeardown(t *testing.T) {
 		t.Fatal("cron job did not start")
 	}
 
-	clearDone := make(chan struct{})
+	clearErr := make(chan error, 1)
 	go func() {
-		_ = app.ClearBootstrap()
-		close(clearDone)
+		clearErr <- app.ClearBootstrap()
 	}()
 
 	// ClearBootstrap must wait for the in-flight job (which still needs the
 	// live DB builders) instead of tearing them down underneath it.
 	select {
-	case <-clearDone:
+	case <-clearErr:
 		t.Fatal("ClearBootstrap returned while the cron job was still in flight")
 	case <-time.After(300 * time.Millisecond):
 	}
 
-	close(release)
+	releaseJob()
 
+	// The job must finish before bootstrap clearing completes.
 	select {
 	case <-jobDone:
 	case <-time.After(10 * time.Second):
 		t.Fatal("in-flight cron job did not finish after release")
+	}
+	if !completedNormally.Load() {
+		t.Fatal("in-flight job panicked instead of completing against the live DB")
 	}
 	if err := jobErr.Load(); err != nil {
 		t.Fatalf("in-flight job failed against live DB: %v", err)
 	}
 
 	select {
-	case <-clearDone:
+	case err := <-clearErr:
+		if err != nil {
+			t.Fatalf("ClearBootstrap failed: %v", err)
+		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("ClearBootstrap did not finish after the job completed")
 	}
@@ -107,7 +122,16 @@ func TestClearBootstrapDrainsInflightCronJobBeforeDBTeardown(t *testing.T) {
 		t.Fatal("expected DB builders to be released after ClearBootstrap")
 	}
 
-	if out := logBuf.String(); bytes.Contains([]byte(out), []byte("RECOVERED FROM PANIC")) {
-		t.Fatalf("recovered panic during bootstrap clear:\n%s", out)
+	// Condition-based panic-log check: a recovered panic is logged by the
+	// Fire-and-Forget recovery handler, which runs after the job's deferred
+	// signals on panic unwinding. Poll for the marker (fail fast if it
+	// appears); absence within the bounded window is the pass condition,
+	// backed deterministically by completedNormally above.
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if out := logBuf.String(); bytes.Contains([]byte(out), []byte("RECOVERED FROM PANIC")) {
+			t.Fatalf("recovered panic during bootstrap clear:\n%s", out)
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }

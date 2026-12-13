@@ -1,18 +1,21 @@
 // ruxbase: regression tests for the cron shutdown lifecycle race (in-flight
-// jobs vs Stop/ClearBootstrap DB teardown), added for the cron-drain fix.
+// jobs vs Stop/ClearBootstrap DB teardown) and the lifecycle redesign that
+// separates scheduling cancellation (Stop) from coordinated draining
+// (Drain). Deterministic channel synchronization; no fixed sleeps except
+// bounded context deadlines.
 package cron
 
 import (
+	"context"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 )
 
-// Stop must not return while a launched job is still in flight: the job may
-// be using resources (e.g. the app database builders) that bootstrap
-// teardown releases right after Stop.
-func TestCronStopDrainsInflightJob(t *testing.T) {
+// Stop stops scheduling without waiting; Drain waits for the jobs that were
+// in flight when it was called.
+func TestCronDrainWaitsInflightJob(t *testing.T) {
 	t.Parallel()
 
 	c := New()
@@ -26,7 +29,7 @@ func TestCronStopDrainsInflightJob(t *testing.T) {
 		close(jobDone)
 	})
 
-	c.runDue(time.Now())
+	c.runDue(c.currentGen(), time.Now())
 
 	select {
 	case <-started:
@@ -34,57 +37,82 @@ func TestCronStopDrainsInflightJob(t *testing.T) {
 		t.Fatal("job did not start")
 	}
 
-	stopped := make(chan struct{})
+	// Stop returns promptly and stops scheduling even while a job runs.
+	stopReturned := make(chan struct{})
 	go func() {
 		c.Stop()
-		close(stopped)
+		close(stopReturned)
 	}()
+	select {
+	case <-stopReturned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Stop blocked on in-flight job (Stop must only cancel scheduling)")
+	}
+	if c.HasStarted() {
+		t.Fatal("cron still started after Stop")
+	}
+
+	drained := make(chan error, 1)
+	go func() { drained <- c.Drain(context.Background()) }()
 
 	select {
-	case <-stopped:
-		t.Fatal("Stop returned while the job was still in flight")
+	case <-drained:
+		t.Fatal("Drain returned while the job was still in flight")
 	case <-time.After(200 * time.Millisecond):
 	}
 
 	close(release)
 
 	select {
-	case <-stopped:
+	case err := <-drained:
+		if err != nil {
+			t.Fatalf("Drain error: %v", err)
+		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("Stop did not return after the in-flight job finished")
+		t.Fatal("Drain did not return after the in-flight job finished")
 	}
 
 	select {
 	case <-jobDone:
 	default:
-		t.Fatal("Stop returned before the in-flight job completed")
+		t.Fatal("Drain returned before the in-flight job completed")
 	}
 }
 
-// A job that stops its own Cron must not deadlock waiting for itself.
-func TestCronStopFromWithinJobDoesNotDeadlock(t *testing.T) {
+// Drain with a bounded context returns the context error instead of waiting
+// forever for a wedged job.
+func TestCronDrainHonorsContextTimeout(t *testing.T) {
 	t.Parallel()
 
 	c := New()
-	returned := make(chan struct{})
-
-	c.MustAdd("selfstop", "* * * * *", func() {
-		c.Stop()
-		close(returned)
+	started := make(chan struct{})
+	release := make(chan struct{})
+	c.MustAdd("slow", "* * * * *", func() {
+		close(started)
+		<-release
 	})
+	defer func() {
+		close(release)
+		c.Stop()
+		_ = c.Drain(context.Background())
+	}()
 
-	c.runDue(time.Now())
-
+	c.runDue(c.currentGen(), time.Now())
 	select {
-	case <-returned:
+	case <-started:
 	case <-time.After(5 * time.Second):
-		t.Fatal("job calling Cron.Stop deadlocked")
+		t.Fatal("job did not start")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	if err := c.Drain(ctx); err == nil {
+		t.Fatal("Drain with timeout context returned nil while job still in flight")
 	}
 }
 
-// A job calling Stop while another goroutine is already draining in Stop
-// must return promptly (stop scheduling only) instead of deadlocking on the
-// lifecycle lock held by the draining Stop, which itself waits for this job.
+// A job calling Stop (directly or while another goroutine drains) must
+// return promptly: Stop only cancels scheduling.
 func TestCronJobStopDuringExternalDrainDoesNotDeadlock(t *testing.T) {
 	t.Parallel()
 
@@ -102,7 +130,7 @@ func TestCronJobStopDuringExternalDrainDoesNotDeadlock(t *testing.T) {
 		<-release
 	})
 
-	c.runDue(time.Now())
+	c.runDue(c.currentGen(), time.Now())
 
 	select {
 	case <-started:
@@ -110,14 +138,9 @@ func TestCronJobStopDuringExternalDrainDoesNotDeadlock(t *testing.T) {
 		t.Fatal("job did not start")
 	}
 
-	externalStopped := make(chan struct{})
-	go func() {
-		c.Stop()
-		close(externalStopped)
-	}()
+	externalDrained := make(chan error, 1)
+	go func() { externalDrained <- c.Drain(context.Background()) }()
 
-	// Give the external Stop a chance to enter its drain wait.
-	time.Sleep(150 * time.Millisecond)
 	close(jobStopRequested)
 
 	select {
@@ -129,14 +152,17 @@ func TestCronJobStopDuringExternalDrainDoesNotDeadlock(t *testing.T) {
 	close(release)
 
 	select {
-	case <-externalStopped:
+	case err := <-externalDrained:
+		if err != nil {
+			t.Fatalf("external Drain error: %v", err)
+		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("external Stop did not return after job finished")
+		t.Fatal("external Drain did not return after job finished")
 	}
 }
 
-// A job calling Start while another goroutine is draining in Stop must not
-// deadlock either (it must not block on the lifecycle lock the drain holds).
+// A job calling Start while another goroutine drains must not deadlock or
+// resurrect scheduling that the drain is waiting on.
 func TestCronJobStartDuringExternalDrainDoesNotDeadlock(t *testing.T) {
 	t.Parallel()
 
@@ -153,8 +179,12 @@ func TestCronJobStartDuringExternalDrainDoesNotDeadlock(t *testing.T) {
 		close(jobStartReturned)
 		<-release
 	})
+	defer func() {
+		c.Stop()
+		_ = c.Drain(context.Background())
+	}()
 
-	c.runDue(time.Now())
+	c.runDue(c.currentGen(), time.Now())
 
 	select {
 	case <-started:
@@ -162,13 +192,9 @@ func TestCronJobStartDuringExternalDrainDoesNotDeadlock(t *testing.T) {
 		t.Fatal("job did not start")
 	}
 
-	externalStopped := make(chan struct{})
-	go func() {
-		c.Stop()
-		close(externalStopped)
-	}()
+	externalDrained := make(chan error, 1)
+	go func() { externalDrained <- c.Drain(context.Background()) }()
 
-	time.Sleep(150 * time.Millisecond)
 	close(jobStartRequested)
 
 	select {
@@ -180,39 +206,201 @@ func TestCronJobStartDuringExternalDrainDoesNotDeadlock(t *testing.T) {
 	close(release)
 
 	select {
-	case <-externalStopped:
+	case err := <-externalDrained:
+		if err != nil {
+			t.Fatalf("external Drain error: %v", err)
+		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("external Stop did not return after job finished")
+		t.Fatal("external Drain did not return after job finished")
 	}
 }
 
-// Rapid Start/Stop cycles with in-flight jobs must remain safe.
+// A job spawning a child goroutine that calls Stop while an external drain
+// waits for the parent job must not deadlock the shutdown.
+func TestCronChildGoroutineStopDuringDrainDoesNotDeadlock(t *testing.T) {
+	t.Parallel()
+
+	c := New()
+	started := make(chan struct{})
+	childReturned := make(chan struct{})
+	release := make(chan struct{})
+
+	c.MustAdd("slow", "* * * * *", func() {
+		close(started)
+		childDone := make(chan struct{})
+		go func() {
+			defer close(childDone)
+			c.Stop()
+			close(childReturned)
+		}()
+		<-childDone
+		<-release
+	})
+
+	c.runDue(c.currentGen(), time.Now())
+
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("job did not start")
+	}
+
+	externalDrained := make(chan error, 1)
+	go func() { externalDrained <- c.Drain(context.Background()) }()
+
+	select {
+	case <-childReturned:
+	case <-time.After(5 * time.Second):
+		t.Fatal("child goroutine calling Stop during drain deadlocked")
+	}
+
+	close(release)
+
+	select {
+	case err := <-externalDrained:
+		if err != nil {
+			t.Fatalf("external Drain error: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("external Drain did not return after job finished")
+	}
+}
+
+// A job draining its own Cron with a bounded context gets the context error
+// instead of deadlocking on itself.
+func TestCronJobDrainFromWithinJobIsBounded(t *testing.T) {
+	t.Parallel()
+
+	c := New()
+	drainErr := make(chan error, 1)
+
+	c.MustAdd("selfdrain", "* * * * *", func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		defer cancel()
+		drainErr <- c.Drain(ctx)
+	})
+
+	c.runDue(c.currentGen(), time.Now())
+
+	select {
+	case err := <-drainErr:
+		if err == nil {
+			t.Fatal("job Drain returned nil while waiting on itself")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("job Drain deadlocked")
+	}
+
+	c.Stop()
+	if err := c.Drain(context.Background()); err != nil {
+		t.Fatalf("post-job Drain error: %v", err)
+	}
+}
+
+// Ticks belonging to a previous Start generation must not launch jobs after
+// a Stop/Start cycle cleared the stopped flag.
+func TestCronStaleTickRejectedAfterRestart(t *testing.T) {
+	t.Parallel()
+
+	c := New()
+	var runs atomic.Int64
+	launched := make(chan struct{}, 4)
+
+	c.MustAdd("counted", "* * * * *", func() {
+		runs.Add(1)
+		select {
+		case launched <- struct{}{}:
+		default:
+		}
+	})
+
+	c.Start()
+	staleGen := c.currentGen()
+	c.Stop()
+	c.Start()
+	defer func() {
+		c.Stop()
+		_ = c.Drain(context.Background())
+	}()
+	currentGen := c.currentGen()
+	if staleGen == currentGen {
+		t.Fatal("generation did not change across Stop/Start")
+	}
+
+	c.runDue(staleGen, time.Now())   // stale tick: must be dropped
+	c.runDue(currentGen, time.Now()) // current tick: must launch exactly once
+
+	select {
+	case <-launched:
+	case <-time.After(5 * time.Second):
+		t.Fatal("current-generation tick did not launch the job")
+	}
+
+	if err := c.Drain(context.Background()); err != nil {
+		t.Fatalf("Drain error: %v", err)
+	}
+	if got := runs.Load(); got != 1 {
+		t.Fatalf("expected exactly 1 job launch, got %d (stale tick leaked)", got)
+	}
+}
+
+// Rapid Start/Stop cycles overlapping a genuinely blocked in-flight job
+// must remain safe and must not complete the cycles wait by releasing it.
 func TestCronStartStopCyclesWithInflightJobs(t *testing.T) {
 	t.Parallel()
 
 	c := New()
 	c.SetInterval(5 * time.Millisecond)
 
-	var runs atomic.Int64
-	var once sync.Once
+	started := make(chan struct{})
 	release := make(chan struct{})
+	var once sync.Once
+	var runs atomic.Int64
 	c.MustAdd("quick", "* * * * *", func() {
 		runs.Add(1)
-		once.Do(func() { <-release })
+		once.Do(func() {
+			close(started)
+			<-release
+		})
 	})
 
 	c.Start()
-	c.runDue(time.Now())
-	time.Sleep(50 * time.Millisecond)
+	c.runDue(c.currentGen(), time.Now())
+
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("job did not start")
+	}
+
+	cyclesDone := make(chan struct{})
+	go func() {
+		defer close(cyclesDone)
+		for range 10 {
+			c.Stop()
+			c.Start()
+			c.runDue(c.currentGen(), time.Now())
+		}
+	}()
+
+	select {
+	case <-cyclesDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Start/Stop cycles deadlocked with in-flight job")
+	}
+
+	// The job must still be blocked: cycles completed without releasing it.
+	select {
+	case <-started:
+	default:
+		t.Fatal("job start signal lost")
+	}
 	close(release)
 
-	for range 10 {
-		c.Stop()
-		c.Start()
-		c.runDue(time.Now())
-	}
 	c.Stop()
-
+	if err := c.Drain(context.Background()); err != nil {
+		t.Fatalf("Drain error: %v", err)
+	}
 	if runs.Load() == 0 {
 		t.Fatal("expected at least one job run")
 	}

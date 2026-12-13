@@ -9,9 +9,9 @@
 package cron
 
 import (
+	"context"
 	"errors"
 	"fmt"
-	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -31,21 +31,19 @@ type Cron struct {
 	jobs     []*Job
 	interval time.Duration
 	claim    ClaimFunc
-	mux      sync.RWMutex
-	// ruxbase: lifecycleMux serializes Start/Stop (incl. the Stop drain wait)
-	// so concurrent Stop/Start cannot race job tracking (cron drain fix).
-	lifecycleMux sync.Mutex
+	mux      sync.Mutex
 	// ruxbase: stopped is set by stop() and cleared by Start(); runDue checks
-	// it under mux.RLock so no job can be launched (WaitGroup.Add) while Stop
-	// is draining (cron drain fix).
+	// it under mux so no job is launched once stopped (cron drain fix).
 	stopped bool
-	// ruxbase: jobsWG tracks in-flight runDue jobs so Stop can drain them
-	// before callers release resources the jobs may use (cron drain fix).
-	jobsWG sync.WaitGroup
-	// ruxbase: jobGIDs holds goroutine ids of in-flight jobs so a job that
-	// calls Stop itself does not deadlock waiting for itself (cron drain fix).
-	jobGIDs map[int]struct{}
-	gidMux  sync.Mutex
+	// ruxbase: gen identifies the current Start generation; ticks from an
+	// older generation (Stop/Start in between) are rejected by runDue so a
+	// stale tick cannot launch jobs after a restart (cron drain fix).
+	gen uint64
+	// ruxbase: inflight counts launched jobs not yet finished; idleCh is
+	// non-nil exactly while inflight > 0 and is closed when it reaches 0,
+	// which is what Drain waits on (cron drain fix).
+	inflight int
+	idleCh   chan struct{}
 }
 
 // ClaimFunc is called before running a scheduled job.
@@ -172,16 +170,16 @@ func (c *Cron) RemoveAll() {
 
 // Total returns the current total number of registered cron jobs.
 func (c *Cron) Total() int {
-	c.mux.RLock()
-	defer c.mux.RUnlock()
+	c.mux.Lock()
+	defer c.mux.Unlock()
 
 	return len(c.jobs)
 }
 
 // Jobs returns a shallow copy of the currently registered cron jobs.
 func (c *Cron) Jobs() []*Job {
-	c.mux.RLock()
-	defer c.mux.RUnlock()
+	c.mux.Lock()
+	defer c.mux.Unlock()
 
 	copy := make([]*Job, len(c.jobs))
 	for i, j := range c.jobs {
@@ -220,29 +218,38 @@ func (c *Cron) stop() {
 // You can resume the ticker by calling Start().
 //
 // ruxbase: fix deadlock in Stop() by closing stopCh instead of blocking chan send (RB-CRON-01)
-// ruxbase: Stop also drains in-flight jobs (outside a job goroutine) so no job
-// can touch resources released right after Stop, e.g. DB builders during
-// bootstrap teardown (cron drain fix). Calling Stop from within a job only
-// stops scheduling and returns without self-waiting.
+// ruxbase: scheduling cancellation is deliberately separated from draining:
+// Stop only stops scheduling and returns immediately (safe from any
+// goroutine, including jobs and their children); shutdown paths that must
+// wait for in-flight jobs call Drain with a bounded context (cron drain fix).
 func (c *Cron) Stop() {
-	// ruxbase: a job stopping its own Cron must not block on lifecycleMux:
-	// an external Stop may hold it while draining (waiting for this job).
-	// Stop scheduling and return instead (cron drain fix).
-	if c.isJobGoroutine(currentGoroutineID()) {
-		c.mux.Lock()
-		c.stop()
-		c.mux.Unlock()
-		return
-	}
-
-	c.lifecycleMux.Lock()
-	defer c.lifecycleMux.Unlock()
-
 	c.mux.Lock()
 	c.stop()
 	c.mux.Unlock()
+}
 
-	c.jobsWG.Wait()
+// Drain waits until the jobs that were in flight when Drain was called have
+// finished, or ctx is done.
+//
+// ruxbase: the wait touches no lifecycle lock (it snapshots idleCh under mux
+// and then selects), so concurrent Start/Stop/Drain and job/child lifecycle
+// calls cannot deadlock; a wedged or self-draining job is bounded by ctx
+// (cron drain fix).
+func (c *Cron) Drain(ctx context.Context) error {
+	c.mux.Lock()
+	ch := c.idleCh
+	c.mux.Unlock()
+
+	if ch == nil {
+		return nil
+	}
+
+	select {
+	case <-ch:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // Start starts the cron ticker.
@@ -250,25 +257,16 @@ func (c *Cron) Stop() {
 // Calling Start() on already started cron will restart the ticker.
 //
 // ruxbase: atomically stops previous run and initializes cancellation channel (RB-CRON-01)
-// ruxbase: serialized with Stop via lifecycleMux; clears the stopped flag (cron drain fix)
+// ruxbase: each Start bumps the generation so ticks from a previous run are
+// rejected by runDue instead of launching after a restart (cron drain fix)
 func (c *Cron) Start() {
-	// ruxbase: a job starting its own Cron while an external Stop is
-	// draining would deadlock on lifecycleMux (the drain waits for this
-	// job); skip the start instead (cron drain fix).
-	if c.isJobGoroutine(currentGoroutineID()) {
-		if !c.lifecycleMux.TryLock() {
-			return
-		}
-	} else {
-		c.lifecycleMux.Lock()
-	}
-	defer c.lifecycleMux.Unlock()
-
 	c.mux.Lock()
 	defer c.mux.Unlock()
 
 	c.stop()
+	c.gen++
 	c.stopped = false
+	myGen := c.gen
 
 	// delay the ticker to start at 00 of 1 c.interval duration
 	now := time.Now()
@@ -297,7 +295,7 @@ func (c *Cron) Start() {
 		case <-stopCh:
 			return
 		default:
-			c.runDue(time.Now())
+			c.runDue(myGen, time.Now())
 		}
 
 		// run after each tick
@@ -315,7 +313,7 @@ func (c *Cron) Start() {
 					case <-stopCh:
 						return
 					default:
-						c.runDue(t)
+						c.runDue(myGen, t)
 					}
 				}
 			}
@@ -325,20 +323,22 @@ func (c *Cron) Start() {
 
 // HasStarted checks whether the current Cron ticker has been started.
 func (c *Cron) HasStarted() bool {
-	c.mux.RLock()
-	defer c.mux.RUnlock()
+	c.mux.Lock()
+	defer c.mux.Unlock()
 
 	return c.ticker != nil || c.startTimer != nil
 }
 
 // runDue runs all registered jobs that are scheduled for the provided time.
-func (c *Cron) runDue(t time.Time) {
-	c.mux.RLock()
-	defer c.mux.RUnlock()
+//
+// ruxbase: gen is the Start generation that scheduled the tick; ticks from
+// an older generation (a Stop/Start happened in between) are rejected so a
+// stale tick cannot launch jobs after a restart (cron drain fix).
+func (c *Cron) runDue(gen uint64, t time.Time) {
+	c.mux.Lock()
+	defer c.mux.Unlock()
 
-	// ruxbase: never launch new jobs once stopped (keeps WaitGroup.Add
-	// serialized against Stop's drain wait) (cron drain fix)
-	if c.stopped {
+	if c.stopped || gen != c.gen {
 		return
 	}
 
@@ -353,65 +353,47 @@ func (c *Cron) runDue(t time.Time) {
 			continue
 		}
 
-		if claim == nil {
-			c.runTracked(j.Run)
-			continue
+		fn := j.Run
+		if claim != nil {
+			claimFn := claim
+			jobID := j.id
+			fn = func() {
+				if claimFn(jobID, slot) {
+					j.Run()
+				}
+			}
 		}
 
-		c.runTracked(func() {
-			if claim(j.id, slot) {
-				j.Run()
-			}
+		// ruxbase: track the launch under mux (inflight/idleCh) so Drain
+		// can wait for exactly the jobs in flight at snapshot time; no
+		// WaitGroup Add/Wait race is possible (cron drain fix).
+		c.inflight++
+		if c.inflight == 1 {
+			c.idleCh = make(chan struct{})
+		}
+		routine.FireAndForget(func() {
+			defer c.jobFinished()
+			fn()
 		})
 	}
 }
 
-// ruxbase: runTracked launches fn as a tracked in-flight job so Stop can
-// drain it; the caller (runDue) holds mux.RLock, which serializes Add
-// against Stop (cron drain fix).
-func (c *Cron) runTracked(fn func()) {
-	c.jobsWG.Add(1)
-
-	routine.FireAndForget(func() {
-		gid := currentGoroutineID()
-
-		c.gidMux.Lock()
-		if c.jobGIDs == nil {
-			c.jobGIDs = make(map[int]struct{})
-		}
-		c.jobGIDs[gid] = struct{}{}
-		c.gidMux.Unlock()
-
-		defer func() {
-			c.gidMux.Lock()
-			delete(c.jobGIDs, gid)
-			c.gidMux.Unlock()
-			c.jobsWG.Done()
-		}()
-
-		fn()
-	})
-}
-
-// ruxbase: isJobGoroutine reports whether gid belongs to an in-flight job
-// launched by runTracked (cron drain fix).
-func (c *Cron) isJobGoroutine(gid int) bool {
-	c.gidMux.Lock()
-	defer c.gidMux.Unlock()
-
-	_, ok := c.jobGIDs[gid]
-	return ok
-}
-
-// ruxbase: currentGoroutineID returns the goroutine id parsed from
-// runtime.Stack (cron drain fix).
-func currentGoroutineID() int {
-	buf := make([]byte, 64)
-	n := runtime.Stack(buf, false)
-
-	var id int
-	if _, err := fmt.Sscanf(string(buf[:n]), "goroutine %d", &id); err != nil {
-		return -1
+// ruxbase: jobFinished decrements the in-flight count and wakes Drain
+// waiters when it reaches zero (cron drain fix).
+func (c *Cron) jobFinished() {
+	c.mux.Lock()
+	c.inflight--
+	if c.inflight == 0 && c.idleCh != nil {
+		close(c.idleCh)
+		c.idleCh = nil
 	}
-	return id
+	c.mux.Unlock()
+}
+
+// ruxbase: currentGen returns the current Start generation (cron drain fix).
+func (c *Cron) currentGen() uint64 {
+	c.mux.Lock()
+	defer c.mux.Unlock()
+
+	return c.gen
 }
