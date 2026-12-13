@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 92,
+  "role": "primary",
+  "candidate": {
+    "commit": "b634a4e1f521854f02bae3ab0612c71538afd852",
+    "tree": "b9871f54450dc1ee56f4ed36cf3e770bc023f53c",
+    "base": "4e8dbb4e718edc2ec54d55ef7ed81450f4ab62d8"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "DeepSeek V4.1 Flash Free (opencode/deepseek-v4.1-flash-free)",
+    "session_id": "ses_d9295ae69ffeosIkdU7Wx4m5IE",
+    "invoked_at": "2026-12-13T04:41:07Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "ses_d949ae040ffepymIJM8iENIQ1a"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "categories": [
+      "cron-lifecycle",
+      "shutdown",
+      "testing",
+      "bootstrap-teardown",
+      "reference-evidence"
+    ]
+  },
+  "inspected_files": [
+    "core/base.go",
+    "core/base_cron_drain_test.go",
+    "core/mfa_model.go",
+    "core/otp_model.go",
+    "core/prepared_bootstrap.go",
+    "docs/contracts/reference.json",
+    "scripts/agent_certification_gate.py",
+    "scripts/check-recovered-panics.sh",
+    "tools/cron/cron.go",
+    "tools/cron/cron_drain_test.go",
+    "tools/cron/cron_test.go",
+    "tools/cron/job.go",
+    "tools/hook/hook.go",
+    "tools/routine/routine.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-92/A11-primary.md",
+      "sha256": "d549ed575c2970eea37c647ba4a7d65c5adb515fffc0c3611e5652eab0a196cf"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "git rev-parse HEAD / HEAD^{tree} / HEAD^, git status --porcelain, git diff --name-status 4e8dbb4e..b634a4e1, git diff --stat 7e5f92a2..b634a4e1, exported-method list base vs candidate in /private/tmp/a11-cron-primary-v4",
+      "outcome": "pass",
+      "detail": "exact commit b634a4e1f521854f02bae3ab0612c71538afd852, tree b9871f54450dc1ee56f4ed36cf3e770bc023f53c, clean detached worktree; 6-file delta vs base; same 6 files vs 7e5f92a2 (cron redesign + tests + base drain call + single pin line); exported signatures additive-only (Drain added, Stop restored to non-blocking)"
+    },
+    {
+      "command": "python3 recomputation of all 57 docs/contracts/reference.json evidence git blob hashes against tree b9871f54450dc1ee56f4ed36cf3e770bc023f53c; sha256 of scripts/check-recovered-panics.sh in base and candidate",
+      "outcome": "pass",
+      "detail": "57 of 57 pins match; only core/base.go pin changed vs base (=21cb7516bb84b58ef352549d5d909bd5e77e8213); checker sha256 identical to base (31e7a92df5aaf19304b2a8e8be601d80aaba890453a6b5b1e6ed973dbfbe5aa1); hosted build/lighthouse pass at this head confirms pin fix"
+    },
+    {
+      "command": "gofmt -l on touched Go files; go vet ./tools/cron/ ./core/; go build ./tools/cron/ ./core/",
+      "outcome": "pass",
+      "detail": "no files listed by gofmt, no vet/build diagnostics"
+    },
+    {
+      "command": "go test ./tools/cron/ -count=1 -race",
+      "outcome": "pass",
+      "detail": "ok github.com/AbdullahZaher/ruxbase/tools/cron 1.453s on candidate tree (go1.27.0)"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55417/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./core/ -run '^TestClearBootstrapDrainsInflightCronJobBeforeDBTeardown$' -count=1 -race -v",
+      "outcome": "pass",
+      "detail": "PASS (2.54s, includes bounded 2s panic-marker poll) on PG17"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55417/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./core/ -run 'TestBaseApp|Bootstrap|Cron' -count=1",
+      "outcome": "pass",
+      "detail": "ok 11.335s strict PG17 (drain, bootstrap, background-task and cluster cron-claim tests pass; two dual-builder tests skipped as pre-existing env skips)"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55417/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./apis/ -run '^TestCollectionUpdate$' -count=1 -json; bash scripts/check-recovered-panics.sh <apis-json-output>",
+      "outcome": "pass",
+      "detail": "TestCollectionUpdate pass; checker exit 0, zero RECOVERED FROM PANIC lines"
+    },
+    {
+      "command": "RED compile check: git-archive exports of 7e5f92a2 and of base 4e8dbb4e, each with only v4 cron_drain_test.go and base_cron_drain_test.go copied in; go test ./tools/cron/ -run TestCronDrainWaitsInflightJob in both",
+      "outcome": "pass",
+      "detail": "executed as designed in both exports: compile failure (c.Drain undefined, c.currentGen undefined, runDue argument mismatch) - reported honestly as compile-level RED for the new API, not behavioural RED"
+    },
+    {
+      "command": "RED behavioural check (core, base export): PG17 strict go test ./core/ -run '^TestClearBootstrapDrainsInflightCronJobBeforeDBTeardown$' -count=1 -v with v4 core test file",
+      "outcome": "pass",
+      "detail": "executed as designed on base: FAIL at base_cron_drain_test.go:93 (ClearBootstrap returned while the cron job was still in flight) with the released job panicking against torn-down builders; same test passes on the candidate"
+    },
+    {
+      "command": "gh pr view 92 --json headRefOid,isDraft,state,title; gh pr checks 92 (cutoff 2026-12-13T04:44:07Z); gh api jobs/150934092255/logs for failed dev (ubuntu-latest); gh api graphql reviewThreads(first:50) unresolved threads",
+      "outcome": "pass",
+      "detail": "exact head b634a4e1, ready/open; build (x2), lighthouse, lint, compose, sdk, ui, foundation, quickstart, trace, starter-integration, dev macos/windows PASS; test17/18, release-snapshot, Graphify pending; dev (ubuntu-latest) FAIL traced to TestDevPostgres Maven download HTTP 429 (external rate limit, unrelated to cron delta); agent-certification/gate red only for missing evidence commits; 9 unresolved graphify-labs threads fetched for dispositions"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-PR92-0",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Supersession chain 5aa4f9cb -> b60e0952 (pin-only) -> 7e5f92a2 (gid/TryLock guards) -> b634a4e1 (Stop/Drain separation redesign). Verified 6-file delta vs base and vs predecessor limited to cron.go/tests/base.go drain call + single pin line; 57/57 reference pins recomputed match tree b9871f54450dc1ee56f4ed36cf3e770bc023f53c; hosted build/lighthouse pass. This record certifies only b634a4e1f521854f02bae3ab0612c71538afd852."
+    },
+    {
+      "id": "A11-PR92-1",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Stale-tick generation rejection (Graphify PRRT_kwDOV03wXc7DZFcA): each Start bumps gen; timer closure and ticker loop carry myGen and recheck stopCh; runDue(gen) rejects stopped or gen!=current under mux, including SetInterval restarts. TestCronStaleTickRejectedAfterRestart proves exactly one launch. Thread disposition: FIXED."
+    },
+    {
+      "id": "A11-PR92-2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "ClearBootstrap-from-a-cron-job residual (Graphify PRRT_kwDOV03wXc7DZFcR): a job calling ClearBootstrap drains with its own snapshot including itself, waits the bounded 15s, surfaces DeadlineExceeded in errs, then teardown closes DB builders under the calling job, whose later DB use can panic (recovered by FireAndForget). Teardown-until-job-exits is impossible for a self-wait and is not implemented; bounded+surfaced+misuse-only (no in-repo job calls ClearBootstrap) and strictly safer than base. Thread disposition suggestion: residual-risk, non-blocking."
+    },
+    {
+      "id": "A11-PR92-3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Child-goroutine Drain residual (Graphify PRRT_kwDOV03wXc7DZFcU is FIXED for Stop: no lock held during waits, child Stop returns promptly, dedicated test added): a job-spawned child calling Drain with an unbounded context while the parent job waits for the child still deadlocks until that context ends; bounded contexts bound it, per Drain documentation. Caller-context responsibility."
+    },
+    {
+      "id": "A11-PR92-4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Manual Job.Run() executions are not counted in inflight/idleCh, so Drain does not wait for them. Scheduled runDue jobs on both claim and no-claim paths are counted (inflight++ under mux before launch, jobFinished via defer including on panic), covering the OTP-cleanup mechanism behind the original CI panic."
+    },
+    {
+      "id": "A11-PR92-5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "clearPreparedBootstrap (PreparedRuntimeRole profile) closes builders without Stop/Drain; that profile states no legacy hooks/background workers run there and the candidate does not change it, so certification relies on that profile invariant."
+    },
+    {
+      "id": "A11-PR92-6",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Minor test-quality residuals (pass path unaffected): TestCronJobStartDuringExternalDrainDoesNotDeadlock's cleanup defer Stop+Drain(Background) does not close(release) on a failure path, so a hypothetical failure would hang in the defer instead of reporting cleanly, and its no-resurrect comment is imprecise (job Start does reschedule; defer Stop cancels it); the cycles test's post-cycle started-channel select is vacuous. Thread PRRT_kwDOV03wXc7DZFcG disposition: FIXED in substance (cron is stopped+drained in defer), residual noted here."
+    },
+    {
+      "id": "A11-PR92-7",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Remaining Graphify test threads dispositioned FIXED with evidence: 150ms sleep synchronization removed (PRRT_kwDOV03wXc7DZFcC; channel synchronization, idleCh exists synchronously from launch); cycles-test release ordering fixed (PRRT_kwDOV03wXc7DZFcL; cycles complete while job genuinely blocked, released after); ClearBootstrap error now asserted (PRRT_kwDOV03wXc7DZFcN); StopDuringJobExecution leak-on-failure fixed via releaseOnce defer (PRRT_kwDOV03wXc7DZFcO); panic-log ordering fixed via deterministic completedNormally flag primary + bounded poll secondary (PRRT_kwDOV03wXc7DZFcY). No fixed-sleep synchronization remains; remaining 200ms/300ms waits are bounded negative assertions and the 2s poll is a condition wait."
+    },
+    {
+      "id": "A11-PR92-8",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Prior unbounded-drain finding resolved for the teardown path: ClearBootstrap uses Drain with a 15s timeout context and surfaces drain errors via errs/errors.Join; standalone Drain is bounded by the caller's context by contract. Wedged jobs proceed to teardown after timeout (intentional, surfaced). Drain snapshot note: jobs launched after the snapshot but before inflight reaches zero join the same idleCh epoch and are also awaited (bounded by ctx); under ClearBootstrap (Stop first) no new launches occur absent a Start-during-teardown misuse."
+    }
+  ],
+  "limitations": [
+    "qualificationPass=false; production NO-GO. This record certifies only the exact frozen candidate b634a4e1f521854f02bae3ab0612c71538afd852 (tree b9871f54450dc1ee56f4ed36cf3e770bc023f53c) for PR #92. No merge or deployment was performed by this agent.",
+    "Open non-mandatory residuals: A11-PR92-2 (low, ClearBootstrap-from-job bounded teardown under calling job), A11-PR92-3 (info, unbounded Drain-from-child), A11-PR92-4 (info, manual Job.Run untracked), A11-PR92-5 (info, prepared-bootstrap invariant), A11-PR92-6 (info, minor test cleanup/wording gaps on failure paths only).",
+    "Hosted CI at cutoff 2026-12-13T04:44:07Z on exact head b634a4e1: build and lighthouse PASS (pin fix confirmed); test (17), test (18), release-snapshot and Graphify pending; agent-certification/gate red solely for missing evidence commits. dev (ubuntu-latest) FAIL is TestDevPostgres failing to download embedded Postgres binaries (Maven HTTP 429), an external infrastructure failure unrelated to the cron delta - distinguished via job log inspection, not claimed green.",
+    "Local database verification used the assigned PostgreSQL 17 at localhost:55417 only (strict for core tests). PostgreSQL 18 and full make test-accept were not run locally by this agent.",
+    "RED scratch checks used git-archive exports of 7e5f92a2 and base with only candidate test files copied in: compile-level RED for the new Drain/gen API (honestly reported, not behavioural), plus behavioural RED re-verified for the v4 core drain test on base (early ClearBootstrap return + job panic). The frozen candidate worktree was never modified.",
+    "Independence is role- and session-based: this agent did not participate in implementation (implementer session ses_d949ae040ffepymIJM8iENIQ1a excluded) and operated read-only in the candidate worktrees."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-92/A11-primary.md",
+    "sha256": "d549ed575c2970eea37c647ba4a7d65c5adb515fffc0c3611e5652eab0a196cf"
+  }
+}

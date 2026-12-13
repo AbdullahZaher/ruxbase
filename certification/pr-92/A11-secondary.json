@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 92,
+  "role": "secondary",
+  "candidate": {
+    "commit": "b634a4e1f521854f02bae3ab0612c71538afd852",
+    "tree": "b9871f54450dc1ee56f4ed36cf3e770bc023f53c",
+    "base": "4e8dbb4e718edc2ec54d55ef7ed81450f4ab62d8"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "DeepSeek V4.1 Flash Free (opencode/deepseek-v4.1-flash-free)",
+    "session_id": "ses_d9295ae0bffeY23hWgbhZwL4pt",
+    "invoked_at": "2026-12-13T04:43:30Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "ses_d949ae040ffepymIJM8iENIQ1a"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "categories": [
+      "cron-lifecycle",
+      "shutdown",
+      "testing"
+    ]
+  },
+  "inspected_files": [
+    "core/base.go",
+    "core/base_cron_drain_test.go",
+    "docs/contracts/reference.json",
+    "tools/cron/cron.go",
+    "tools/cron/cron_drain_test.go",
+    "tools/cron/cron_test.go",
+    "scripts/check-recovered-panics.sh",
+    "scripts/agent_certification_gate.py",
+    "website/scripts/export-references.mjs",
+    "tools/cron/job.go",
+    "tools/routine/routine.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-92/A11-secondary.md",
+      "sha256": "6c80644a124c742400fbd4e59577ba2d586914ac50ac9f46c7780e70581cfeeb"
+    }
+  ],
+  "report": {
+    "path": "certification/pr-92/A11-secondary.md",
+    "sha256": "6c80644a124c742400fbd4e59577ba2d586914ac50ac9f46c7780e70581cfeeb"
+  },
+  "tests_executed": [
+    {
+      "command": "gofmt -l tools/cron/cron.go tools/cron/cron_drain_test.go tools/cron/cron_test.go core/base.go core/base_cron_drain_test.go",
+      "outcome": "pass"
+    },
+    {
+      "command": "go build ./tools/cron/ ./core/",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./tools/cron/ ./core/",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./tools/cron/ -count=1 -race",
+      "outcome": "pass"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55418/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./core/ -run '^TestClearBootstrapDrainsInflightCronJobBeforeDBTeardown$' -count=1 -race -v",
+      "outcome": "pass"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55418/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./core/ -run '^(Test.*Cron.*|Test.*Bootstrap.*|Test.*BaseApp.*)$' -count=1",
+      "outcome": "pass"
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:c10testapp@localhost:55418/ruxbase_test?sslmode=disable RUXBASE_RLS_STRICT=true go test ./apis/ -run '^TestCollectionUpdate$' -count=1 -json",
+      "outcome": "pass"
+    },
+    {
+      "command": "bash scripts/check-recovered-panics.sh on the -json output of the TestCollectionUpdate run (exit 0, zero fail events, no unexpected recovered panics)",
+      "outcome": "pass"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-S92-00",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Supersession chain 5aa4f9cb -> b60e0952 -> 7e5f92a2 -> b634a4e1; only b634a4e1 is certified",
+      "description": "5aa4f9cb was superseded (stale reference pin), b60e095243394fc57f6dce4b10ef1e06cf8649d0 next (pin-only), then 7e5f92a265ecd99f1c555db114c994104172fd23 (job-lifecycle deadlock fix), then b634a4e1f521854f02bae3ab0612c71538afd852 (Stop/Drain separation redesign addressing nine Graphify review threads). All 57 docs/contracts/reference.json evidence pins recompute against this tree (core/base.go pin 21cb7516bb84b58ef352549d5d909bd5e77e8213). Earlier candidates are not certified by this record."
+    },
+    {
+      "id": "A11-S92-01",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "ClearBootstrap from inside a cron job (or against a >15s wedged job) still proceeds to DB teardown after the bounded drain times out",
+      "description": "ClearBootstrap does Stop + Drain(15s), appends the drain error, then continues cluster/DB teardown and returns joined errors. A job calling ClearBootstrap can never satisfy its own drain, so after 15s teardown proceeds and can close DB pools under the calling job if it touches the DB afterwards. Bounded and error-surfaced, external incident path protected within the bound; self-teardown from a job is unsupported usage and no built-in job does it. Residual-risk disposition for the Graphify ClearBootstrap-from-job thread."
+    },
+    {
+      "id": "A11-S92-02",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Drain with an unbounded context from a job or its child can self-deadlock by caller choice",
+      "description": "Stop from any goroutine (including job children) during an external drain is non-blocking and fixed/tested. But Drain(context.Background()) from inside the drained set (job or child whose parent waits for it) waits on an in-flight count including the parent job and can deadlock until the caller context ends; app teardown always passes a bounded context. Residual-risk disposition for the child-goroutine thread, limited to unbounded Drain."
+    }
+  ],
+  "limitations": [
+    "qualificationPass=false; this record is a secondary A11 assessment of the frozen candidate only",
+    "Production status NO-GO; no merge, deployment, tag, or release was performed or is implied; only read-only GitHub queries were made",
+    "A11-S92-01 (low, open): ClearBootstrap from inside a job, or against a job wedged over 15s, proceeds to DB teardown after the bounded drain error is surfaced",
+    "A11-S92-02 (info, open): unbounded-context Drain from a job/child can self-deadlock by caller choice; manual Job.Run remains untracked by design",
+    "Minor test residual: the job-Start-during-drain test's deferred unbounded Drain would hang to test timeout on a hypothetical failure path; core test 300ms negative wait and 2s panic-log poll are bounded negative assertions with completedNormally as deterministic primary signal",
+    "Hosted checks pending at the 2026-12-13T04:42:41Z cutoff; dev (ubuntu-latest) red at cutoff is a Maven HTTP 429 download flake in TestDevPostgres (untouched dev-download test), not a candidate code failure; agent-certification red is the expected pre-evidence state"
+  ],
+  "qualificationPass": false,
+  "verdict": "PASS"
+}
