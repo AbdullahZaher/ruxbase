@@ -61,7 +61,7 @@ func TestRecordsListCountExpressionFollowsPrimaryKey(t *testing.T) {
 	if _, err := app.DB().NewQuery(`CREATE TABLE public.exposed_keyed (id TEXT PRIMARY KEY, label TEXT)`).Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.DB().NewQuery(`CREATE TABLE public.exposed_unkeyed (id TEXT, label TEXT)`).Execute(); err != nil {
+	if _, err := app.DB().NewQuery(`CREATE TABLE public.exposed_unkeyed (id TEXT NOT NULL, label TEXT)`).Execute(); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"exposed_keyed", "exposed_unkeyed"} {
@@ -81,6 +81,59 @@ func TestRecordsListCountExpressionFollowsPrimaryKey(t *testing.T) {
 	}
 }
 
+// listTotalItems returns the totalItems of a GET list request.
+func listTotalItems(t *testing.T, app core.App, collectionName string) int {
+	t.Helper()
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/collections/"+collectionName+"/records", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("list status %d: %s", response.Code, response.Body.String())
+	}
+	var page struct {
+		TotalItems int `json:"totalItems"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
+	}
+	return page.TotalItems
+}
+
+// Primary keys are not inherited, so a parent table with child tables can hold
+// a repeated id across the family. The parent's total must count distinct ids.
+func TestRecordsListTotalCountsDistinctIdsAcrossInheritedChildren(t *testing.T) {
+	app, _, _, _ := atomicRealtimeFixture(t)
+
+	statements := []string{
+		`CREATE TABLE public.ids_family (id TEXT PRIMARY KEY, label TEXT)`,
+		`CREATE TABLE public.ids_family_child (id TEXT, label TEXT) INHERITS (public.ids_family)`,
+		`INSERT INTO public.ids_family (id, label) VALUES ('a','p'), ('b','q')`,
+		`INSERT INTO public.ids_family_child (id, label) VALUES ('a','c')`,
+	}
+	for _, statement := range statements {
+		if _, err := app.DB().NewQuery(statement).Execute(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rule := ""
+	collection, err := app.ExposeNativeTable(core.ExposeTableOptions{TableName: "ids_family", ListRule: &rule})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := listTotalItems(t, app, collection.Name); got != 2 {
+		t.Fatalf("totalItems = %d, want 2 distinct ids (the child repeats id 'a')", got)
+	}
+}
+
 // An exposed native table is not guaranteed to have a primary key, so its id
 // column can repeat. The total must keep counting distinct ids, not rows.
 func TestRecordsListTotalCountsDistinctIdsOfExposedTableWithoutPrimaryKey(t *testing.T) {
@@ -88,7 +141,7 @@ func TestRecordsListTotalCountsDistinctIdsOfExposedTableWithoutPrimaryKey(t *tes
 	_ = ctx
 
 	const tableName = "dup_ids_exposed"
-	if _, err := app.DB().NewQuery(`CREATE TABLE public.dup_ids_exposed (id TEXT, label TEXT)`).Execute(); err != nil {
+	if _, err := app.DB().NewQuery(`CREATE TABLE public.dup_ids_exposed (id TEXT NOT NULL, label TEXT)`).Execute(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := app.DB().NewQuery(`INSERT INTO public.dup_ids_exposed (id, label) VALUES ('a','x'), ('a','y'), ('b','z')`).Execute(); err != nil {

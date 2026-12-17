@@ -105,7 +105,7 @@ func recordsList(e *core.RequestEvent) error {
 		if !collection.IsView() {
 			uniqueIDs, err := core.TableIdIsPrimaryKey(app, collection.Name)
 			if err != nil {
-				return err
+				return e.InternalServerError("Failed to count the records.", err)
 			}
 			searchProvider.CountCol("id").CountUnique(uniqueIDs)
 		}
