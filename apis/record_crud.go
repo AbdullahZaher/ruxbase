@@ -99,11 +99,15 @@ func recordsList(e *core.RequestEvent) error {
 		// a transaction can't execute the count and the list queries concurrently
 		searchProvider.Sequential(strict || tenantDB)
 
-		// count the distinct primary keys (there is no rowid in Postgres);
-		// the base tables have a unique primary key, so a join-free count can
-		// use COUNT(*) (see search.Provider.CountUnique)
+		// count the distinct primary keys (there is no rowid in Postgres); a
+		// join-free count is COUNT(*) only when the table's id is its primary
+		// key (see search.Provider.CountUnique)
 		if !collection.IsView() {
-			searchProvider.CountCol("id").CountUnique(true)
+			uniqueIDs, err := core.TableIdIsPrimaryKey(app, collection.Name)
+			if err != nil {
+				return err
+			}
+			searchProvider.CountCol("id").CountUnique(uniqueIDs)
 		}
 
 		var err error

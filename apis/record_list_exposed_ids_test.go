@@ -1,0 +1,127 @@
+package apis_test
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"ganigeorgiev.com/pocketbase/dbx"
+	"github.com/AbdullahZaher/ruxbase/apis"
+	"github.com/AbdullahZaher/ruxbase/core"
+)
+
+// countSQLOfList returns the total count statement that a GET list request runs.
+func countSQLOfList(t *testing.T, app core.App, collectionName string) string {
+	t.Helper()
+	db, ok := app.DB().(*dbx.DB)
+	if !ok {
+		t.Fatalf("unexpected db type %T", app.DB())
+	}
+	var counts []string
+	db.QueryLogFunc = func(_ context.Context, _ time.Duration, sqlText string, _ *sql.Rows, _ error) {
+		if strings.HasPrefix(sqlText, "SELECT COUNT(") {
+			counts = append(counts, sqlText)
+		}
+	}
+	defer func() { db.QueryLogFunc = nil }()
+
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/collections/"+collectionName+"/records", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("list status %d: %s", response.Code, response.Body.String())
+	}
+	if len(counts) != 1 {
+		t.Fatalf("expected one count statement, got %v", counts)
+	}
+	return counts[0]
+}
+
+// The count is COUNT(*) only when the id column is the table's primary key;
+// otherwise it keeps counting distinct ids.
+func TestRecordsListCountExpressionFollowsPrimaryKey(t *testing.T) {
+	app, col, _, _ := atomicRealtimeFixture(t)
+	rule := ""
+	col.ListRule = &rule
+	if err := app.Save(col); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.DB().NewQuery(`CREATE TABLE public.exposed_keyed (id TEXT PRIMARY KEY, label TEXT)`).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.DB().NewQuery(`CREATE TABLE public.exposed_unkeyed (id TEXT, label TEXT)`).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"exposed_keyed", "exposed_unkeyed"} {
+		if _, err := app.ExposeNativeTable(core.ExposeTableOptions{TableName: name, ListRule: &rule}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if got := countSQLOfList(t, app, col.Name); !strings.HasPrefix(got, "SELECT COUNT(*)") {
+		t.Fatalf("base collection with primary key: want COUNT(*), got %q", got)
+	}
+	if got := countSQLOfList(t, app, "exposed_keyed"); !strings.HasPrefix(got, "SELECT COUNT(*)") {
+		t.Fatalf("exposed table with primary key on id: want COUNT(*), got %q", got)
+	}
+	if got := countSQLOfList(t, app, "exposed_unkeyed"); !strings.HasPrefix(got, "SELECT COUNT(DISTINCT") {
+		t.Fatalf("exposed table without primary key: want COUNT(DISTINCT ...), got %q", got)
+	}
+}
+
+// An exposed native table is not guaranteed to have a primary key, so its id
+// column can repeat. The total must keep counting distinct ids, not rows.
+func TestRecordsListTotalCountsDistinctIdsOfExposedTableWithoutPrimaryKey(t *testing.T) {
+	app, _, _, ctx := atomicRealtimeFixture(t)
+	_ = ctx
+
+	const tableName = "dup_ids_exposed"
+	if _, err := app.DB().NewQuery(`CREATE TABLE public.dup_ids_exposed (id TEXT, label TEXT)`).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.DB().NewQuery(`INSERT INTO public.dup_ids_exposed (id, label) VALUES ('a','x'), ('a','y'), ('b','z')`).Execute(); err != nil {
+		t.Fatal(err)
+	}
+
+	empty := ""
+	collection, err := app.ExposeNativeTable(core.ExposeTableOptions{TableName: tableName, ListRule: &empty})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/collections/"+collection.Name+"/records", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("list status %d: %s", response.Code, response.Body.String())
+	}
+
+	var page struct {
+		TotalItems int `json:"totalItems"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
+	}
+	if page.TotalItems != 2 {
+		t.Fatalf("totalItems = %d, want 2 distinct ids (3 rows share 2 ids)", page.TotalItems)
+	}
+}

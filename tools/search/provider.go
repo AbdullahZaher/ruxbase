@@ -148,8 +148,9 @@ func (s *Provider) CountCol(name string) *Provider {
 // base table (eg. its primary key). A join-free query can then be counted with
 // COUNT(*), which is equivalent and avoids the DISTINCT deduplication.
 //
-// The provider verifies only the query structure (see isJoinFreeQuery); the
-// caller is responsible for the uniqueness of the declared column.
+// The declared column must be unique and not null, as a primary key is: COUNT(*)
+// counts NULLs while COUNT(DISTINCT ...) does not. The provider verifies only
+// the query structure (see isJoinFreeQuery); the caller guarantees the rest.
 func (s *Provider) CountUnique(unique bool) *Provider {
 	s.countUnique = unique
 	return s
