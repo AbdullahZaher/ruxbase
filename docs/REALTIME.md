@@ -167,7 +167,10 @@ Within the retained journal window, deltas and legacy replay use the first
 post-commit observation time. Unobserved captures remain eligible regardless of
 their transaction-start timestamp, so a delayed commit cannot disappear behind
 a newer baseline. Delayed observation can repeat a change; clients must reconcile
-idempotently. Existing history, authorization and overflow checks still apply.
+idempotently. The writer's post-commit path only reads the captured row; the
+frontier observer records the observation stamp on its bounded cadence (about
+500 ms with subscribers, about 2 s without), so the write path adds no journal
+transaction. Existing history, authorization and overflow checks still apply.
 Concurrent-commit completeness remains an open qualification requirement.
 
 ### Experimental sync journal foundation (AUDIT-10, not enabled)
