@@ -43,24 +43,6 @@ const (
 	realtimeSourceHooks = "hooks"
 )
 
-// realtimeCaptureAnchor loads the journal row of the committed record change
-// that the post-commit hook has just observed. It is read-only: the observation
-// stamp is written after commit by the frontier observer (see
-// realtimeObserveCapturedCommits), so the write path adds no journal transaction.
-func realtimeCaptureAnchor(app core.App, collectionID, op, recordID string) (realtimeReplayStoredEvent, error) {
-	var stored realtimeReplayStoredEvent
-	ctx, cancel := context.WithTimeout(context.Background(), realtimeJournalInsertTimeout)
-	defer cancel()
-	err := app.ConcurrentDB().NewQuery(`
-	 SELECT event.id, event.created, event.commit_xid::text AS xid_text, coalesce(event.snapshot::text,'') AS snapshot
-	 FROM public._realtime_events AS event
-	 WHERE event.id = (SELECT id FROM public._realtime_events
-	  WHERE source = 'hooks' AND op = {:op} AND collection_id = {:c} AND record_id = {:r}
-	  ORDER BY commit_xid DESC, created DESC, id COLLATE "C" DESC LIMIT 1)
-	`).Bind(dbx.Params{"op": op, "c": collectionID, "r": recordID}).WithContext(ctx).One(&stored)
-	return stored, err
-}
-
 // bindRealtimeClusterEvents registers the cluster realtime event hooks and handlers.
 func bindRealtimeClusterEvents(app core.App) {
 	// ruxbase: ordered, commit-fenced release of the hooks journal (see realtime_frontier.go)
@@ -203,7 +185,18 @@ func bindRealtimeClusterEvents(app core.App) {
 			if collection == nil || realtimeFromReplication(app) {
 				return e.Next()
 			}
-			stored, err := realtimeCaptureAnchor(app, collection.Id, op, fmt.Sprint(e.Model.PK()))
+			var stored realtimeReplayStoredEvent
+			ctx, cancel := context.WithTimeout(context.Background(), realtimeJournalInsertTimeout)
+			defer cancel()
+			err := app.ConcurrentDB().NewQuery(`
+			 UPDATE public._realtime_events AS event
+			 SET capture_expires_at = CASE WHEN event.id LIKE 'rt.capture.%'
+			  THEN coalesce(event.capture_expires_at, clock_timestamp() + interval '5 minutes') ELSE event.capture_expires_at END
+			 WHERE event.id = (SELECT id FROM public._realtime_events
+			  WHERE source = 'hooks' AND op = {:op} AND collection_id = {:c} AND record_id = {:r}
+			  ORDER BY commit_xid DESC, created DESC, id COLLATE "C" DESC LIMIT 1)
+			 RETURNING event.id, event.created, event.commit_xid::text AS xid_text, coalesce(event.snapshot::text,'') AS snapshot
+			`).Bind(dbx.Params{"op": op, "c": collection.Id, "r": fmt.Sprint(e.Model.PK())}).WithContext(ctx).One(&stored)
 			anchor := stored.realtimeJournalAnchor
 			if err == nil {
 				// Reuse the bounded local fast path, but bind it to the
