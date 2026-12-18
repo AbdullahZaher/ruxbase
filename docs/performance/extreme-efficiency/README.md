@@ -1,0 +1,53 @@
+# Ruxbase — Extreme Performance & Resource Efficiency (execution record)
+
+Phase branch: `perf/extreme-performance-efficiency`.
+Governing package: `PLAN.md`, `CHECKLIST.md`, `BUDGET.json` in this directory (sanitized copy of
+owner execution pack revision 1.0; task IDs and targets unchanged). This phase is one bounded
+engagement with work packages WP00–WP08, not separate releases.
+
+## Outcome
+
+**Verdict: `EXTREME_PERFORMANCE_PARTIAL_SUCCESS`** (`ranked_ready=false`,
+`production_certified=false`).
+
+The phase preserved the reviewed guarded `COUNT(*)` base candidate
+`57ebb31d5ae06abf872c12384b88c887dba8f0bf` (tree `ab033786db6a0e5b655b555ff1c8e3ffb796aec5`)
+without new production-code changes, verified it locally on disposable PostgreSQL 17 and 18,
+and attributed the strict-RLS count overhead to per-row `SECURITY DEFINER` policy functions.
+Live matched LAN load, fresh baseline and paired trials were blocked because the owner-approved
+SUT was unreachable (ICMP and TCP/22 failed), so all scheduled-load buckets remain unstarted and
+zero scheduled-load seconds were charged against the new 1,800-second cap.
+
+Known unmet prior targets (legacy owner-capable profile, not re-measured): Read P95 1.285 ms vs
+<= 1.20; Mixed P95 43.9 ms vs <= 20; Mixed P99 50.186/55.387 vs <= 50; within-SLO 98% vs >= 99%.
+No new target is claimed met. Strict-RLS optimization remains blocked pending owner security
+decision, equivalence proof and independent review. Crash-recovery tests requiring `/scratch`
+were not run and no privileged workaround was used.
+
+## Work package status
+
+| WP | Status | Note |
+|---|---|---|
+| WP00 | Completed (docs) | Sanitized plan/checklist/budget saved here; no public manifest entry; no code change. |
+| WP01 | Preserved / verified locally | Reviewed count guard unchanged; local PG17/18 regression and guard tests passed. |
+| WP02 | Blocked | Fresh LAN baseline and runtime/image/fixture identity re-verification blocked by unreachable SUT. |
+| WP03 | Blocked / rejected unsafe design | No equivalent write/realtime patch; prior no-stamp change remains reverted; crash proofs unavailable (`/scratch` missing). |
+| WP04 | Not applicable / blocked | No measured live journal bottleneck; no query/index changes made. |
+| WP05 | Not measured | No representative profile; no speculative runtime/pool/log change. |
+| WP06 | Rejected cache | Catalog lookup reuse not safely invalidatable (raw/multi-node DDL); no cache added. |
+| WP07 | Not measured / blocked | No safe additional optimization with attributable live evidence. |
+| WP08 | Completed as closure evidence (private) | Raw/sanitized evidence sealed privately; no push, merge, PR or deploy. |
+
+## Budget
+
+New phase cap 1,800 s; planned 1,740 s + 60 s reserve; **0 s charged**, no live bucket reserved or
+started. Unit/integration verification on disposable local databases is not scheduled active load.
+Prior phase ledger remains separate and untouched.
+
+## Boundaries respected
+
+- No changes to API semantics, authorization/RLS policies, WAL/fsync/synchronous_commit, audit or
+  realtime recovery paths, schema/migrations, dependencies, caches, or host/firewall settings.
+- No push, merge, PR, deployment, release or production certification.
+- Private evidence (raw logs, sanitized derivative, manifest) is stored outside the repository
+  under the sealed run root; it is not committed here.
