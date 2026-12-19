@@ -111,3 +111,61 @@ revert at commit/rollback; nested savepoint calls keep snapshot+restore).
   remaining balance 1,764.59 s after closing the 14 s reserve (7.63 s
   charged, 6.37 s released); details in the private continuation
   `local-tests/READ-PATCH-LOCAL-PROFILE.md`.
+
+Seven further local optimization slices were retained on
+`perf/extreme-performance-efficiency`:
+
+- `b10d872650c7354a6fe0db7c6e3fb6427e060360` / tree
+  `48133abcdfa3b2bc125fe07f0dbb2d50aac31bed`: copy-on-write handler slice and
+  single-cursor closure in `tools/hook.Hook.Trigger` (0 allocs for 0/1 total
+  handlers, scalar capture for 1 one-off handler, <=2 allocs for 8+1 handlers).
+- `90f0550cb32129d953490332090a6daa12fe6740` / tree
+  `3f4ec82d2b7fa9e3622988dfd264d2944a6f6738`: nil empty map in
+  `tools/store.Store.Reset`, skip redundant `NewRecord` default-fill pass in
+  `core.newRecordFromNullStringMap`, skip empty `customVisibility.GetAll()` and
+  O(fields^2) `GetterFinder` scan in `core.(*Record).PublicExport`.
+- `f53c0dfba1d7180e248dd3da786c95d3bdba56a1` / tree
+  `bbee97d46e306e6c558f39aaf5a0f27667bcd8d3`: fast path in
+  `apis.triggerRecordEnrichHooks` when `app.OnRecordEnrich().Length() == 0`
+  (1 alloc vs 125 allocs for 30 records; empty records still return nil without
+  calling finalizer).
+- `7fa579572adc8729c5022dfaa7a2c48d839f9a10` / tree
+  `e43e44081ee4c87faee90429ce0bbfc9b8150dcc`: single-pass JWT parse and
+  verification via `tools/security.ParseJWTWithKeyFunc` in
+  `core.(*BaseApp).FindAuthRecordByToken` (enforces `alg == HS256` and
+  `exp`/`iat`/`nbf` before invoking the DB lookup callback).
+- `4d01a43e5c9f253185b849282aef531d5886375a` / tree
+  `214834a7251a769c0569a9a5101b76fb9853f1af`: shared default allowed-fields
+  slice and lazy `staticRequestInfo`/auth export in
+  `core.NewRecordFieldResolver`, plus copy-on-write
+  `tools/search.stringifyParams`.
+- `58180882a1ff233c9b4deb65fa918e0ad0650bc2` / tree
+  `c6b01d939f004e02985d6e9577661ba139451b62`: partial covering index migration
+  `1762900000_ruxbase_realtime_hooks_lookup_index.go` for synchronous
+  `wakeCaptured` lookups on `public._realtime_events` (`Index Only Scan` in
+  PG18 `EXPLAIN ANALYZE`: 0.860 ms / 773 buffer hits / 10,263 scanned rows ->
+  0.019 ms / 4 buffer hits / 1 row).
+- `6ddc2a872701bf55c1d65d3b5943c4f436fddfc8` / tree
+  `6f506ecb760e33a8d6691d7f1155be101bc2fffe`: skip dummy record
+  `Clone`/`DBExport`/CTE and `manageRuleQuery` construction in
+  `apis/record_crud.go` when `CreateRule` is empty or no auth `ManageRule`
+  applies.
+
+Cumulative local loopback PG18 allocation/latency deltas from matched baseline
+`05616775` through `4d01a43e` (and `58180882`/`6ddc2a87` for PATCH):
+
+- `ReadList`: 1,873 -> 1,718 allocs/op (-8.3%), 119,475 -> 111,576 B/op (-6.6%), median 2.79 -> 2.22 ms/op.
+- `ReadListSkipTotal`: 1,742 -> 1,584 allocs/op (-9.1%), 100,578 -> 93,477 B/op (-7.1%), median 2.00 -> 1.36 ms/op.
+- `ReadView`: 689 -> 613 allocs/op (-11.0%), 46,976 -> 40,698 B/op (-13.4%), median 1.31 -> 1.02 ms/op.
+- `Patch`: 2,107 -> 2,000 allocs/op (-5.1%), 140,333 -> 143,809 B/op (median 12.36 -> 9.25 ms/op; 9.47 ms at `4d01a43e`, 9.08 ms at `58180882`).
+
+Note: `f53c0dfb` is not reflected in the `tests.NewTestApp()` HTTP benchmark
+above because `TestApp` binds a dummy `OnRecordEnrich` handler; its unit test
+measures 125 -> 1 allocs for 30 records with no bound enrich hook. All seven
+slices passed focused PG18 and ephemeral PG17.12 verification, `go build ./...`,
+`go vet -structtag=false ./...`, `./scripts/check-sql-patterns.sh`, and focused
+`-race` checks (a pre-existing parallel race in `tools/router_test`
+`picker.Modifiers` was observed and left untouched). Continuation ledger
+remaining balance: 1,619.60 s (144.99 s charged in this batch; all reserves
+closed). Independent A11 review, LAN/SUT benchmarks, crash recovery tests, and
+push/merge/deploy remain NOT PERFORMED / BLOCKED.
