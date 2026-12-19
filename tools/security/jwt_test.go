@@ -183,3 +183,63 @@ func TestNewJWT(t *testing.T) {
 		})
 	}
 }
+
+func TestParseJWTWithKeyFunc(t *testing.T) {
+	validToken, err := security.NewJWT(jwt.MapClaims{"id": "u1"}, "secret", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Valid token invokes keyFunc once and returns verified claims.
+	calls := 0
+	claims, err := security.ParseJWTWithKeyFunc(validToken, func(c jwt.MapClaims) (string, error) {
+		calls++
+		if c["id"] != "u1" {
+			t.Fatalf("unexpected id claim %v", c["id"])
+		}
+		return "secret", nil
+	})
+	if err != nil || calls != 1 || claims["id"] != "u1" {
+		t.Fatalf("expected success with 1 keyFunc call, got err=%v calls=%d claims=%v", err, calls, claims)
+	}
+
+	// Bad signature rejects.
+	if _, err := security.ParseJWTWithKeyFunc(validToken, func(jwt.MapClaims) (string, error) {
+		return "wrong", nil
+	}); err == nil {
+		t.Fatal("expected error for wrong signing key")
+	}
+
+	// Expired token must fail before invoking keyFunc.
+	expiredToken := "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJuYW1lIjoidGVzdCIsImV4cCI6MTUxNjIzOTAyMn0.xYHirwESfSEW3Cq2BL47CEASvD_p_ps3QCA54XtNktU"
+	calls = 0
+	if _, err := security.ParseJWTWithKeyFunc(expiredToken, func(jwt.MapClaims) (string, error) {
+		calls++
+		return "test", nil
+	}); err == nil || calls != 0 {
+		t.Fatalf("expected expired token error with 0 keyFunc calls, got err=%v calls=%d", err, calls)
+	}
+
+	// alg:none must be rejected before invoking keyFunc.
+	noneToken := "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJpZCI6InUxIn0."
+	calls = 0
+	if _, err := security.ParseJWTWithKeyFunc(noneToken, func(jwt.MapClaims) (string, error) {
+		calls++
+		return "", nil
+	}); err == nil || calls != 0 {
+		t.Fatalf("expected alg:none error with 0 keyFunc calls, got err=%v calls=%d", err, calls)
+	}
+
+	// Future iat must fail before invoking keyFunc.
+	futureIAT, err := security.NewJWT(jwt.MapClaims{"id": "u1", "iat": time.Now().Add(time.Hour).Unix()}, "secret", 2*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls = 0
+	if _, err := security.ParseJWTWithKeyFunc(futureIAT, func(jwt.MapClaims) (string, error) {
+		calls++
+		return "secret", nil
+	}); err == nil || calls != 0 {
+		t.Fatalf("expected future iat error with 0 keyFunc calls, got err=%v calls=%d", err, calls)
+	}
+}

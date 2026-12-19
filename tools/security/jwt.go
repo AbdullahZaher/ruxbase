@@ -42,6 +42,39 @@ func ParseJWT(token string, verificationKey string) (jwt.MapClaims, error) {
 	return nil, errors.New("unable to parse token")
 }
 
+var (
+	defaultJWTValidator = jwt.NewValidator(jwt.WithIssuedAt())
+	hs256JWTParser      = jwt.NewParser(jwt.WithValidMethods([]string{"HS256"}), jwt.WithoutClaimsValidation())
+)
+
+// ParseJWTWithKeyFunc parses an HS256 JWT once, validates exp/iat/nbf before
+// invoking keyFunc to resolve the verification key, and verifies the signature.
+func ParseJWTWithKeyFunc(token string, keyFunc func(claims jwt.MapClaims) (string, error)) (jwt.MapClaims, error) {
+	parsedToken, err := hs256JWTParser.Parse(token, func(t *jwt.Token) (any, error) {
+		claims, ok := t.Claims.(jwt.MapClaims)
+		if !ok {
+			return nil, errors.New("invalid token claims")
+		}
+		if err := defaultJWTValidator.Validate(claims); err != nil {
+			return nil, err
+		}
+		key, err := keyFunc(claims)
+		if err != nil {
+			return nil, err
+		}
+		return []byte(key), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if claims, ok := parsedToken.Claims.(jwt.MapClaims); ok && parsedToken.Valid {
+		return claims, nil
+	}
+
+	return nil, errors.New("unable to parse token")
+}
+
 // NewJWT generates and returns new HS256 signed JWT.
 func NewJWT(payload jwt.MapClaims, signingKey string, duration time.Duration) (string, error) {
 	claims := jwt.MapClaims{
