@@ -49,6 +49,48 @@ func countSQLOfList(t *testing.T, app core.App, collectionName string) string {
 	return counts[0]
 }
 
+// A skipTotal list must not probe the primary key catalog or run a count.
+func TestRecordsListSkipTotalSkipsCountAndPrimaryKeyLookup(t *testing.T) {
+	app, col, _, _ := atomicRealtimeFixture(t)
+	rule := ""
+	col.ListRule = &rule
+	if err := app.Save(col); err != nil {
+		t.Fatal(err)
+	}
+
+	db, ok := app.DB().(*dbx.DB)
+	if !ok {
+		t.Fatalf("unexpected db type %T", app.DB())
+	}
+	var statements []string
+	db.QueryLogFunc = func(_ context.Context, _ time.Duration, sqlText string, _ *sql.Rows, _ error) {
+		statements = append(statements, sqlText)
+	}
+	defer func() { db.QueryLogFunc = nil }()
+
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/collections/"+col.Name+"/records?skipTotal=true&perPage=1", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("list status %d: %s", response.Code, response.Body.String())
+	}
+	for _, sqlText := range statements {
+		if strings.HasPrefix(sqlText, "SELECT COUNT(") {
+			t.Fatalf("skipTotal list ran a count statement: %s", sqlText)
+		}
+		if strings.Contains(sqlText, "pg_catalog.pg_index") {
+			t.Fatalf("skipTotal list probed the primary key catalog: %s", sqlText)
+		}
+	}
+}
+
 // The count is COUNT(*) only when the id column is the table's primary key;
 // otherwise it keeps counting distinct ids.
 func TestRecordsListCountExpressionFollowsPrimaryKey(t *testing.T) {

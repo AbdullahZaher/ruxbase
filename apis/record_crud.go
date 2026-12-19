@@ -99,10 +99,15 @@ func recordsList(e *core.RequestEvent) error {
 		// a transaction can't execute the count and the list queries concurrently
 		searchProvider.Sequential(strict || tenantDB)
 
+		if err := searchProvider.Parse(e.Request.URL.Query().Encode()); err != nil {
+			return err
+		}
+
 		// count the distinct primary keys (there is no rowid in Postgres); a
 		// join-free count is COUNT(*) only when the table's id is its primary
-		// key (see search.Provider.CountUnique)
-		if !collection.IsView() {
+		// key (see search.Provider.CountUnique). The catalog lookup is
+		// unnecessary when the parsed request skips the total count.
+		if !collection.IsView() && !searchProvider.IsSkipTotal() {
 			uniqueIDs, err := core.TableIdIsPrimaryKey(app, collection.Name)
 			if err != nil {
 				return e.InternalServerError("Failed to count the records.", err)
@@ -111,7 +116,7 @@ func recordsList(e *core.RequestEvent) error {
 		}
 
 		var err error
-		result, err = searchProvider.ParseAndExec(e.Request.URL.Query().Encode(), &records)
+		result, err = searchProvider.Exec(&records)
 
 		return err
 	}

@@ -127,6 +127,11 @@ func (s *Provider) SkipTotal(skipTotal bool) *Provider {
 	return s
 }
 
+// IsSkipTotal reports whether the total count is skipped.
+func (s *Provider) IsSkipTotal() bool {
+	return s.skipTotal
+}
+
 // Sequential executes the count and the models queries one after
 // another instead of concurrently (eg. when the query builder is a
 // transaction, which can't execute concurrent queries).
