@@ -513,12 +513,14 @@ func (m *brokenModifier) Modify(val any) (any, error) {
 	return nil, errors.New("test_error")
 }
 
-func TestEventJSONIgnoredError(t *testing.T) {
-	t.Parallel()
-
+func init() {
 	picker.Modifiers["broken_ignore"] = func(args ...string) (picker.Modifier, error) {
 		return &brokenModifier{}, nil
 	}
+}
+
+func TestEventJSONIgnoredError(t *testing.T) {
+	t.Parallel()
 
 	req, err := http.NewRequest(http.MethodGet, "/?fields=a:broken_ignore", nil)
 	if err != nil {
