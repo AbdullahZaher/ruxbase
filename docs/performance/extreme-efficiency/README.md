@@ -51,3 +51,23 @@ Prior phase ledger remains separate and untouched.
 - No push, merge, PR, deployment, release or production certification.
 - Private evidence (raw logs, sanitized derivative, manifest) is stored outside the repository
   under the sealed run root; it is not committed here.
+
+## Continuation update (2026-12-19, local only)
+
+After the sealed phase above, the owner-directed continuation retained one local
+source slice on `perf/extreme-performance-efficiency`:
+`897dec327f316c98e16929423f178b75ced22177` / tree
+`9df819fb12a58ed2b528216b1e9c32d82634c2a6` skips the
+`TableIdIsPrimaryKey` catalog lookup when the parsed search request has
+`skipTotal=true` (new regression test included).
+
+- Local loopback PG18 diagnostic microbenchmarks: skipTotal list median
+  1.99 ms -> 1.44 ms (-27.4%, beyond run noise) and 10 catalog probes removed
+  per 10 requests; non-skipTotal, view and PATCH code paths unchanged.
+- Focused PG17/18 CRUD/list/search/realtime/RLS suites, focused `-race`,
+  `go vet` and `go build ./...` passed on disposable local databases.
+- This is local diagnostic evidence only: `ranked_ready=false`,
+  `production_certified=false`, independent A11 review NOT PERFORMED, LAN/SUT
+  blocked, no push/merge/deploy. Private evidence is in the continuation root
+  `local-tests/READ-PATCH-LOCAL-PROFILE.md`; continuation ledger remaining
+  balance 1,777.69 s of the original 1,800 s cap.
