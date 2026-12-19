@@ -474,7 +474,13 @@ func (app *BaseApp) registerRecordHooks() {
 //
 // Note that this method is intended to load and Scan data from a database row result.
 func newRecordFromNullStringMap(collection *Collection, data dbx.NullStringMap) (*Record, error) {
-	record := NewRecord(collection)
+	// ruxbase: skip NewRecord's default PrepareValue(nil) pass because every field is populated below.
+	record := &Record{
+		collection:       collection,
+		data:             &store.Store[string, any]{},
+		customVisibility: &store.Store[string, bool]{},
+		originalData:     make(map[string]any, len(collection.Fields)),
+	}
 
 	var fieldName string
 	for _, field := range collection.Fields {
@@ -1271,7 +1277,20 @@ func (record *Record) PublicExport() map[string]any {
 
 	var isVisible, hasCustomVisibility bool
 
-	customVisibility := record.customVisibility.GetAll()
+	// ruxbase: avoid cloning an empty customVisibility store on every export.
+	var customVisibility map[string]bool
+	if record.customVisibility.Length() > 0 {
+		customVisibility = record.customVisibility.GetAll()
+	}
+
+	// ruxbase: skip the O(fields^2) GetterFinder scan when no collection field defines custom getters.
+	var hasGetterFinder bool
+	for _, f := range record.collection.Fields {
+		if _, ok := f.(GetterFinder); ok {
+			hasGetterFinder = true
+			break
+		}
+	}
 
 	// export schema fields
 	var fieldName string
@@ -1292,7 +1311,11 @@ func (record *Record) PublicExport() map[string]any {
 			continue
 		}
 
-		export[fieldName] = record.Get(fieldName)
+		if hasGetterFinder || fieldName == FieldNameExpand {
+			export[fieldName] = record.Get(fieldName)
+		} else {
+			export[fieldName] = record.GetRaw(fieldName)
+		}
 	}
 
 	// export custom fields

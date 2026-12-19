@@ -36,7 +36,8 @@ func (s *Store[K, T]) Reset(newData map[K]T) {
 			s.data[k] = v
 		}
 	} else {
-		s.data = make(map[K]T)
+		// ruxbase: keep empty stores nil; mutators lazy-allocate and reads handle nil maps.
+		s.data = nil
 	}
 
 	s.deleted = 0
@@ -61,6 +62,10 @@ func (s *Store[K, T]) RemoveAll() {
 func (s *Store[K, T]) Remove(key K) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	if len(s.data) == 0 {
+		return
+	}
 
 	delete(s.data, key)
 	s.deleted++

@@ -435,3 +435,26 @@ func TestShrink(t *testing.T) {
 		}
 	}
 }
+
+func TestEmptyStoreResetAndRemove(t *testing.T) {
+	s := store.New[string, int](nil)
+	s.Reset(nil)
+	for i := range store.ShrinkThreshold + 5 {
+		s.Remove(strconv.Itoa(i))
+	}
+	if s.Length() != 0 {
+		t.Fatalf("Expected length 0, got %d", s.Length())
+	}
+	all := s.GetAll()
+	if all == nil || len(all) != 0 {
+		t.Fatalf("Expected non-nil empty map from GetAll, got %#v", all)
+	}
+	all["caller_write"] = 1
+	s.Set("k", 42)
+	if v, ok := s.GetOk("k"); !ok || v != 42 {
+		t.Fatalf("Expected (42, true), got (%v, %v)", v, ok)
+	}
+	if s.Has("caller_write") {
+		t.Fatal("Caller mutation of GetAll map must not affect store")
+	}
+}
