@@ -8,6 +8,18 @@
 
 **Task status line template:** `ID | status | SHA/tree | evidence | command+exit | owner/reviewer | next step`.
 
+## Final implementation closure — 2026-12-19
+
+- Final HEAD after race fix: `d44de264cfa108c59d8e0b84fa0b1f31de5a8509` (tree `6ebe6e23781f62f7168c62eea7837fb6581f8a87`).
+- Status: `ALL_ACTIONABLE_OPTIMIZATION_IMPLEMENTATION_COMPLETE`.
+- Status: `IMPLEMENTATION_FREEZE_ESTABLISHED`.
+- Remaining measurement ledger: `1,619.60 seconds`.
+- Router race: `IMPLEMENTED_PENDING_VALIDATION` as commit `d44de264`; 10 repeated `go test -count=10 -race ./tools/router` passes were observed.
+- RLS/materialized-auth: `BLOCKED_WITH_EXPLICIT_REASON` pending independent A11 security equivalence review.
+- Durable realtime journal stamp removal: `REJECTED_FOR_CORRECTNESS_OR_SAFETY` because replay/recovery equivalence was not proven.
+- Realtime fan-out snapshot reuse: `REJECTED_FOR_CORRECTNESS_OR_SAFETY` pending proof of lock, unsubscribe, and authorization refresh semantics.
+- LAN/SUT and crash/scratch: `BLOCKED_WITH_EXPLICIT_REASON` by unavailable admission and `/scratch`; no ranked or production claims.
+
 **Dependency ordering:** ADM -> MEAS -> DB/SEC -> WR/RT -> GO/CA/RES -> VAL. Code-only analysis may parallelize; shared files, SUT workloads and schema changes are serial. Gate G2 is recurring per retained slice rather than a separate phase.
 
 ---

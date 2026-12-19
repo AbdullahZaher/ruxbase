@@ -164,8 +164,32 @@ above because `TestApp` binds a dummy `OnRecordEnrich` handler; its unit test
 measures 125 -> 1 allocs for 30 records with no bound enrich hook. All seven
 slices passed focused PG18 and ephemeral PG17.12 verification, `go build ./...`,
 `go vet -structtag=false ./...`, `./scripts/check-sql-patterns.sh`, and focused
-`-race` checks (a pre-existing parallel race in `tools/router_test`
-`picker.Modifiers` was observed and left untouched). Continuation ledger
-remaining balance: 1,619.60 s (144.99 s charged in this batch; all reserves
-closed). Independent A11 review, LAN/SUT benchmarks, crash recovery tests, and
-push/merge/deploy remain NOT PERFORMED / BLOCKED.
+`-race` checks.
+
+## Final implementation disposition (2026-12-19)
+
+The router race in `tools/router/event_test.go` was confirmed by `go test -count=10
+-race ./tools/router`, fixed by registering `broken_ignore` during test package
+initialization, and committed atomically as `d44de264`. Ten repeated race runs then
+passed.
+
+Roadmap dispositions:
+
+- `ALREADY_IMPLEMENTED`: count guard, plain PATCH eager-fetch, top-level RLS settings
+  snapshot reuse, Hook/Store/Record/Resolver/Enrich/JWT allocations, realtime partial
+  index, and ManageRule fast path.
+- `IMPLEMENTED_PENDING_VALIDATION`: the router test-race fix; no production optimization
+  is represented by this commit.
+- `NOT_APPLICABLE_WITH_EVIDENCE`: speculative list-query `URL.Query().Encode()` removal
+  has not shown a DB-independent benefit and must preserve malformed/duplicate query semantics.
+- `BLOCKED_WITH_EXPLICIT_REASON`: materialized-auth RLS and RLS policy rewrites require
+  independent A11 equivalence review; LAN/SUT, crash/scratch replay, and full final
+  qualification remain unavailable.
+- `REJECTED_FOR_CORRECTNESS_OR_SAFETY`: catalog lookup caching; unsafe `url.Values.Encode`
+  avoidance; relation count suppression; waking realtime capture without clients; removing
+  the realtime commit stamp; async durable journal observation; and unverified realtime
+  fan-out subscription snapshot reuse.
+
+Continuation ledger remaining balance: 1,619.60 s (144.99 s charged in the prior batch;
+all reserves closed). Independent A11 review, LAN/SUT benchmarks, crash recovery tests,
+full acceptance, SDK/E2E, and push/merge/deploy remain NOT PERFORMED / BLOCKED.
