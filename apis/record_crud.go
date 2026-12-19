@@ -547,18 +547,42 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			return err
 		}
 
-		// eager fetch the record so that the modifiers field values can be resolved
-		record, err := e.App.FindRecordById(collection, recordId, func(q *dbx.SelectQuery) error {
-			whereTenant(e.App, requestInfo, collection, q) // ruxbase: tenant isolation
-			return nil
-		})
-		if err != nil {
-			return firstApiError(err, e.NotFoundError("", err))
+		// ruxbase: plain JSON updates can resolve their data without the stored
+		// record; modifiers and autodate fields still need it.
+		var record *core.Record
+		var data map[string]any
+		needsStoredRecord := strings.HasPrefix(e.Request.Header.Get("content-type"), "multipart/form-data") ||
+			updateDataNeedsStoredRecord(collection, requestInfo.Body)
+
+		if !needsStoredRecord {
+			data, err = recordDataFromRequest(e, core.NewRecord(collection))
+			if err != nil {
+				return firstApiError(err, e.BadRequestError("Failed to read the submitted data.", err))
+			}
+			// preserve the original precedence: a missing or other-tenant record
+			// is reported as 404 before body tenant validation errors.
+			needsStoredRecord = checkSubmittedTenant(data, tenantId) != nil
 		}
 
-		data, err := recordDataFromRequest(e, record)
-		if err != nil {
-			return firstApiError(err, e.BadRequestError("Failed to read the submitted data.", err))
+		if needsStoredRecord {
+			// eager fetch the record so that the modifiers field values can be resolved
+			record, err = e.App.FindRecordById(collection, recordId, func(q *dbx.SelectQuery) error {
+				whereTenant(e.App, requestInfo, collection, q) // ruxbase: tenant isolation
+				return nil
+			})
+			if err != nil {
+				return firstApiError(err, e.NotFoundError("", err))
+			}
+
+			data, err = recordDataFromRequest(e, record)
+			if err != nil {
+				return firstApiError(err, e.BadRequestError("Failed to read the submitted data.", err))
+			}
+
+			// ruxbase: the records can't be moved to another tenant
+			if err := checkSubmittedTenant(data, tenantId); err != nil {
+				return e.BadRequestError("Failed to update record.", err)
+			}
 		}
 
 		// ruxbase: the records can't be moved to another tenant
@@ -792,6 +816,41 @@ func recordDelete(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 }
 
 // -------------------------------------------------------------------
+
+// ruxbase: update payloads resolve without the stored record unless a field
+// modifier, an autodate field or a custom field reads its previous value.
+func updateDataNeedsStoredRecord(collection *core.Collection, body map[string]any) bool {
+	for key := range body {
+		for _, field := range collection.Fields {
+			if sf, ok := field.(core.SetterFinder); ok && sf.FindSetter(key) != nil {
+				if key != field.GetName() || !updateFieldSetIndependently(field) {
+					return true
+				}
+				break
+			}
+			if key == field.GetName() {
+				if !updateFieldSetIndependently(field) {
+					return true
+				}
+				break
+			}
+		}
+	}
+	return false
+}
+
+func updateFieldSetIndependently(field core.Field) bool {
+	switch field.(type) {
+	case *core.BoolField, *core.DateField, *core.EditorField, *core.EmailField,
+		*core.FileField, *core.GeoPointField, *core.JSONField, *core.NumberField,
+		*core.PasswordField, *core.RelationField, *core.SearchField, *core.SelectField,
+		*core.TextField, *core.URLField, *core.VectorField:
+		return true
+	default:
+		// autodate fields keep the stored value; custom fields may also read it.
+		return false
+	}
+}
 
 func recordDataFromRequest(e *core.RequestEvent, record *core.Record) (map[string]any, error) {
 	info, err := e.RequestInfo()
