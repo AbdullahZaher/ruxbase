@@ -313,9 +313,20 @@ func (ri *iterator[T]) next() T {
 }
 
 func triggerRecordEnrichHooks(app core.App, requestInfo *core.RequestInfo, records []*core.Record, finalizer func() error) error {
-	it := iterator[*core.Record]{items: records}
+	if len(records) == 0 {
+		return nil
+	}
 
 	enrichHook := app.OnRecordEnrich()
+	// ruxbase: skip per-record event and recursive closure allocation when no enrich handlers are bound.
+	if enrichHook.Length() == 0 {
+		if finalizer != nil {
+			return finalizer()
+		}
+		return nil
+	}
+
+	it := iterator[*core.Record]{items: records}
 
 	event := new(core.RecordEnrichEvent)
 	event.App = app
