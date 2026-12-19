@@ -71,3 +71,21 @@ source slice on `perf/extreme-performance-efficiency`:
   blocked, no push/merge/deploy. Private evidence is in the continuation root
   `local-tests/READ-PATCH-LOCAL-PROFILE.md`; continuation ledger remaining
   balance 1,777.69 s of the original 1,800 s cap.
+
+A second local source slice was retained on the same branch:
+`4c40ebe5a7e4e12a273e57484eb369bcea4c5867` / tree
+`cc6f3dcaf6f9b8721ef71ed598f23843a38510b9` resolves plain JSON record
+updates against a blank record instead of eagerly fetching the stored row
+(stored fallback remains for modifiers, autodate keys, file multipart, custom
+fields and tenant-check failures).
+
+- Local loopback PG18 matched microbenchmark: PATCH median 12.62 ms ->
+  11.75 ms/op (-6.9%), 141,981 -> 137,598 B/op (-3.1%), 2,252 -> 2,100
+  allocs/op (-6.8%); SQL attribution 123 -> 113 DB calls per 10 PATCHes
+  (10 eager stored-record SELECTs removed).
+- Focused PG17/18 tests and PG18 `-race` passed on disposable local databases.
+- Local diagnostic only: independent A11 review NOT PERFORMED, LAN/SUT and
+  ranked/production claims blocked, no push/merge/deploy. Continuation ledger
+  remaining balance 1,772.22 s after charged local PATCH and realtime
+  attribution runs; details in the private continuation
+  `local-tests/READ-PATCH-LOCAL-PROFILE.md`.
