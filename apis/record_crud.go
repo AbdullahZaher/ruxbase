@@ -373,7 +373,10 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		}
 
 		// check the request and record data against the create and manage rules
-		if !hasSuperuserAuth && collection.CreateRule != nil {
+		// ruxbase: skip dummy record Clone/DBExport/CTE when CreateRule is empty and no ManageRule applies.
+		needsCreateRule := collection.CreateRule != nil && *collection.CreateRule != ""
+		needsManageCheck := !form.HasManageAccess() && canCheckAuthManageAccess(requestInfo, collection)
+		if !hasSuperuserAuth && collection.CreateRule != nil && (needsCreateRule || needsManageCheck) {
 			dummyRecord := record.Clone()
 
 			dummyRandomPart := "__pb_create__" + security.PseudorandomString(6)
@@ -418,7 +421,7 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			withFrom := fmt.Sprintf("WITH {{%s}} as (SELECT %s)", dummyCollection.Name, strings.Join(selects, ","))
 
 			// check non-empty create rule
-			if *dummyCollection.CreateRule != "" {
+			if needsCreateRule {
 				ruleQuery := e.App.ConcurrentDB().Select("(1)").PreFragment(withFrom).From(dummyCollection.Name).AndBind(dummyParams)
 
 				resolver := core.NewRecordFieldResolver(e.App, &dummyCollection, requestInfo, true)
@@ -442,10 +445,11 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			}
 
 			// check for manage rule access
-			manageRuleQuery := e.App.ConcurrentDB().Select("(1)").PreFragment(withFrom).From(dummyCollection.Name).AndBind(dummyParams)
-			if !form.HasManageAccess() &&
-				hasAuthManageAccess(e.App, requestInfo, &dummyCollection, manageRuleQuery) {
-				form.GrantManagerAccess()
+			if needsManageCheck {
+				manageRuleQuery := e.App.ConcurrentDB().Select("(1)").PreFragment(withFrom).From(dummyCollection.Name).AndBind(dummyParams)
+				if hasAuthManageAccess(e.App, requestInfo, &dummyCollection, manageRuleQuery) {
+					form.GrantManagerAccess()
+				}
 			}
 		}
 
@@ -630,12 +634,14 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		}
 		form.Load(data)
 
-		manageRuleQuery := e.App.ConcurrentDB().Select("(1)").From(collection.Name).AndWhere(dbx.HashExp{
-			collection.Name + ".id": record.Id,
-		})
-		if !form.HasManageAccess() &&
-			hasAuthManageAccess(e.App, requestInfo, collection, manageRuleQuery) {
-			form.GrantManagerAccess()
+		// ruxbase: build manageRuleQuery only for auth collections with an active ManageRule.
+		if !form.HasManageAccess() && canCheckAuthManageAccess(requestInfo, collection) {
+			manageRuleQuery := e.App.ConcurrentDB().Select("(1)").From(collection.Name).AndWhere(dbx.HashExp{
+				collection.Name + ".id": record.Id,
+			})
+			if hasAuthManageAccess(e.App, requestInfo, collection, manageRuleQuery) {
+				form.GrantManagerAccess()
+			}
 		}
 
 		// ruxbase: tenant isolation of the relations
@@ -950,23 +956,24 @@ func extractUploadedFiles(re *core.RequestEvent, collection *core.Collection, pr
 	return result, nil
 }
 
+// canCheckAuthManageAccess reports whether hasAuthManageAccess could succeed.
+func canCheckAuthManageAccess(requestInfo *core.RequestInfo, collection *core.Collection) bool {
+	return collection.IsAuth() &&
+		collection.ManageRule != nil &&
+		*collection.ManageRule != "" &&
+		requestInfo != nil &&
+		requestInfo.Auth != nil
+}
+
 // hasAuthManageAccess checks whether the client is allowed to have
 // [forms.RecordUpsert] auth management permissions
 // (e.g. allowing to change system auth fields without oldPassword).
 func hasAuthManageAccess(app core.App, requestInfo *core.RequestInfo, collection *core.Collection, query *dbx.SelectQuery) bool {
-	if !collection.IsAuth() {
+	if !canCheckAuthManageAccess(requestInfo, collection) {
 		return false
 	}
 
 	manageRule := collection.ManageRule
-
-	if manageRule == nil || *manageRule == "" {
-		return false // only for superusers (manageRule can't be empty)
-	}
-
-	if requestInfo == nil || requestInfo.Auth == nil {
-		return false // no auth record
-	}
 
 	resolver := core.NewRecordFieldResolver(app, collection, requestInfo, true)
 
