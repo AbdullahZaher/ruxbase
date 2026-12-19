@@ -89,3 +89,25 @@ fields and tenant-check failures).
   remaining balance 1,772.22 s after charged local PATCH and realtime
   attribution runs; details in the private continuation
   `local-tests/READ-PATCH-LOCAL-PROFILE.md`.
+
+A third local source slice was retained on the same branch:
+`8df28cfdec5f0cee5bd86addb918c97c6fae960f` / tree
+`0181daae45578ee48af2c063785f8057d89f6e50` skips the previous-settings
+snapshot and restore in `runAsRLSAPIRole` and `RunWithTenantWriteGuard` for
+top-level transactions (transaction-local `set_config(..., true)` values
+revert at commit/rollback; nested savepoint calls keep snapshot+restore).
+
+- Local loopback PG18 helper benchmark medians: guest `RunAsRLSRole`
+  1.95 -> 1.16 ms/op (-40.4%, 164 -> 68 allocs/op), authenticated
+  1.91 -> 1.19 ms/op (-37.5%, 216 -> 120 allocs/op), tenant write guard
+  1.92 -> 1.07 ms/op (-44.1%, 110 -> 49 allocs/op); each top-level call
+  executes 1 `set_config` statement instead of 3 (2 round-trips removed).
+- New `core/rls_settings_restore_test.go` asserts statement counts, pool
+  hygiene, error paths and nested restore; focused PG17/18, PG18 `-race`,
+  focused PG17/18 e2e RLS tests, `go build` and `go vet` passed on
+  disposable local databases.
+- Local diagnostic only: independent A11 review NOT PERFORMED, LAN/SUT and
+  ranked/production claims blocked, no push/merge/deploy. Continuation ledger
+  remaining balance 1,764.59 s after closing the 14 s reserve (7.63 s
+  charged, 6.37 s released); details in the private continuation
+  `local-tests/READ-PATCH-LOCAL-PROFILE.md`.
