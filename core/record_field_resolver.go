@@ -87,6 +87,18 @@ func (r *RecordFieldResolver) SetAllowHiddenFields(allowHiddenFields bool) {
 	r.allowHiddenFields = allowHiddenFields
 }
 
+// ruxbase: shared read-only default patterns (SetAllowedFields and AllowedFields clone).
+var defaultRecordAllowedFields = []string{
+	`^\w+[\w\.\:]*$`,
+	`^\@request\.context$`,
+	`^\@request\.method$`,
+	`^\@request\.auth\.[\w\.\:]*\w+$`,
+	`^\@request\.body\.[\w\.\:]*\w+$`,
+	`^\@request\.query\.[\w\.\:]*\w+$`,
+	`^\@request\.headers\.[\w\.\:]*\w+$`,
+	`^\@collection\.\w+(\:\w+)?\.[\w\.\:]*\w+$`,
+}
+
 // NewRecordFieldResolver creates and initializes a new `RecordFieldResolver`.
 func NewRecordFieldResolver(
 	app App,
@@ -94,33 +106,33 @@ func NewRecordFieldResolver(
 	requestInfo *RequestInfo,
 	allowHiddenFields bool,
 ) *RecordFieldResolver {
-	r := &RecordFieldResolver{
+	// ruxbase: avoid eager requestInfo map and auth record Clone/PublicExport when no rule reads @request.*.
+	return &RecordFieldResolver{
 		app:               app,
 		baseCollection:    baseCollection,
 		requestInfo:       requestInfo,
 		allowHiddenFields: allowHiddenFields, // note: it is not based only on the requestInfo.auth since it could be used by a non-request internal method
-		joins:             []*search.Join{},
-		allowedFields: []string{
-			`^\w+[\w\.\:]*$`,
-			`^\@request\.context$`,
-			`^\@request\.method$`,
-			`^\@request\.auth\.[\w\.\:]*\w+$`,
-			`^\@request\.body\.[\w\.\:]*\w+$`,
-			`^\@request\.query\.[\w\.\:]*\w+$`,
-			`^\@request\.headers\.[\w\.\:]*\w+$`,
-			`^\@collection\.\w+(\:\w+)?\.[\w\.\:]*\w+$`,
-		},
+		allowedFields:     defaultRecordAllowedFields,
+	}
+}
+
+func (r *RecordFieldResolver) ensureStaticRequestInfo(needAuth bool) {
+	if r.staticRequestInfo == nil {
+		r.staticRequestInfo = map[string]any{}
+		if r.requestInfo != nil {
+			r.staticRequestInfo["context"] = r.requestInfo.Context
+			r.staticRequestInfo["method"] = r.requestInfo.Method
+			r.staticRequestInfo["query"] = r.requestInfo.Query
+			r.staticRequestInfo["headers"] = r.requestInfo.Headers
+			r.staticRequestInfo["body"] = r.requestInfo.Body
+			if r.requestInfo.Auth == nil {
+				r.staticRequestInfo["auth"] = nil
+			}
+		}
 	}
 
-	r.staticRequestInfo = map[string]any{}
-	if r.requestInfo != nil {
-		r.staticRequestInfo["context"] = r.requestInfo.Context
-		r.staticRequestInfo["method"] = r.requestInfo.Method
-		r.staticRequestInfo["query"] = r.requestInfo.Query
-		r.staticRequestInfo["headers"] = r.requestInfo.Headers
-		r.staticRequestInfo["body"] = r.requestInfo.Body
-		r.staticRequestInfo["auth"] = nil
-		if r.requestInfo.Auth != nil {
+	if needAuth && r.requestInfo != nil && r.requestInfo.Auth != nil {
+		if _, ok := r.staticRequestInfo["auth"]; !ok {
 			authClone := r.requestInfo.Auth.Clone()
 			r.staticRequestInfo["auth"] = authClone.
 				Unhide(authClone.Collection().Fields.FieldNames()...).
@@ -128,8 +140,6 @@ func NewRecordFieldResolver(
 				PublicExport()
 		}
 	}
-
-	return r
 }
 
 // HasJoins reports whether the resolver registered any table joins.
@@ -333,6 +343,8 @@ func (r *RecordFieldResolver) resolveStaticRequestField(path ...string) (*search
 	}
 
 	path[len(path)-1] = lastProp
+
+	r.ensureStaticRequestInfo(path[0] == "auth")
 
 	// extract value
 	resultVal, err := extractNestedVal(r.staticRequestInfo, path...)
