@@ -42,21 +42,18 @@ func ParseJWT(token string, verificationKey string) (jwt.MapClaims, error) {
 	return nil, errors.New("unable to parse token")
 }
 
-var (
-	defaultJWTValidator = jwt.NewValidator(jwt.WithIssuedAt())
-	hs256JWTParser      = jwt.NewParser(jwt.WithValidMethods([]string{"HS256"}), jwt.WithoutClaimsValidation())
-)
+// hs256JWTParser has the same precedence as ParseJWT: the keyFunc runs first,
+// then the signature is verified, then the library validates exp and nbf.
+var hs256JWTParser = jwt.NewParser(jwt.WithValidMethods([]string{"HS256"}))
 
-// ParseJWTWithKeyFunc parses an HS256 JWT once, validates exp/iat/nbf before
-// invoking keyFunc to resolve the verification key, and verifies the signature.
+// ParseJWTWithKeyFunc parses an HS256 JWT once. keyFunc resolves the
+// verification key from the claims, and the library verifies the signature
+// and then the exp/nbf claims, in the same order as ParseJWT.
 func ParseJWTWithKeyFunc(token string, keyFunc func(claims jwt.MapClaims) (string, error)) (jwt.MapClaims, error) {
 	parsedToken, err := hs256JWTParser.Parse(token, func(t *jwt.Token) (any, error) {
 		claims, ok := t.Claims.(jwt.MapClaims)
 		if !ok {
 			return nil, errors.New("invalid token claims")
-		}
-		if err := defaultJWTValidator.Validate(claims); err != nil {
-			return nil, err
 		}
 		key, err := keyFunc(claims)
 		if err != nil {

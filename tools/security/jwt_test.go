@@ -1,6 +1,7 @@
 package security_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -210,14 +211,26 @@ func TestParseJWTWithKeyFunc(t *testing.T) {
 		t.Fatal("expected error for wrong signing key")
 	}
 
-	// Expired token must fail before invoking keyFunc.
-	expiredToken := "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJuYW1lIjoidGVzdCIsImV4cCI6MTUxNjIzOTAyMn0.xYHirwESfSEW3Cq2BL47CEASvD_p_ps3QCA54XtNktU"
+	// Original precedence (ParseJWT): keyFunc (record lookup) runs first, then the
+	// signature is verified, then exp/nbf are validated. A correctly signed but
+	// expired token therefore reaches keyFunc and fails with the expiry error.
+	expiredValid, err := security.NewJWT(jwt.MapClaims{"id": "u1"}, "secret", -time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
 	calls = 0
-	if _, err := security.ParseJWTWithKeyFunc(expiredToken, func(jwt.MapClaims) (string, error) {
+	if _, err := security.ParseJWTWithKeyFunc(expiredValid, func(jwt.MapClaims) (string, error) {
 		calls++
-		return "test", nil
-	}); err == nil || calls != 0 {
-		t.Fatalf("expected expired token error with 0 keyFunc calls, got err=%v calls=%d", err, calls)
+		return "secret", nil
+	}); !errors.Is(err, jwt.ErrTokenExpired) || calls != 1 {
+		t.Fatalf("expected expiry error after 1 keyFunc call, got err=%v calls=%d", err, calls)
+	}
+
+	// A forged signature is reported before claim validation.
+	if _, err := security.ParseJWTWithKeyFunc(expiredValid, func(jwt.MapClaims) (string, error) {
+		return "wrong", nil
+	}); !errors.Is(err, jwt.ErrTokenSignatureInvalid) {
+		t.Fatalf("expected signature error for expired token with wrong key, got %v", err)
 	}
 
 	// alg:none must be rejected before invoking keyFunc.
@@ -230,7 +243,7 @@ func TestParseJWTWithKeyFunc(t *testing.T) {
 		t.Fatalf("expected alg:none error with 0 keyFunc calls, got err=%v calls=%d", err, calls)
 	}
 
-	// Future iat must fail before invoking keyFunc.
+	// iat is not validated: the original ParseJWT checked exp and nbf only.
 	futureIAT, err := security.NewJWT(jwt.MapClaims{"id": "u1", "iat": time.Now().Add(time.Hour).Unix()}, "secret", 2*time.Hour)
 	if err != nil {
 		t.Fatal(err)
@@ -239,7 +252,7 @@ func TestParseJWTWithKeyFunc(t *testing.T) {
 	if _, err := security.ParseJWTWithKeyFunc(futureIAT, func(jwt.MapClaims) (string, error) {
 		calls++
 		return "secret", nil
-	}); err == nil || calls != 0 {
-		t.Fatalf("expected future iat error with 0 keyFunc calls, got err=%v calls=%d", err, calls)
+	}); err != nil || calls != 1 {
+		t.Fatalf("expected future iat token accepted after 1 keyFunc call, got err=%v calls=%d", err, calls)
 	}
 }
