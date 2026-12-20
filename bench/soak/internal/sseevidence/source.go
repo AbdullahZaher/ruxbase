@@ -144,18 +144,23 @@ func (s *Source) journalOnce(ctx context.Context, tenantID string, from, to reco
 		return nil, nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	var boundsOK bool
+	var fromFound, toFound, ordered bool
 	if err := tx.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM public._realtime_events lo CROSS JOIN public._realtime_events hi
-			WHERE lo.id = $1 AND lo.created = $2::timestamptz AND lo.commit_xid = $3::text::xid8
-			  AND hi.id = $4 AND hi.created = $5::timestamptz AND hi.commit_xid = $6::text::xid8
-			  AND (lo.commit_xid, lo.created, lo.id COLLATE "C") <= (hi.commit_xid, hi.created, hi.id COLLATE "C")
-		)`, from.ID, from.Created, from.Xid, to.ID, to.Created, to.Xid).Scan(&boundsOK); err != nil {
+		SELECT
+			EXISTS (SELECT 1 FROM public._realtime_events lo
+				WHERE lo.id = $1 AND lo.created = $2::timestamptz AND lo.commit_xid = $3::text::xid8),
+			EXISTS (SELECT 1 FROM public._realtime_events hi
+				WHERE hi.id = $4 AND hi.created = $5::timestamptz AND hi.commit_xid = $6::text::xid8),
+			($3::text::xid8, $2::timestamptz, $1::text COLLATE "C") <= ($6::text::xid8, $5::timestamptz, $4::text COLLATE "C")`,
+		from.ID, from.Created, from.Xid, to.ID, to.Created, to.Xid).Scan(&fromFound, &toFound, &ordered); err != nil {
 		return nil, nil, fmt.Errorf("verify journal anchors: %w", err)
 	}
-	if !boundsOK {
-		return nil, nil, errors.New("journal anchor missing, mismatched or reversed")
+	if !fromFound || !toFound || !ordered {
+		detail := ""
+		if !fromFound {
+			detail = s.anchorDetail(ctx, tx, from.ID)
+		}
+		return nil, nil, fmt.Errorf("journal anchor missing, mismatched or reversed (from found=%t, to found=%t, ordered=%t)%s", fromFound, toFound, ordered, detail)
 	}
 	rows, err := tx.Query(ctx, `
 		WITH up AS (
@@ -294,4 +299,17 @@ func (s *Source) Head(ctx context.Context) (recovery.ObsJournalPosition, error) 
 		return recovery.ObsJournalPosition{Empty: true}, nil
 	}
 	return pos, err
+}
+
+// anchorDetail describes a start anchor that did not match, for diagnosis: whether its id still exists
+// with other stored values, and whether a replay gap covers its position. It reads only journal metadata.
+func (s *Source) anchorDetail(ctx context.Context, tx pgx.Tx, id string) string {
+	var created, xid string
+	var byID bool
+	if err := tx.QueryRow(ctx, `SELECT e.created::text, e.commit_xid::text FROM public._realtime_events e WHERE e.id = $1 LIMIT 1`, id).Scan(&created, &xid); err == nil {
+		byID = true
+	}
+	var gaps int
+	_ = tx.QueryRow(ctx, `SELECT count(*) FROM public._realtime_replay_gaps`).Scan(&gaps)
+	return fmt.Sprintf(" [anchor id present=%t stored created=%q stored xid=%q replay gaps=%d]", byID, created, xid, gaps)
 }
