@@ -203,6 +203,57 @@ func InstallRLS(txApp App) error {
 		END
 		$ruxbase$;
 
+		-- ruxbase: snapshot_key signs the auth snapshots. Only the owner of the
+		-- functions can read it, because a role that knows it can choose the identity.
+		CREATE TABLE IF NOT EXISTS ` + RLSSchema + `.snapshot_key (
+			id boolean PRIMARY KEY DEFAULT true CHECK (id),
+			key bytea NOT NULL
+		);
+		INSERT INTO ` + RLSSchema + `.snapshot_key (key) VALUES (` + cryptoSchema + `.gen_random_bytes(32))
+		ON CONFLICT (id) DO NOTHING;
+		REVOKE ALL ON TABLE ` + RLSSchema + `.snapshot_key FROM PUBLIC, ` + roles + `;
+
+		ALTER TABLE ` + RLSSchema + `.snapshot_key ENABLE ROW LEVEL SECURITY;
+
+		-- auth_snapshot returns the signed auth snapshot of the ruxbase.token
+		-- setting: the token, its auth record (see auth) and its expiration. The
+		-- policy functions take it once per statement (see rlsFuncAuthFrom).
+		CREATE OR REPLACE FUNCTION ` + RLSSchema + `.auth_snapshot() RETURNS jsonb
+		LANGUAGE sql STABLE SECURITY DEFINER
+		SET search_path = ` + searchPath + ` AS $ruxbase$
+			SELECT s.claims || jsonb_build_object('mac', ` + rlsSnapshotMACSQL("s.claims", cryptoSchema) + `)
+			FROM (
+				SELECT jsonb_build_object(
+					'token', a.token,
+					'auth', a.auth,
+					'exp', CASE WHEN a.auth IS NULL THEN NULL
+						ELSE (convert_from(` + RLSSchema + `.base64url_decode(split_part(a.token, '.', 2)), 'UTF8')::jsonb ->> 'exp')::numeric END
+				) AS claims
+				FROM (SELECT current_setting('` + RLSTokenSetting + `', true) AS token, ` + RLSSchema + `.auth() AS auth OFFSET 0) AS a
+				OFFSET 0
+			) AS s
+		$ruxbase$;
+
+		-- auth_checked returns the auth record of the provided snapshot only if it
+		-- was signed for the current statement, the token setting is unchanged and
+		-- the token is not expired. Otherwise it verifies the token (see auth), so
+		-- the argument can never choose the identity.
+		CREATE OR REPLACE FUNCTION ` + RLSSchema + `.auth_checked(snapshot jsonb) RETURNS jsonb
+		LANGUAGE plpgsql STABLE SECURITY DEFINER
+		SET search_path = ` + searchPath + ` AS $ruxbase$
+		BEGIN
+			IF snapshot ->> 'mac' = ` + rlsSnapshotMACSQL("snapshot", cryptoSchema) + ` THEN
+				IF current_setting('` + RLSTokenSetting + `', true) IS NOT DISTINCT FROM snapshot ->> 'token'
+					AND (snapshot ->> 'auth' IS NULL OR extract(epoch FROM clock_timestamp()) < (snapshot ->> 'exp')::numeric)
+				THEN
+					RETURN nullif(snapshot -> 'auth', 'null'::jsonb);
+				END IF;
+			END IF;
+
+			RETURN ` + RLSSchema + `.auth();
+		END
+		$ruxbase$;
+
 		-- set_claims verifies the provided RLS token and stores it in the
 		-- ruxbase.token setting (of the session or, with is_local, of the transaction).
 		CREATE OR REPLACE FUNCTION ` + RLSSchema + `.set_claims(token text, is_local boolean DEFAULT false) RETURNS jsonb
@@ -291,14 +342,29 @@ func InstallRLS(txApp App) error {
 		END
 		$ruxbase$;
 
-		REVOKE ALL ON ALL FUNCTIONS IN SCHEMA ` + RLSSchema + ` FROM PUBLIC;
-		GRANT EXECUTE ON FUNCTION ` + RLSSchema + `.auth(), ` + RLSSchema + `.set_claims(text, boolean), ` + RLSSchema + `.tenant() TO ` + roles + `;
+		REVOKE ALL ON ALL FUNCTIONS IN SCHEMA ` + RLSSchema + ` FROM PUBLIC, ` + roles + `;
+		GRANT EXECUTE ON FUNCTION ` + RLSSchema + `.auth(), ` + RLSSchema + `.auth_snapshot(), ` + RLSSchema + `.set_claims(text, boolean), ` + RLSSchema + `.tenant() TO ` + roles + `;
 	`).Execute()
 	if err != nil {
 		return fmt.Errorf("failed to create the ruxbase RLS functions: %w", err)
 	}
 
 	return syncRLSPolicies(txApp, true)
+}
+
+// rlsSnapshotMACSQL returns the expression that signs the claims of an auth
+// snapshot together with the backend, the transaction, the statement and the
+// database snapshot, so that a kept snapshot doesn't match after a committed
+// change (eg. a token revocation).
+//
+// It is inlined in the functions that use it, because a standalone signing
+// function would sign any claims for a role that is granted to execute it.
+func rlsSnapshotMACSQL(claims string, cryptoSchema string) string {
+	return "(SELECT encode(" + cryptoSchema + ".hmac(convert_to(jsonb_build_array(" +
+		claims + " -> 'token', " + claims + " -> 'auth', " + claims + " -> 'exp', " +
+		"pg_backend_pid(), extract(epoch FROM transaction_timestamp()), extract(epoch FROM statement_timestamp()), " +
+		"pg_current_snapshot()::text)::text, 'UTF8'), k.key, 'sha256'), 'hex') " +
+		"FROM " + RLSSchema + ".snapshot_key AS k)"
 }
 
 // repairRLS reinstalls the RLS functions, privileges and policies if RLS is

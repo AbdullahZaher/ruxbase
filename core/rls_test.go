@@ -140,7 +140,7 @@ func TestRLSRuleStatuses(t *testing.T) {
 		{types.Pointer("text = 'x'"), core.RLSStatusTranslated, true, `"demo1"."text"`},
 		{types.Pointer("text = \"it's {{a}} [[b]] {:c}\""), core.RLSStatusTranslated, true, `E'it''s \x7b\x7ba}} \x5b\x5bb]] \x7b:c}'`},
 		{types.Pointer("@request.auth.id != ''"), core.RLSStatusTranslated, true, "ruxbase_rls.auth() ->> 'id'"},
-		{types.Pointer("@request.auth.verified = true"), core.RLSStatusTranslated, false, "ruxbase_rls.auth() AS a"},
+		{types.Pointer("@request.auth.verified = true"), core.RLSStatusTranslated, false, "ruxbase_rls.auth_snapshot()"},
 		{types.Pointer("rel_one.text != ''"), core.RLSStatusTranslated, false, "rls_"},
 		{types.Pointer("@collection.demo2.title ?= text"), core.RLSStatusTranslated, false, "rls_"},
 		{types.Pointer("@request.body.text = 'x'"), core.RLSStatusDenied, false, "FALSE"},

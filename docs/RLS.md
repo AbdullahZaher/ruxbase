@@ -89,9 +89,21 @@ SELECT id, title FROM posts;             -- only the records allowed by the list
   token is stored in the `ruxbase.token` setting and it is verified again on
   every query by `ruxbase_rls.auth()` (HS256 signature with the record token key
   and the collection secret, token type and expiration with the clock time, so
-  it expires also inside a long transaction). Changing the setting directly with
+  it expires also inside a long transaction). The policies that need a join
+  (eg. a relation rule) verify the token once per statement and sign the result
+  with a key that only the owner of the functions can read
+  (`ruxbase_rls.snapshot_key`). Each row checks the signature, the backend, the
+  transaction, the statement, the database snapshot, the setting and the token
+  expiration, and verifies the token again if anything differs, so calling a
+  policy function directly can't choose the identity. Don't grant extra privileges
+  on the `ruxbase_rls` schema (the next install revokes them). Changing the setting directly with
   `SET` doesn't bypass the verification. A token is rejected after its record
   token key changes (eg. after a password change), the same as in the API.
+- Backups taken before the snapshot functions were added restore with the current
+  binary. An older binary can't restore over a database that has them: run
+  `DROP SCHEMA ruxbase_rls CASCADE` first (take a backup of the current state
+  before, because the RLS policies are removed until the restore and the next
+  start succeed).
 - With a pooler in transaction mode (eg. PgBouncer), set the token for each
   transaction (`set_claims($1, true)`): a session setting could be used by the
   next client of the server connection.

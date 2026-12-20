@@ -164,12 +164,22 @@ func restoreDatabaseDump(ctx context.Context, dsn string, dumpPath string) error
 
 	list, extensions := withoutExtensionEntries(string(rawList))
 
+	// ruxbase: keep the RLS schema instead of dropping it, because it may have
+	// objects that an older dump doesn't know and the drop would fail
+	list, hasRLSSchema := withoutRLSSchemaEntry(list)
+
 	if err := os.WriteFile(listPath, []byte(list), 0o600); err != nil {
 		return err
 	}
 
 	if err := ensureExtensions(ctx, dsn, extensions); err != nil {
 		return err
+	}
+
+	if hasRLSSchema {
+		if err := ensureRLSSchema(ctx, dsn); err != nil {
+			return err
+		}
 	}
 
 	// the RLS policies of the dump reference the external roles
@@ -202,6 +212,32 @@ var (
 	// eg. "5012; 3256 17201 POLICY public posts rls_list app"
 	tocPolicyRegex = regexp.MustCompile(`(?m)^\s*\d+;\s+\d+\s+\d+\s+POLICY\s+`)
 )
+
+// ruxbase: eg. "7; 2615 16390 SCHEMA - ruxbase_rls app"
+var tocRLSSchemaRegex = regexp.MustCompile(`(?m)^\s*\d+;\s+\d+\s+\d+\s+SCHEMA\s+-\s+` + RLSSchema + `\s.*$`)
+
+// withoutRLSSchemaEntry returns the pg_restore list without the RLS schema
+// entry and whether the list had it.
+func withoutRLSSchemaEntry(list string) (string, bool) {
+	if !tocRLSSchemaRegex.MatchString(list) {
+		return list, false
+	}
+
+	return tocRLSSchemaRegex.ReplaceAllString(list, ""), true
+}
+
+// ensureRLSSchema creates the RLS schema if it doesn't exist.
+func ensureRLSSchema(ctx context.Context, dsn string) error {
+	db, err := dbx.Open("pgx", dsn)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
+	_, err = db.NewQuery("CREATE SCHEMA IF NOT EXISTS " + RLSSchema).WithContext(ctx).Execute()
+
+	return err
+}
 
 // hasPolicyEntries reports whether the pg_restore list has row level security policies.
 func hasPolicyEntries(list string) bool {
