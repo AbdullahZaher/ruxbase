@@ -193,3 +193,60 @@ Roadmap dispositions:
 Continuation ledger remaining balance: 1,619.60 s (144.99 s charged in the prior batch;
 all reserves closed). Independent A11 review, LAN/SUT benchmarks, crash recovery tests,
 full acceptance, SDK/E2E, and push/merge/deploy remain NOT PERFORMED / BLOCKED.
+
+## Extreme-efficiency closure (2026-12-20, local only)
+
+Verdict: **`EXTREME_PERFORMANCE_PARTIAL_SUCCESS`** (`ranked_ready=false`,
+`production_certified=false`). No push, merge, PR, deployment or release.
+
+Retained local slices on `perf/extreme-performance-efficiency` (after `d44de264`):
+
+- `a074d398` `perf(realtime): bound the frontier end-position read per source`
+- `19079b66` `perf(realtime): index the pending captures read by the observation stamp`
+  (new migration `1763000000`; plain `CREATE INDEX IF NOT EXISTS`, matching the existing
+  realtime index migrations. On a large `_realtime_events` this holds a SHARE lock for the
+  build, so apply it in a maintenance window or pre-build it.)
+
+Single-host loopback measurements (Apple M4 Pro, PostgreSQL 18.7). Diagnostic only: not LAN,
+not ranked, not a claimed target:
+
+- Frontier end-position query, 10,041-row journal: 5.14 ms → 0.033 ms (`EXPLAIN ANALYZE`).
+- Observation-stamp pending read, 7,821 pending captures: 2.26 ms → 0.068 ms.
+- Go microbench, baseline → after slices: PATCH 12.805 → 3.771 ms/op; ReadList 1.789 →
+  1.606 ms/op; ReadListSkipTotal 1.282 → 1.148 ms/op; ReadView 0.916 → 0.787 ms/op.
+- Caveat: the PATCH gain is partly from removing O(backlog) background statements (the fixture
+  starts with about 9,921 pending captures), so it is not an isolated gain. PATCH allocation
+  rose at the same time, from 123,434 to 131,898 B/op and from 1,902 to 1,983 allocs/op. This
+  is recorded as an unattributed regression, not resolved.
+- Backlog check: after 200 PATCHes, 0 pending remain and all 10,221 captures are stamped
+  (none lost). An idle period also drains to 0.
+
+Validation at HEAD `19079b66` (tree `03a505caa2a55d30032a9c2be8802d449768ea81`):
+
+- PASS: `go build ./...`; `go vet -structtag=false ./...`; `gofmt -l` on changed files;
+  `./scripts/check-sql-patterns.sh`.
+- PASS on PostgreSQL 17.12 and 18.7: `./migrations/...`; `./core/... -run 'Realtime|Capture'`;
+  `./apis/... -run TestRealtime`.
+- PASS on PostgreSQL 18.7 with `-race`: `./apis/... -run TestRealtime` and
+  `./migrations/... -run Realtime`. No data races reported.
+- The pre-existing untracked diagnostic files match their recorded SHA-256 hashes.
+- NOT RUN: full `make test-accept`, the e2e suite, SDK compatibility, LAN SUT load, and crash or
+  scratch recovery tests. `/scratch` is absent.
+
+Dispositions:
+
+- `REJECTED_NO_GAIN`: catalog primary-key probe rewrites (scalar attnum 0.386 ms and OID CTE
+  0.433 ms, against 0.386–0.396 ms for the current query). Caching the probe is forbidden.
+- `DEFERRED`: batching relation-existence `count(*)` checks on PATCH. It changes validation
+  order and the swallowed-error path, and its gain is modest.
+- `BLOCKED_NOT_ACTIVATED`: materialized-auth RLS. The uncommitted work is preserved as a patch
+  outside the repository and was not activated. It needs owner security decision and
+  independent equivalence review.
+- Temporary diagnostic `apis/tmp_realtime_explain_diag_test.go` was deleted before closure.
+
+Open blockers: LAN SUT unreachable (ICMP and TCP/22 failed); crash and scratch recovery tests
+NOT RUN; independent A11 review NOT PERFORMED (cannot be self-issued); owner authorization for
+live load not granted.
+
+Budget: opening 1,619.60 s; 461.0 s charged in this closure (local diagnostic and test runs);
+**1,158.60 s remaining**. The evidence ledger is outside the repository.
