@@ -536,6 +536,7 @@ func (drv *driver) NewTypedWriter(ctx context.Context, key, contentType string, 
 		ctx:        ctx,
 		f:          f,
 		path:       path,
+		mode:       drv.opts.FileMode,
 		contentMD5: opts.ContentMD5,
 		md5hash:    md5.New(),
 		attrs: xattrs{
@@ -650,6 +651,7 @@ type writerWithSidecar struct {
 	path       string
 	attrs      xattrs
 	contentMD5 []byte
+	mode       os.FileMode // ruxbase: the mode of the .attrs sidecar
 }
 
 func (w *writerWithSidecar) Write(p []byte) (n int, err error) {
@@ -688,7 +690,7 @@ func (w *writerWithSidecar) Close() error {
 	w.attrs.MD5 = md5sum
 
 	// Write the attributes file.
-	if err := setAttrs(w.path, w.attrs); err != nil {
+	if err := setAttrs(w.path, w.attrs, w.mode); err != nil {
 		return err
 	}
 

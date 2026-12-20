@@ -29,12 +29,15 @@ func TestBackupArchiveFileMode(t *testing.T) {
 	assertMode := func(name string) {
 		t.Helper()
 
-		info, err := os.Stat(filepath.Join(app.DataDir(), core.LocalBackupsDirName, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if mode := info.Mode().Perm(); mode != 0o600 {
-			t.Fatalf("Expected %q mode 0600, got %04o", name, mode)
+		// the archive and its attributes sidecar
+		for _, file := range []string{name, name + ".attrs"} {
+			info, err := os.Stat(filepath.Join(app.DataDir(), core.LocalBackupsDirName, file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if mode := info.Mode().Perm(); mode != 0o600 {
+				t.Fatalf("Expected %q mode 0600, got %04o", file, mode)
+			}
 		}
 	}
 

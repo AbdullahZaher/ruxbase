@@ -132,6 +132,20 @@ func runPgTool(ctx context.Context, name string, env string, dsn string, args ..
 // The data of the UNLOGGED tables is not included because it is temporary
 // (eg. the forwarded requests of the cluster, with their auth headers).
 func dumpDatabase(ctx context.Context, dsn string, outPath string) error {
+	// ruxbase: the dump is plaintext and contains the signing keys. Create the
+	// target first with a private mode because pg_dump keeps the mode of an
+	// existing file (otherwise it creates it with the umask default, eg. 0644).
+	f, err := os.OpenFile(outPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, backupFileMode)
+	if err != nil {
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(outPath, backupFileMode); err != nil {
+		return err
+	}
+
 	return runPgTool(ctx, "pg_dump", PgDumpEnv, dsn,
 		"--format=custom",
 		"--no-owner",
