@@ -488,32 +488,27 @@ func (app *BaseApp) FindAuthRecordByToken(token string, validTypes ...string) (*
 
 	// ruxbase: parse and validate the JWT once while resolving the record's signing key via keyFunc.
 	var record *Record
-	var lookupErr error
 	_, err := security.ParseJWTWithKeyFunc(token, func(claims jwt.MapClaims) (string, error) {
 		// check required claims
 		id, _ := claims[TokenClaimId].(string)
 		collectionId, _ := claims[TokenClaimCollectionId].(string)
 		tokenType, _ := claims[TokenClaimType].(string)
 		if id == "" || collectionId == "" || tokenType == "" {
-			lookupErr = errors.New("missing or invalid token claims")
-			return "", lookupErr
+			return "", errors.New("missing or invalid token claims")
 		}
 
 		// check types (if explicitly set)
 		if len(validTypes) > 0 && !list.ExistInSlice(tokenType, validTypes) {
-			lookupErr = fmt.Errorf("invalid token type %q, expects %q", tokenType, strings.Join(validTypes, ","))
-			return "", lookupErr
+			return "", fmt.Errorf("invalid token type %q, expects %q", tokenType, strings.Join(validTypes, ","))
 		}
 
 		rec, err := app.FindRecordById(collectionId, id)
 		if err != nil {
-			lookupErr = err
 			return "", err
 		}
 
 		if !rec.Collection().IsAuth() {
-			lookupErr = errors.New("the token is not associated to an auth collection record")
-			return "", lookupErr
+			return "", errors.New("the token is not associated to an auth collection record")
 		}
 
 		var baseTokenKey string
@@ -532,22 +527,17 @@ func (app *BaseApp) FindAuthRecordByToken(token string, validTypes ...string) (*
 			// ruxbase: the RLS tokens are signed with the auth token secret but they
 			// are accepted only if explicitly allowed (they are not API auth tokens)
 			if !list.ExistInSlice(TokenTypeRLS, validTypes) {
-				lookupErr = errors.New("the RLS tokens must be explicitly allowed")
-				return "", lookupErr
+				return "", errors.New("the RLS tokens must be explicitly allowed")
 			}
 			baseTokenKey = rec.Collection().AuthToken.Secret
 		default:
-			lookupErr = errors.New("unknown token type " + tokenType)
-			return "", lookupErr
+			return "", errors.New("unknown token type " + tokenType)
 		}
 
 		record = rec
 		return rec.TokenKey() + baseTokenKey, nil
 	})
 	if err != nil {
-		if lookupErr != nil {
-			return nil, lookupErr
-		}
 		return nil, err
 	}
 

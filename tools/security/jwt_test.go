@@ -233,14 +233,15 @@ func TestParseJWTWithKeyFunc(t *testing.T) {
 		t.Fatalf("expected expiry error for expired token with wrong key, got %v", err)
 	}
 
-	// alg:none must be rejected before invoking keyFunc.
+	// alg:none is rejected by its signing method after keyFunc, because the
+	// original FindAuthRecordByToken read the record before checking the method.
 	noneToken := "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJpZCI6InUxIn0."
 	calls = 0
 	if _, err := security.ParseJWTWithKeyFunc(noneToken, func(jwt.MapClaims) (string, error) {
 		calls++
 		return "", nil
-	}); err == nil || calls != 0 {
-		t.Fatalf("expected alg:none error with 0 keyFunc calls, got err=%v calls=%d", err, calls)
+	}); err == nil || calls != 1 {
+		t.Fatalf("expected alg:none error after 1 keyFunc call, got err=%v calls=%d", err, calls)
 	}
 
 	// A future iat is rejected before keyFunc, as ParseUnverifiedJWT rejects it.

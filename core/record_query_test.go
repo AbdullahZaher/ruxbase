@@ -1238,3 +1238,106 @@ func TestFindAuthRecordByTokenRejectsFutureIssuedAt(t *testing.T) {
 		t.Fatal("expected no record for a token issued in the future")
 	}
 }
+
+// The original FindAuthRecordByToken checked the claims, read the record and
+// only then checked the signing method. Each case below pins the error that
+// order produces, so a token with a disallowed method and a bad claim, or an
+// unknown record, reports the same error as before.
+func TestFindAuthRecordByTokenErrorPrecedenceMatchesOriginal(t *testing.T) {
+	t.Parallel()
+
+	app, _ := tests.NewTestApp()
+	defer app.Cleanup()
+
+	user, err := app.FindRecordById("users", "4q1xlclmfloku33")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, unknownErr := app.FindRecordById("users", "missing_record_0001")
+	if unknownErr == nil {
+		t.Fatal("expected the lookup of an unknown record to fail")
+	}
+
+	signingKey := user.TokenKey() + user.Collection().AuthToken.Secret
+	validClaims := func() jwt.MapClaims {
+		return jwt.MapClaims{
+			core.TokenClaimId:           user.Id,
+			core.TokenClaimCollectionId: user.Collection().Id,
+			core.TokenClaimType:         core.TokenTypeAuth,
+			"exp":                       time.Now().Add(time.Hour).Unix(),
+		}
+	}
+	unknownRecordClaims := validClaims()
+	unknownRecordClaims[core.TokenClaimId] = "missing_record_0001"
+	expiredClaims := validClaims()
+	expiredClaims["exp"] = time.Now().Add(-time.Hour).Unix()
+	untypedClaims := jwt.MapClaims{"exp": time.Now().Add(time.Hour).Unix()}
+
+	noneToken := func(claims jwt.MapClaims) string {
+		token, err := jwt.NewWithClaims(jwt.SigningMethodNone, claims).SignedString(jwt.UnsafeAllowNoneSignatureType)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	hs512Token := func(claims jwt.MapClaims) string {
+		token, err := jwt.NewWithClaims(jwt.SigningMethodHS512, claims).SignedString([]byte(signingKey))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	wrongKeyToken, err := security.NewJWT(validClaims(), "not-the-signing-key", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name    string
+		token   string
+		wantErr string
+	}{
+		{
+			name:    "none with valid claims is rejected by the signing method",
+			token:   noneToken(validClaims()),
+			wantErr: "token signature is invalid: signing method none is invalid",
+		},
+		{
+			name:    "none with expired claims reports the expiry first",
+			token:   noneToken(expiredClaims),
+			wantErr: "token is expired",
+		},
+		{
+			name:    "none without the token type reports the claims first",
+			token:   noneToken(untypedClaims),
+			wantErr: "missing or invalid token claims",
+		},
+		{
+			name:    "none for an unknown record reports the lookup first",
+			token:   noneToken(unknownRecordClaims),
+			wantErr: unknownErr.Error(),
+		},
+		{
+			name:    "HS512 with valid claims is rejected by the signing method",
+			token:   hs512Token(validClaims()),
+			wantErr: "token signature is invalid: signing method HS512 is invalid",
+		},
+		{
+			name:    "HS256 signed with another key reports the signature",
+			token:   wrongKeyToken,
+			wantErr: "token signature is invalid: signature is invalid",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			record, err := app.FindAuthRecordByToken(tc.token, core.TokenTypeAuth)
+			if err == nil || err.Error() != tc.wantErr {
+				t.Fatalf("expected error %q, got %v", tc.wantErr, err)
+			}
+			if record != nil {
+				t.Fatal("expected no record for a rejected token")
+			}
+		})
+	}
+}
