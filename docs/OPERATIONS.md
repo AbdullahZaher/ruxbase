@@ -193,3 +193,85 @@ rejects more than 8 MiB of aggregate raw input (before MIME encoding)
 or more than 256 recipient/header/attachment entries. Arbitrary attachment
 readers may still block inside Read. QUIT is best effort, bounded to one
 second after DATA acceptance.
+
+## RLS policy functions: upgrade, rollback and restore
+
+Policy functions for rules that need a join (eg. a relation rule) take a signed
+auth snapshot once per statement. The objects are `ruxbase_rls.auth_snapshot()`,
+`ruxbase_rls.auth_checked(jsonb)` and the table `ruxbase_rls.snapshot_key` (the
+signing key, readable by the owner only). Migration `1763100000` installs them
+and regenerates the policies on an existing database.
+
+**Destructive operations below are operator procedures.** Run them only with a
+verified backup of the database, and never against a shared or production
+database as part of an automated downgrade.
+
+### Upgrade
+
+1. Take a backup and verify it can be restored on a scratch database.
+2. Stop the old app instances and start the new binary (migrations run on start).
+3. Check the objects:
+
+   ```sql
+   SELECT to_regprocedure('ruxbase_rls.auth_snapshot()') IS NOT NULL;  -- t
+   ```
+
+4. Check one strict API read of a join-rule collection as an owner.
+
+Verified with real binaries on PostgreSQL 17 and 18 (install with the old binary,
+start the new one, save an unrelated collection, read through the strict API).
+
+### Rollback to the previous binary
+
+Starting the previous binary on an upgraded database keeps the API working: the
+new objects stay in place, unused, and the policies keep working. The previous
+binary regenerates the policies with its own function signatures on the next
+collection save. Don't drop the `ruxbase_rls` schema for a rollback. Verified on
+PostgreSQL 17 and 18 with the real binaries (the strict API read and a collection
+save succeed after the rollback).
+
+### Restoring a backup
+
+- A backup taken before the upgrade restores with the **new** binary, into the
+  upgraded database or a new one. Verified on PostgreSQL 17 and 18: restore,
+  then strict create, read, update and delete as the owner.
+- The restore keeps the `ruxbase_rls` schema (it doesn't drop it), because a
+  dump taken before the upgrade doesn't know the new objects.
+- A restore with a **previous** binary over an upgraded database fails with
+  `cannot drop schema ruxbase_rls because other objects depend on it`. Only if
+  that is needed, and with a verified backup of the current state:
+
+  1. Stop the app.
+  2. Take a backup of the current database (it's the fallback).
+  3. `DROP SCHEMA ruxbase_rls CASCADE;` (removes the RLS functions and the
+     policies that use them until the restore and the next start succeed).
+  4. Restore the wanted backup with the binary you need.
+  5. If step 4 fails, **don't start the app**. Restore the backup from step 2.
+
+  Verified: the restore succeeds after step 3 on PostgreSQL 17 and 18, and the
+  strict API works after the next start. Not verified: the failed-restore branch
+  on a real server.
+
+### Backup verification prerequisites
+
+`bench/soak/scripts/backup-verify.sh` restores into a scratch Postgres container
+and then re-applies the ownership and privileges. Its grant block grants EXECUTE
+on every `ruxbase_rls` function, so it must also revoke `auth_checked(jsonb)`
+from the restricted roles (the script does). Don't add other grants on the
+`ruxbase_rls` schema: the next install revokes them, and a grant of the signing
+helper would let a restricted role choose the identity. The full script was not
+run in this validation; the grant block was checked by running it on a scratch
+database.
+
+### Limitations not verified
+
+- **Rolling multi-node upgrade:** nodes on different binaries write the policy
+  definitions with different function signatures. Upgrade all nodes in one
+  maintenance window and don't mix versions. Not tested.
+- **Connection poolers:** the snapshot is per statement and the token is
+  transaction-local (`set_claims($1, true)`). Not tested with PgBouncer or
+  another pooler; qualify your pooler before using it for direct SQL clients.
+- **Key rotation:** there is no supported procedure for `snapshot_key`. It is
+  included in backups and clones. Treat a database clone as a secret carrier.
+- **Performance:** only the local count and single-row diagnostics in
+  `docs/performance/extreme-efficiency/README.md` apply. No API or production claim.
