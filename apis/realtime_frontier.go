@@ -577,7 +577,7 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	params["xmax"] = xmax
 	err = db.NewQuery(`
 		SELECT [[id]], [[created]], [[commit_xid]]::text AS [[xid_text]], [[op]], [[collection_id]], [[record_id]],
-			coalesce([[snapshot]]::text, '') AS [[snapshot]],
+			CASE WHEN [[commit_xid]] < {:horizon}::text::xid8 THEN coalesce([[snapshot]]::text, '') ELSE '' END AS [[snapshot]],
 			([[commit_xid]] < {:horizon}::text::xid8) AS [[resolved]], [[created]]::text AS [[created_text]]
 		FROM {{_realtime_events}}
 		WHERE [[source]] = {:source} AND [[commit_xid]] < {:xmax}::text::xid8
