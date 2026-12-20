@@ -248,19 +248,13 @@ func RunWithTenantWriteGuard(app App, tenantId string, fn func(txApp App) error)
 		return fn(app)
 	}
 
-	// Transaction-local settings of a nested (savepoint) call persist in the
-	// outer transaction, so only those need to snapshot and restore the value.
-	needsRestore := app.IsTransactional()
-
 	return app.RunInTransaction(func(txApp App) error {
 		var previous string
-		if needsRestore {
-			err := txApp.DB().NewQuery("SELECT COALESCE(current_setting({:setting}, true), '')").
-				Bind(dbx.Params{"setting": RLSTenantGuardSetting}).
-				Row(&previous)
-			if err != nil {
-				return err
-			}
+		err := txApp.DB().NewQuery("SELECT COALESCE(current_setting({:setting}, true), '')").
+			Bind(dbx.Params{"setting": RLSTenantGuardSetting}).
+			Row(&previous)
+		if err != nil {
+			return err
 		}
 
 		setGuard := func(value string) error {
@@ -277,10 +271,6 @@ func RunWithTenantWriteGuard(app App, tenantId string, fn func(txApp App) error)
 		// on error the transaction (or its savepoint) is rolled back together with the setting
 		if err := fn(txApp); err != nil {
 			return err
-		}
-
-		if !needsRestore {
-			return nil
 		}
 
 		return setGuard(previous)

@@ -156,7 +156,7 @@ func TestRunAsRLSRoleSettingsLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		assertCounts("top-level", 1, 0)
+		assertCounts("top-level", 2, 1)
 		assertPoolClean("top-level")
 	})
 
@@ -184,7 +184,7 @@ func TestRunAsRLSRoleSettingsLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		assertCounts("top-level authenticated", 1, 0)
+		assertCounts("top-level authenticated", 2, 1)
 		assertPoolClean("top-level authenticated")
 	})
 
@@ -197,7 +197,7 @@ func TestRunAsRLSRoleSettingsLifecycle(t *testing.T) {
 		if !errors.Is(err, sentinel) {
 			t.Fatalf("expected sentinel error, got %v", err)
 		}
-		assertCounts("top-level error", 1, 0)
+		assertCounts("top-level error", 1, 1)
 		assertPoolClean("top-level error")
 	})
 
@@ -292,7 +292,7 @@ func TestRunWithTenantWriteGuardSettingsLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		assertCounts("top-level", 1, 0)
+		assertCounts("top-level", 2, 1)
 		assertGuardClean("top-level")
 	})
 
@@ -305,7 +305,7 @@ func TestRunWithTenantWriteGuardSettingsLifecycle(t *testing.T) {
 		if !errors.Is(err, sentinel) {
 			t.Fatalf("expected sentinel error, got %v", err)
 		}
-		assertCounts("top-level error", 1, 0)
+		assertCounts("top-level error", 1, 1)
 		assertGuardClean("top-level error")
 	})
 

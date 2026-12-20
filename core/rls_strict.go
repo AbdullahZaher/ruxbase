@@ -56,11 +56,6 @@ func runAsRLSAPIRole(app App, auth *Record, rule string, tenantId string, tenant
 		scope = "on"
 	}
 
-	// Nested calls run inside a savepoint of an outer transaction where the
-	// transaction-local settings outlive the savepoint, so the previous values
-	// must be restored explicitly. A top-level transaction reverts them itself.
-	needsRestore := app.IsTransactional()
-
 	return app.RunInTransaction(func(txApp App) error {
 		previous := struct {
 			Role   string `db:"role"`
@@ -78,17 +73,15 @@ func runAsRLSAPIRole(app App, auth *Record, rule string, tenantId string, tenant
 			return values
 		}
 
-		if needsRestore {
-			err := txApp.DB().NewQuery(`
-				SELECT current_setting('role') AS role,
-					COALESCE(current_setting({:tokenSetting}, true), '') AS token,
-					COALESCE(current_setting({:ruleSetting}, true), '') AS rule,
-					COALESCE(current_setting({:tenantSetting}, true), '') AS tenant,
-					COALESCE(current_setting({:scopeSetting}, true), '') AS scope
-			`).Bind(settings(dbx.Params{})).One(&previous)
-			if err != nil {
-				return err
-			}
+		err := txApp.DB().NewQuery(`
+			SELECT current_setting('role') AS role,
+				COALESCE(current_setting({:tokenSetting}, true), '') AS token,
+				COALESCE(current_setting({:ruleSetting}, true), '') AS rule,
+				COALESCE(current_setting({:tenantSetting}, true), '') AS tenant,
+				COALESCE(current_setting({:scopeSetting}, true), '') AS scope
+		`).Bind(settings(dbx.Params{})).One(&previous)
+		if err != nil {
+			return err
 		}
 
 		set := func(role, token, rule, tenant, scope string) error {
@@ -117,10 +110,7 @@ func runAsRLSAPIRole(app App, auth *Record, rule string, tenantId string, tenant
 			return err
 		}
 
-		if !needsRestore {
-			return nil
-		}
-
+		// the transaction could be an outer one (eg. a batch request)
 		return set(previous.Role, previous.Token, previous.Rule, previous.Tenant, previous.Scope)
 	})
 }
