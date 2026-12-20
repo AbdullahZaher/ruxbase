@@ -401,7 +401,7 @@ Identities:
 - Fallback: `backup/extreme-accepted-44ee176e` at `44ee176e` (accepted EXTREME baseline).
 - Source: `perf/rls-auth-snapshot-candidate` at `9d2f7793` (intermediate commits `8f7a9fd1` and `8e574ccd` are not in the target history).
 
-Independent review: A11 rejected the first design (`8f7a9fd1`: caller-supplied identity argument), requested changes on the second (`8e574ccd`: restore and a signing oracle in a repository script), and accepted `9d2f7793` (ACCEPT, with the performance ruling below). A11 confirmed the squash is tree-identical (`CONFIRMED_EQUIVALENT`). The independent A11 documentation review at `000d8c4c` returned `DOCS_CHANGES_REQUIRED`; its corrections are applied in a later docs-only commit on this branch. The corrected wording was not re-reviewed by A11.
+Independent review: A11 rejected the first design (`8f7a9fd1`: caller-supplied identity argument), requested changes on the second (`8e574ccd`: restore and a signing oracle in a repository script), and accepted `9d2f7793` (ACCEPT, with the performance ruling below). A11 confirmed the squash is tree-identical (`CONFIRMED_EQUIVALENT`). The independent A11 documentation review at `000d8c4c` returned `DOCS_CHANGES_REQUIRED`; its corrections are applied in `313e3fc4`, and an independent re-review of that commit returned `DOCS_ACCEPT`.
 
 Validation of the integrated tree (clean worktree at `9a5c7797`):
 
