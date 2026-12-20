@@ -7,12 +7,15 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/AbdullahZaher/ruxbase/tools/dbutils"
+	"github.com/AbdullahZaher/ruxbase/tools/security"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 func TestRecordQueryWithDifferentCollectionValues(t *testing.T) {
@@ -1200,5 +1203,38 @@ func TestCanAccessRecord(t *testing.T) {
 				t.Fatalf("Expected hasErr %v, got %v (%v)", s.expectError, hasErr, err)
 			}
 		})
+	}
+}
+
+func TestFindAuthRecordByTokenRejectsFutureIssuedAt(t *testing.T) {
+	t.Parallel()
+
+	app, _ := tests.NewTestApp()
+	defer app.Cleanup()
+
+	user, err := app.FindRecordById("users", "4q1xlclmfloku33")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A correctly signed auth token issued in the future is rejected before the
+	// record lookup, as the original FindAuthRecordByToken rejected it.
+	signingKey := user.TokenKey() + user.Collection().AuthToken.Secret
+	token, err := security.NewJWT(jwt.MapClaims{
+		core.TokenClaimId:           user.Id,
+		core.TokenClaimCollectionId: user.Collection().Id,
+		core.TokenClaimType:         core.TokenTypeAuth,
+		"iat":                       time.Now().Add(time.Hour).Unix(),
+	}, signingKey, 2*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	record, err := app.FindAuthRecordByToken(token, core.TokenTypeAuth)
+	if !errors.Is(err, jwt.ErrTokenUsedBeforeIssued) {
+		t.Fatalf("expected ErrTokenUsedBeforeIssued, got %v", err)
+	}
+	if record != nil {
+		t.Fatal("expected no record for a token issued in the future")
 	}
 }

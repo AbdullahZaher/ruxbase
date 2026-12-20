@@ -42,18 +42,26 @@ func ParseJWT(token string, verificationKey string) (jwt.MapClaims, error) {
 	return nil, errors.New("unable to parse token")
 }
 
-// hs256JWTParser has the same precedence as ParseJWT: the keyFunc runs first,
-// then the signature is verified, then the library validates exp and nbf.
+// hs256JWTParser verifies HS256 tokens. The library checks exp and nbf again
+// after the signature, as ParseJWT does.
 var hs256JWTParser = jwt.NewParser(jwt.WithValidMethods([]string{"HS256"}))
 
-// ParseJWTWithKeyFunc parses an HS256 JWT once. keyFunc resolves the
-// verification key from the claims, and the library verifies the signature
-// and then the exp/nbf claims, in the same order as ParseJWT.
+// unverifiedClaimsValidator applies the same exp, nbf and iat checks as
+// ParseUnverifiedJWT, so the rejections match the original FindAuthRecordByToken.
+var unverifiedClaimsValidator = jwt.NewValidator(jwt.WithIssuedAt())
+
+// ParseJWTWithKeyFunc parses an HS256 JWT once. The claims are checked first,
+// then keyFunc resolves the verification key from them, and finally the
+// signature is verified. A token rejected on its claims never reaches keyFunc.
 func ParseJWTWithKeyFunc(token string, keyFunc func(claims jwt.MapClaims) (string, error)) (jwt.MapClaims, error) {
+	var claimsErr error
 	parsedToken, err := hs256JWTParser.Parse(token, func(t *jwt.Token) (any, error) {
 		claims, ok := t.Claims.(jwt.MapClaims)
 		if !ok {
 			return nil, errors.New("invalid token claims")
+		}
+		if claimsErr = unverifiedClaimsValidator.Validate(claims); claimsErr != nil {
+			return nil, claimsErr
 		}
 		key, err := keyFunc(claims)
 		if err != nil {
@@ -61,6 +69,9 @@ func ParseJWTWithKeyFunc(token string, keyFunc func(claims jwt.MapClaims) (strin
 		}
 		return []byte(key), nil
 	})
+	if claimsErr != nil {
+		return nil, claimsErr
+	}
 	if err != nil {
 		return nil, err
 	}

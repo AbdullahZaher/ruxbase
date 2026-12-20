@@ -211,9 +211,9 @@ func TestParseJWTWithKeyFunc(t *testing.T) {
 		t.Fatal("expected error for wrong signing key")
 	}
 
-	// Original precedence (ParseJWT): keyFunc (record lookup) runs first, then the
-	// signature is verified, then exp/nbf are validated. A correctly signed but
-	// expired token therefore reaches keyFunc and fails with the expiry error.
+	// Claims are checked before keyFunc, as the original FindAuthRecordByToken
+	// did with ParseUnverifiedJWT: a correctly signed but expired token never
+	// reaches the record lookup.
 	expiredValid, err := security.NewJWT(jwt.MapClaims{"id": "u1"}, "secret", -time.Minute)
 	if err != nil {
 		t.Fatal(err)
@@ -222,15 +222,15 @@ func TestParseJWTWithKeyFunc(t *testing.T) {
 	if _, err := security.ParseJWTWithKeyFunc(expiredValid, func(jwt.MapClaims) (string, error) {
 		calls++
 		return "secret", nil
-	}); !errors.Is(err, jwt.ErrTokenExpired) || calls != 1 {
-		t.Fatalf("expected expiry error after 1 keyFunc call, got err=%v calls=%d", err, calls)
+	}); !errors.Is(err, jwt.ErrTokenExpired) || calls != 0 {
+		t.Fatalf("expected expiry error with 0 keyFunc calls, got err=%v calls=%d", err, calls)
 	}
 
-	// A forged signature is reported before claim validation.
+	// An expired token is rejected on its claims even when the key is wrong.
 	if _, err := security.ParseJWTWithKeyFunc(expiredValid, func(jwt.MapClaims) (string, error) {
 		return "wrong", nil
-	}); !errors.Is(err, jwt.ErrTokenSignatureInvalid) {
-		t.Fatalf("expected signature error for expired token with wrong key, got %v", err)
+	}); !errors.Is(err, jwt.ErrTokenExpired) {
+		t.Fatalf("expected expiry error for expired token with wrong key, got %v", err)
 	}
 
 	// alg:none must be rejected before invoking keyFunc.
@@ -243,7 +243,7 @@ func TestParseJWTWithKeyFunc(t *testing.T) {
 		t.Fatalf("expected alg:none error with 0 keyFunc calls, got err=%v calls=%d", err, calls)
 	}
 
-	// iat is not validated: the original ParseJWT checked exp and nbf only.
+	// A future iat is rejected before keyFunc, as ParseUnverifiedJWT rejects it.
 	futureIAT, err := security.NewJWT(jwt.MapClaims{"id": "u1", "iat": time.Now().Add(time.Hour).Unix()}, "secret", 2*time.Hour)
 	if err != nil {
 		t.Fatal(err)
@@ -252,7 +252,58 @@ func TestParseJWTWithKeyFunc(t *testing.T) {
 	if _, err := security.ParseJWTWithKeyFunc(futureIAT, func(jwt.MapClaims) (string, error) {
 		calls++
 		return "secret", nil
-	}); err != nil || calls != 1 {
-		t.Fatalf("expected future iat token accepted after 1 keyFunc call, got err=%v calls=%d", err, calls)
+	}); !errors.Is(err, jwt.ErrTokenUsedBeforeIssued) || calls != 0 {
+		t.Fatalf("expected future iat rejected with 0 keyFunc calls, got err=%v calls=%d", err, calls)
+	}
+}
+
+// TestParseJWTWithKeyFuncMatchesUnverifiedClaimChecks pins the claim rejections
+// of ParseJWTWithKeyFunc to ParseUnverifiedJWT, the claim checks the original
+// FindAuthRecordByToken ran before any record lookup.
+func TestParseJWTWithKeyFuncMatchesUnverifiedClaimChecks(t *testing.T) {
+	now := time.Now()
+	cases := []struct {
+		name     string
+		payload  jwt.MapClaims
+		duration time.Duration
+	}{
+		{"valid", jwt.MapClaims{"id": "u1"}, time.Minute},
+		{"expired", jwt.MapClaims{"id": "u1"}, -time.Minute},
+		{"future iat", jwt.MapClaims{"id": "u1", "iat": now.Add(time.Hour).Unix()}, 2 * time.Hour},
+		{"malformed iat", jwt.MapClaims{"id": "u1", "iat": "soon"}, time.Hour},
+		{"future nbf", jwt.MapClaims{"id": "u1", "nbf": now.Add(time.Hour).Unix()}, 2 * time.Hour},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			token, err := security.NewJWT(tc.payload, "secret", tc.duration)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_, wantErr := security.ParseUnverifiedJWT(token)
+
+			calls := 0
+			_, gotErr := security.ParseJWTWithKeyFunc(token, func(jwt.MapClaims) (string, error) {
+				calls++
+				return "secret", nil
+			})
+
+			if (wantErr == nil) != (gotErr == nil) {
+				t.Fatalf("accept/reject mismatch: ParseUnverifiedJWT err=%v, ParseJWTWithKeyFunc err=%v", wantErr, gotErr)
+			}
+			if wantErr != nil {
+				if gotErr.Error() != wantErr.Error() {
+					t.Fatalf("error mismatch: want %q, got %q", wantErr, gotErr)
+				}
+				if calls != 0 {
+					t.Fatalf("claim-rejected token reached keyFunc %d times", calls)
+				}
+				return
+			}
+			if calls != 1 {
+				t.Fatalf("accepted token: expected 1 keyFunc call, got %d", calls)
+			}
+		})
 	}
 }
