@@ -446,3 +446,62 @@ Distinctions:
 - Ranked readiness: `ranked_ready=false`.
 - Production readiness: `production_certified=false`; production authorization NOT GRANTED.
 - Verdict: `EXTREME_PERFORMANCE_PARTIAL_SUCCESS`, unchanged. Production verdict: `PRODUCTION_NO_GO`.
+
+## Certification remediation (2026-12-20)
+
+This section supersedes the earlier statements about the top-level RLS
+settings optimization (`8df28cfd`) and about the realtime resync failure.
+
+Changes after the integrated tree:
+
+- **Deferred constraint triggers.** `8df28cfd` skipped restoring the role and
+  settings in top-level RLS and tenant-guard transactions, so deferred triggers
+  saw the RLS role, rule and tenant guard at commit. It is reverted (`74325d45`):
+  `core/rls_strict.go` and `core/tenant_scope.go` are identical to the
+  `8039d91a` baseline. The row `WP01/RLS` in the checklist is therefore
+  REVERTED, not retained. Regression tests pin the commit-time state; the role a
+  deferred trigger sees differs by server version (PostgreSQL 18 uses the role
+  that queued the row, 17 the role current at commit), as on the baseline.
+- **Update status precedence and hooks.** Compared with the baseline on the same
+  inputs: the status codes for a missing record (six body variants) and the
+  `Trigger` call order (ten scenarios) are identical. A test pins the statuses.
+- **Signing key.** `OPERATIONS.md` states that every dump, backup, replica and
+  clone contains `ruxbase_rls.snapshot_key` and that rotation is unsupported.
+- **Diagnostics.** The soak verifier now logs why a journal read failed.
+
+Validation of `a246df4e` (clean worktree, local PostgreSQL 17 and 18):
+
+| Check | Result on each version |
+| --- | --- |
+| `scripts/ci-test.sh`, including E2E and parity | 6836 pass, 16 skip, 0 fail; E2E 303 pass, 5 skip |
+| Race: CI focused list, realtime evidence, RLS, hooks | 473 pass, 0 fail, 0 data races |
+| RLS strict mode (`apis`, `tests`) | 1529 pass, 0 fail |
+| SDK, default and strict | exit 0 (28/28 in the checked log) |
+| Upgrade, binary rollback, backup and restore with real binaries | 64 checks pass, 0 fail |
+
+Build, vet, `make lint` and the SQL pattern check pass. Migration
+`1763100000` has no down migration: rollback means running the previous binary.
+
+Not run locally: the 16 skipped tests (dedicated WAL, crash, standby, embedded
+PostgreSQL and performance fixtures), the Linux container jobs that run only in
+CI, and the full `backup-verify.sh` (it needs the soak staging dataset).
+
+Realtime resync failure (`...SSEPoolFormalRecoveryAfterResyncThroughTheCampaignRuntime`,
+the earlier PG18 failure is preserved as a failure):
+
+- The test deletes the whole retained journal from a goroutine that polls every
+  5 ms. Delaying that delete by 3.0 to 3.5 s in a scratch copy reproduces the
+  original signature (`resyncs=2 verified=0 unresolved=2`, "the journal
+  inventory is unavailable") in 4 of 4 baseline runs on PG17 and PG18, and once
+  on the candidate. Other delays pass or force no resync.
+- Logged cause: the delete removes the newest journal row after writes stopped,
+  later connections still report that row as their bind position, and the
+  independent verifier rejects the missing anchor (fail closed).
+- A held cluster snapshot horizon did not reproduce it.
+- Proposed classification: pre-existing, harness-induced. It is not closed until
+  independent reviewers confirm it. Not tested: whether retention pruning of an
+  idle journal can leave a production server reporting a pruned position.
+
+Certification verdicts are not recorded here; see `certification/pr-96/`.
+No performance campaign was run; the measurement budget is unchanged (9.7 s).
+`ranked_ready=false`, `production_certified=false`, `PRODUCTION_NO_GO`.
