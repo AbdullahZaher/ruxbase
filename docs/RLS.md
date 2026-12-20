@@ -250,9 +250,11 @@ are still checked by the API).
 
 Limitations:
 
-- A top-level RLS or tenant scoped transaction does not reset its role and
-  settings before the commit: deferred constraint triggers added by extensions
-  run with them.
+- Deferred constraint triggers added by extensions run at commit, after a
+  top-level RLS or tenant scoped transaction has reset its role and settings.
+  PostgreSQL 18 still runs such a trigger as the role that queued the row
+  (`ruxbase_api` for a write made under an RLS rule); PostgreSQL 17 runs it as
+  the role current at commit.
 - The Go and JS code (hooks, custom routes, cron jobs) is trusted and not
   restricted, except for the writes made during the API requests above.
 - The SQL RPC functions run with the app role and are not restricted.
