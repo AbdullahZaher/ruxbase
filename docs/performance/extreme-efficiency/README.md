@@ -498,9 +498,21 @@ the earlier PG18 failure is preserved as a failure):
   later connections still report that row as their bind position, and the
   independent verifier rejects the missing anchor (fail closed).
 - A held cluster snapshot horizon did not reproduce it.
-- Proposed classification: pre-existing, harness-induced. It is not closed until
-  independent reviewers confirm it. Not tested: whether retention pruning of an
-  idle journal can leave a production server reporting a pruned position.
+- The same outcome is reachable with the product's own retention job: replacing
+  the bare `DELETE` with `Cluster().DeleteExpired()` over aged rows gives
+  `verified=0 unresolved=2` with the delay on PG17 and PG18 (candidate and
+  baseline), and `verified=1` without it. So the failure is not only a harness
+  artifact. It needs the whole journal pruned with no later write, which real
+  retention (5 minutes) does only after an idle period.
+- Effect of that state: clients resuming from a pruned position are told to
+  resynchronize (nothing is silently lost), and the independent verifier reports
+  the recovery unresolved, never verified. The behavior predates this branch.
+  The verifier limitation itself is not changed here.
+- Test change: the harness now writes one row per tenant after its delete, so
+  the state it verifies from always exists (passes with and without the 3 s
+  delay on PG17 and PG18).
+  `TestPostgreSQL_SSEVerifierFailsClosedAfterRetentionPrunesTheJournal` pins
+  the fail-closed outcome with real retention. No product code changed.
 
 Certification verdicts are not recorded here; see `certification/pr-96/`.
 No performance campaign was run; the measurement budget is unchanged (9.7 s).
