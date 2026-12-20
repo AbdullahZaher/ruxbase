@@ -1,0 +1,422 @@
+{
+  "kind": "A11_AGENT_CERTIFICATION",
+  "schema_version": 1,
+  "pr": 96,
+  "role": "primary",
+  "candidate": {
+    "commit": "99ffd627e0a47e5f142b9aede703fd4f350a1630",
+    "tree": "40439998f30b11ccce829af68f41fe99f33e7c7b",
+    "base": "8039d91a541a6ab12f137faba121420e360b11b1"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-haiku-5-5",
+    "session_id": "13e0aef7-e91c-4a5b-af42-56a2d7c9cf9c",
+    "invoked_at": "2026-12-20T19:07:41Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "31a74da8-c5df-48d5-9808-bd054da86ce7",
+      "c818265f-0892-4d87-beed-da8ab45b0c54"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "apis/export_test.go",
+    "apis/middlewares.go",
+    "apis/middlewares_gzip.go",
+    "apis/middlewares_gzip_test.go",
+    "apis/middlewares_rate_limit.go",
+    "apis/middlewares_rate_limit_test.go",
+    "apis/middlewares_test.go",
+    "apis/realtime.go",
+    "apis/realtime_end_position_test.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_subscription_match_test.go",
+    "apis/realtime_test.go",
+    "apis/record_crud.go",
+    "apis/record_crud_create_export_error_test.go",
+    "apis/record_crud_manage_skip_test.go",
+    "apis/record_crud_update_precedence_test.go",
+    "apis/record_enrich_fastpath_test.go",
+    "apis/record_helpers.go",
+    "apis/record_list_exposed_ids_test.go",
+    "apis/record_update_plain_data_test.go",
+    "bench/soak/internal/journeys/sse_formal.go",
+    "bench/soak/internal/sseevidence/source.go",
+    "bench/soak/internal/verifier/pool_evidence_retention_test.go",
+    "bench/soak/internal/verifier/pool_evidence_runtime_test.go",
+    "bench/soak/scripts/backup-verify.sh",
+    "core/backup_pg.go",
+    "core/record_field_resolver.go",
+    "core/record_field_resolver_lazy_test.go",
+    "core/record_model.go",
+    "core/record_model_alloc_test.go",
+    "core/record_query.go",
+    "core/record_query_test.go",
+    "core/rls.go",
+    "core/rls_deferred_trigger_test.go",
+    "core/rls_settings_restore_test.go",
+    "core/rls_sync.go",
+    "core/rls_test.go",
+    "core/table_primary_key.go",
+    "docs/OPERATIONS.md",
+    "docs/RLS.md",
+    "docs/contracts/reference.json",
+    "docs/performance/extreme-efficiency/BUDGET.json",
+    "docs/performance/extreme-efficiency/CHECKLIST.md",
+    "docs/performance/extreme-efficiency/PLAN.md",
+    "docs/performance/extreme-efficiency/README.md",
+    "migrations/1762900000_ruxbase_realtime_hooks_lookup_index.go",
+    "migrations/1763000000_ruxbase_realtime_capture_pending_index.go",
+    "migrations/1763100000_ruxbase_rls_auth_snapshot.go",
+    "migrations/realtime_capture_pending_index_test.go",
+    "migrations/realtime_hooks_lookup_index_test.go",
+    "tests/e2e/rls_auth_forgery_test.go",
+    "tests/e2e/rls_auth_isolation_test.go",
+    "tests/e2e/rls_auth_restore_test.go",
+    "tests/e2e/rls_auth_snapshot_test.go",
+    "tests/e2e/rls_auth_upgrade_test.go",
+    "tests/golden/rls-auth-functions.sql",
+    "tests/golden/rls-fixtures.sql",
+    "tools/hook/hook.go",
+    "tools/hook/hook_test.go",
+    "tools/router/event.go",
+    "tools/router/event_test.go",
+    "tools/router/router.go",
+    "tools/router/unmarshal_request_data.go",
+    "tools/router/unmarshal_request_data_test.go",
+    "tools/search/filter_pg.go",
+    "tools/search/filter_pg_alloc_test.go",
+    "tools/search/provider.go",
+    "tools/search/provider_count_test.go",
+    "tools/security/jwt.go",
+    "tools/security/jwt_test.go",
+    "tools/store/store.go",
+    "tools/store/store_test.go",
+    "tools/subscriptions/client.go"
+  ],
+  "evidence": [
+    {
+      "ref": "docs/performance/extreme-efficiency/README.md",
+      "sha256": "bf8420f1b3c124c5bb7f76889c810a3cb1241f573690516cf13c6ef6744e1568",
+      "description": "candidate README, section Certification remediation (read by A11)"
+    },
+    {
+      "ref": "logs/f13-pg18-deferred.log",
+      "sha256": "c5f83e2421a99345319b7041fc675765563e6e29c7002ed8bcad4e7f858354da",
+      "description": "99ffd627 code (identical to 854b655b): deferred-trigger and settings-lifecycle tests, PostgreSQL 18: 6 pass, 0 fail"
+    },
+    {
+      "ref": "logs/key-restore-migrated-pg18.log",
+      "sha256": "d7dfb11f74e8b4c646e1f2a9e97a0e7706689c885798a7b4a01b94c24c163a91",
+      "description": "restore of a post-upgrade backup (contains snapshot_key data) into a database initialised by migrations, PostgreSQL 18: pass"
+    },
+    {
+      "ref": "logs/key-restore-same-pg18.log",
+      "sha256": "2b9c4c031aecb67eb5c0d4edde6320e241332a11bff2682ef99ed57d960632e1",
+      "description": "same restore: restored snapshot_key equals the source key (boolean only; no value recorded): true"
+    },
+    {
+      "ref": "logs/key-restore-policy2-pg18.log",
+      "sha256": "76e88d0d6a8e707c3ab57fa7268105964799500265efff923493419346e72d62",
+      "description": "same restore, then restart (bootstrap and system migrations), join-rule list matches the oracle: 2 of 2"
+    },
+    {
+      "ref": "logs/key-restore-bare-pg18.log",
+      "sha256": "45c0466eee92d1e8396727015b50d71335d64f8eb1d3eaf947f8413198574781",
+      "description": "restore of a post-upgrade backup into a bare empty database (no migrations), restart, key and policy checks: pass"
+    },
+    {
+      "ref": "logs/c854-bare-d0.log",
+      "sha256": "b5795b0da879ec95cf3fef003b1c868b3379786c03f42c6f77cfd575c4a68798",
+      "description": "candidate 854b655b, committed harness with post-delete writes, no delay: pass"
+    },
+    {
+      "ref": "logs/c854-bare-d3000.log",
+      "sha256": "6c88140c3b24b06d224a65876054c0d7a89ae8b310d9fce91b0f2db8e16b7664",
+      "description": "candidate, bare delete, 3000 ms injected delay (scratch injection, default path unchanged): pass"
+    },
+    {
+      "ref": "logs/c854-bare-d3000-run2.log",
+      "sha256": "b4601456cc47530b17f6f8882886a5359009f835672aaa9f57a0d1d998bb26a2",
+      "description": "candidate, bare delete, 3000 ms, run 2: pass"
+    },
+    {
+      "ref": "logs/c854-real-d0.log",
+      "sha256": "3a2af461daa9b90a61c2a76259b0b62522b67100f2a1117d76783578fe7cb4e3",
+      "description": "candidate, real retention job (Cluster DeleteExpired over aged rows), no delay: pass"
+    },
+    {
+      "ref": "logs/c854-real-d3000.log",
+      "sha256": "05c0e758ded36c1a467520e0a6d5b58032e9a5d5e151705c02937fc35eaac06c",
+      "description": "candidate, real retention job, 3000 ms delay: pass"
+    },
+    {
+      "ref": "logs/c854-real-d3000-run2.log",
+      "sha256": "df22baa134c5faebd86ea9d34792126b7eb779e0d15632ed36dd27f7909dc10d",
+      "description": "candidate, real retention job, 3000 ms delay, run 2: pass"
+    },
+    {
+      "ref": "logs/b854-bare-d3000.log",
+      "sha256": "13a24d5e6ac42f185cf72dc6eb113115962c9166fa2be754d7c857e9c9a97983",
+      "description": "merge-base with the same new harness, bare delete, 3000 ms: pass"
+    },
+    {
+      "ref": "logs/b854-real-d3000.log",
+      "sha256": "cc5add44d37436bb73598b44181d195d8a9504b87445d3be66ee53a7225d0610",
+      "description": "merge-base with the same new harness, real retention, 3000 ms: pass"
+    },
+    {
+      "ref": "logs/b854-real-d3000-run2.log",
+      "sha256": "781e0ed0b85f0731fb444901fa525e997b405360f685acb9933613112a8a4727",
+      "description": "merge-base with the same new harness, real retention, 3000 ms, run 2: pass"
+    },
+    {
+      "ref": "logs/b854-real-d0.log",
+      "sha256": "8643319e2d99fdbc4075e81b70bfec2195c5f29eefcb7cbfe414d3355643fcb8",
+      "description": "merge-base with the same new harness, real retention, no delay: pass"
+    },
+    {
+      "ref": "logs/retention-cand854-pg18.log",
+      "sha256": "d33f97c97b3054660d7b76eccc1dea5374eb6df7e20c14602c51df30f9be51ac",
+      "description": "new TestPostgreSQL_SSEVerifierFailsClosedAfterRetentionPrunesTheJournal, candidate, PG18: pass"
+    },
+    {
+      "ref": "logs/retention-base854-pg18.log",
+      "sha256": "58fe2f72e5f5c879267a8d5da7d436e1062adf2568353dc7dd3a5a67fb3358f8",
+      "description": "same retention test on merge-base, PG18: pass"
+    },
+    {
+      "ref": "logs/f1-cand22-d3000.log",
+      "sha256": "ea47715c0dd6537216b4f98a9e8293a0ba566a82cde42df8bdec6d174c425357",
+      "description": "candidate c22d50ee, old harness, 3000 ms: fail, same signature (historical)"
+    },
+    {
+      "ref": "logs/f1-base22-d3000.log",
+      "sha256": "e2da670fff599d3c98f96db87d9d73282b548d3811c09528c4e326dc4951d229",
+      "description": "merge-base, old harness, 3000 ms: fail, same signature (historical)"
+    },
+    {
+      "ref": "logs/f1-cand22-d3500.log",
+      "sha256": "b480aff69790d3996457a23556a641abc882332c5ec7afb4933ca70636c00f60",
+      "description": "candidate c22d50ee, old harness, 3500 ms: fail (historical)"
+    },
+    {
+      "ref": "logs/f1-base22-d3500.log",
+      "sha256": "8a6a10bcd4f5a8f46423af1b133f51010ff85c0070c4bcac49565024b2cff2e9",
+      "description": "merge-base, old harness, 3500 ms: fail (historical)"
+    },
+    {
+      "ref": "logs/f1-unmodified-pg18-run1.log",
+      "sha256": "4995beca23741b8caaad0285fbf58367df3446e4fb46bdb61bf07ee155a0ed88",
+      "description": "candidate c22d50ee, committed harness, no delay: pass (historical)"
+    },
+    {
+      "ref": "f1-fix/fix-pg18-d3000.log",
+      "sha256": "325a9d4a468dd95f6f4e5faf7f3d6b6a860139abd34d8d3f6e664ab567836edb",
+      "description": "implementer fix run, bare delete with writes, PG18, 3000 ms (not reproduced by A11; reference only)"
+    },
+    {
+      "ref": "f1-retention/realprune-pg18-d3000.log",
+      "sha256": "939245276a3041f2bf19609a66e95fb2505a805481eba3df7f93b45f560ee0b7",
+      "description": "implementer real-retention run on the pre-fix harness, PG18, 3000 ms: fail (reference only)"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "99ffd627 (code identical to 854b655b): go test ./core -run DeferredTrigger|SettingsLifecycle (PG18)",
+      "outcome": "pass",
+      "result": "6 PASS, 0 FAIL"
+    },
+    {
+      "command": "scratch restore of a post-upgrade backup into a migrated empty database, then restart, key and policy checks (PG18)",
+      "outcome": "pass",
+      "result": "key equal, 2 of 2 rows match the oracle"
+    },
+    {
+      "command": "scratch restore of a post-upgrade backup into a bare empty database, then restart, key and policy checks (PG18)",
+      "outcome": "pass",
+      "result": "key equal, 2 of 2 rows match the oracle"
+    },
+    {
+      "command": "candidate 854b655b, committed harness with post-delete writes, no delay (PG18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "candidate, bare delete, 3000 ms injected delay, two runs (PG18)",
+      "outcome": "pass",
+      "result": "resyncs=1 verified=1 unresolved=0"
+    },
+    {
+      "command": "candidate, real retention job, no delay and 3000 ms, three runs (PG18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "merge-base with the same new harness, bare and real retention, 3000 ms and no delay (PG18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "new retention test TestPostgreSQL_SSEVerifierFailsClosedAfterRetentionPrunesTheJournal, candidate and merge-base (PG18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go build ./... and go vet -structtag=false ./bench/soak/internal/verifier (scratch copy with env-gated injection)",
+      "outcome": "pass"
+    },
+    {
+      "command": "old harness, candidate c22d50ee, 3000-3500 ms delay (historical, not this commit)",
+      "outcome": "fail",
+      "finding": "F9",
+      "result": "resyncs=2 verified=0 unresolved=2, same on merge-base"
+    },
+    {
+      "command": "tools, core, apis and e2e targeted tests on c22d50ee (PG18)",
+      "outcome": "not_run",
+      "reason": "product code unchanged since c22d50ee; not re-run on this commit by A11"
+    },
+    {
+      "command": "PostgreSQL 17 suites",
+      "outcome": "not_run",
+      "reason": "assigned to the other reviewer; this review ran PostgreSQL 18 only"
+    },
+    {
+      "command": "full PostgreSQL suites (ci-test, make test-accept, SDK)",
+      "outcome": "not_run",
+      "reason": "not executed in this pass"
+    },
+    {
+      "command": "certification gate evaluation",
+      "outcome": "not_run",
+      "reason": "owner pipeline"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "The PG18 resync test failure is harness-induced. Under the pre-fix harness (bare delete of the whole journal during a planned reconnect, delay 3000-3500 ms), the candidate and the merge-base both fail with resyncs=2 verified=0 unresolved=2, and the real retention job gives the same result. The product fails closed (replay_unavailable; ambiguous, never verified). With the new harness (one write per tenant after the delete) the test passes on both trees, with and without delay, bare and real retention. No candidate-specific difference was found."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Top-level RLS and tenant-guard transactions: core/rls_strict.go and core/tenant_scope.go are byte-identical to the merge-base (same blob hashes; unchanged since c22d50ee). Deferred-trigger tests pass on PostgreSQL 18 in the earlier run on c22d50ee; product code is unchanged on this commit."
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Owner decision (received 2026-12-20, from the coordinating session): inclusion of ruxbase_rls.snapshot_key in authorized, protected backups is accepted, provided that backup confidentiality, access restrictions, restoration integrity and documented key-handling requirements are preserved, and the key is not exposed in logs, public artifacts, certification records or application-accessible paths. A11 verification at 854b655b: (1) access: the table is created with REVOKE ALL FROM PUBLIC and the restricted roles and has RLS enabled (core/rls_sync.go); the signing MAC is inlined in the owner-security functions, so no role can call a signing function (rls_sync.go rlsSnapshotMACSQL); TestRLSSnapshotSigningIsPrivate and TestRLSBlanketFunctionGrantDoesNotAllowForgery cover the denials. (2) documentation: docs/OPERATIONS.md states that dumps and clones contain the key, requires protection like a credential, deletion of unneeded clones, and that restore keeps the key; docs/RLS.md links to it. (3) restore: the restore path keeps the key (INSERT ... ON CONFLICT DO NOTHING), and TestRLSRestoreBackupTakenBeforeSnapshotObjects restores over a database with the objects. Restore onto an empty database, previously untested, is now tested by A11 on PostgreSQL 18 (scratch copy of the same code): a post-upgrade dump restored into a migrated empty database and into a bare empty database. In both, the restored snapshot_key equals the source key (boolean comparison only; no value recorded) and, after the restart that the operations guide requires, join-rule policy results match the oracle. Before the restart the restored role is denied (permission denied on the table, because the restore runs with --no-privileges): fail closed, but the operator must restart the app before use. (4) logs: no Go code reads snapshot_key (grep); the only log path, the development query log in core/base.go, prints SQL text, and the SQL text contains only gen_random_bytes(32), not a value. A11 did not query the table and wrote no key value anywhere. (5) application paths: /api/sql requires superuser auth; no native-table expose path was found that reaches ruxbase_rls (grep only, not exhaustive). Conclusion: the four conditions hold as implemented and documented, with the expose-path check was not exhaustive. The acceptance covers this residual only; the other findings and the verdict are A11's own."
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "A missing record with a malformed JSON body returns 400 in the candidate; the merge-base returns the same status (its test passes on the merge-base tree). Not a regression."
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Migrations 1762900000 and 1763000000 use plain CREATE INDEX IF NOT EXISTS, which takes a SHARE lock during upgrade; the operations guide gives a CONCURRENTLY pre-build. Not measured."
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Migration 1763100000 has no down migration; rollback means the previous binary (documented). Not exercised here."
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "hook.Trigger copy-on-write rewrite. Merge-base hook tests pass against the candidate implementation (earlier run on c22d50ee; hook code unchanged). Re-entrancy and concurrent Bind or Unbind during Trigger are not covered; no -race run here."
+    },
+    {
+      "id": "F8",
+      "severity": "high",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Coverage: all 73 changed files are now listed in inspected_files. Production code was read as diffs and in full for the paths named in the review; tests were read as diffs, with the long repeated assertion blocks of core/rls_settings_restore_test.go checked by grep of their structure and assertions. No changed file is listed without having been read."
+    },
+    {
+      "id": "F9",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Historical: the failing injected-delay runs were on c22d50ee with the pre-fix harness. The same variants pass on this commit with the new harness (see tests executed)."
+    },
+    {
+      "id": "F10",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Idle retention prunes the journal and records gap markers that currentEndPosition reports as bind positions. A client resuming from a pruned position gets PB_RESYNC_REQUIRED (candidate PG18 re-run on c22d50ee; the merge-base is the same). Fail-closed; a forced-resync cost for idle clients, not silent loss."
+    },
+    {
+      "id": "F11",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Terminal-chain ambiguity is logged (journal anchor missing) but not gated: the test counts resync generations only. The new harness removes the failing generation from the gated count, so the residual ambiguity is no longer asserted by any test."
+    },
+    {
+      "id": "F13",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Verified at 99ffd627. The new docs/RLS.md sentence says deferred constraint triggers run at commit after a top-level RLS or tenant scoped transaction has reset its role and settings, and that PostgreSQL 18 runs such a trigger as the queuing role (ruxbase_api). Code: runAsRLSAPIRole (core/rls_strict.go) and RunWithTenantWriteGuard (core/tenant_scope.go, setGuard(previous)) both restore their previous values before returning. Tests on PostgreSQL 18: all six deferred-trigger and settings-lifecycle tests pass; the trigger role assertion is deferredRLSInsertRole, which returns ruxbase_api for PostgreSQL 18 and the caller role for earlier versions. The PostgreSQL 17 half of the sentence rests on that test expectation; A11 did not run PostgreSQL 17."
+    },
+    {
+      "id": "F15",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "docs/OPERATIONS.md still says 'A restore into a completely empty database was not tested'. A11 tested it on PostgreSQL 18 with the same code (see F3). Update the sentence, and state the restart requirement: after restore, the restored database denies the restricted roles until the app starts again (grants are not restored with --no-privileges)."
+    },
+    {
+      "id": "F14",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "tools/router/event_test.go contains an empty func init() {} with no purpose; remove it in a later cleanup."
+    },
+    {
+      "id": "F12",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The new harness changes the scenario: the candidate now sees resyncs=1 instead of resyncs=2 (the second resync no longer occurs). The old two-resync scenario is no longer exercised by the committed test."
+    }
+  ],
+  "limitations": [
+    "Read-only review: scratch exports of the candidate and merge-base, plus one scratch test file in the scratch export for the restore checks (deleted afterwards); no repository writes, commits, pushes or branch changes.",
+    "A11 did not read the other reviewer's output and did not use PostgreSQL 17.",
+    "All 73 changed files are listed in inspected_files. The long assertion blocks of core/rls_settings_restore_test.go were checked by structure and grep, not line by line.",
+    "The F1 variants with an injected delay were built in scratch copies (env-gated; the default path is the committed DELETE or writes); the implementer's patch file was not used.",
+    "The real-retention variant exercises Cluster DeleteExpired over aged rows; it was not run under PostgreSQL 17 by A11.",
+    "Not tested: whether the verifier reads a pruned bind position correctly beyond the fail-closed retention test.",
+    "The owner accepted the signing-key residual under four conditions (F3); A11 verified them as implemented and documented, and did not write any key value.",
+    "A11 did not run scripts/upgrade_restore.py or any PostgreSQL 17 suite; the other reviewer covered PostgreSQL 17.",
+    "Evidence logs are held privately by the owner and are referenced by name and SHA-256 only.",
+    "The delta from 854b655b is docs-only (three files); the code was verified identical by git diff, and the test runs used the 854b655b scratch export, which has the same code."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-96/primary.md",
+    "sha256": "e9e46f678ebc2b126c811c4c9c7596419eb3f5486b276c24b77ede15d2e1df31"
+  }
+}
