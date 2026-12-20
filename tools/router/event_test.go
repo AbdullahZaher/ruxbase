@@ -474,6 +474,77 @@ func TestEventJSON(t *testing.T) {
 	}
 }
 
+func TestEventJSONFieldsQueryForms(t *testing.T) {
+	t.Parallel()
+
+	scenarios := []struct {
+		name     string
+		rawQuery string
+		status   int
+		expected map[string]any
+	}{
+		{
+			name:     "literal fields key is picked for success status",
+			rawQuery: "fields=a",
+			status:   200,
+			expected: map[string]any{"a": float64(1)},
+		},
+		{
+			name:     "percent-encoded fields key is picked for success status",
+			rawQuery: "%66ields=a",
+			status:   200,
+			expected: map[string]any{"a": float64(1)},
+		},
+		{
+			name:     "no query string keeps the full body",
+			rawQuery: "",
+			status:   200,
+			expected: map[string]any{"a": float64(1), "b": float64(2)},
+		},
+		{
+			name:     "query without fields key keeps the full body",
+			rawQuery: "page=2&sort=a",
+			status:   200,
+			expected: map[string]any{"a": float64(1), "b": float64(2)},
+		},
+		{
+			name:     "fields key is ignored for error status",
+			rawQuery: "fields=a",
+			status:   400,
+			expected: map[string]any{"a": float64(1), "b": float64(2)},
+		},
+	}
+
+	for _, s := range scenarios {
+		t.Run(s.name, func(t *testing.T) {
+			req, err := http.NewRequest(http.MethodGet, "/", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.URL.RawQuery = s.rawQuery
+
+			rec := httptest.NewRecorder()
+			event := &router.Event{
+				Request:  req,
+				Response: &router.ResponseWriter{ResponseWriter: rec},
+			}
+
+			if err := event.JSON(s.status, map[string]any{"a": 1, "b": 2}); err != nil {
+				t.Fatalf("Expected nil JSON error, got %v", err)
+			}
+
+			var got map[string]any
+			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+				t.Fatalf("Failed to decode response body %q: %v", rec.Body.String(), err)
+			}
+
+			if fmt.Sprint(got) != fmt.Sprint(s.expected) {
+				t.Fatalf("Expected body %v, got %v", s.expected, got)
+			}
+		})
+	}
+}
+
 func TestEventJSONPickError(t *testing.T) {
 	t.Parallel()
 

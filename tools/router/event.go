@@ -180,6 +180,20 @@ func (e *Event) HTML(status int, data string) error {
 
 const jsonFieldsParam = "fields"
 
+// requestFieldsParam returns the first value of the "fields" query parameter of r.
+//
+// The query string is parsed only when its raw form could contain the key
+// (literal or percent-encoded), which avoids allocating a url.Values map
+// for the common requests without a "fields" parameter.
+func requestFieldsParam(r *http.Request) string {
+	raw := r.URL.RawQuery
+	if !strings.Contains(raw, jsonFieldsParam) && !strings.Contains(raw, "%") {
+		return ""
+	}
+
+	return r.URL.Query().Get(jsonFieldsParam)
+}
+
 // JSON writes a JSON response.
 //
 // It also provides a generic response data fields picker if the "fields" query parameter is set.
@@ -190,8 +204,11 @@ const jsonFieldsParam = "fields"
 // with earlier versions and to prevent unnecessary causing a response error.
 func (e *Event) JSON(status int, data any) error {
 	// try to pick only the requested fields (currently allowed only for "success" responses)
-	rawFields := e.Request.URL.Query().Get(jsonFieldsParam)
-	if rawFields != "" && status >= 200 && status <= 299 {
+	rawFields := ""
+	if status >= 200 && status <= 299 {
+		rawFields = requestFieldsParam(e.Request)
+	}
+	if rawFields != "" {
 		modified, err := picker.Pick(data, rawFields)
 		if err == nil {
 			data = modified
