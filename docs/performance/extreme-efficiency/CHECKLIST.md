@@ -14,7 +14,7 @@
 - Status: `ALL_ACTIONABLE_OPTIMIZATION_IMPLEMENTATION_COMPLETE`.
 - Status: `IMPLEMENTATION_FREEZE_ESTABLISHED`.
 - Remaining measurement ledger: `1,619.60 seconds`.
-- Router race: `IMPLEMENTED_PENDING_VALIDATION` as commit `d44de264`; 10 repeated `go test -count=10 -race ./tools/router` passes were observed.
+- Router race: `IMPLEMENTED_AND_VALIDATED` (test-only fix in `d44de264`; 10 repeated `go test -count=10 -race ./tools/router` passes at `d44de264`; full PG17/PG18 suites pass at `1403d14f`).
 - RLS/materialized-auth: `BLOCKED_WITH_EXPLICIT_REASON` pending independent A11 security equivalence review.
 - Durable realtime journal stamp removal: `REJECTED_FOR_CORRECTNESS_OR_SAFETY` because replay/recovery equivalence was not proven.
 - Realtime fan-out snapshot reuse: `REJECTED_FOR_CORRECTNESS_OR_SAFETY` pending proof of lock, unsubscribe, and authorization refresh semantics.
@@ -402,48 +402,64 @@ Dependencies: RES04.
 ## WP08 — Final matched validation, capacity, freeze
 
 ### VAL01 — Freeze candidate and prepare images (M)
+
+> **Status 2026-12-20: PARTIAL (local).** Candidate `1403d14f` is frozen and verified locally (exact SHA and tree, clean tracked worktree). No LAN images were built and no remote source bundle was produced.
 Dependencies: G2.
 - [ ] Exact final A/B immutable source/image/tree identities, deterministic build inputs, toolchain/config and safe migration/switch strategy verified.
 - [ ] Check clean worktree, no secret/public address/interface in commits, no untracked artifacts in build context.
 - [ ] Verification: image revision labels + immutable IDs + source bundle/tree checks, no edits after freeze without revalidation.
 
 ### VAL02 — Final independent pre-run safety review (S)
+
+> **Status 2026-12-20: BLOCKED.** No owner-appointed independent reviewer is available in this environment. A self-review or a generic fresh-context review is not substituted.
 Dependencies: VAL01.
 - [ ] Targeted reviewer verifies high-risk retained auth/realtime/count/migration changes and harness admission against exact SHA/tree.
 - [ ] No unresolved Critical/Important, all mandatory crash/contract regressions green or risky change reverted.
 - [ ] Verification: review record with independent provenance, not self-review or GitHub approval claim.
 
 ### VAL03 — Execute paired 30-trial campaign (L operational; no code)
+
+> **Status 2026-12-20: BLOCKED.** Owner authorization for live LAN load was not granted, and the approved LAN SUT was unreachable earlier (ICMP and TCP/22 failed). No paired trials were run.
 Dependencies: VAL02, MEAS03. FINAL_PAIRED bucket 600 s.
 - [ ] Reserve entire declared workload/teardown, alternate AB/BA five pairs, 3 modes/side; each 10 s warm-up + 10 s measured.
 - [ ] Per block actual image, parent slice limits/membership, generator headroom, authorization, canonical persisted integrity before/after, all mixed writes restored.
 - [ ] Verification: 30 measured receipts including failures, raw summaries and manifests; true exit codes and watchdog, exact switch order and budget. Stop and preserve evidence on failed guard.
 
 ### VAL04 — Analyze paired evidence (S/M)
+
+> **Status 2026-12-20: NOT RUN.** Depends on VAL03. Local matched evidence (`e9931c3a`, loopback, not ranked) is diagnostic only and is not a paired-trial analysis.
 Dependencies: VAL03.
 - [ ] Recompute metrics from raw identical definitions: per-pair values, medians, ranges/worst, method tails, SLO goodput, parent CPU/memory and counts.
 - [ ] Check all hard guards and targets vs predeclared contract, no missing-pair success, no claim within noise, no percentage without denominator.
 - [ ] Verification: A/B comparison table and manifest, explicit unmet/stretch/invalid/not-run labels.
 
 ### VAL05 — Short-window capacity ladders (L operational)
+
+> **Status 2026-12-20: BLOCKED.** Depends on VAL04 and LAN access. No capacity ladder was run; no user-count claim is made.
 Dependencies: VAL04 with integrity/contract intact. CAPACITY 420 s.
 - [ ] Predeclared Read/Query/Mixed ladder; stop mode at first failed cell, shared safety failure aborts. No change of workload/rate after data.
 - [ ] At most two extra confirmation windows per mode at highest safe passing rate; no automatic retries.
 - [ ] Verification: exact goodput/latency/error/parent limits and integrity, observed/confirmed rate distinction, no user count claim from throughput alone.
 
 ### VAL06 — Auth/realtime and optional competitor cohorts (L operational)
+
+> **Status 2026-12-20: NOT RUN.** No LAN cohort was authorized. No competitor addendum was approved. Local realtime fan-out and Audit10 smoke profiles are not substitutes for these cohorts.
 Dependencies: VAL04, RT05, explicit optional authority. AUTH_REALTIME 120 s; competitive addendum not included.
 - [ ] Run only qualified equivalent existing harness within allocated budget; report blocked/pending/nonequivalent and avoid rankings without matched evidence.
 - [ ] Competitors only when owner approves separate bounded addendum, pinned sources and equal resource/operation/security/durability; Appwrite blocked, PocketBase excluded, no retune.
 - [ ] Verification: per-cell plan/receipt, delivered SSE/owed and actual connections if applicable, no extrapolated concurrency, honest limitations.
 
 ### VAL07 — Full regression matrix and exact final review (M/L)
+
+> **Status 2026-12-20: PARTIAL.** Local matrix passed at `1403d14f`: build, vet, gofmt, lint, SQL pattern check, full PG18 and PG17 suites (6797 pass, 0 fail each), `-race` auth and realtime, SDK (28/28), and Audit10 smoke profiles plus backup restore. Capacity smoke is BLOCKED (no Linux cgroup v2 on the host). Independent A11 review is BLOCKED.
 Dependencies: VAL04–06 dispositions.
 - [ ] Run repo-required build/vet/lint/SQL/gofmt, PG17/18, relevant auth/RLS/CRUD/migration/crash/realtime/multinode, SDK/e2e/acceptance as applicable; Linux authoritative harness, Mac known failures tagged. Capture skips explicitly, never mark not-run as pass.
 - [ ] Independent A11 exact final SHA/tree review including harness, source lock, all raw evidence and budget; resolve Critical/Important or BLOCKED. Changed final candidate requires revalidation or withheld verdict.
 - [ ] Verification: TEST-MATRIX + REVIEW, local vs remote CI separate; fully green required remote CI only if run/authorized, otherwise partial not ready.
 
 ### VAL08 — Seal evidence, cleanup and final freeze (S/M)
+
+> **Status 2026-12-20: PARTIAL (local).** Local evidence is sealed with SHA-256 sums. Test fixture databases were cleaned on both servers. No LAN or host cleanup applies.
 Dependencies: VAL07.
 - [ ] Stop owned processes, restore agreed safe stack state/verified image and data, preserve volumes; root-owner rollback only after no public listener. Record host state and owner actions.
 - [ ] Seal and verify private artifacts and sanitized report hashes; classify READY / PARTIAL_SUCCESS / BLOCKED and diagnostic/ranked/production flags per plan.
@@ -453,6 +469,8 @@ Dependencies: VAL07.
 ---
 
 ## G5 final acceptance checklist — do not conflate partial with full
+
+> **Status 2026-12-20: NOT MET.** Paired LAN campaign, capacity, auth/realtime cohorts and independent A11 review were not performed. The local engineering validation at `1403d14f` is complete, and the verdict stays `EXTREME_PERFORMANCE_PARTIAL_SUCCESS`.
 
 - [ ] Approved base/candidate/harness trees and actual runtime identities match every trial.
 - [ ] Scoped branch and no secret or unapproved repo/host changes.
@@ -489,3 +507,12 @@ Dependencies: VAL07.
 | WP05/RES | RETAINED LOCAL SLICE (CONTINUATION) | `4d01a43e` / `214834a7...` | private `CONT-20261218T210842Z/local-tests/resolver-stringify-after-pg18-20261219.log` | 2026-12-19T12:24Z | Independent A11 NOT PERFORMED | Shared default allowed-fields slice + lazy `staticRequestInfo`/auth export in `NewRecordFieldResolver`, copy-on-write `stringifyParams`; PG18 list/view -1.2 to -5.2 KB/op; PG17/18 + race/build/vet PASS; no push. |
 | WP04/RTIDX | RETAINED LOCAL SLICE (CONTINUATION) | `58180882` / `c6b01d93...` | private `CONT-20261218T210842Z/local-tests/realtime-wake-explain-pg18-20261219.log` | 2026-12-19T12:32Z | Independent A11 NOT PERFORMED | Partial covering index `idx__realtime_events_hooks_lookup` migration (`1762900000`) for `wakeCaptured`; PG18 `EXPLAIN ANALYZE` 0.860 ms/773 hits/10,263 rows -> 0.019 ms/4 hits/1 row (`Index Only Scan`); reversible down/up verified on PG17/18 + race/build/vet/SQL check PASS; no push. |
 | WP01/CRUD | RETAINED LOCAL SLICE (CONTINUATION) | `6ddc2a87` / `6f506ecb...` | private `CONT-20261218T210842Z/local-tests/crud-manage-skip-after-pg18-20261219.log` | 2026-12-19T12:38Z | Independent A11 NOT PERFORMED | Skip dummy record `Clone`/`DBExport`/CTE and `manageRuleQuery` when `CreateRule` is empty or no auth `ManageRule` applies; PG17/18 CRUD + race/build/vet PASS; budget balance 1,619.60 s; LAN/SUT and ranked claim blocked; no push. |
+| VAL01 | PARTIAL (local) | `1403d14f` / `1cffa939...` | local freeze evidence (outside repo) | 2026-12-20T09:13Z | — | Clean tracked worktree; exact SHA and tree; no LAN images built |
+| VAL02 | BLOCKED | `1403d14f` | `A11-SUBMISSION-PACKAGE` (outside repo) | 2026-12-20 | Owner: reviewer appointment | No owner-appointed independent reviewer available |
+| VAL03 | BLOCKED | — | — | — | Owner: LAN authorization | LAN SUT unreachable earlier; live load not authorized |
+| VAL04 | NOT RUN | — | — | — | — | Depends on VAL03 |
+| VAL05 | BLOCKED | — | — | — | Owner | Depends on VAL04 and LAN access |
+| VAL06 | NOT RUN | — | — | — | Owner: optional addendum | Cohorts not authorized |
+| VAL07 | PARTIAL | `1403d14f` / `1cffa939...` | local matrix (outside repo) | 2026-12-20T09:13Z to 09:30Z | A11 BLOCKED | PG18 and PG17 6797 pass, 0 fail; race clean; SDK 28/28; capacity smoke BLOCKED |
+| VAL08 | PARTIAL (local) | `1403d14f` | SHA-256 sums (outside repo) | 2026-12-20T09:31Z | — | Fixture databases cleaned on both servers; no LAN cleanup applies |
+| CLOSURE | DONE (local) | `1403d14f` (code); this docs commit is separate and code-neutral | README closure section | 2026-12-20 | — | `EXTREME_PERFORMANCE_PARTIAL_SUCCESS`; `ranked_ready=false`; `production_certified=false` |

@@ -250,3 +250,75 @@ live load not granted.
 
 Budget: opening 1,619.60 s; 461.0 s charged in this closure (local diagnostic and test runs);
 **1,158.60 s remaining**. The evidence ledger is outside the repository.
+
+## Final validation and engineering closure (2026-12-20, local only)
+
+Verdict: **`EXTREME_PERFORMANCE_PARTIAL_SUCCESS`** (`ranked_ready=false`, `production_certified=false`). This closes local engineering validation. It does not close independent certification (A11), LAN qualification, or production authorization. No push, merge, PR, deployment or release.
+
+Distinctions:
+
+- Optimization implementation: complete for the retained slices. Materialized-auth RLS is `BLOCKED_WITH_EXPLICIT_REASON` and not activated.
+- Local engineering validation: complete at `1403d14f` for the matrix below.
+- Independent certification (A11): BLOCKED. No owner-appointed independent reviewer is available in this environment.
+- External LAN/SUT qualification: NOT PERFORMED. The SUT was unreachable earlier, and live load was not authorized.
+- Production authorization: NOT GRANTED.
+
+Identities:
+
+- Baseline: `57ebb31d` (tree `ab033786db6a0e5b655b555ff1c8e3ffb796aec5`).
+- Validated code candidate: `1403d14f19294a9198c680cfeba0146ae077edc6` (tree `1cffa939e09046137ad88d5918952175f7255cdd`). Range `57ebb31d..1403d14f`: 35 commits (28 code and test, 7 docs), 50 files, +4022 / −207.
+- This closure is a documentation-only commit after `1403d14f`. It changes no code.
+- Superseded candidates: `e9931c3a` (auth precedence not yet restored) and `400f0282` (precedence restored; an inherited test-code race was fixed in `1403d14f`).
+- Review-record corrections: the message of `cf4dd16f` overstated JWT precedence. It was corrected in `4256aea2`; history was not rewritten. A precedence defect found in `e9931c3a` was fixed in `400f0282`.
+
+Validation at `1403d14f` (PostgreSQL 18.7 and 17.12):
+
+- PASS: `go build ./...`, `go vet -structtag=false ./...`, `gofmt` on changed files, `make lint`, `./scripts/check-sql-patterns.sh`.
+- PASS: full `scripts/ci-test.sh` on PostgreSQL 18 (6797 pass, 16 skip, 0 fail, parity 0 missing) and PostgreSQL 17 (same counts).
+- PASS: `-race` on the auth token tests and on `./apis -run TestRealtime` (no data race reported).
+- PASS: SDK compatibility suite (28 of 28).
+- PASS: Audit10 visibility smoke (strict true and false), network SSE smoke, concurrent fan-out preflight (`DIAGNOSTIC_ONLY`), scope-A backup and restore.
+- BLOCKED: Audit10 capacity smoke (requires a Linux cgroup v2 path). NOT RUN: Audit10 atomic crash runner (no isolated harness in this checkout), WAL streaming (replication role not provisioned), dedicated sync-journal campaigns, realtime performance diagnostic (diagnostic only), embedded PostgreSQL (not full-feature parity).
+
+Failures found and classified:
+
+- Backup tests failed when no PostgreSQL client tools were on PATH. Infrastructure; the local runner now exports the tool paths.
+- Connection-slot errors under full-suite load on the shared local server. Infrastructure: the corrected candidate peaked at 62 (PG18) and 67 (PG17) of 100 connections, with no errors on rerun. No product connection leak identified. The `Makefile` already limits package parallelism for this reason.
+- A data race in `TestRealtimeRecordHiddenFields` and `TestRealtimeRecordResolve`: a test-code defect inherited from `57ebb31d`, reproduced there under `-race`. Fixed in `1403d14f`.
+- Two realtime non-race assertions failed in one full run and did not reproduce when rerun alone or in the next full runs. Cause not established; tracked as residual.
+
+Benchmarks (PostgreSQL 18.7 on loopback, Apple M4 Pro; not LAN, not ranked):
+
+- Matched `e9931c3a` vs `57ebb31d`, medians of two reps unless noted: ReadListSkipTotal −32.4%; ReadList −4.5%; ReadView inconclusive (+2.6%, overlapping ranges over six reps); Create −64.7%, Delete −62.6%, PATCH −64.9% (wall). These write-path deltas are dominated by background realtime backlog work. Request-path SQL is identical per request, so they are not attributed to the write path. AuthPassword −5.8% (bcrypt-bound; CPU unchanged; not attributed). AuthzDenied −0.6%; Search −3.4%; ParallelReadView −5.2%.
+- Realtime fan-out (env-gated; 1024 events; 16 authorized and 8 forbidden clients): candidate ≈ baseline. Every run delivered 16,384 with 0 missing and 0 unexpected. Not rerun at `1403d14f`; realtime code is identical to `e9931c3a`.
+- Spot-check at `1403d14f` (two reps): ReadSingle wall flat; allocations −12%; bytes −9%. ReadList allocations −9%; bytes −5%.
+- Token-authenticated lookup (`FindAuthRecordByToken`, including one record read): allocations 220 → 182 (−17%) and bytes −15%, reproduced in two batches. Wall time and CPU per op are 2–9% above baseline, with overlapping ranges. Unresolved; not claimed as a gain.
+
+Roadmap disposition (A01–A12):
+
+| Item | Disposition | Commits | Evidence and caveats |
+| --- | --- | --- | --- |
+| A01 Read path | IMPLEMENTED_AND_VALIDATED. Catalog primary-key probe rewrites: INVESTIGATED_NO_ACTIONABLE_GAIN | `897dec32`, `4d01a43e` | ReadListSkipTotal −32.4%, ReadList −4.5%, ReadView inconclusive. Probe rewrites: scalar 0.386 ms and OID CTE 0.433 ms against 0.386–0.396 ms current; caching forbidden |
+| A02 Write path | IMPLEMENTED_AND_VALIDATED. Relation-existence batching on PATCH: REJECTED_FOR_CORRECTNESS_OR_SAFETY (changes validation order and the swallowed-error path; modest gain) | `4c40ebe5`, `6ddc2a87` | Write-path wall deltas carry the backlog caveat above; allocations reduced |
+| A03 PostgreSQL execution | IMPLEMENTED_AND_VALIDATED | `897dec32`, `a074d398`, `19079b66`, `58180882` (migrations `1762900000`, `1763000000`) | Frontier end-position query 5.14 → 0.033 ms and observation-stamp read 2.26 → 0.068 ms (loopback diagnostic). Plain `CREATE INDEX` holds a SHARE lock during the build; operator pre-build is documented. Write amplification of the new index not measured in isolation |
+| A04 RLS and authorization | IMPLEMENTED_AND_VALIDATED for `8df28cfd`. Materialized-auth RLS: BLOCKED_WITH_EXPLICIT_REASON | `8df28cfd` | RLS suites pass on PG17 and PG18. Materialized-auth needs an owner security decision and an independent equivalence review. Its patch is preserved outside the repository and is not activated |
+| A05 Authentication | IMPLEMENTED_AND_VALIDATED | `7fa57957`, `4256aea2`, `400f0282` (`cf4dd16f` superseded) | Contract checklist of 16 items: claims before lookup, error precedence, HS256 restriction after lookup, signature order, TokenKey revocation. Token path allocations −17%; wall and CPU not improved (unresolved) |
+| A06 Memory and allocation | IMPLEMENTED_AND_VALIDATED | `90f0550c`, `4d01a43e`, `18fee5e7` | Allocations per op, matched: ReadList 1,922 → 1,734; ReadSingle 750 → 662; Create 1,534 → 1,437; PATCH 2,260 → 1,992 |
+| A07 Serialization | IMPLEMENTED_AND_VALIDATED | `90f0550c`, `3e2fd26f` | Golden API contract files unchanged in the range (0 files); full suites pass |
+| A08 Hooks and internal events | IMPLEMENTED_AND_VALIDATED | `b10d8726`, `f53c0dfb` | Hook tests in `tools/hook`; full suites pass. Race reports that touched hooks were in test code, fixed in `1403d14f` |
+| A09 Realtime | IMPLEMENTED_AND_VALIDATED | `a074d398`, `19079b66`, `58180882`, `fbbddbd7`, `454c7138`, `cff1ab69`, `5e9dc4a0`, `e9931c3a` | Fan-out measured: candidate ≈ baseline, no gain claimed. Audit10 smoke profiles PASS. Realtime `-race` clean at `1403d14f`. Empty-prefix guard verified |
+| A10 HTTP, router, middleware | IMPLEMENTED_AND_VALIDATED | `3e2fd26f`, `01548d0c`, `30f01343`, `16a0875b`, `d812610d`, `18fee5e7`, `d44de264` (test-only router race fix) | Full suites pass. Router package passed 10 repeated `-race` runs at `d44de264` |
+| A11 Concurrency and resource | INVESTIGATED_NO_ACTIONABLE_GAIN | none (profiles only) | PATCH mutex profile from an earlier candidate: about 8 ms of unlock in total. Block profile dominated by idle waits. Fan-out `dbPoolWaitCount` 0; goroutines 2 → 3 |
+| A12 Final cross-cutting | IMPLEMENTED_AND_VALIDATED | `400f0282` (removed the redundant `lookupErr` side channel and the method-restricted parser) | `make lint` (including `unused` and `staticcheck`) passes at `1403d14f`. Request-path SQL per request unchanged from baseline |
+
+Residuals and blockers:
+
+- A11 independent review: BLOCKED. The submission package is outside the repository, prepared for an owner-appointed reviewer.
+- LAN SUT qualification and paired live load: NOT PERFORMED.
+- Token-authenticated wall and CPU: 2–9% above baseline in two batches, unresolved. A longer paired run on the LAN SUT is the right test.
+- Migration `1763000000`: SHARE lock during the build. Operator pre-build with `CREATE INDEX CONCURRENTLY` is documented, not verified on a large journal.
+- Test fixture databases: test cleanup does not drop every `ruxbase_t_*` fixture; they accumulate and were cleaned by hand. A test-infrastructure fix is recommended.
+- Pre-existing and residual review findings: `Hook.Trigger` nil one-off handler panics (same as baseline); create-path error status for a skipped export may differ (not compared by test); the enrich-skip path with a nil record is unreachable from current callers.
+- Materialized-auth RLS: remains outside the repository.
+
+Budget: opening 1,619.60 s; 1,348.00 s charged in total per the evidence ledger; **271.60 s remaining**. The "1,158.60 s remaining" figure above is superseded by the ledger.
