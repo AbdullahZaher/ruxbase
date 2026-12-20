@@ -618,13 +618,17 @@ func TestRealtimeRecordHiddenFields(t *testing.T) {
 	superuserClient.Subscribe(testSubscription)
 	testApp.SubscriptionsBroker().Register(superuserClient)
 
+	// The deliveries for the two clients run concurrently and each one calls this hook.
+	var enrichMu sync.Mutex
 	enrichCalls := map[string]int{}
 	testApp.OnRecordEnrich(testCollection.Name).BindFunc(func(e *core.RecordEnrichEvent) error {
 		var id string
 		if e.RequestInfo.Auth != nil {
 			id = e.RequestInfo.Auth.Id
 		}
+		enrichMu.Lock()
 		enrichCalls[id]++
+		enrichMu.Unlock()
 		return e.Next()
 	})
 
@@ -655,6 +659,8 @@ func TestRealtimeRecordHiddenFields(t *testing.T) {
 		// ready
 	}
 
+	enrichMu.Lock()
+	defer enrichMu.Unlock()
 	if total := len(enrichCalls); total != 2 {
 		t.Fatalf("Expected %d enrich hook calls, got %d", 2, total)
 	}
