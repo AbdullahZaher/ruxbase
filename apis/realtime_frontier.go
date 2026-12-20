@@ -593,14 +593,14 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	}
 	f.stats.rowsNs.Add(int64(time.Since(t1)))
 	ready := make([]realtimeReplayStoredEvent, 0, len(rows))
-	texts := make(map[string]string, len(rows))
+	var lastText string // created text of the last released row, the only one the position keeps
 	for _, row := range rows {
 		if !row.Resolved {
 			blocked = true
 			break
 		}
 		ready = append(ready, row.realtimeReplayStoredEvent)
-		texts[row.Id] = row.CreatedText
+		lastText = row.CreatedText
 	}
 	if len(ready) == 0 {
 		f.stats.emptySteps.Add(1)
@@ -692,7 +692,7 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	f.stats.fanoutNs.Add(int64(time.Since(t4)))
 	f.pos = last.key()
 	f.readFailSince = time.Time{} // next batch gets its own bounded retry budget
-	f.posText = RealtimeJournalPosition{Created: texts[last.Id], ID: last.Id, Xid: last.Xid}
+	f.posText = RealtimeJournalPosition{Created: lastText, ID: last.Id, Xid: last.Xid}
 	close(f.advanced)
 	f.advanced = make(chan struct{})
 	f.mu.Unlock()
