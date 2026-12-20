@@ -1,0 +1,191 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 97,
+  "role": "secondary",
+  "candidate": {
+    "commit": "a8bde36a191f5d1f968715cec9ecc719b107e2b6",
+    "tree": "d5c240419448a906e5513737a1077156565a3ef2",
+    "base": "a32bb6c494b47f40cb5f8a184d3aa94620c97bb9"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-haiku-5-5",
+    "session_id": "ef709eb0-bd6a-491d-8c45-076af8119cfa",
+    "invoked_at": "2026-12-20T21:12:44Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "11e22d82-8116-4efe-9a8e-07fef26975bc",
+      "31a74da8-c5df-48d5-9808-bd054da86ce7"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "apis/record_auth_with_oauth2_redirect_test.go",
+    "apis/record_list_exposed_ids_test.go",
+    "bench/soak/internal/verifier/pool_evidence_retention_test.go",
+    "core/backup_create.go",
+    "core/backup_create_dump_mode_test.go",
+    "core/backup_create_mode_internal_test.go",
+    "core/backup_create_mode_test.go",
+    "core/backup_pg.go",
+    "core/base.go",
+    "docs/OPERATIONS.md",
+    "docs/contracts/reference.json",
+    "tests/e2e/rls_auth_forgery_test.go",
+    "tools/filesystem/filesystem.go",
+    "tools/filesystem/internal/fileblob/attrs.go",
+    "tools/filesystem/internal/fileblob/fileblob.go",
+    "tools/hook/hook_concurrency_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "apis/record_auth_with_oauth2_redirect_test.go",
+      "sha256": "7a0b0d0b7164479e459f00baf323a642076d6d3fa12c453a1e1c1c57570b011c"
+    },
+    {
+      "ref": "apis/record_list_exposed_ids_test.go",
+      "sha256": "31bcbf22b0cf6f0c20759899a7c7a3fced9d5640669f07dd3604f2fe75428c4f"
+    },
+    {
+      "ref": "bench/soak/internal/sseevidence/source.go",
+      "sha256": "c6867e0537958a32366b69286f56ca450459e435f6e1af266355210f9bdec95b"
+    },
+    {
+      "ref": "bench/soak/internal/verifier/pool_evidence_retention_test.go",
+      "sha256": "1d85414a9e86242b4818abd7669452cb1d369b73e05bffd6cf3ad696e5253c11"
+    },
+    {
+      "ref": "core/backup_create.go",
+      "sha256": "73936e73ae799cce3af7b51bcce69f34558363a5d89ac8c494b2a59bf3d49649"
+    },
+    {
+      "ref": "core/backup_create_dump_mode_test.go",
+      "sha256": "70992299016bd52deda4692ad299c24e7e67762ba5483a61f4f51b0d9e360720"
+    },
+    {
+      "ref": "core/backup_create_mode_internal_test.go",
+      "sha256": "764dd2f20e3c7780db406f014211c35390e0a22f280e93c71ca47646a8369d0e"
+    },
+    {
+      "ref": "core/backup_create_mode_test.go",
+      "sha256": "a5c6cf24603e0126a18a5a047a3b87715a372680722d87fe5523a934aa147526"
+    },
+    {
+      "ref": "core/backup_pg.go",
+      "sha256": "f53f63b6ceef7fd32c966d0013f29810202f2509a9cbe8866ec92e849cd75914"
+    },
+    {
+      "ref": "core/base.go",
+      "sha256": "645459d4f5110326a01aa8acf8fd03113149f8ce133b4f8dec064f5e28462543"
+    },
+    {
+      "ref": "docs/OPERATIONS.md",
+      "sha256": "d87926b9727d0b63f6aa082f62bd2ff8d741c889a433508f6e31db0a78a1acd3"
+    },
+    {
+      "ref": "docs/contracts/reference.json",
+      "sha256": "e0f9cda58d10be41d64ec184f56fef0c7854d112e3103dbe567543d2302a5cd0"
+    },
+    {
+      "ref": "tests/e2e/rls_auth_forgery_test.go",
+      "sha256": "03f9994f77c1ad5943693039895c178f0267626b594bd790348ea94d5a3f7eda"
+    },
+    {
+      "ref": "tools/filesystem/filesystem.go",
+      "sha256": "9c72f329a42596d80b9d437c907a98309ab97980c002036c43b008acdf0f231d"
+    },
+    {
+      "ref": "tools/filesystem/internal/fileblob/attrs.go",
+      "sha256": "1c2dea1276142f791a306fe90e6c84c09e9997d4cab8e8885c624def56129ebd"
+    },
+    {
+      "ref": "tools/filesystem/internal/fileblob/fileblob.go",
+      "sha256": "c75f631c3de02b5aaebc14aef130477e411affcf86159d1bd206294de5991757"
+    },
+    {
+      "ref": "tools/hook/hook_concurrency_test.go",
+      "sha256": "b7e16630b83e7b4e769861d2e97957875d08bcf02c85332ca5a9c5d54c1c7866"
+    },
+    {
+      "ref": "private-evidence:vet",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "ref": "private-evidence:lint",
+      "sha256": "e92606b0bf483111dff0a120c315ea165821348f31365020e2468a0059095c47"
+    },
+    {
+      "ref": "private-evidence:retention-new-under-25s-held-xmin",
+      "sha256": "f18f0f16bdc62a88974e8f8e0492c7249998897af7afa04ef6b715fe0392669b"
+    },
+    {
+      "ref": "private-evidence:retention-old-under-25s-held-xmin",
+      "sha256": "52dadb21c49af0e692f0bd406aae31b6a7242a8748d62ef98f7bd4348725a91d"
+    },
+    {
+      "ref": "private-evidence:verifier-full-pg17",
+      "sha256": "175f701842742025bdb5401f4084f7b1bea8ef60d3ff497c2f8dbe8e621a19f4"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go vet -structtag=false ./bench/soak/internal/verifier/",
+      "outcome": "pass"
+    },
+    {
+      "command": "golangci-lint run -c ./golangci.yml ./bench/soak/...",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17: go test ./bench/soak/internal/verifier/ (full package, 229 s)",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17: TestPostgreSQL_SSEVerifierFailsClosedAfterRetentionPrunesTheJournal with an open transaction holding the cluster xmin for 25 s: new test passes after about 24 s",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17: the same test under the same hold, dda5236d version: passes after about 23 s (the CI failure was not reproduced)",
+      "outcome": "pass"
+    },
+    {
+      "command": "Restore the test file to the candidate version after the experiment (byte comparison)",
+      "outcome": "pass"
+    },
+    {
+      "command": "Reproduce the CI failure state exactly (seeded rows hidden at the first Head call)",
+      "outcome": "not_run",
+      "reason": "the held-transaction experiment did not produce the failing state; see F-14"
+    },
+    {
+      "command": "go test -race, other packages, SDK, upgrade and parity suites",
+      "outcome": "not_run",
+      "reason": "not run for this test-only delta"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-14",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open"
+    }
+  ],
+  "limitations": [
+    "The diagnosis matches the code: Source.Head filters on source = 'hooks' and commit_xid below pg_snapshot_xmin(pg_current_snapshot()), and that horizon is cluster-wide.",
+    "The exact CI failure state (seeded rows hidden at the first Head call) was not reproduced. With a transaction holding the cluster xmin for 25 s, both the old and the new test passed. F-14 records this.",
+    "The committed certification/pr-97 records are removed in this commit, so the report path certification/pr-97/secondary.md is not in the candidate tree. This report lives in the evidence folder and is validated against the candidate tree as an external file.",
+    "The 15 files unchanged since dda5236d were read in that review and are byte-identical here. Only the test file was read in full in this review."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-97/secondary.md",
+    "sha256": "4699971943941f110980867d97ed67b0c27dfb1fe393f82898ba6e83da3ccc01"
+  }
+}
