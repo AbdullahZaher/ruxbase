@@ -71,7 +71,7 @@ source slice on `perf/extreme-performance-efficiency`:
 - Focused PG17/18 CRUD/list/search/realtime/RLS suites, focused `-race`,
   `go vet` and `go build ./...` passed on disposable local databases.
 - This is local diagnostic evidence only: `ranked_ready=false`,
-  `production_certified=false`, independent A11 review NOT PERFORMED, LAN/SUT
+  `production_certified=false`, independent A11 review NOT PERFORMED at that time (A04 superseded by the final closure section), LAN/SUT
   blocked, no push/merge/deploy. Private evidence is in the continuation root
   `local-tests/READ-PATCH-LOCAL-PROFILE.md`; continuation ledger remaining
   balance 1,777.69 s of the original 1,800 s cap.
@@ -88,7 +88,7 @@ fields and tenant-check failures).
   allocs/op (-6.8%); SQL attribution 123 -> 113 DB calls per 10 PATCHes
   (10 eager stored-record SELECTs removed).
 - Focused PG17/18 tests and PG18 `-race` passed on disposable local databases.
-- Local diagnostic only: independent A11 review NOT PERFORMED, LAN/SUT and
+- Local diagnostic only: independent A11 review NOT PERFORMED at that time (A04 superseded by the final closure section), LAN/SUT and
   ranked/production claims blocked, no push/merge/deploy. Continuation ledger
   remaining balance 1,772.22 s after charged local PATCH and realtime
   attribution runs; details in the private continuation
@@ -110,7 +110,7 @@ revert at commit/rollback; nested savepoint calls keep snapshot+restore).
   hygiene, error paths and nested restore; focused PG17/18, PG18 `-race`,
   focused PG17/18 e2e RLS tests, `go build` and `go vet` passed on
   disposable local databases.
-- Local diagnostic only: independent A11 review NOT PERFORMED, LAN/SUT and
+- Local diagnostic only: independent A11 review NOT PERFORMED at that time (A04 superseded by the final closure section), LAN/SUT and
   ranked/production claims blocked, no push/merge/deploy. Continuation ledger
   remaining balance 1,764.59 s after closing the 14 s reserve (7.63 s
   charged, 6.37 s released); details in the private continuation
@@ -249,7 +249,7 @@ Dispositions:
 - Temporary diagnostic `apis/tmp_realtime_explain_diag_test.go` was deleted before closure.
 
 Open blockers: LAN SUT unreachable (ICMP and TCP/22 failed); crash and scratch recovery tests
-NOT RUN; independent A11 review NOT PERFORMED (cannot be self-issued); owner authorization for
+NOT RUN; independent A11 review NOT PERFORMED at that time (A04 superseded by the final closure section) (cannot be self-issued); owner authorization for
 live load not granted.
 
 Budget: opening 1,619.60 s; 461.0 s charged in this closure (local diagnostic and test runs);
@@ -305,7 +305,7 @@ Roadmap disposition (A01–A12):
 | A01 Read path | IMPLEMENTED_AND_VALIDATED. Catalog primary-key probe rewrites: INVESTIGATED_NO_ACTIONABLE_GAIN | `897dec32`, `4d01a43e` | ReadListSkipTotal −32.4%, ReadList −4.5%, ReadView inconclusive. Probe rewrites: scalar 0.386 ms and OID CTE 0.433 ms against 0.386–0.396 ms current; caching forbidden |
 | A02 Write path | IMPLEMENTED_AND_VALIDATED. Relation-existence batching on PATCH: REJECTED_FOR_CORRECTNESS_OR_SAFETY (changes validation order and the swallowed-error path; modest gain) | `4c40ebe5`, `6ddc2a87` | Write-path wall deltas carry the backlog caveat above; allocations reduced |
 | A03 PostgreSQL execution | IMPLEMENTED_AND_VALIDATED | `897dec32`, `a074d398`, `19079b66`, `58180882` (migrations `1762900000`, `1763000000`) | Frontier end-position query 5.14 → 0.033 ms and observation-stamp read 2.26 → 0.068 ms (loopback diagnostic). Plain `CREATE INDEX` holds a SHARE lock during the build; operator pre-build is documented. Write amplification of the new index not measured in isolation |
-| A04 RLS and authorization | IMPLEMENTED_AND_VALIDATED. Signed auth snapshot for join-rule policy functions, integrated as `9a5c7797` (candidate `9d2f7793`, tree `f55b6390`). Materialized-auth design of `8df28cfd`: superseded and withdrawn | `9a5c7797`, `29dbf036` (docs) | A11 ACCEPT and integration equivalence CONFIRMED_EQUIVALENT. PG17 and PG18 full suites pass; race, SDK 28/28 pass. Local count diagnostic only (see final section) |
+| A04 RLS and authorization | IMPLEMENTED_AND_VALIDATED. Signed auth snapshot for join-rule policy functions, integrated as `9a5c7797` (candidate `9d2f7793`, tree `f55b6390`). Materialized-auth design of `8df28cfd`: superseded and withdrawn | `9a5c7797`, `29dbf036` (docs) | A11 ACCEPT and integration equivalence CONFIRMED_EQUIVALENT. PG17 and PG18 full suites pass (one intermittent PG18 realtime failure, not reproduced, not counted as a pass); race, SDK 28/28 pass. Local count diagnostic only (see final section) |
 | A05 Authentication | IMPLEMENTED_AND_VALIDATED | `7fa57957`, `4256aea2`, `400f0282` (`cf4dd16f` superseded) | Contract checklist of 16 items: claims before lookup, error precedence, HS256 restriction after lookup, signature order, TokenKey revocation. Token path allocations −17%; wall and CPU not improved (unresolved) |
 | A06 Memory and allocation | IMPLEMENTED_AND_VALIDATED | `90f0550c`, `4d01a43e`, `18fee5e7` | Allocations per op, matched: ReadList 1,922 → 1,734; ReadSingle 750 → 662; Create 1,534 → 1,437; PATCH 2,260 → 1,992 |
 | A07 Serialization | IMPLEMENTED_AND_VALIDATED | `90f0550c`, `3e2fd26f` | Golden API contract files unchanged in the range (0 files); full suites pass |
@@ -401,7 +401,7 @@ Identities:
 - Fallback: `backup/extreme-accepted-44ee176e` at `44ee176e` (accepted EXTREME baseline).
 - Source: `perf/rls-auth-snapshot-candidate` at `9d2f7793` (intermediate commits `8f7a9fd1` and `8e574ccd` are not in the target history).
 
-Independent review: A11 rejected the first design (`8f7a9fd1`: caller-supplied identity argument), requested changes on the second (`8e574ccd`: restore and a signing oracle in a repository script), and accepted `9d2f7793` (ACCEPT, with the performance ruling below). A11 confirmed the squash is tree-identical (`CONFIRMED_EQUIVALENT`). A11 has not reviewed the new documentation text.
+Independent review: A11 rejected the first design (`8f7a9fd1`: caller-supplied identity argument), requested changes on the second (`8e574ccd`: restore and a signing oracle in a repository script), and accepted `9d2f7793` (ACCEPT, with the performance ruling below). A11 confirmed the squash is tree-identical (`CONFIRMED_EQUIVALENT`). The independent A11 documentation review at `000d8c4c` returned `DOCS_CHANGES_REQUIRED`; its corrections are applied in a later docs-only commit on this branch. The corrected wording was not re-reviewed by A11.
 
 Validation of the integrated tree (clean worktree at `9a5c7797`):
 
@@ -418,7 +418,7 @@ Realtime resync failure: `bench/soak/internal/verifier` `TestPostgreSQL_SSEPoolF
 
 Operational documentation (`docs/OPERATIONS.md`, "RLS policy functions"): upgrade checks, rollback with the previous binary, restoring backups from before and after the upgrade, the destructive `DROP SCHEMA ruxbase_rls CASCADE` as an operator procedure with a verified fallback backup, backup verification prerequisites, and the unverified limits: rolling multi-node upgrade, connection poolers, signing-key rotation and performance.
 
-Performance (local loopback diagnostics only, one join rule, list policy, all rows visible): counting 1,002 rows fell from about 155 to 158 ms to about 44 ms on PG17 and PG18 (about 3.5x; faster in 4 of 4 pairs per version). One row by id: 1.03 to 0.81 ms (PG17) and 0.56 to 0.50 ms (PG18). Budget: 26.9 s charged in this round, 9.7 s remaining of the 36.6 s that were available. Retained claims: the RLS count improvement and the single-row diagnostics above, the earlier allocation reductions, and the verified query-plan improvements. Withdrawn: the 7.4x RLS figure (first design, forgeable) and all earlier system-wide wall-time and CPU claims. None of these is an API, throughput, capacity or production result.
+Performance (local loopback diagnostics only, one join rule, list policy, all rows visible): counting 1,002 rows fell from about 155 ms (PG17) and 158 ms (PG18) to about 44 ms on both (about 3.5x; faster in 4 of 4 pairs per version). One row by id: 1.03 to 0.81 ms (PG17) and 0.56 to 0.50 ms (PG18). Budget: 26.9 s charged in this round, 9.7 s remaining of the 36.6 s that were available. Retained claims: the RLS count improvement and the single-row diagnostics above, the earlier allocation reductions, and the verified query-plan improvements. Withdrawn: the 7.4x RLS figure (first design, forgeable) and all earlier system-wide wall-time and CPU claims. None of these is an API, throughput, capacity or production result.
 
 A01-A12 reconciled against `9a5c7797`:
 
@@ -445,4 +445,4 @@ Distinctions:
 - External performance qualification: NOT PERFORMED (LAN/SUT paired load, Linux cgroup v2 capacity, atomic crash runner, WAL streaming, dedicated sync-journal campaigns, large-journal migration, rolling multi-node upgrade, connection-pooler qualification, backup-verify script end to end on a container).
 - Ranked readiness: `ranked_ready=false`.
 - Production readiness: `production_certified=false`; production authorization NOT GRANTED.
-- Verdict: `EXTREME_PERFORMANCE_PARTIAL_SUCCESS`, unchanged.
+- Verdict: `EXTREME_PERFORMANCE_PARTIAL_SUCCESS`, unchanged. Production verdict: `PRODUCTION_NO_GO`.

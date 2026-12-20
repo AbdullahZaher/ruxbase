@@ -202,6 +202,9 @@ auth snapshot once per statement. The objects are `ruxbase_rls.auth_snapshot()`,
 signing key, readable by the owner only). Migration `1763100000` installs them
 and regenerates the policies on an existing database.
 
+Databases that ran the intermediate builds `8f7a9fd1` or `8e574ccd` are not
+supported. Discard them and restore from a backup taken on a released build.
+
 **Destructive operations below are operator procedures.** Run them only with a
 verified backup of the database, and never against a shared or production
 database as part of an automated downgrade.
@@ -218,50 +221,72 @@ database as part of an automated downgrade.
 
 4. Check one strict API read of a join-rule collection as an owner.
 
-Verified with real binaries on PostgreSQL 17 and 18 (install with the old binary,
-start the new one, save an unrelated collection, read through the strict API).
+Verified with real binaries on PostgreSQL 17 and 18: install with the old binary,
+start the new one, save an unrelated collection, read through the strict API.
 
 ### Rollback to the previous binary
 
-Starting the previous binary on an upgraded database keeps the API working: the
-new objects stay in place, unused, and the policies keep working. The previous
-binary regenerates the policies with its own function signatures on the next
-collection save. Don't drop the `ruxbase_rls` schema for a rollback. Verified on
-PostgreSQL 17 and 18 with the real binaries (the strict API read and a collection
-save succeed after the rollback).
+Tested: one collection with a join rule, strict reads and writes as the owner, and
+one unrelated collection save, with the real binaries on PostgreSQL 17 and 18.
+Starting the previous binary on the upgraded database kept the strict API working,
+and the next collection save regenerated the policies with the previous binary's
+function signatures.
+
+The objects `auth_snapshot`, `auth_checked` and `snapshot_key` stay after a
+rollback, unused. Don't drop the `ruxbase_rls` schema for a rollback.
+
+Not tested: a rollback after collections were changed on the new binary, rule
+shapes other than the one above, and rolling rollbacks across several nodes.
 
 ### Restoring a backup
 
 - A backup taken before the upgrade restores with the **new** binary, into the
-  upgraded database or a new one. Verified on PostgreSQL 17 and 18: restore,
-  then strict create, read, update and delete as the owner.
+  upgraded database, or into a database the `ruxbase restore` command has just
+  initialised (the command runs migrations before it restores). Verified on
+  PostgreSQL 17 and 18: restore, then strict create, read, update and delete as
+  the owner.
+- A restore into a completely empty database was not tested. Restoring through
+  the dashboard or the API is not supported.
 - The restore keeps the `ruxbase_rls` schema (it doesn't drop it), because a
   dump taken before the upgrade doesn't know the new objects.
+- A backup older than the newest collection of the database fails, and the
+  database is left unchanged. This limit existed before the upgrade.
 - A restore with a **previous** binary over an upgraded database fails with
   `cannot drop schema ruxbase_rls because other objects depend on it`. Only if
   that is needed, and with a verified backup of the current state:
 
   1. Stop the app.
-  2. Take a backup of the current database (it's the fallback).
-  3. `DROP SCHEMA ruxbase_rls CASCADE;` (removes the RLS functions and the
-     policies that use them until the restore and the next start succeed).
-  4. Restore the wanted backup with the binary you need.
-  5. If step 4 fails, **don't start the app**. Restore the backup from step 2.
+  2. Take a backup of the current database. It is the fallback.
+  3. `DROP SCHEMA ruxbase_rls CASCADE;` This removes the RLS functions, the
+     policies that use them and their grants. Nothing recreates them on the next
+     start: if step 4 fails, the database has an empty `ruxbase_rls` schema and no
+     policies, and the list requests return an empty result with HTTP 200.
+  4. Restore the wanted backup with the binary you need. The backup must include
+     every current collection.
+  5. If step 4 fails, **don't start the app**. Restore the backup from step 2
+     (it restores with either binary, even if the app was started in between).
 
-  Verified: the restore succeeds after step 3 on PostgreSQL 17 and 18, and the
-  strict API works after the next start. Not verified: the failed-restore branch
-  on a real server.
+  Verified on PostgreSQL 17 and 18 with real binaries: step 4 succeeds after step
+  3 and the strict API works after the next start; step 4 fails when the database
+  has a collection newer than the backup; restoring the step 2 backup then
+  succeeds with the new or the previous binary, and the strict API works.
+
+  Not verified: other causes of a failed restore (an interrupted `pg_restore`,
+  a full disk) and restores of very large databases.
 
 ### Backup verification prerequisites
 
 `bench/soak/scripts/backup-verify.sh` restores into a scratch Postgres container
 and then re-applies the ownership and privileges. Its grant block grants EXECUTE
-on every `ruxbase_rls` function, so it must also revoke `auth_checked(jsonb)`
-from the restricted roles (the script does). Don't add other grants on the
-`ruxbase_rls` schema: the next install revokes them, and a grant of the signing
-helper would let a restricted role choose the identity. The full script was not
-run in this validation; the grant block was checked by running it on a scratch
-database.
+on every `ruxbase_rls` function, and then revokes `auth_checked(jsonb)` from the
+restricted roles as defence in depth. `auth_checked` only verifies a snapshot, so
+a grant alone doesn't let a role choose the identity. Checked: the grant and
+revoke statements run on a scratch database, and the resulting privileges on
+PostgreSQL 17 and 18. The full script was not run.
+
+Between a restore and the next start, the restored database can have the
+`PUBLIC` execute privilege on the restored functions and the schema `USAGE`
+grants. Nothing exploitable was found, but start the app promptly after a restore.
 
 ### Limitations not verified
 
@@ -272,6 +297,13 @@ database.
   transaction-local (`set_claims($1, true)`). Not tested with PgBouncer or
   another pooler; qualify your pooler before using it for direct SQL clients.
 - **Key rotation:** there is no supported procedure for `snapshot_key`. It is
-  included in backups and clones. Treat a database clone as a secret carrier.
+  included in every backup and clone, so treat a database clone as a secret carrier.
+- **Cursors and large snapshots:** after the first fetch a cursor falls back to
+  the full `auth()` check, and the snapshot text grows with the number of
+  transactions in progress. Performance only, not measured.
 - **Performance:** only the local count and single-row diagnostics in
-  `docs/performance/extreme-efficiency/README.md` apply. No API or production claim.
+  `docs/performance/extreme-efficiency/README.md` apply. Rules without an auth
+  reference, writes, mostly hidden rows and the strict API role were not
+  measured. No API or production claim.
+- **Owner mismatch:** restoring into a database whose function owner differs
+  falls back to the full `auth()` check (slower). It was not tested.
