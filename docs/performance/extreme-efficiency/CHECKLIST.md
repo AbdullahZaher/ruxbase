@@ -15,7 +15,7 @@
 - Status: `IMPLEMENTATION_FREEZE_ESTABLISHED`.
 - Remaining measurement ledger at that date: `1,619.60 seconds`. Current: `36.6 seconds` (see README.md).
 - Router race: `IMPLEMENTED_AND_VALIDATED` (test-only fix in `d44de264`; 10 repeated `go test -count=10 -race ./tools/router` passes at `d44de264`; full PG17/PG18 suites pass at `1403d14f`).
-- RLS/materialized-auth: `BLOCKED_WITH_EXPLICIT_REASON` outside the reviewed scope; it needs an owner security decision and its own equivalence review.
+- RLS/auth snapshot: `IMPLEMENTED_AND_VALIDATED` at `9a5c7797` (squash of the A11-accepted candidate `9d2f7793`, tree `f55b6390`); A11 integration equivalence `CONFIRMED_EQUIVALENT`. The earlier materialized-auth design is withdrawn. See README.md, final closure section.
 - Durable realtime journal stamp removal: `REJECTED_FOR_CORRECTNESS_OR_SAFETY` because replay/recovery equivalence was not proven.
 - Realtime fan-out snapshot reuse: `REJECTED_FOR_CORRECTNESS_OR_SAFETY` pending proof of lock, unsubscribe, and authorization refresh semantics.
 - LAN/SUT and crash/scratch: `BLOCKED_WITH_EXPLICIT_REASON` by unavailable admission and `/scratch`; no ranked or production claims.
@@ -518,3 +518,4 @@ Dependencies: VAL07.
 | CLOSURE | DONE (local) | `1403d14f` (code); this docs commit is separate and code-neutral | README closure section | 2026-12-20 | — | `EXTREME_PERFORMANCE_PARTIAL_SUCCESS`; `ranked_ready=false`; `production_certified=false` |
 | A11 | DONE (local) | `1403d14f` then `97a43948` / `d11c97c0...` | A11 reports (outside repo) | 2026-12-20 | Independent AI reviewer, owner-appointed | `REQUEST_CHANGES`, then `ACCEPT_WITH_CONDITIONS`; conditions are documentation only |
 | VAL07/R | PARTIAL (local) | `97a43948` / `d11c97c0...` | local matrix (outside repo) | 2026-12-20T10:35Z to 10:51Z | — | PG18 and PG17 6800 pass, 0 fail; race clean; SDK 28/28; capacity smoke not run |
+| A04 | DONE (local) | `9a5c7797` / `f55b6390...` | A11 reports and integration confirmation in `rb-local/evidence/rls-candidate-a11-20261220/` (outside repo) | 2026-12-20 | A11 ACCEPT; CONFIRMED_EQUIVALENT | PG17/18 ci-test 6828 pass, 0 fail; race and SDK pass; realtime resync failure once, not reproduced |

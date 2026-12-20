@@ -305,7 +305,7 @@ Roadmap disposition (A01–A12):
 | A01 Read path | IMPLEMENTED_AND_VALIDATED. Catalog primary-key probe rewrites: INVESTIGATED_NO_ACTIONABLE_GAIN | `897dec32`, `4d01a43e` | ReadListSkipTotal −32.4%, ReadList −4.5%, ReadView inconclusive. Probe rewrites: scalar 0.386 ms and OID CTE 0.433 ms against 0.386–0.396 ms current; caching forbidden |
 | A02 Write path | IMPLEMENTED_AND_VALIDATED. Relation-existence batching on PATCH: REJECTED_FOR_CORRECTNESS_OR_SAFETY (changes validation order and the swallowed-error path; modest gain) | `4c40ebe5`, `6ddc2a87` | Write-path wall deltas carry the backlog caveat above; allocations reduced |
 | A03 PostgreSQL execution | IMPLEMENTED_AND_VALIDATED | `897dec32`, `a074d398`, `19079b66`, `58180882` (migrations `1762900000`, `1763000000`) | Frontier end-position query 5.14 → 0.033 ms and observation-stamp read 2.26 → 0.068 ms (loopback diagnostic). Plain `CREATE INDEX` holds a SHARE lock during the build; operator pre-build is documented. Write amplification of the new index not measured in isolation |
-| A04 RLS and authorization | IMPLEMENTED_AND_VALIDATED for `8df28cfd`. Materialized-auth RLS: BLOCKED_WITH_EXPLICIT_REASON | `8df28cfd` | RLS suites pass on PG17 and PG18. Materialized-auth needs an owner security decision and an independent equivalence review. Its patch is preserved outside the repository and is not activated |
+| A04 RLS and authorization | IMPLEMENTED_AND_VALIDATED. Signed auth snapshot for join-rule policy functions, integrated as `9a5c7797` (candidate `9d2f7793`, tree `f55b6390`). Materialized-auth design of `8df28cfd`: superseded and withdrawn | `9a5c7797`, `29dbf036` (docs) | A11 ACCEPT and integration equivalence CONFIRMED_EQUIVALENT. PG17 and PG18 full suites pass; race, SDK 28/28 pass. Local count diagnostic only (see final section) |
 | A05 Authentication | IMPLEMENTED_AND_VALIDATED | `7fa57957`, `4256aea2`, `400f0282` (`cf4dd16f` superseded) | Contract checklist of 16 items: claims before lookup, error precedence, HS256 restriction after lookup, signature order, TokenKey revocation. Token path allocations −17%; wall and CPU not improved (unresolved) |
 | A06 Memory and allocation | IMPLEMENTED_AND_VALIDATED | `90f0550c`, `4d01a43e`, `18fee5e7` | Allocations per op, matched: ReadList 1,922 → 1,734; ReadSingle 750 → 662; Create 1,534 → 1,437; PATCH 2,260 → 1,992 |
 | A07 Serialization | IMPLEMENTED_AND_VALIDATED | `90f0550c`, `3e2fd26f` | Golden API contract files unchanged in the range (0 files); full suites pass |
@@ -388,3 +388,61 @@ Materialized-auth RLS stays outside this scope and is not activated.
 Production authorization: NOT GRANTED.
 
 Budget: **36.6 s remaining** of the measurement ledger.
+
+## Final closure: integrated RLS snapshot (2026-12-20, local only)
+
+This section supersedes the earlier statements that materialized-auth RLS is
+blocked or not activated, and the 7.4x RLS figure. No push, merge into main,
+deployment, release or production verdict.
+
+Identities:
+
+- Target `perf/extreme-performance-efficiency`: squash integration `9a5c77974904402c914a225ce907731c855e181f` (parent `44ee176e`, tree `f55b6390dd8fed280760d77a02359f4d51f3addc`), then docs commit `29dbf0365cad37381cfc5c0e6caf35d545c91bb2` (docs only, tree `8a8b1333`).
+- Fallback: `backup/extreme-accepted-44ee176e` at `44ee176e` (accepted EXTREME baseline).
+- Source: `perf/rls-auth-snapshot-candidate` at `9d2f7793` (intermediate commits `8f7a9fd1` and `8e574ccd` are not in the target history).
+
+Independent review: A11 rejected the first design (`8f7a9fd1`: caller-supplied identity argument), requested changes on the second (`8e574ccd`: restore and a signing oracle in a repository script), and accepted `9d2f7793` (ACCEPT, with the performance ruling below). A11 confirmed the squash is tree-identical (`CONFIRMED_EQUIVALENT`). A11 has not reviewed the new documentation text.
+
+Validation of the integrated tree (clean worktree at `9a5c7797`):
+
+| Check | PG17 | PG18 |
+| --- | --- | --- |
+| `scripts/ci-test.sh` | 6828 pass, 16 skip, 0 fail; parity 0 missing | 6828 pass, 16 skip, 0 fail; parity 0 missing |
+| Race (core, e2e, migrations, apis; RLS, tenant, migration, backup, realtime, CRUD, batch) | clean | clean |
+| SDK, strict mode | 28/28 | 28/28 |
+| Historical zz_cont diagnostics (behaviour-only copies) | 6/6 | 6/6 |
+
+Build, vet, `make lint`, the SQL pattern check and gofmt pass.
+
+Realtime resync failure: `bench/soak/internal/verifier` `TestPostgreSQL_SSEPoolFormalRecoveryAfterResyncThroughTheCampaignRuntime` (and one subtest) failed once in the candidate-tree validation on PG18. It passed 5 of 5 alone on the candidate and 5 of 5 on the baseline, and it passed in the full PG18 run of the integrated tree. Its cause is not identified. It is recorded as an intermittent failure, not as a clean pass.
+
+Operational documentation (`docs/OPERATIONS.md`, "RLS policy functions"): upgrade checks, rollback with the previous binary, restoring backups from before and after the upgrade, the destructive `DROP SCHEMA ruxbase_rls CASCADE` as an operator procedure with a verified fallback backup, backup verification prerequisites, and the unverified limits: rolling multi-node upgrade, connection poolers, signing-key rotation and performance.
+
+Performance (local loopback diagnostics only, one join rule, list policy, all rows visible): counting 1,002 rows fell from about 155 to 158 ms to about 44 ms on PG17 and PG18 (about 3.5x; faster in 4 of 4 pairs per version). One row by id: 1.03 to 0.81 ms (PG17) and 0.56 to 0.50 ms (PG18). Budget: 26.9 s charged in this round, 9.7 s remaining of the 36.6 s that were available. Retained claims: the RLS count improvement and the single-row diagnostics above, the earlier allocation reductions, and the verified query-plan improvements. Withdrawn: the 7.4x RLS figure (first design, forgeable) and all earlier system-wide wall-time and CPU claims. None of these is an API, throughput, capacity or production result.
+
+A01-A12 reconciled against `9a5c7797`:
+
+| Item | Disposition |
+| --- | --- |
+| A01 Read path | IMPLEMENTED_AND_VALIDATED; probe rewrites INVESTIGATED_NO_ACTIONABLE_GAIN |
+| A02 Write path | IMPLEMENTED_AND_VALIDATED; relation batching REJECTED_FOR_CORRECTNESS_OR_SAFETY |
+| A03 PostgreSQL execution | IMPLEMENTED_AND_VALIDATED; large-journal index pre-build is documented, not verified on a large journal |
+| A04 RLS and authorization | IMPLEMENTED_AND_VALIDATED (signed snapshot, integrated); the earlier materialized-auth design is withdrawn |
+| A05 Authentication | IMPLEMENTED_AND_VALIDATED; token-path wall and CPU not improved (unresolved) |
+| A06 Memory and allocation | IMPLEMENTED_AND_VALIDATED (allocation reductions only) |
+| A07 Serialization | IMPLEMENTED_AND_VALIDATED |
+| A08 Hooks and internal events | IMPLEMENTED_AND_VALIDATED |
+| A09 Realtime | IMPLEMENTED_AND_VALIDATED; fan-out candidate ~ baseline, no gain claimed |
+| A10 HTTP, router, middleware | IMPLEMENTED_AND_VALIDATED |
+| A11 Concurrency and resource | INVESTIGATED_NO_ACTIONABLE_GAIN |
+| A12 Final cross-cutting | IMPLEMENTED_AND_VALIDATED on the integrated tree |
+
+Distinctions:
+
+- Optimization implementation completion: complete for the retained scope, including A04.
+- Local engineering validation: complete on PG17 and PG18 for `9a5c7797` (one intermittent realtime failure above, not reproduced).
+- Independent A11 acceptance: accepted for the RLS candidate; integration equivalence confirmed; the extreme-efficiency program's A11 verdict is unchanged (`ACCEPT_WITH_CONDITIONS` at `97a43948`).
+- External performance qualification: NOT PERFORMED (LAN/SUT paired load, Linux cgroup v2 capacity, atomic crash runner, WAL streaming, dedicated sync-journal campaigns, large-journal migration, rolling multi-node upgrade, connection-pooler qualification, backup-verify script end to end on a container).
+- Ranked readiness: `ranked_ready=false`.
+- Production readiness: `production_certified=false`; production authorization NOT GRANTED.
+- Verdict: `EXTREME_PERFORMANCE_PARTIAL_SUCCESS`, unchanged.
