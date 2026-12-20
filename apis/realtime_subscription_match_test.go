@@ -152,3 +152,19 @@ func TestRealtimeRecordDeliveryReachesOnlyMatchingSubscriptions(t *testing.T) {
 		}
 	}
 }
+
+func TestRealtimeClientHasPrefixNeedsAPrefix(t *testing.T) {
+	client := subscriptions.NewDefaultClient()
+	client.Subscribe("posts?")
+
+	// An empty prefix list must match nothing; a bare union lookup would return every subscription.
+	if realtimeClientHasPrefix(client, nil) {
+		t.Fatal("an empty prefix list must not match any subscription")
+	}
+	if !realtimeClientHasPrefix(client, []string{"posts"}) {
+		t.Fatal("expected the posts subscription to match its prefix")
+	}
+	if realtimeClientHasPrefix(client, []string{"x"}) {
+		t.Fatal("expected no match for an unrelated prefix")
+	}
+}

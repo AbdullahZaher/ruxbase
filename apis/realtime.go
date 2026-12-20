@@ -930,7 +930,7 @@ func realtimeRecordDeliverer(
 	prepare := func(client subscriptions.Client) []realtimeFrame {
 		// ruxbase: filter by in-memory subscriptions FIRST to avoid O(total_clients) DB queries.
 		// One union lookup is empty exactly when every per-prefix lookup is, with one lock and one map.
-		if len(client.Subscriptions(prefixes...)) == 0 {
+		if !realtimeClientHasPrefix(client, prefixes) {
 			return nil
 		}
 		if dryCache && client.Get(dryCacheKey) == nil {
@@ -1038,6 +1038,12 @@ func realtimeSubscriptionRuleMap(collection *core.Collection, recordId string) m
 
 // realtimeSubscriptionPrefixes lists the topic prefixes of a record broadcast so that a client
 // can be checked against all of them with a single subscription lookup.
+// realtimeClientHasPrefix reports whether the client holds a subscription under any of the prefixes.
+// An empty prefix list matches nothing: the union lookup would otherwise return every subscription.
+func realtimeClientHasPrefix(client subscriptions.Client, prefixes []string) bool {
+	return len(prefixes) > 0 && len(client.Subscriptions(prefixes...)) > 0
+}
+
 func realtimeSubscriptionPrefixes(ruleMap map[string]*string) []string {
 	prefixes := make([]string, 0, len(ruleMap))
 	for prefix := range ruleMap {
