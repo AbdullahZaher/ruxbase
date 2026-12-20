@@ -8,7 +8,7 @@
   "new_phase_only_never_reset_prior_ledger": true,
   "environment": {
     "cohort": "dedicated_local_LAN",
-    "parent_slice": "rbbenchbudget.slice",
+    "parent_slice": "owner-configured",
     "cpu_max_quota": 500000,
     "cpu_max_period": 100000,
     "memory_max_bytes": 6442450944,

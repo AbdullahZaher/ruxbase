@@ -54,8 +54,8 @@ Do not infer that the small Read/Mixed changes are causal; run variation was rep
 Earlier fresh baseline on 8039d91a: 15 trials, median Read P95 1.305 ms, Query 4.462 ms, Mixed P95 43.607 ms, Mixed P99 72.862 ms, SLO 98%. Keep this separate from the matched A/B baseline.
 
 Prior report paths on owner's Mac (verify existence; no automatic transfer to public repo):
-- `~/rb-local/evidence/final-remediation/closure-report.md`
-- `~/rb-local/evidence/baseline-8039d91a/checkpoint-a-attribution.md`
+- private evidence (outside repository)
+- private evidence (outside repository)
 - paired-run summaries, raw k6 summaries, receipts, parent-samples and manifests under the final remediation evidence root.
 - Previous benchmark closure `3f8ec641a42acec326fdc6d37ef56b122ae27e8c`, tree `97f93f114c198722d5b24dd77bf52cb9bba7a12c`. Later instrumentation branch reported `c8950d9` (PER_METHOD_PARENT_V1), source pin `dc82afa` and firewall `130bfd4`. Actual latest harness head is not established; discover it locally, do not guess.
 
@@ -72,7 +72,7 @@ Prior report paths on owner's Mac (verify existence; no automatic transfer to pu
 | E07 | Last closure said restore was not exercised despite mixed scenario requiring writes/restores | Evidence inconsistency | Inspect all mixed receipts, separate backup/restore from fixture mutation restoration. If absent, classify affected cells invalid/unverified. |
 | E08 | One previous narrative called running baseline image c2d42e8d while comparison named source 8039d91a | Identity ambiguity | Resolve immutable image IDs, labels, source tree, deployment and per-block records; no identity inference from tags. |
 | E09 | PG17/18 focused packages passed, review found no open Critical/Important issues; crash-runner, multi-node and full acceptance weren't run | Reported partial verification | Do not inherit final certification or claim recovery validation. |
-| E10 | Contabo migrated affected VPS. Idle post-migration fsync 3-writer p99 54.65 -> 18.56 ms; different loads, no matched network baseline | INCONCLUSIVE infrastructure evidence | Main campaign on dedicated LAN; VPS only a separately approved follow-up cohort. |
+| E10 | The hosting provider migrated the affected VPS. Idle post-migration fsync 3-writer p99 54.65 -> 18.56 ms; different loads, no matched network baseline | INCONCLUSIVE infrastructure evidence | Main campaign on dedicated LAN; VPS only a separately approved follow-up cohort. |
 
 ### 2.3 Historical contender data (context only)
 
@@ -147,7 +147,7 @@ Measure -> attribute -> write red regression -> implement one change -> verify c
 ### 5.1 Known approved comparison configuration
 
 - Local generator Mac; SUT dedicated Ryzen 7 3800XT (reported 8 cores/16 threads, 15 GiB Linux), verify fresh identity and available hardware.
-- Parent cgroup v2 `rbbenchbudget.slice`: `cpu.max = 500000 100000`, `memory.max = 6442450944`, `memory.swap.max = 0`. Runtime child limits historically app 2 CPU/2 GiB and PostgreSQL 3 CPU/4 GiB. Keep fixed for engine comparison. Any resource split experiment is separate, never present as code optimization.
+- Parent cgroup v2 slice (owner-configured name): `cpu.max = 500000 100000`, `memory.max = 6442450944`, `memory.swap.max = 0`. Runtime child limits historically app 2 CPU/2 GiB and PostgreSQL 3 CPU/4 GiB. Keep fixed for engine comparison. Any resource split experiment is separate, never present as code optimization.
 - Use systemd Docker driver and actual `cgroup_parent`; verify kernel membership for all app/DB processes and exclusive parent accounting. Record effective ancestor limits, child limits, OOM, swap, throttling, workload-only CPU and memory. Parent may be inactive before first child; verify after authorized start. No user-scope wrapper as substitute. No unrelated stack runs during measurements.
 - Same OS/kernel, CPU governor, disk/filesystem, pinned platform-specific image IDs, PostgreSQL version/settings/extensions, Go toolchain from chosen commit, k6 pinned v2.4.0 if still compatible; verify tool and release archive/hash before use. If owner approves an upgraded dependency, record and rebaseline both sides.
 - No server/tunnel/loopback/HTTP route mixing. Measurements use direct LAN endpoint; SSH tunnel or local stub is only rehearsal. Keep UFW active/default-deny and scoped Docker original-destination rules; owner read-back plus actual listener/route proof. Unauthorized-peer test only if a controlled second host is available; otherwise disclose limitation.
@@ -315,7 +315,7 @@ After final paired candidate passes integrity/security, run one platform at a ti
 - First failed admission, SLO, or integrity cell: stop that ladder; no repeated overload, no higher rates. Shared safety failure aborts all. If last passing rate exists, at most two additional identical confirmation windows under budget. Report largest tested and largest confirmed rates separately; if no two confirmations, mark UNCONFIRMED. Do not claim maximum physical capacity.
 - Optional auth/realtime separate windows only when equivalent workload/harness is ready; record actual active connections/subscriptions and delivered/owed events, failures and memory. No guessed concurrency; no rank from a short connection-only idle test.
 - Optional Supabase/TrailBase comparison: pin source/image manifests and config; same aggregate envelope and comparable operations/tenant security/response/durability contract; exact count vs exact count, same logical result and pagination; write response+verified readback measured separately if acknowledgement differs. Keep old mixed non-equivalence explicit. Auth/realtime/storage only if equivalent and separately authorized. Appwrite remains BLOCKED_READINESS unless owner separately changes disposition; no retuning. PocketBase excluded. If no matched fresh competitor evidence, report engine-only improvement and diagnostic historical references; ranked_ready=false. Rank only equivalent cells with sample adequacy, no drop/invalid, common envelope and reviewer-confirmed methodology.
-- Separate VPS follow-up (optional): recent Contabo migration result INCONCLUSIVE; verify host and link admission first, direct verified private endpoint, same cohort conditions. No WAN/private network/loopback mixing. Do not run in this phase without explicit budget/host authorization.
+- Separate VPS follow-up (optional): recent hosting-provider migration result INCONCLUSIVE; verify host and link admission first, direct verified private endpoint, same cohort conditions. No WAN/private network/loopback mixing. Do not run in this phase without explicit budget/host authorization.
 
 ## 9. Test strategy and release hygiene
 
