@@ -350,18 +350,19 @@ func TestRLSBlanketFunctionGrantDoesNotAllowForgery(t *testing.T) {
 	}
 
 	err := tests.RunWithRLSRole(f.app, core.RLSAnonRole, "", func(txApp core.App) error {
-		var signers int
-		// every function a role could use to sign claims of its choice
+		// only these two may read the signing key: auth_snapshot signs the claims
+		// of the verified token and auth_checked verifies a provided snapshot
+		var keyUsers string
 		err := txApp.DB().NewQuery(`
-			SELECT count(*) FROM pg_proc p
-			WHERE p.pronamespace = 'ruxbase_rls'::regnamespace AND p.pronargs > 0
-				AND p.prorettype = 'text'::regtype AND p.prosrc LIKE '%snapshot_key%'
-		`).Row(&signers)
+			SELECT coalesce(string_agg(p.oid::regprocedure::text, ',' ORDER BY p.proname DESC), '')
+			FROM pg_proc p
+			WHERE p.pronamespace = 'ruxbase_rls'::regnamespace AND p.prosrc LIKE '%snapshot_key%'
+		`).Row(&keyUsers)
 		if err != nil {
 			return err
 		}
-		if signers != 0 {
-			t.Errorf("Expected no signing function, got %d", signers)
+		if expected := "ruxbase_rls.auth_snapshot(),ruxbase_rls.auth_checked(jsonb)"; keyUsers != expected {
+			t.Errorf("Expected only %q to use the signing key, got %q", expected, keyUsers)
 		}
 
 		var checked *string
