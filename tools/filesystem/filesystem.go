@@ -96,6 +96,12 @@ func NewS3(
 //
 // NB! Make sure to call `Close()` after you are done working with it.
 func NewLocal(dirPath string) (*System, error) {
+	return NewLocalWithFileMode(dirPath, 0) // ruxbase: shared with NewLocalWithFileMode
+}
+
+// ruxbase: NewLocalWithFileMode is like [NewLocal] but creates the files
+// with the specified mode (subject to the umask; zero means the default 0666).
+func NewLocalWithFileMode(dirPath string, fileMode os.FileMode) (*System, error) {
 	ctx := context.Background() // default context
 
 	// makes sure that the directory exist
@@ -105,6 +111,7 @@ func NewLocal(dirPath string) (*System, error) {
 
 	drv, err := fileblob.New(dirPath, &fileblob.Options{
 		NoTempDir: true,
+		FileMode:  fileMode, // ruxbase: configurable file mode
 	})
 	if err != nil {
 		return nil, err

@@ -94,6 +94,10 @@ type Options struct {
 	// Defaults to 0777.
 	DirFileMode os.FileMode
 
+	// ruxbase: the FileMode to use when creating the blob files (subject to the umask).
+	// Defaults to 0666.
+	FileMode os.FileMode
+
 	// If true, create the directory backing the Bucket if it does not exist
 	// (using os.MkdirAll).
 	CreateDir bool
@@ -115,6 +119,9 @@ func New(dir string, opts *Options) (blob.Driver, error) {
 	}
 	if opts.DirFileMode == 0 {
 		opts.DirFileMode = os.FileMode(0o777)
+	}
+	if opts.FileMode == 0 { // ruxbase: configurable blob file mode
+		opts.FileMode = os.FileMode(0o666)
 	}
 
 	absdir, err := filepath.Abs(dir)
@@ -463,7 +470,7 @@ func (drv *driver) NewRangeReader(ctx context.Context, key string, offset, lengt
 	}, nil
 }
 
-func createTemp(path string, noTempDir bool) (*os.File, error) {
+func createTemp(path string, noTempDir bool, mode os.FileMode) (*os.File, error) { // ruxbase: mode
 	// Use a custom createTemp function rather than os.CreateTemp() as
 	// os.CreateTemp() sets the permissions of the tempfile to 0600, rather than
 	// 0666, making it inconsistent with the directories and attribute files.
@@ -482,7 +489,7 @@ func createTemp(path string, noTempDir bool) (*os.File, error) {
 		}
 		name += "." + strconv.FormatInt(time.Now().UnixNano(), 16) + ".tmp"
 
-		f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o666)
+		f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, mode) // ruxbase: mode
 		if os.IsExist(err) {
 			if try++; try < 10000 {
 				continue
@@ -506,7 +513,7 @@ func (drv *driver) NewTypedWriter(ctx context.Context, key, contentType string, 
 		return nil, err
 	}
 
-	f, err := createTemp(path, drv.opts.NoTempDir)
+	f, err := createTemp(path, drv.opts.NoTempDir, drv.opts.FileMode) // ruxbase: mode
 	if err != nil {
 		return nil, err
 	}
