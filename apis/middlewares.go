@@ -1,6 +1,7 @@
 package apis
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -420,7 +421,8 @@ func logRequest(event *core.RequestEvent, err error) {
 	method := cutStr(strings.ToUpper(event.Request.Method), 50)
 	requestUri := cutStr(event.Request.URL.RequestURI(), 3000)
 
-	attrs := make([]any, 0, 15)
+	// note: typed slog.Attr values are passed to LogAttrs to avoid boxing each attribute into an interface
+	attrs := make([]slog.Attr, 0, 15)
 
 	attrs = append(
 		attrs,
@@ -504,9 +506,9 @@ func logRequest(event *core.RequestEvent, err error) {
 		}
 
 		if isOKState {
-			event.App.Logger().Info(message, attrs...)
+			event.App.Logger().LogAttrs(context.Background(), slog.LevelInfo, message, attrs...)
 		} else {
-			event.App.Logger().Error(message, attrs...)
+			event.App.Logger().LogAttrs(context.Background(), slog.LevelError, message, attrs...)
 		}
 	})
 }
