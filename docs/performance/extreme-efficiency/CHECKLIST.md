@@ -13,9 +13,9 @@
 - Final HEAD after race fix: `d44de264cfa108c59d8e0b84fa0b1f31de5a8509` (tree `6ebe6e23781f62f7168c62eea7837fb6581f8a87`).
 - Status: `ALL_ACTIONABLE_OPTIMIZATION_IMPLEMENTATION_COMPLETE`.
 - Status: `IMPLEMENTATION_FREEZE_ESTABLISHED`.
-- Remaining measurement ledger: `1,619.60 seconds`.
+- Remaining measurement ledger at that date: `1,619.60 seconds`. Current: `36.6 seconds` (see README.md).
 - Router race: `IMPLEMENTED_AND_VALIDATED` (test-only fix in `d44de264`; 10 repeated `go test -count=10 -race ./tools/router` passes at `d44de264`; full PG17/PG18 suites pass at `1403d14f`).
-- RLS/materialized-auth: `BLOCKED_WITH_EXPLICIT_REASON` pending independent A11 security equivalence review.
+- RLS/materialized-auth: `BLOCKED_WITH_EXPLICIT_REASON` outside the reviewed scope; it needs an owner security decision and its own equivalence review.
 - Durable realtime journal stamp removal: `REJECTED_FOR_CORRECTNESS_OR_SAFETY` because replay/recovery equivalence was not proven.
 - Realtime fan-out snapshot reuse: `REJECTED_FOR_CORRECTNESS_OR_SAFETY` pending proof of lock, unsubscribe, and authorization refresh semantics.
 - LAN/SUT and crash/scratch: `BLOCKED_WITH_EXPLICIT_REASON` by unavailable admission and `/scratch`; no ranked or production claims.
@@ -403,7 +403,7 @@ Dependencies: RES04.
 
 ### VAL01 — Freeze candidate and prepare images (M)
 
-> **Status 2026-12-20: PARTIAL (local).** Candidate `1403d14f` is frozen and verified locally (exact SHA and tree, clean tracked worktree). No LAN images were built and no remote source bundle was produced.
+> **Status 2026-12-20: PARTIAL (local).** Candidate `97a43948` is frozen and verified locally (exact SHA and tree, clean tracked worktree). No LAN images were built and no remote source bundle was produced.
 Dependencies: G2.
 - [ ] Exact final A/B immutable source/image/tree identities, deterministic build inputs, toolchain/config and safe migration/switch strategy verified.
 - [ ] Check clean worktree, no secret/public address/interface in commits, no untracked artifacts in build context.
@@ -411,7 +411,7 @@ Dependencies: G2.
 
 ### VAL02 — Final independent pre-run safety review (S)
 
-> **Status 2026-12-20: BLOCKED.** No owner-appointed independent reviewer is available in this environment. A self-review or a generic fresh-context review is not substituted.
+> **Status 2026-12-20: PARTIAL.** The owner-appointed independent A11 reviewer accepted `97a43948` with documentation conditions (see README.md). The harness admission review for a LAN campaign is not done.
 Dependencies: VAL01.
 - [ ] Targeted reviewer verifies high-risk retained auth/realtime/count/migration changes and harness admission against exact SHA/tree.
 - [ ] No unresolved Critical/Important, all mandatory crash/contract regressions green or risky change reverted.
@@ -451,7 +451,7 @@ Dependencies: VAL04, RT05, explicit optional authority. AUTH_REALTIME 120 s; com
 
 ### VAL07 — Full regression matrix and exact final review (M/L)
 
-> **Status 2026-12-20: PARTIAL.** Local matrix passed at `1403d14f`: build, vet, gofmt, lint, SQL pattern check, full PG18 and PG17 suites (6797 pass, 0 fail each), `-race` auth and realtime, SDK (28/28), and Audit10 smoke profiles plus backup restore. Capacity smoke is BLOCKED (no Linux cgroup v2 on the host). Independent A11 review is BLOCKED.
+> **Status 2026-12-20: PARTIAL.** Local matrix passed at `97a43948`: build, vet, gofmt, lint, SQL pattern check, full PG18 and PG17 suites (6800 pass, 16 skip, 0 fail each), `-race` auth and realtime, SDK (28/28), Audit10 smoke profiles and backup restore. A11: `ACCEPT_WITH_CONDITIONS`. Capacity smoke is BLOCKED (no Linux cgroup v2 on the host); crash and WAL streaming checks were not run.
 Dependencies: VAL04–06 dispositions.
 - [ ] Run repo-required build/vet/lint/SQL/gofmt, PG17/18, relevant auth/RLS/CRUD/migration/crash/realtime/multinode, SDK/e2e/acceptance as applicable; Linux authoritative harness, Mac known failures tagged. Capture skips explicitly, never mark not-run as pass.
 - [ ] Independent A11 exact final SHA/tree review including harness, source lock, all raw evidence and budget; resolve Critical/Important or BLOCKED. Changed final candidate requires revalidation or withheld verdict.
@@ -470,7 +470,7 @@ Dependencies: VAL07.
 
 ## G5 final acceptance checklist — do not conflate partial with full
 
-> **Status 2026-12-20: NOT MET.** Paired LAN campaign, capacity, auth/realtime cohorts and independent A11 review were not performed. The local engineering validation at `1403d14f` is complete, and the verdict stays `EXTREME_PERFORMANCE_PARTIAL_SUCCESS`.
+> **Status 2026-12-20: NOT MET.** Paired LAN campaign, capacity and auth/realtime cohorts were not performed. Independent A11 accepted `97a43948` with documentation conditions. The local engineering validation at `97a43948` is complete, and the verdict stays `EXTREME_PERFORMANCE_PARTIAL_SUCCESS`.
 
 - [ ] Approved base/candidate/harness trees and actual runtime identities match every trial.
 - [ ] Scoped branch and no secret or unapproved repo/host changes.
@@ -516,3 +516,5 @@ Dependencies: VAL07.
 | VAL07 | PARTIAL | `1403d14f` / `1cffa939...` | local matrix (outside repo) | 2026-12-20T09:13Z to 09:30Z | A11 BLOCKED | PG18 and PG17 6797 pass, 0 fail; race clean; SDK 28/28; capacity smoke BLOCKED |
 | VAL08 | PARTIAL (local) | `1403d14f` | SHA-256 sums (outside repo) | 2026-12-20T09:31Z | — | Fixture databases cleaned on both servers; no LAN cleanup applies |
 | CLOSURE | DONE (local) | `1403d14f` (code); this docs commit is separate and code-neutral | README closure section | 2026-12-20 | — | `EXTREME_PERFORMANCE_PARTIAL_SUCCESS`; `ranked_ready=false`; `production_certified=false` |
+| A11 | DONE (local) | `1403d14f` then `97a43948` / `d11c97c0...` | A11 reports (outside repo) | 2026-12-20 | Independent AI reviewer, owner-appointed | `REQUEST_CHANGES`, then `ACCEPT_WITH_CONDITIONS`; conditions are documentation only |
+| VAL07/R | PARTIAL (local) | `97a43948` / `d11c97c0...` | local matrix (outside repo) | 2026-12-20T10:35Z to 10:51Z | — | PG18 and PG17 6800 pass, 0 fail; race clean; SDK 28/28; capacity smoke not run |

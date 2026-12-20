@@ -7,6 +7,10 @@ engagement with work packages WP00–WP08, not separate releases.
 
 ## Outcome
 
+> **Current state:** see [Independent review and final disposition](#independent-review-and-final-disposition-2026-12-20-local-only)
+> at the end. Earlier sections are history. Their benchmark wall-time and CPU
+> figures are withdrawn as claims (A11 finding N1).
+
 **Verdict: `EXTREME_PERFORMANCE_PARTIAL_SUCCESS`** (`ranked_ready=false`,
 `production_certified=false`).
 
@@ -322,3 +326,65 @@ Residuals and blockers:
 - Materialized-auth RLS: remains outside the repository.
 
 Budget: opening 1,619.60 s; 1,348.00 s charged in total per the evidence ledger; **271.60 s remaining**. The "1,158.60 s remaining" figure above is superseded by the ledger.
+
+## Independent review and final disposition (2026-12-20, local only)
+
+Verdict: **`EXTREME_PERFORMANCE_PARTIAL_SUCCESS`** (`ranked_ready=false`,
+`production_certified=false`). This section supersedes the A11, candidate,
+performance and budget statements above. No push, merge, deployment or release.
+
+- Validated candidate: `97a43948d518cad77edf72cf462e8766a0217d15` (tree
+  `d11c97c0fa6f72265db806adb543896e03bc0a5c`). Baseline `57ebb31d`.
+- Independent review (A11), appointed by the owner: an AI reviewer with a fresh
+  context that did not implement the change. `1403d14f`: `REQUEST_CHANGES`.
+  `97a43948`: **`ACCEPT_WITH_CONDITIONS`**, documentation conditions only,
+  addressed by this section. An acceptance does not authorize publication,
+  merge or deployment.
+
+| Finding | Disposition |
+| --- | --- |
+| F1 Medium: record create with an unexportable record changed its response and ran request hooks | Fixed in `97a43948`, with a regression test |
+| F2 Medium: the large-journal pre-build covered one of the two new indexes | Fixed in `b2702779` (`docs/OPERATIONS.md`) |
+| F3 Low: benchmark harnesses not preserved | Archived in the private evidence |
+| F4 Low: two unexplained realtime test failures were a test design defect | Fixed in `47aeef8f` |
+| F5 Info: RLS transactions commit with their role and settings set | Documented in `docs/RLS.md` |
+| F6 Low: one claimed race run executed no tests | Rerun; the packages ran, no race |
+| F7 Info: advisory notes | Open, no change needed |
+| N1 Low: benchmarks ran while the fixture's realtime backlog was draining | Claims restated below |
+| N2 Info: documents behind the candidate | This update |
+| N3 Info: the new export uses the real record; an extension field rejecting an empty id would now be refused | Open, advisory |
+
+Local validation at `97a43948` (PostgreSQL 18.7 and 17.12): build, vet, gofmt,
+lint and SQL pattern check pass; `scripts/ci-test.sh` 6800 pass, 16 skip, 0 fail
+on each, parity 0 missing; `-race` (auth, realtime, CRUD, batch and six `tools`
+packages) clean; SDK 28/28; Audit10 visibility, network SSE and fan-out
+preflight smoke profiles and scope-A backup restore pass. Skips are not passes.
+
+Performance claims that remain (loopback diagnostics, not ranked):
+
+- Allocation reductions on the read and token paths; token-authenticated lookup
+  about 17% fewer allocations.
+- `EXPLAIN ANALYZE` timings of the frontier end-position and observation-stamp
+  queries.
+- `skipTotal` removes a query; its percentage was measured under background load.
+
+Not claimed: any wall-time or CPU gain or regression from the `BenchmarkFinal*`
+runs, including the earlier Create, Delete and PATCH −63% to −65% and the
+ReadList, ReadView, Search, AuthPassword and ParallelReadView deltas. The
+fixture leaves about 10,000 unstamped captures that drain during measurement in
+both trees.
+
+Token authentication: the reviewer's pre-set rule returned "material"
+(+17.4% CPU, 8 of 8 pairs). Its premise was confounded: a `SELECT 1` control
+showed a larger gap, and restoring the baseline lookup inside the candidate did
+not lower CPU. A settled run (3 of 4 planned pairs) showed no token-path gap but
+is weak. No regression is shown and the changed code is not the cause of the
+measured gap; that the backlog explains its whole size is not proven.
+
+External qualification, NOT PERFORMED: LAN/SUT paired load, Linux cgroup v2
+capacity, atomic crash runner, WAL streaming, sync-journal campaigns,
+large-journal migration, and write amplification of the new indexes.
+Materialized-auth RLS stays outside this scope and is not activated.
+Production authorization: NOT GRANTED.
+
+Budget: **36.6 s remaining** of the measurement ledger.
