@@ -926,16 +926,11 @@ func realtimeRecordDeliverer(
 	// ruxbase: the guests with the same subscription options share the access check
 	canAccess = memoizeRealtimeGuestAccessCheck(canAccess)
 
+	prefixes := realtimeSubscriptionPrefixes(subscriptionRuleMap)
 	prepare := func(client subscriptions.Client) []realtimeFrame {
-		// ruxbase: filter by in-memory subscriptions FIRST to avoid O(total_clients) DB queries
-		var matchedPrefix bool
-		for prefix := range subscriptionRuleMap {
-			if len(client.Subscriptions(prefix)) > 0 {
-				matchedPrefix = true
-				break
-			}
-		}
-		if !matchedPrefix {
+		// ruxbase: filter by in-memory subscriptions FIRST to avoid O(total_clients) DB queries.
+		// One union lookup is empty exactly when every per-prefix lookup is, with one lock and one map.
+		if len(client.Subscriptions(prefixes...)) == 0 {
 			return nil
 		}
 		if dryCache && client.Get(dryCacheKey) == nil {
@@ -1039,6 +1034,16 @@ func realtimeSubscriptionRuleMap(collection *core.Collection, recordId string) m
 		(collection.Name + "?"): collection.ListRule,
 		(collection.Id + "?"):   collection.ListRule,
 	}
+}
+
+// realtimeSubscriptionPrefixes lists the topic prefixes of a record broadcast so that a client
+// can be checked against all of them with a single subscription lookup.
+func realtimeSubscriptionPrefixes(ruleMap map[string]*string) []string {
+	prefixes := make([]string, 0, len(ruleMap))
+	for prefix := range ruleMap {
+		prefixes = append(prefixes, prefix)
+	}
+	return prefixes
 }
 
 // realtimeAuthStamp binds prepared messages to the session that authorized them.
