@@ -296,8 +296,13 @@ grants. Nothing exploitable was found, but start the app promptly after a restor
 - **Connection poolers:** the snapshot is per statement and the token is
   transaction-local (`set_claims($1, true)`). Not tested with PgBouncer or
   another pooler; qualify your pooler before using it for direct SQL clients.
-- **Key rotation:** there is no supported procedure for `snapshot_key`. It is
-  included in every backup and clone, so treat a database clone as a secret carrier.
+- **Key rotation and backups:** there is no supported procedure to rotate
+  `ruxbase_rls.snapshot_key`. The key is a table row, so every logical dump
+  (`pg_dump`), physical backup, replica and clone contains it. Whoever can read
+  a dump can compute valid auth snapshot signatures for that database. Store
+  dumps and clones with the protection of a credential, don't copy them into
+  less protected environments, and delete clones you no longer need. Restoring
+  a dump into a new environment keeps the same key.
 - **Cursors and large snapshots:** after the first fetch a cursor falls back to
   the full `auth()` check, and the snapshot text grows with the number of
   transactions in progress. Performance only, not measured.

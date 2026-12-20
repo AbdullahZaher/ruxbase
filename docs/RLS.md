@@ -92,7 +92,8 @@ SELECT id, title FROM posts;             -- only the records allowed by the list
   it expires also inside a long transaction). The policies that need a join
   (eg. a relation rule) verify the token once per statement and sign the result
   with a key that only the owner of the functions can read
-  (`ruxbase_rls.snapshot_key`). Each row checks the signature, the backend, the
+  (`ruxbase_rls.snapshot_key`; every dump and clone contains that key, see
+  [OPERATIONS.md](OPERATIONS.md#rls-policy-functions-upgrade-rollback-and-restore)). Each row checks the signature, the backend, the
   transaction, the statement, the database snapshot, the setting and the token
   expiration, and verifies the token again if anything differs, so calling a
   policy function directly can't choose the identity. Don't grant extra privileges
