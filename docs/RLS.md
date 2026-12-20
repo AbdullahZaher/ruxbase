@@ -235,6 +235,9 @@ are still checked by the API).
 
 Limitations:
 
+- A top-level RLS or tenant scoped transaction does not reset its role and
+  settings before the commit: deferred constraint triggers added by extensions
+  run with them.
 - The Go and JS code (hooks, custom routes, cron jobs) is trusted and not
   restricted, except for the writes made during the API requests above.
 - The SQL RPC functions run with the app role and are not restricted.

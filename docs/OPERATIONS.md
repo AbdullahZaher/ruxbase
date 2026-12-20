@@ -92,6 +92,41 @@ Retry it after the other transaction ends.
 Limit the transactions of the direct SQL clients (see
 [Untrusted database roles](CLUSTER.md#untrusted-database-roles)).
 
+## Upgrading a large realtime journal
+
+The upgrade adds two indexes on `_realtime_events`. All pending migrations run
+in one transaction and build their indexes with a plain `CREATE INDEX`, which
+blocks writes to the journal (and so writes of realtime captured collections)
+until that transaction commits. On a large journal, build **both** indexes
+before upgrading, as the table owner, one statement at a time and outside a
+transaction:
+
+```sql
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx__realtime_events_hooks_lookup
+  ON _realtime_events (collection_id, record_id, op, commit_xid DESC, created DESC, (id COLLATE "C") DESC)
+  WHERE source = 'hooks';
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx__realtime_events_capture_pending
+  ON _realtime_events (commit_xid, created, (id COLLATE "C"))
+  WHERE id LIKE 'rt.capture.%' AND capture_expires_at IS NULL;
+```
+
+Then check that both are valid:
+
+```sql
+SELECT c.relname, i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+WHERE c.relname IN ('idx__realtime_events_hooks_lookup', 'idx__realtime_events_capture_pending');
+```
+
+A failed concurrent build leaves an invalid index that the upgrade would keep.
+Drop it (`DROP INDEX CONCURRENTLY <name>`) and build it again.
+
+The upgrade still takes a short `SHARE` lock on `_realtime_events`, even when
+both indexes exist, and holds it until the upgrade transaction commits. The
+pre-build removes the index build time from that window, not the lock, so
+upgrade when writes can wait. This procedure has not been measured on a large
+journal.
+
 ## Multiple ruxbase databases on one server
 
 Some objects of Postgres are server-wide, so the databases of the same server
