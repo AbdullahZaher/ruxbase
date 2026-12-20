@@ -1030,23 +1030,10 @@ func TestRealtimeRecordResolve(t *testing.T) {
 
 	testRecordId := core.GenerateDefaultRandomId()
 
-	client0 := subscriptions.NewDefaultClient()
-	client0.Subscribe(testCollectionName + "/*")
-	client0.Discard()
-	// ---
-	client1 := subscriptions.NewDefaultClient()
-	client1.Subscribe(testCollectionName + "/*")
-	// ---
-	client2 := subscriptions.NewDefaultClient()
-	client2.Subscribe(testCollectionName + "/" + testRecordId)
-	// ---
-	client3 := subscriptions.NewDefaultClient()
-	client3.Subscribe("demo1/*")
-
 	scenarios := []struct {
 		name     string
 		op       func(testApp core.App) error
-		expected map[string][]string // clientId -> [events]
+		expected map[string][]string // client name -> [events]
 	}{
 		{
 			"core.Record",
@@ -1080,8 +1067,8 @@ func TestRealtimeRecordResolve(t *testing.T) {
 				return nil
 			},
 			map[string][]string{
-				client1.Id(): {"create", "update", "delete"},
-				client2.Id(): {"create", "update", "delete"},
+				"client1": {"create", "update", "delete"},
+				"client2": {"create", "update", "delete"},
 			},
 		},
 		{
@@ -1121,8 +1108,8 @@ func TestRealtimeRecordResolve(t *testing.T) {
 				return nil
 			},
 			map[string][]string{
-				client1.Id(): {"create", "update", "delete"},
-				client2.Id(): {"create", "update", "delete"},
+				"client1": {"create", "update", "delete"},
+				"client2": {"create", "update", "delete"},
 			},
 		},
 		{
@@ -1153,8 +1140,8 @@ func TestRealtimeRecordResolve(t *testing.T) {
 				return nil
 			},
 			map[string][]string{
-				client1.Id(): {"create", "update", "delete"},
-				client2.Id(): {"create", "update", "delete"},
+				"client1": {"create", "update", "delete"},
+				"client2": {"create", "update", "delete"},
 			},
 		},
 	}
@@ -1177,6 +1164,18 @@ func TestRealtimeRecordResolve(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			// ruxbase: every subtest has its own clients, so an event delivered
+			// late by one subtest cannot be counted by the next one
+			client0 := subscriptions.NewDefaultClient()
+			client0.Subscribe(testCollectionName + "/*")
+			client0.Discard()
+			client1 := subscriptions.NewDefaultClient()
+			client1.Subscribe(testCollectionName + "/*")
+			client2 := subscriptions.NewDefaultClient()
+			client2.Subscribe(testCollectionName + "/" + testRecordId)
+			client3 := subscriptions.NewDefaultClient()
+			client3.Subscribe("demo1/*")
+
 			testApp.SubscriptionsBroker().Register(client0)
 			testApp.SubscriptionsBroker().Register(client1)
 			testApp.SubscriptionsBroker().Register(client2)
@@ -1185,6 +1184,12 @@ func TestRealtimeRecordResolve(t *testing.T) {
 			var wg sync.WaitGroup
 
 			var notifications = map[string][]string{}
+
+			expectedTotal := 0
+			for _, events := range s.expected {
+				expectedTotal += len(events)
+			}
+			total := 0
 
 			var mu sync.Mutex
 			notify := func(clientId string, eventData []byte) {
@@ -1200,18 +1205,29 @@ func TestRealtimeRecordResolve(t *testing.T) {
 					notifications[clientId] = []string{}
 				}
 				notifications[clientId] = append(notifications[clientId], data.Action)
+				total++
 			}
 
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
 
-				timeout := time.After(250 * time.Millisecond)
+				// wait for the expected events (bounded), then a little longer
+				// so that unexpected extra events are still caught
+				deadline := time.After(5 * time.Second)
+				var settled <-chan time.Time
 				// ruxbase: a closed discarded channel is always ready. Disable
 				// it after draining so collection does not spin and starve delivery.
 				ch0, ch1, ch2, ch3 := client0.Channel(), client1.Channel(), client2.Channel(), client3.Channel()
 
 				for {
+					mu.Lock()
+					complete := total >= expectedTotal
+					mu.Unlock()
+					if complete && settled == nil {
+						settled = time.After(250 * time.Millisecond)
+					}
+
 					select {
 					case e, ok := <-ch0:
 						if ok {
@@ -1237,7 +1253,9 @@ func TestRealtimeRecordResolve(t *testing.T) {
 						} else {
 							ch3 = nil
 						}
-					case <-timeout:
+					case <-settled:
+						return
+					case <-deadline:
 						return
 					}
 				}
@@ -1254,7 +1272,10 @@ func TestRealtimeRecordResolve(t *testing.T) {
 				t.Fatalf("Expected %d notified clients, got %d:\n%v", len(s.expected), len(notifications), notifications)
 			}
 
-			for id, events := range s.expected {
+			ids := map[string]string{"client1": client1.Id(), "client2": client2.Id()}
+
+			for name, events := range s.expected {
+				id := ids[name]
 				if len(events) != len(notifications[id]) {
 					t.Fatalf("[%s] Expected %d events, got %d:\n%v\n%v", id, len(events), len(notifications[id]), s.expected, notifications)
 				}
