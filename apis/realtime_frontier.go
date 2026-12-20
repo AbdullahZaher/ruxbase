@@ -338,7 +338,9 @@ func (f *realtimeFrontier) ensure() error {
 }
 
 // currentEndPosition is the greatest resolved hooks row (zero key if none), also
-// rendered the way the qualification observer does.
+// rendered the way the qualification observer does. Each source is bounded by its
+// own newest-first probe below the horizon, so the read never sorts the whole
+// retained journal; the greatest of the two probes is the greatest retained row.
 func (f *realtimeFrontier) currentEndPosition() (realtimeJournalKey, RealtimeJournalPosition, error) {
 	db := f.app.ConcurrentDB()
 	if db == nil {
@@ -355,11 +357,14 @@ func (f *realtimeFrontier) currentEndPosition() (realtimeJournalKey, RealtimeJou
 	err = db.NewQuery(`
 		SELECT [[id]], [[created]], [[commit_xid]]::text AS [[xid_text]], [[created]]::text AS [[created_text]]
 		FROM (
-		 SELECT id,created,commit_xid FROM {{_realtime_events}} WHERE source={:source}
+		 (SELECT id,created,commit_xid FROM {{_realtime_events}}
+		  WHERE source={:source} AND commit_xid < {:horizon}::text::xid8
+		  ORDER BY commit_xid DESC, created DESC, id COLLATE "C" DESC LIMIT 1)
 		 UNION ALL
-		 SELECT pruned_id,pruned_created,pruned_xid FROM {{_realtime_replay_gaps}} WHERE pruned_id<>''
+		 (SELECT pruned_id,pruned_created,pruned_xid FROM {{_realtime_replay_gaps}}
+		  WHERE pruned_id<>'' AND pruned_xid < {:horizon}::text::xid8
+		  ORDER BY pruned_xid DESC, pruned_created DESC, pruned_id COLLATE "C" DESC LIMIT 1)
 		) AS retained_positions
-		WHERE [[commit_xid]] < {:horizon}::text::xid8
 		ORDER BY [[commit_xid]] DESC, [[created]] DESC, [[id]] COLLATE "C" DESC
 		LIMIT 1
 	`).Bind(map[string]any{"source": realtimeSourceHooks, "horizon": horizon}).All(&rows)

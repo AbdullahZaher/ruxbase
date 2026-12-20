@@ -44,3 +44,11 @@ func FrontierStats(app core.App) map[string]int64 {
 	}
 	return nil
 }
+
+// RealtimeCurrentEndPosition exports the newest retained journal position below the
+// release horizon (the read that bounds the release loop) for the tests. It runs the
+// same statement without starting the release loop.
+func RealtimeCurrentEndPosition(app core.App) (RealtimeJournalPosition, error) {
+	_, pos, err := (&realtimeFrontier{app: app}).currentEndPosition()
+	return pos, err
+}
