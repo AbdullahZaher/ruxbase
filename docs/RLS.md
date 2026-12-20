@@ -101,9 +101,11 @@ SELECT id, title FROM posts;             -- only the records allowed by the list
   token key changes (eg. after a password change), the same as in the API.
 - Backups taken before the snapshot functions were added restore with the current
   binary. An older binary can't restore over a database that has them: run
-  `DROP SCHEMA ruxbase_rls CASCADE` first (take a backup of the current state
-  before, because the RLS policies are removed until the restore and the next
-  start succeed).
+  `DROP SCHEMA ruxbase_rls CASCADE` first. This removes the RLS functions, the
+  policies and their grants. Take a backup of the current state before. If the
+  restore then fails, the next start does not repair it: restore the backup you
+  took before the drop instead, and don't start the app first. See
+  [RLS policy functions: upgrade, rollback and restore](OPERATIONS.md#rls-policy-functions-upgrade-rollback-and-restore).
 - With a pooler in transaction mode (eg. PgBouncer), set the token for each
   transaction (`set_claims($1, true)`): a session setting could be used by the
   next client of the server connection.
