@@ -57,13 +57,14 @@ func TestRealtimeHooksLookupIndexMigration(t *testing.T) {
 		t.Fatal("expected idx__realtime_events_hooks_lookup after RunAllMigrations")
 	}
 
-	// Verify the migration rolls back cleanly and reapplies cleanly.
+	// Verify the migration rolls back cleanly and reapplies cleanly. The newer
+	// capture pending index migration is rolled back first.
 	runner := core.NewMigrationsRunner(app, core.SystemMigrations)
-	if _, err := runner.Down(1); err != nil {
+	if _, err := runner.Down(2); err != nil {
 		t.Fatal(err)
 	}
 	if hasIndex() {
-		t.Fatal("expected idx__realtime_events_hooks_lookup to be dropped on Down(1)")
+		t.Fatal("expected idx__realtime_events_hooks_lookup to be dropped on Down(2)")
 	}
 	if _, err := runner.Up(); err != nil {
 		t.Fatal(err)
