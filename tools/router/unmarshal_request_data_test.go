@@ -442,6 +442,53 @@ func TestUnmarshalRequestData(t *testing.T) {
 
 // note: extra unexported checks in addition to the above test as there
 // is no easy way to print nested structs with all their fields.
+func TestUnmarshalRequestDataInferNumericEdgeCases(t *testing.T) {
+	t.Parallel()
+
+	scenarios := []struct {
+		raw      string
+		expected any
+	}{
+		{"-", "-"},
+		{".", "."},
+		{"-.", "-."},
+		{"1.", "1."},
+		{"-.5", "-.5"},
+		{"1-", "1-"},
+		{"--1", "--1"},
+		{"+1", "+1"},
+		{"1e3", "1e3"},
+		{"1_000", "1_000"},
+		{"00", "00"},
+		{"12a", "12a"},
+		{"-0.0", "-0.0"},
+		{"\u0663", "\u0663"}, // non-ASCII digit must stay a string
+		{"0", float64(0)},
+		{"-1", float64(-1)},
+		{"1.5", float64(1.5)},
+		{"-0", float64(0)},
+		{"true", true},
+		{"", ""},
+	}
+
+	data := map[string][]string{}
+	for i, s := range scenarios {
+		data[string(rune('a'+i))] = []string{s.raw}
+	}
+
+	dst := map[string]any{}
+	if err := router.UnmarshalRequestData(data, &dst, "", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	for i, s := range scenarios {
+		key := string(rune('a' + i))
+		if got := dst[key]; got != s.expected {
+			t.Errorf("raw %q: expected %#v (%T), got %#v (%T)", s.raw, s.expected, s.expected, got, got)
+		}
+	}
+}
+
 func TestUnmarshalRequestDataUnexportedFields(t *testing.T) {
 	t.Parallel()
 

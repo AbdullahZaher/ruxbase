@@ -5,7 +5,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"reflect"
-	"regexp"
 	"strconv"
 )
 
@@ -307,7 +306,22 @@ func setRegularReflectedValue(rv reflect.Value, value string) error {
 	return nil
 }
 
-var inferNumberCharsRegex = regexp.MustCompile(`^[\-\.\d]+$`)
+// isNumberCharsOnly reports whether raw is non-empty and consists only of
+// '-', '.' and ASCII digits (equivalent to the regex `^[\-\.\d]+$`).
+func isNumberCharsOnly(raw string) bool {
+	if raw == "" {
+		return false
+	}
+
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		if c != '-' && c != '.' && (c < '0' || c > '9') {
+			return false
+		}
+	}
+
+	return true
+}
 
 // In order to support more seamlessly both json and multipart/form-data requests,
 // the following normalization rules are applied for plain multipart string values:
@@ -330,7 +344,7 @@ func inferValue(raw string) any {
 		//
 		// note: expects the provided raw string to match exactly with the minimal string representation of the parsed float
 		if (raw[0] == '-' || (raw[0] >= '0' && raw[0] <= '9')) &&
-			inferNumberCharsRegex.Match([]byte(raw)) {
+			isNumberCharsOnly(raw) {
 			v, err := strconv.ParseFloat(raw, 64)
 			if err == nil && strconv.FormatFloat(v, 'f', -1, 64) == raw {
 				return v
