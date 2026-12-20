@@ -166,7 +166,7 @@ func (e *Event) setResponseHeaderIfEmpty(key, value string) {
 func (e *Event) String(status int, data string) error {
 	e.setResponseHeaderIfEmpty(headerContentType, "text/plain; charset=utf-8")
 	e.Response.WriteHeader(status)
-	_, err := e.Response.Write([]byte(data))
+	_, err := io.WriteString(e.Response, data)
 	return err
 }
 
@@ -174,7 +174,7 @@ func (e *Event) String(status int, data string) error {
 func (e *Event) HTML(status int, data string) error {
 	e.setResponseHeaderIfEmpty(headerContentType, "text/html; charset=utf-8")
 	e.Response.WriteHeader(status)
-	_, err := e.Response.Write([]byte(data))
+	_, err := io.WriteString(e.Response, data)
 	return err
 }
 

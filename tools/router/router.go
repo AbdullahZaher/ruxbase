@@ -207,13 +207,14 @@ type flushErrorer interface {
 }
 
 var (
-	_ WriteTracker  = (*ResponseWriter)(nil)
-	_ StatusTracker = (*ResponseWriter)(nil)
-	_ http.Flusher  = (*ResponseWriter)(nil)
-	_ http.Hijacker = (*ResponseWriter)(nil)
-	_ http.Pusher   = (*ResponseWriter)(nil)
-	_ io.ReaderFrom = (*ResponseWriter)(nil)
-	_ flushErrorer  = (*ResponseWriter)(nil)
+	_ WriteTracker    = (*ResponseWriter)(nil)
+	_ StatusTracker   = (*ResponseWriter)(nil)
+	_ http.Flusher    = (*ResponseWriter)(nil)
+	_ http.Hijacker   = (*ResponseWriter)(nil)
+	_ http.Pusher     = (*ResponseWriter)(nil)
+	_ io.ReaderFrom   = (*ResponseWriter)(nil)
+	_ io.StringWriter = (*ResponseWriter)(nil)
+	_ flushErrorer    = (*ResponseWriter)(nil)
 )
 
 // ResponseWriter wraps a http.ResponseWriter to track its write state.
@@ -240,6 +241,20 @@ func (rw *ResponseWriter) Write(b []byte) (int, error) {
 	}
 
 	return rw.ResponseWriter.Write(b)
+}
+
+// WriteString implements [io.StringWriter] and writes s without copying it into
+// a byte slice when the wrapped writer supports io.StringWriter too.
+func (rw *ResponseWriter) WriteString(s string) (int, error) {
+	if !rw.written {
+		rw.WriteHeader(http.StatusOK)
+	}
+
+	if sw, ok := rw.ResponseWriter.(io.StringWriter); ok {
+		return sw.WriteString(s)
+	}
+
+	return rw.ResponseWriter.Write([]byte(s))
 }
 
 // Written implements [WriteTracker] and returns whether the current response body has been already written.

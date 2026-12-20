@@ -423,6 +423,49 @@ func TestEventHTML(t *testing.T) {
 	}
 }
 
+// hiddenStringWriter hides the optional methods (ex. WriteString) of the wrapped writer.
+type hiddenStringWriter struct {
+	http.ResponseWriter
+}
+
+func TestResponseWriterWriteString(t *testing.T) {
+	t.Parallel()
+
+	scenarios := []struct {
+		name string
+		w    func(rec *httptest.ResponseRecorder) http.ResponseWriter
+	}{
+		{"underlying writer with string support", func(rec *httptest.ResponseRecorder) http.ResponseWriter { return rec }},
+		{"underlying writer without string support", func(rec *httptest.ResponseRecorder) http.ResponseWriter {
+			return hiddenStringWriter{rec}
+		}},
+	}
+
+	for _, s := range scenarios {
+		t.Run(s.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			rw := &router.ResponseWriter{ResponseWriter: s.w(rec)}
+
+			n, err := io.WriteString(rw, "hello")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n != len("hello") {
+				t.Fatalf("Expected %d written bytes, got %d", len("hello"), n)
+			}
+			if !rw.Written() {
+				t.Fatal("Expected the response to be marked as written")
+			}
+			if rw.Status() != http.StatusOK {
+				t.Fatalf("Expected implicit status 200, got %d", rw.Status())
+			}
+			if rec.Body.String() != "hello" {
+				t.Fatalf("Expected body %q, got %q", "hello", rec.Body.String())
+			}
+		})
+	}
+}
+
 func TestEventJSON(t *testing.T) {
 	t.Parallel()
 
