@@ -166,16 +166,18 @@ func (w *gzipResponseWriter) Write(b []byte) (int, error) {
 	w.wroteBody = true
 
 	if !w.minLengthExceeded {
+		// without a minimum length the first write already exceeds it,
+		// so it is compressed directly instead of being copied into the buffer first
+		if w.minLength <= 0 {
+			w.startCompression()
+
+			return w.Writer.Write(b)
+		}
+
 		n, err := w.buffer.Write(b)
 
 		if w.buffer.Len() >= w.minLength {
-			w.minLengthExceeded = true
-
-			// The minimum length is exceeded, add Content-Encoding header and write the header
-			w.Header().Set("Content-Encoding", gzipScheme)
-			if w.wroteHeader {
-				w.ResponseWriter.WriteHeader(w.code)
-			}
+			w.startCompression()
 
 			return w.Writer.Write(w.buffer.Bytes())
 		}
@@ -184,6 +186,17 @@ func (w *gzipResponseWriter) Write(b []byte) (int, error) {
 	}
 
 	return w.Writer.Write(b)
+}
+
+// startCompression marks the response as exceeding the minimum length, adds the
+// Content-Encoding header and writes the delayed response header.
+func (w *gzipResponseWriter) startCompression() {
+	w.minLengthExceeded = true
+
+	w.Header().Set("Content-Encoding", gzipScheme)
+	if w.wroteHeader {
+		w.ResponseWriter.WriteHeader(w.code)
+	}
 }
 
 func (w *gzipResponseWriter) Flush() {
