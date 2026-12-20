@@ -376,7 +376,13 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		// ruxbase: skip dummy record Clone/DBExport/CTE when CreateRule is empty and no ManageRule applies.
 		needsCreateRule := collection.CreateRule != nil && *collection.CreateRule != ""
 		needsManageCheck := !form.HasManageAccess() && canCheckAuthManageAccess(requestInfo, collection)
-		if !hasSuperuserAuth && collection.CreateRule != nil && (needsCreateRule || needsManageCheck) {
+		if !hasSuperuserAuth && collection.CreateRule != nil && !needsCreateRule && !needsManageCheck {
+			// ruxbase: the skipped rule check also rejected a record that cannot be
+			// exported before the request hooks; keep that early error response.
+			if _, err := record.DBExport(e.App); err != nil {
+				return e.BadRequestError("Failed to create record", fmt.Errorf("dummy DBExport error: %w", err))
+			}
+		} else if !hasSuperuserAuth && collection.CreateRule != nil {
 			dummyRecord := record.Clone()
 
 			dummyRandomPart := "__pb_create__" + security.PseudorandomString(6)
