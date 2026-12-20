@@ -200,3 +200,79 @@ func TestHookTriggerErrorPropagation(t *testing.T) {
 		})
 	}
 }
+
+func TestHookTriggerMutationSnapshotAndAllocations(t *testing.T) {
+	t.Run("snapshot on Bind and Unbind during Trigger", func(t *testing.T) {
+		h := Hook[*Event]{}
+		calls := ""
+		var id2 string
+		h.BindFunc(func(e *Event) error {
+			calls += "1"
+			h.Unbind(id2)
+			h.BindFunc(func(e *Event) error { calls += "3"; return e.Next() })
+			return e.Next()
+		})
+		id2 = h.BindFunc(func(e *Event) error { calls += "2"; return e.Next() })
+
+		if err := h.Trigger(&Event{}); err != nil {
+			t.Fatal(err)
+		}
+		if calls != "12" {
+			t.Fatalf("Expected first trigger calls %q, got %q", "12", calls)
+		}
+
+		calls = ""
+		if err := h.Trigger(&Event{}); err != nil {
+			t.Fatal(err)
+		}
+		if calls != "13" {
+			t.Fatalf("Expected second trigger calls %q, got %q", "13", calls)
+		}
+	})
+
+	t.Run("double Next matches previous advancement", func(t *testing.T) {
+		h := Hook[*Event]{}
+		calls := ""
+		h.BindFunc(func(e *Event) error {
+			calls += "1"
+			_ = e.Next()
+			return e.Next()
+		})
+		h.BindFunc(func(e *Event) error { calls += "2"; return nil })
+		h.BindFunc(func(e *Event) error { calls += "3"; return e.Next() })
+
+		if err := h.Trigger(&Event{}); err != nil {
+			t.Fatal(err)
+		}
+		if calls != "123" {
+			t.Fatalf("Expected calls %q, got %q", "123", calls)
+		}
+	})
+
+	t.Run("constant allocations independent of handler count", func(t *testing.T) {
+		empty := Hook[*Event]{}
+		ev := &Event{}
+		noop := func(e *Event) error { return e.Next() }
+
+		if allocs := testing.AllocsPerRun(100, func() { _ = empty.Trigger(ev) }); allocs != 0 {
+			t.Fatalf("Expected 0 allocs for empty hook, got %v", allocs)
+		}
+		if allocs := testing.AllocsPerRun(100, func() { _ = empty.Trigger(ev, noop) }); allocs != 0 {
+			t.Fatalf("Expected 0 allocs for single one-off handler, got %v", allocs)
+		}
+
+		single := Hook[*Event]{}
+		single.BindFunc(noop)
+		if allocs := testing.AllocsPerRun(100, func() { _ = single.Trigger(ev) }); allocs != 0 {
+			t.Fatalf("Expected 0 allocs for single bound handler, got %v", allocs)
+		}
+
+		many := Hook[*Event]{}
+		for range 8 {
+			many.BindFunc(noop)
+		}
+		if allocs := testing.AllocsPerRun(100, func() { _ = many.Trigger(ev, noop) }); allocs > 2 {
+			t.Fatalf("Expected <=2 allocs for 8 bound + 1 one-off handler, got %v", allocs)
+		}
+	})
+}

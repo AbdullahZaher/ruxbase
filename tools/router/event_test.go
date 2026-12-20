@@ -423,6 +423,49 @@ func TestEventHTML(t *testing.T) {
 	}
 }
 
+// hiddenStringWriter hides the optional methods (ex. WriteString) of the wrapped writer.
+type hiddenStringWriter struct {
+	http.ResponseWriter
+}
+
+func TestResponseWriterWriteString(t *testing.T) {
+	t.Parallel()
+
+	scenarios := []struct {
+		name string
+		w    func(rec *httptest.ResponseRecorder) http.ResponseWriter
+	}{
+		{"underlying writer with string support", func(rec *httptest.ResponseRecorder) http.ResponseWriter { return rec }},
+		{"underlying writer without string support", func(rec *httptest.ResponseRecorder) http.ResponseWriter {
+			return hiddenStringWriter{rec}
+		}},
+	}
+
+	for _, s := range scenarios {
+		t.Run(s.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			rw := &router.ResponseWriter{ResponseWriter: s.w(rec)}
+
+			n, err := io.WriteString(rw, "hello")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n != len("hello") {
+				t.Fatalf("Expected %d written bytes, got %d", len("hello"), n)
+			}
+			if !rw.Written() {
+				t.Fatal("Expected the response to be marked as written")
+			}
+			if rw.Status() != http.StatusOK {
+				t.Fatalf("Expected implicit status 200, got %d", rw.Status())
+			}
+			if rec.Body.String() != "hello" {
+				t.Fatalf("Expected body %q, got %q", "hello", rec.Body.String())
+			}
+		})
+	}
+}
+
 func TestEventJSON(t *testing.T) {
 	t.Parallel()
 
@@ -474,6 +517,77 @@ func TestEventJSON(t *testing.T) {
 	}
 }
 
+func TestEventJSONFieldsQueryForms(t *testing.T) {
+	t.Parallel()
+
+	scenarios := []struct {
+		name     string
+		rawQuery string
+		status   int
+		expected map[string]any
+	}{
+		{
+			name:     "literal fields key is picked for success status",
+			rawQuery: "fields=a",
+			status:   200,
+			expected: map[string]any{"a": float64(1)},
+		},
+		{
+			name:     "percent-encoded fields key is picked for success status",
+			rawQuery: "%66ields=a",
+			status:   200,
+			expected: map[string]any{"a": float64(1)},
+		},
+		{
+			name:     "no query string keeps the full body",
+			rawQuery: "",
+			status:   200,
+			expected: map[string]any{"a": float64(1), "b": float64(2)},
+		},
+		{
+			name:     "query without fields key keeps the full body",
+			rawQuery: "page=2&sort=a",
+			status:   200,
+			expected: map[string]any{"a": float64(1), "b": float64(2)},
+		},
+		{
+			name:     "fields key is ignored for error status",
+			rawQuery: "fields=a",
+			status:   400,
+			expected: map[string]any{"a": float64(1), "b": float64(2)},
+		},
+	}
+
+	for _, s := range scenarios {
+		t.Run(s.name, func(t *testing.T) {
+			req, err := http.NewRequest(http.MethodGet, "/", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.URL.RawQuery = s.rawQuery
+
+			rec := httptest.NewRecorder()
+			event := &router.Event{
+				Request:  req,
+				Response: &router.ResponseWriter{ResponseWriter: rec},
+			}
+
+			if err := event.JSON(s.status, map[string]any{"a": 1, "b": 2}); err != nil {
+				t.Fatalf("Expected nil JSON error, got %v", err)
+			}
+
+			var got map[string]any
+			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+				t.Fatalf("Failed to decode response body %q: %v", rec.Body.String(), err)
+			}
+
+			if fmt.Sprint(got) != fmt.Sprint(s.expected) {
+				t.Fatalf("Expected body %v, got %v", s.expected, got)
+			}
+		})
+	}
+}
+
 func TestEventJSONPickError(t *testing.T) {
 	t.Parallel()
 
@@ -513,12 +627,14 @@ func (m *brokenModifier) Modify(val any) (any, error) {
 	return nil, errors.New("test_error")
 }
 
-func TestEventJSONIgnoredError(t *testing.T) {
-	t.Parallel()
-
+func init() {
 	picker.Modifiers["broken_ignore"] = func(args ...string) (picker.Modifier, error) {
 		return &brokenModifier{}, nil
 	}
+}
+
+func TestEventJSONIgnoredError(t *testing.T) {
+	t.Parallel()
 
 	req, err := http.NewRequest(http.MethodGet, "/?fields=a:broken_ignore", nil)
 	if err != nil {

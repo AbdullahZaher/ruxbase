@@ -243,6 +243,127 @@ func TestLogRequestBenignErrors(t *testing.T) {
 	}
 }
 
+func TestLogRequestAttributes(t *testing.T) {
+	t.Parallel()
+
+	app, _ := tests.NewTestApp()
+	defer app.Cleanup()
+
+	// ruxbase: synchronize with background cluster settings reload.
+	app.Settings().SetLogsMaxDays(1)
+	app.Settings().Logs.MinLevel = 0
+	app.Settings().Logs.LogIP = true
+	if err := app.DeleteOldLogs(time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+
+	scenario := tests.ApiScenario{
+		Name:                  "success request log attributes",
+		Method:                http.MethodGet,
+		URL:                   "/my/attrs/ok",
+		Headers:               map[string]string{"Referer": "https://example.test/ref", "User-Agent": "attrs-test-agent"},
+		TestAppFactory:        func(t testing.TB) *tests.TestApp { return app },
+		DisableTestAppCleanup: true,
+		BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
+			e.Router.GET("/my/attrs/ok", func(e *core.RequestEvent) error {
+				return e.String(201, "ok")
+			})
+		},
+		ExpectedStatus:  201,
+		ExpectedContent: []string{"ok"},
+		ExpectedEvents:  map[string]int{"*": 0},
+	}
+	scenario.Test(t)
+
+	okLog := waitRequestLogData(t, app, "/my/attrs/ok")
+	if okLog.Level != 0 {
+		t.Fatalf("Expected INFO level 0 for success log, got %d", okLog.Level)
+	}
+	for _, key := range []string{"type", "url", "method", "referer", "userAgent", "status", "auth", "userIP", "remoteIP", "execTime"} {
+		if _, ok := okLog.Data[key]; !ok {
+			t.Fatalf("Expected success log attribute %q, got %v", key, okLog.Data)
+		}
+	}
+	if okLog.Data["type"] != "request" || okLog.Data["method"] != "GET" ||
+		okLog.Data["referer"] != "https://example.test/ref" || okLog.Data["userAgent"] != "attrs-test-agent" ||
+		okLog.Data["status"] != float64(201) || okLog.Data["auth"] != "" {
+		t.Fatalf("Unexpected success log attributes: %v", okLog.Data)
+	}
+	for _, key := range []string{"error", "details", "meta"} {
+		if _, ok := okLog.Data[key]; ok {
+			t.Fatalf("Did not expect success log attribute %q, got %v", key, okLog.Data)
+		}
+	}
+}
+
+func TestLogRequestErrorAttributes(t *testing.T) {
+	t.Parallel()
+
+	app, _ := tests.NewTestApp()
+	defer app.Cleanup()
+
+	// ruxbase: synchronize with background cluster settings reload.
+	app.Settings().SetLogsMaxDays(1)
+	app.Settings().Logs.MinLevel = 0
+	if err := app.DeleteOldLogs(time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+
+	scenario := tests.ApiScenario{
+		Name:                  "error request log attributes",
+		Method:                http.MethodGet,
+		URL:                   "/my/attrs/err",
+		TestAppFactory:        func(t testing.TB) *tests.TestApp { return app },
+		DisableTestAppCleanup: true,
+		BeforeTestFunc: func(t testing.TB, app *tests.TestApp, e *core.ServeEvent) {
+			e.Router.GET("/my/attrs/err", func(e *core.RequestEvent) error {
+				return e.BadRequestError("bad input", errors.New("detail"))
+			})
+		},
+		ExpectedStatus:  400,
+		ExpectedContent: []string{"Bad input."},
+		ExpectedEvents:  map[string]int{"*": 0},
+	}
+	scenario.Test(t)
+
+	errLog := waitRequestLogData(t, app, "/my/attrs/err")
+	if errLog.Level == 0 {
+		t.Fatalf("Expected non-INFO level for error log, got %d", errLog.Level)
+	}
+	if errLog.Data["error"] != "Bad input." {
+		t.Fatalf("Expected error attribute %q, got %#v (%T)", "Bad input.", errLog.Data["error"], errLog.Data["error"])
+	}
+	if errLog.Data["status"] != float64(400) {
+		t.Fatalf("Expected status attribute 400, got %v", errLog.Data["status"])
+	}
+	if _, ok := errLog.Data["details"]; !ok {
+		t.Fatalf("Expected details attribute for api error, got %v", errLog.Data)
+	}
+}
+
+// waitRequestLogData waits (up to a few seconds) for the batch logger to persist
+// the request activity log of the provided URL and returns its record.
+func waitRequestLogData(t *testing.T, app *tests.TestApp, url string) *core.Log {
+	t.Helper()
+
+	deadline := time.Now().Add(4 * time.Second)
+	for time.Now().Before(deadline) {
+		var logs []*core.Log
+		if err := app.LogQuery().OrderBy("[[created]] DESC").Limit(20).All(&logs); err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range logs {
+			if l.Data.Get("url") == url {
+				return l
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	t.Fatalf("Expected request log for %s", url)
+	return nil
+}
+
 func TestRequireGuestOnly(t *testing.T) {
 	t.Parallel()
 

@@ -27,7 +27,9 @@ import (
 // The auth record is identified with a ruxbase RLS token (see Record.NewRLSToken)
 // stored in the "ruxbase.token" setting (see ruxbase_rls.set_claims()). The policies
 // never trust the setting value directly because any role can change it:
-// ruxbase_rls.auth() verifies the token signature on every query.
+// ruxbase_rls.auth() verifies the token signature on every query. The policy functions
+// that need a join take a signed auth snapshot once per statement (see
+// ruxbase_rls.auth_snapshot and rlsFuncAuthFrom) and check it for each row.
 //
 // The external roles read only the records allowed by the list rule; the view
 // rule policy applies only to the strict mode API role (RLSAPIRole).
@@ -144,6 +146,19 @@ var (
 	rlsFuncAuthIdExpr           = "(" + rlsAuthAlias + ".a ->> 'id')"
 	rlsFuncAuthCollectionExpr   = rlsAuthAlias + ".a ->> 'collectionId'"
 )
+
+// rlsAuthSnapshotArg is the argument of the policy functions with the auth snapshot
+// of the statement (see ruxbase_rls.auth_snapshot).
+const rlsAuthSnapshotArg = "$2"
+
+// rlsFuncAuthFrom returns the auth record source of the policy functions.
+//
+// The auth argument is supplied by the caller and every role can call the policy
+// functions, so it is used only after ruxbase_rls.auth_checked accepts it.
+// OFFSET 0 checks it once per row instead of once per reference.
+func rlsFuncAuthFrom() string {
+	return "FROM (SELECT " + RLSSchema + ".auth_checked(" + rlsAuthSnapshotArg + ") AS a OFFSET 0) AS " + rlsAuthAlias
+}
 
 // rlsRoles are all roles of the RLS policies.
 const rlsRoles = RLSAnonRole + ", " + RLSAuthenticatedRole + ", " + RLSAPIRole
@@ -650,14 +665,14 @@ func (c *rlsCompiler) compileRule(collection *Collection, ruleName string, rule 
 			body.WriteString("\n  WHEN " + quoteRLSLiteral(br.auth.Id) + " THEN EXISTS (" + rendered + ")")
 		}
 		body.WriteString("\n  ELSE EXISTS (" + anon + ") END")
-		body.WriteString("\nFROM (SELECT " + RLSSchema + ".auth() AS a) AS " + rlsAuthAlias)
+		body.WriteString("\n" + rlsFuncAuthFrom())
 	}
 
 	fn := quoteRLSIdent(RLSSchema) + "." + quoteRLSIdent(rlsFunctionName(collection.Id, ruleName))
-	argType := "text"
+	argType := "text, jsonb" // the row and the auth snapshot (see rlsFuncAuthFrom)
 	arg := quoteRLSIdent(collection.Name) + "." + quoteRLSIdent(FieldNameId)
 	if isCreate {
-		argType = "jsonb"
+		argType = "jsonb, jsonb"
 		arg = "to_jsonb(" + quoteRLSIdent(collection.Name) + ".*)"
 	}
 
@@ -671,7 +686,7 @@ func (c *rlsCompiler) compileRule(collection *Collection, ruleName string, rule 
 		fn, argType, rlsRoles,
 	)
 
-	return fn + "(" + arg + ")", functionSQL, "", nil
+	return fn + "(" + arg + ", (SELECT " + RLSSchema + ".auth_snapshot()))", functionSQL, "", nil
 }
 
 // compileBranch builds the rule expression for a single auth collection (or the guests).

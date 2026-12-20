@@ -188,6 +188,10 @@ BEGIN
   GRANT USAGE ON SCHEMA ruxbase_rls, public TO ruxbase_anon, ruxbase_authenticated, ruxbase_api;
   REVOKE ALL ON ALL FUNCTIONS IN SCHEMA ruxbase_rls FROM PUBLIC;
   GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA ruxbase_rls TO ruxbase_anon, ruxbase_authenticated, ruxbase_api;
+  -- The policy functions call the snapshot check as their owner.
+  IF to_regprocedure('ruxbase_rls.auth_checked(jsonb)') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION ruxbase_rls.auth_checked(jsonb) FROM ruxbase_anon, ruxbase_authenticated, ruxbase_api;
+  END IF;
 
   REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, ruxbase_anon, ruxbase_authenticated, ruxbase_api;
   EXECUTE format('GRANT ALL ON ALL TABLES IN SCHEMA public TO %I', app_role);

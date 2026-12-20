@@ -99,13 +99,24 @@ func recordsList(e *core.RequestEvent) error {
 		// a transaction can't execute the count and the list queries concurrently
 		searchProvider.Sequential(strict || tenantDB)
 
-		// count the distinct primary keys (there is no rowid in Postgres)
-		if !collection.IsView() {
-			searchProvider.CountCol("id")
+		if err := searchProvider.Parse(e.Request.URL.Query().Encode()); err != nil {
+			return err
+		}
+
+		// count the distinct primary keys (there is no rowid in Postgres); a
+		// join-free count is COUNT(*) only when the table's id is its primary
+		// key (see search.Provider.CountUnique). The catalog lookup is
+		// unnecessary when the parsed request skips the total count.
+		if !collection.IsView() && !searchProvider.IsSkipTotal() {
+			uniqueIDs, err := core.TableIdIsPrimaryKey(app, collection.Name)
+			if err != nil {
+				return e.InternalServerError("Failed to count the records.", err)
+			}
+			searchProvider.CountCol("id").CountUnique(uniqueIDs)
 		}
 
 		var err error
-		result, err = searchProvider.ParseAndExec(e.Request.URL.Query().Encode(), &records)
+		result, err = searchProvider.Exec(&records)
 
 		return err
 	}
@@ -362,7 +373,16 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		}
 
 		// check the request and record data against the create and manage rules
-		if !hasSuperuserAuth && collection.CreateRule != nil {
+		// ruxbase: skip dummy record Clone/DBExport/CTE when CreateRule is empty and no ManageRule applies.
+		needsCreateRule := collection.CreateRule != nil && *collection.CreateRule != ""
+		needsManageCheck := !form.HasManageAccess() && canCheckAuthManageAccess(requestInfo, collection)
+		if !hasSuperuserAuth && collection.CreateRule != nil && !needsCreateRule && !needsManageCheck {
+			// ruxbase: the skipped rule check also rejected a record that cannot be
+			// exported before the request hooks; keep that early error response.
+			if _, err := record.DBExport(e.App); err != nil {
+				return e.BadRequestError("Failed to create record", fmt.Errorf("dummy DBExport error: %w", err))
+			}
+		} else if !hasSuperuserAuth && collection.CreateRule != nil {
 			dummyRecord := record.Clone()
 
 			dummyRandomPart := "__pb_create__" + security.PseudorandomString(6)
@@ -407,7 +427,7 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			withFrom := fmt.Sprintf("WITH {{%s}} as (SELECT %s)", dummyCollection.Name, strings.Join(selects, ","))
 
 			// check non-empty create rule
-			if *dummyCollection.CreateRule != "" {
+			if needsCreateRule {
 				ruleQuery := e.App.ConcurrentDB().Select("(1)").PreFragment(withFrom).From(dummyCollection.Name).AndBind(dummyParams)
 
 				resolver := core.NewRecordFieldResolver(e.App, &dummyCollection, requestInfo, true)
@@ -431,10 +451,11 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			}
 
 			// check for manage rule access
-			manageRuleQuery := e.App.ConcurrentDB().Select("(1)").PreFragment(withFrom).From(dummyCollection.Name).AndBind(dummyParams)
-			if !form.HasManageAccess() &&
-				hasAuthManageAccess(e.App, requestInfo, &dummyCollection, manageRuleQuery) {
-				form.GrantManagerAccess()
+			if needsManageCheck {
+				manageRuleQuery := e.App.ConcurrentDB().Select("(1)").PreFragment(withFrom).From(dummyCollection.Name).AndBind(dummyParams)
+				if hasAuthManageAccess(e.App, requestInfo, &dummyCollection, manageRuleQuery) {
+					form.GrantManagerAccess()
+				}
 			}
 		}
 
@@ -536,18 +557,42 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			return err
 		}
 
-		// eager fetch the record so that the modifiers field values can be resolved
-		record, err := e.App.FindRecordById(collection, recordId, func(q *dbx.SelectQuery) error {
-			whereTenant(e.App, requestInfo, collection, q) // ruxbase: tenant isolation
-			return nil
-		})
-		if err != nil {
-			return firstApiError(err, e.NotFoundError("", err))
+		// ruxbase: plain JSON updates can resolve their data without the stored
+		// record; modifiers and autodate fields still need it.
+		var record *core.Record
+		var data map[string]any
+		needsStoredRecord := strings.HasPrefix(e.Request.Header.Get("content-type"), "multipart/form-data") ||
+			updateDataNeedsStoredRecord(collection, requestInfo.Body)
+
+		if !needsStoredRecord {
+			data, err = recordDataFromRequest(e, core.NewRecord(collection))
+			if err != nil {
+				return firstApiError(err, e.BadRequestError("Failed to read the submitted data.", err))
+			}
+			// preserve the original precedence: a missing or other-tenant record
+			// is reported as 404 before body tenant validation errors.
+			needsStoredRecord = checkSubmittedTenant(data, tenantId) != nil
 		}
 
-		data, err := recordDataFromRequest(e, record)
-		if err != nil {
-			return firstApiError(err, e.BadRequestError("Failed to read the submitted data.", err))
+		if needsStoredRecord {
+			// eager fetch the record so that the modifiers field values can be resolved
+			record, err = e.App.FindRecordById(collection, recordId, func(q *dbx.SelectQuery) error {
+				whereTenant(e.App, requestInfo, collection, q) // ruxbase: tenant isolation
+				return nil
+			})
+			if err != nil {
+				return firstApiError(err, e.NotFoundError("", err))
+			}
+
+			data, err = recordDataFromRequest(e, record)
+			if err != nil {
+				return firstApiError(err, e.BadRequestError("Failed to read the submitted data.", err))
+			}
+
+			// ruxbase: the records can't be moved to another tenant
+			if err := checkSubmittedTenant(data, tenantId); err != nil {
+				return e.BadRequestError("Failed to update record.", err)
+			}
 		}
 
 		// ruxbase: the records can't be moved to another tenant
@@ -595,12 +640,14 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		}
 		form.Load(data)
 
-		manageRuleQuery := e.App.ConcurrentDB().Select("(1)").From(collection.Name).AndWhere(dbx.HashExp{
-			collection.Name + ".id": record.Id,
-		})
-		if !form.HasManageAccess() &&
-			hasAuthManageAccess(e.App, requestInfo, collection, manageRuleQuery) {
-			form.GrantManagerAccess()
+		// ruxbase: build manageRuleQuery only for auth collections with an active ManageRule.
+		if !form.HasManageAccess() && canCheckAuthManageAccess(requestInfo, collection) {
+			manageRuleQuery := e.App.ConcurrentDB().Select("(1)").From(collection.Name).AndWhere(dbx.HashExp{
+				collection.Name + ".id": record.Id,
+			})
+			if hasAuthManageAccess(e.App, requestInfo, collection, manageRuleQuery) {
+				form.GrantManagerAccess()
+			}
 		}
 
 		// ruxbase: tenant isolation of the relations
@@ -782,6 +829,41 @@ func recordDelete(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 
 // -------------------------------------------------------------------
 
+// ruxbase: update payloads resolve without the stored record unless a field
+// modifier, an autodate field or a custom field reads its previous value.
+func updateDataNeedsStoredRecord(collection *core.Collection, body map[string]any) bool {
+	for key := range body {
+		for _, field := range collection.Fields {
+			if sf, ok := field.(core.SetterFinder); ok && sf.FindSetter(key) != nil {
+				if key != field.GetName() || !updateFieldSetIndependently(field) {
+					return true
+				}
+				break
+			}
+			if key == field.GetName() {
+				if !updateFieldSetIndependently(field) {
+					return true
+				}
+				break
+			}
+		}
+	}
+	return false
+}
+
+func updateFieldSetIndependently(field core.Field) bool {
+	switch field.(type) {
+	case *core.BoolField, *core.DateField, *core.EditorField, *core.EmailField,
+		*core.FileField, *core.GeoPointField, *core.JSONField, *core.NumberField,
+		*core.PasswordField, *core.RelationField, *core.SearchField, *core.SelectField,
+		*core.TextField, *core.URLField, *core.VectorField:
+		return true
+	default:
+		// autodate fields keep the stored value; custom fields may also read it.
+		return false
+	}
+}
+
 func recordDataFromRequest(e *core.RequestEvent, record *core.Record) (map[string]any, error) {
 	info, err := e.RequestInfo()
 	if err != nil {
@@ -880,23 +962,24 @@ func extractUploadedFiles(re *core.RequestEvent, collection *core.Collection, pr
 	return result, nil
 }
 
+// canCheckAuthManageAccess reports whether hasAuthManageAccess could succeed.
+func canCheckAuthManageAccess(requestInfo *core.RequestInfo, collection *core.Collection) bool {
+	return collection.IsAuth() &&
+		collection.ManageRule != nil &&
+		*collection.ManageRule != "" &&
+		requestInfo != nil &&
+		requestInfo.Auth != nil
+}
+
 // hasAuthManageAccess checks whether the client is allowed to have
 // [forms.RecordUpsert] auth management permissions
 // (e.g. allowing to change system auth fields without oldPassword).
 func hasAuthManageAccess(app core.App, requestInfo *core.RequestInfo, collection *core.Collection, query *dbx.SelectQuery) bool {
-	if !collection.IsAuth() {
+	if !canCheckAuthManageAccess(requestInfo, collection) {
 		return false
 	}
 
 	manageRule := collection.ManageRule
-
-	if manageRule == nil || *manageRule == "" {
-		return false // only for superusers (manageRule can't be empty)
-	}
-
-	if requestInfo == nil || requestInfo.Auth == nil {
-		return false // no auth record
-	}
 
 	resolver := core.NewRecordFieldResolver(app, collection, requestInfo, true)
 

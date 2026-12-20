@@ -157,15 +157,23 @@ func (c *DefaultClient) Subscriptions(prefixes ...string) map[string]Subscriptio
 
 	for _, prefix := range prefixes {
 		for s, options := range c.subscriptions {
-			// "?" ensures that the options query start character is always there
-			// so that it can be used as an end separator when looking only for the main subscription topic
-			if strings.HasPrefix(s+"?", prefix) {
+			if subscriptionHasPrefix(s, prefix) {
 				result[s] = options
 			}
 		}
 	}
 
 	return result
+}
+
+// subscriptionHasPrefix reports whether strings.HasPrefix(sub+"?", prefix) holds without building
+// sub+"?" for every subscription on each lookup. The "?" always separates the topic from its options,
+// so it is the end separator when the prefix stops at the topic boundary.
+func subscriptionHasPrefix(sub, prefix string) bool {
+	if len(prefix) <= len(sub) {
+		return strings.HasPrefix(sub, prefix)
+	}
+	return len(prefix) == len(sub)+1 && prefix[len(sub)] == '?' && strings.HasPrefix(prefix, sub)
 }
 
 // Subscribe implements the [Client.Subscribe] interface method.

@@ -66,6 +66,7 @@ type Provider struct {
 	fieldResolver      FieldResolver
 	query              *dbx.SelectQuery
 	countCol           string
+	countUnique        bool
 	sort               []SortField
 	filter             []FilterData
 	page               int
@@ -126,6 +127,11 @@ func (s *Provider) SkipTotal(skipTotal bool) *Provider {
 	return s
 }
 
+// IsSkipTotal reports whether the total count is skipped.
+func (s *Provider) IsSkipTotal() bool {
+	return s.skipTotal
+}
+
 // Sequential executes the count and the models queries one after
 // another instead of concurrently (eg. when the query builder is a
 // transaction, which can't execute concurrent queries).
@@ -141,6 +147,48 @@ func (s *Provider) Sequential(sequential bool) *Provider {
 func (s *Provider) CountCol(name string) *Provider {
 	s.countCol = name
 	return s
+}
+
+// CountUnique declares that the CountCol values are unique for every row of the
+// base table (eg. its primary key). A join-free query can then be counted with
+// COUNT(*), which is equivalent and avoids the DISTINCT deduplication.
+//
+// The declared column must be unique and not null, as a primary key is: COUNT(*)
+// counts NULLs while COUNT(DISTINCT ...) does not. The provider verifies only
+// the query structure (see isJoinFreeQuery); the caller guarantees the rest.
+func (s *Provider) CountUnique(unique bool) *Provider {
+	s.countUnique = unique
+	return s
+}
+
+// countExpr returns the total count expression of the query. COUNT(*) is used
+// only for a declared unique column over a join-free query (see CountUnique).
+func (s *Provider) countExpr(info *dbx.QueryInfo) string {
+	if s.countUnique && isJoinFreeQuery(info) {
+		return "COUNT(*)"
+	}
+
+	countCol := s.countCol
+	if len(info.From) > 0 {
+		firstFrom := dbutils.AliasOrIdentifier(info.From[0])
+		countCol = firstFrom + "." + countCol
+	}
+
+	return "COUNT(DISTINCT [[" + countCol + "]])"
+}
+
+// isJoinFreeQuery reports whether the query reads a single relation without
+// joins, unions, grouping, deduplication or raw fragments, so that each of its
+// rows is returned at most once.
+func isJoinFreeQuery(info *dbx.QueryInfo) bool {
+	return len(info.From) == 1 &&
+		len(info.Join) == 0 &&
+		len(info.Union) == 0 &&
+		len(info.GroupBy) == 0 &&
+		info.Having == nil &&
+		!info.Distinct &&
+		info.PreFragment == "" &&
+		info.PostFragment == ""
 }
 
 // Page sets the `page` field of the current search provider.
@@ -301,12 +349,6 @@ func (s *Provider) Exec(items any) (*Result, error) {
 	countQuery := modelsQuery // shallow clone
 	countExec := func() error {
 		queryInfo := countQuery.Info()
-		countCol := s.countCol
-
-		if len(queryInfo.From) > 0 {
-			firstFrom := dbutils.AliasOrIdentifier(queryInfo.From[0])
-			countCol = firstFrom + "." + countCol
-		}
 
 		// @todo while currently there is no such use case, evaluate if
 		// wrapping as a subquery would be more suitable for the cases
@@ -315,7 +357,7 @@ func (s *Provider) Exec(items any) (*Result, error) {
 
 		// note: countQuery is shallow cloned and slice/map in-place modifications should be avoided
 		err := countQuery.Distinct(false).
-			Select("COUNT(DISTINCT [[" + countCol + "]])").
+			Select(s.countExpr(queryInfo)).
 			GroupBy( /* reset */ ).
 			OrderBy( /* reset */ ).
 			Row(&totalCount)

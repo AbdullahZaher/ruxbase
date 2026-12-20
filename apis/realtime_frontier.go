@@ -338,7 +338,9 @@ func (f *realtimeFrontier) ensure() error {
 }
 
 // currentEndPosition is the greatest resolved hooks row (zero key if none), also
-// rendered the way the qualification observer does.
+// rendered the way the qualification observer does. Each source is bounded by its
+// own newest-first probe below the horizon, so the read never sorts the whole
+// retained journal; the greatest of the two probes is the greatest retained row.
 func (f *realtimeFrontier) currentEndPosition() (realtimeJournalKey, RealtimeJournalPosition, error) {
 	db := f.app.ConcurrentDB()
 	if db == nil {
@@ -355,11 +357,14 @@ func (f *realtimeFrontier) currentEndPosition() (realtimeJournalKey, RealtimeJou
 	err = db.NewQuery(`
 		SELECT [[id]], [[created]], [[commit_xid]]::text AS [[xid_text]], [[created]]::text AS [[created_text]]
 		FROM (
-		 SELECT id,created,commit_xid FROM {{_realtime_events}} WHERE source={:source}
+		 (SELECT id,created,commit_xid FROM {{_realtime_events}}
+		  WHERE source={:source} AND commit_xid < {:horizon}::text::xid8
+		  ORDER BY commit_xid DESC, created DESC, id COLLATE "C" DESC LIMIT 1)
 		 UNION ALL
-		 SELECT pruned_id,pruned_created,pruned_xid FROM {{_realtime_replay_gaps}} WHERE pruned_id<>''
+		 (SELECT pruned_id,pruned_created,pruned_xid FROM {{_realtime_replay_gaps}}
+		  WHERE pruned_id<>'' AND pruned_xid < {:horizon}::text::xid8
+		  ORDER BY pruned_xid DESC, pruned_created DESC, pruned_id COLLATE "C" DESC LIMIT 1)
 		) AS retained_positions
-		WHERE [[commit_xid]] < {:horizon}::text::xid8
 		ORDER BY [[commit_xid]] DESC, [[created]] DESC, [[id]] COLLATE "C" DESC
 		LIMIT 1
 	`).Bind(map[string]any{"source": realtimeSourceHooks, "horizon": horizon}).All(&rows)
@@ -572,7 +577,7 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	params["xmax"] = xmax
 	err = db.NewQuery(`
 		SELECT [[id]], [[created]], [[commit_xid]]::text AS [[xid_text]], [[op]], [[collection_id]], [[record_id]],
-			coalesce([[snapshot]]::text, '') AS [[snapshot]],
+			CASE WHEN [[commit_xid]] < {:horizon}::text::xid8 THEN coalesce([[snapshot]]::text, '') ELSE '' END AS [[snapshot]],
 			([[commit_xid]] < {:horizon}::text::xid8) AS [[resolved]], [[created]]::text AS [[created_text]]
 		FROM {{_realtime_events}}
 		WHERE [[source]] = {:source} AND [[commit_xid]] < {:xmax}::text::xid8
@@ -588,14 +593,14 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	}
 	f.stats.rowsNs.Add(int64(time.Since(t1)))
 	ready := make([]realtimeReplayStoredEvent, 0, len(rows))
-	texts := make(map[string]string, len(rows))
+	var lastText string // created text of the last released row, the only one the position keeps
 	for _, row := range rows {
 		if !row.Resolved {
 			blocked = true
 			break
 		}
 		ready = append(ready, row.realtimeReplayStoredEvent)
-		texts[row.Id] = row.CreatedText
+		lastText = row.CreatedText
 	}
 	if len(ready) == 0 {
 		f.stats.emptySteps.Add(1)
@@ -687,7 +692,7 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	f.stats.fanoutNs.Add(int64(time.Since(t4)))
 	f.pos = last.key()
 	f.readFailSince = time.Time{} // next batch gets its own bounded retry budget
-	f.posText = RealtimeJournalPosition{Created: texts[last.Id], ID: last.Id, Xid: last.Xid}
+	f.posText = RealtimeJournalPosition{Created: lastText, ID: last.Id, Xid: last.Xid}
 	close(f.advanced)
 	f.advanced = make(chan struct{})
 	f.mu.Unlock()

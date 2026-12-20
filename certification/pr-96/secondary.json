@@ -1,0 +1,474 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 96,
+  "role": "secondary",
+  "candidate": {
+    "commit": "99ffd627e0a47e5f142b9aede703fd4f350a1630",
+    "tree": "40439998f30b11ccce829af68f41fe99f33e7c7b",
+    "base": "8039d91a541a6ab12f137faba121420e360b11b1"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-haiku-5-5",
+    "session_id": "ef709eb0-bd6a-491d-8c45-076af8119cfa",
+    "invoked_at": "2026-12-20T19:06:38Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "31a74da8-c5df-48d5-9808-bd054da86ce7",
+      "c818265f-0892-4d87-beed-da8ab45b0c54"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "apis/export_test.go",
+    "apis/middlewares.go",
+    "apis/middlewares_gzip.go",
+    "apis/middlewares_gzip_test.go",
+    "apis/middlewares_rate_limit.go",
+    "apis/middlewares_rate_limit_test.go",
+    "apis/middlewares_test.go",
+    "apis/realtime.go",
+    "apis/realtime_end_position_test.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_subscription_match_test.go",
+    "apis/realtime_test.go",
+    "apis/record_crud.go",
+    "apis/record_crud_create_export_error_test.go",
+    "apis/record_crud_manage_skip_test.go",
+    "apis/record_crud_update_precedence_test.go",
+    "apis/record_enrich_fastpath_test.go",
+    "apis/record_helpers.go",
+    "apis/record_list_exposed_ids_test.go",
+    "apis/record_update_plain_data_test.go",
+    "bench/soak/internal/journeys/sse_formal.go",
+    "bench/soak/internal/sseevidence/source.go",
+    "bench/soak/internal/verifier/pool_evidence_retention_test.go",
+    "bench/soak/internal/verifier/pool_evidence_runtime_test.go",
+    "bench/soak/scripts/backup-verify.sh",
+    "core/backup_pg.go",
+    "core/record_field_resolver.go",
+    "core/record_field_resolver_lazy_test.go",
+    "core/record_model.go",
+    "core/record_model_alloc_test.go",
+    "core/record_query.go",
+    "core/record_query_test.go",
+    "core/rls.go",
+    "core/rls_deferred_trigger_test.go",
+    "core/rls_settings_restore_test.go",
+    "core/rls_sync.go",
+    "core/rls_test.go",
+    "core/table_primary_key.go",
+    "docs/OPERATIONS.md",
+    "docs/RLS.md",
+    "docs/contracts/reference.json",
+    "docs/performance/extreme-efficiency/BUDGET.json",
+    "docs/performance/extreme-efficiency/CHECKLIST.md",
+    "docs/performance/extreme-efficiency/PLAN.md",
+    "docs/performance/extreme-efficiency/README.md",
+    "migrations/1762900000_ruxbase_realtime_hooks_lookup_index.go",
+    "migrations/1763000000_ruxbase_realtime_capture_pending_index.go",
+    "migrations/1763100000_ruxbase_rls_auth_snapshot.go",
+    "migrations/realtime_capture_pending_index_test.go",
+    "migrations/realtime_hooks_lookup_index_test.go",
+    "tests/e2e/rls_auth_forgery_test.go",
+    "tests/e2e/rls_auth_isolation_test.go",
+    "tests/e2e/rls_auth_restore_test.go",
+    "tests/e2e/rls_auth_snapshot_test.go",
+    "tests/e2e/rls_auth_upgrade_test.go",
+    "tests/golden/rls-auth-functions.sql",
+    "tests/golden/rls-fixtures.sql",
+    "tools/hook/hook.go",
+    "tools/hook/hook_test.go",
+    "tools/router/event.go",
+    "tools/router/event_test.go",
+    "tools/router/router.go",
+    "tools/router/unmarshal_request_data.go",
+    "tools/router/unmarshal_request_data_test.go",
+    "tools/search/filter_pg.go",
+    "tools/search/filter_pg_alloc_test.go",
+    "tools/search/provider.go",
+    "tools/search/provider_count_test.go",
+    "tools/security/jwt.go",
+    "tools/security/jwt_test.go",
+    "tools/store/store.go",
+    "tools/store/store_test.go",
+    "tools/subscriptions/client.go"
+  ],
+  "evidence": [
+    {
+      "ref": "docs/OPERATIONS.md",
+      "sha256": "dcc0cbd762caebbcb4abafa1aa5051a6bbf69e543ddf4c32ff2a751524b401ff"
+    },
+    {
+      "ref": "docs/RLS.md",
+      "sha256": "233c72c26bbf1df51acde87b2ad1b46806297b370d94669c935bd4f7d3bd6bbf"
+    },
+    {
+      "ref": "docs/performance/extreme-efficiency/README.md",
+      "sha256": "bf8420f1b3c124c5bb7f76889c810a3cb1241f573690516cf13c6ef6744e1568"
+    },
+    {
+      "ref": "core/rls.go",
+      "sha256": "7b7e01c852959368c0b5e8bfd8aa33ff3b505ebfbfb200ec83a4d4ba3828513a"
+    },
+    {
+      "ref": "core/rls_sync.go",
+      "sha256": "386fe1a8645b200732d70d9a4a31e8b62935575898652b94250bd7f86eb1dfea"
+    },
+    {
+      "ref": "core/rls_strict.go",
+      "sha256": "d2e2c67156d6b085c2a64436d9ff9c14ca83a85b087568fbd9c9c252d3615423"
+    },
+    {
+      "ref": "core/backup_create.go",
+      "sha256": "ea1612b81c4da9b4c2c69972762ea8c07c7d02322146f578ad503cd25b975a2e"
+    },
+    {
+      "ref": "core/backup_pg.go",
+      "sha256": "a6575e587aefea658874cab27612a6bb759da1756c5d5c635bb83cc70862e330"
+    },
+    {
+      "ref": "apis/backup.go",
+      "sha256": "169dde7d8d2cbfc83e0679b015fa7e34ad96319d3acfbb71729c8292dc304ce8"
+    },
+    {
+      "ref": "tools/hook/hook.go",
+      "sha256": "d9ce3fe2fcb564b162975160483b569ba64e4ad7f7e63e49851a571183df0ca7"
+    },
+    {
+      "ref": "tools/search/provider.go",
+      "sha256": "6b907510bcdaca7553378837c70e7f79e0a209e4fa3790d01193ecb762126c05"
+    },
+    {
+      "ref": "apis/record_crud.go",
+      "sha256": "b7f6af817c2d22500a2c51de57213991a68f3cce4401fde5ab48a820d6edbddb"
+    },
+    {
+      "ref": "tools/store/store.go",
+      "sha256": "72227162ecd5dd3db22de2e6eabc780ccdac376d77a728518b322aa4fb03166e"
+    },
+    {
+      "ref": "tools/subscriptions/client.go",
+      "sha256": "e8f65b53ca3a831f8c39fdc9bfaa7132b730f6feadbce4f54cab63dca6c553a2"
+    },
+    {
+      "ref": "migrations/1763100000_ruxbase_rls_auth_snapshot.go",
+      "sha256": "1fbc430f36b81ebce8769a242fb745125a87662907b64f5b85d41c1c8bf7d404"
+    },
+    {
+      "ref": "tests/e2e/rls_auth_forgery_test.go",
+      "sha256": "307b6e7911046cbb1d5d57f275a0e2ae00c2a87d3f09901f4d0121dab44d32bd"
+    },
+    {
+      "ref": "tests/e2e/rls_auth_restore_test.go",
+      "sha256": "15f931dc7a1713944e9efe8a48bc1df88b9d6f0f9a9f34fdafac5265ba6214f1"
+    },
+    {
+      "ref": "bench/soak/internal/verifier/pool_evidence_runtime_test.go",
+      "sha256": "f4d453312550d520b0257e122107a57596cf85ecfd7f09f2121f652cd0173802"
+    },
+    {
+      "ref": "bench/soak/internal/verifier/pool_evidence_retention_test.go",
+      "sha256": "ff9b37f7a05713c608b5ea1dde0f865310d48df6af561b66254773d202a0ce34"
+    },
+    {
+      "ref": "private-evidence:build",
+      "sha256": "46d34c04907fe6ecc483952b83ae234f410a5b93ca5387838eb488bb54b01246"
+    },
+    {
+      "ref": "private-evidence:core-pg17",
+      "sha256": "42ce82dcbfa133f47ab013650b4c5fc9b8cd6a8ee64abc9cf766f56c0e9750ea"
+    },
+    {
+      "ref": "private-evidence:core-pg18",
+      "sha256": "27b935493d18726abe503d5fd87d2455850f2c1eaa6f8b5f46e9f0acae325b0e"
+    },
+    {
+      "ref": "private-evidence:e2e-rls-pg17",
+      "sha256": "02544815d9bc6e247d41117d4250980a155b42c2d3148b36e6dae45862f5ca0a"
+    },
+    {
+      "ref": "private-evidence:e2e-rls-pg18",
+      "sha256": "62af9f1ae43504e51a74d21597cef6170ab8091ebb2fcde114af8c84de7b699c"
+    },
+    {
+      "ref": "private-evidence:apis-pg17",
+      "sha256": "87c7573571dad3b7020afb83b69809adb057e930ba906add1dff7d33360a33ab"
+    },
+    {
+      "ref": "private-evidence:apis-pg18",
+      "sha256": "457437fe8bec5bab097d98343d8a3f30e438163af894e94c23631119d5c88ecd"
+    },
+    {
+      "ref": "private-evidence:migrations-pg17",
+      "sha256": "b6bbb622e52ff648e5c9e62a16299c68a1ea382825ed7956f7cc49e03e69f3c5"
+    },
+    {
+      "ref": "private-evidence:migrations-pg18",
+      "sha256": "bfa19377ea6a751a38a4ad8f63a78eab8cdb53349d98a5069e36023045e62696"
+    },
+    {
+      "ref": "private-evidence:search-pg17",
+      "sha256": "e39ff610050a09d82443f47bfe575787df95838558d359c73cb4159816e6afa2"
+    },
+    {
+      "ref": "private-evidence:search-pg18",
+      "sha256": "5e0541cd5e289d7cc1309a2c1646deedca72e7dc8a85b797cbed20a8b7f8dd0a"
+    },
+    {
+      "ref": "private-evidence:f1-pg17",
+      "sha256": "ceceb133e620475969ed0d3ffbc1ff5f036c9a4771a6a8b54723d444986ebbfe"
+    },
+    {
+      "ref": "private-evidence:f1-pg18",
+      "sha256": "f385f00c667e12fb95d96617aa57de3891bbc19f281bc251b9ca7f4d14ad7f06"
+    },
+    {
+      "ref": "private-evidence:nondb",
+      "sha256": "1b5bce3c9122fc0fd7bc0e809d4ea47865e32171a11b6af59ed4cb9a2e3291bb"
+    },
+    {
+      "ref": "private-evidence:upgrade-restore-pg17",
+      "sha256": "8a00650fb668ba7b3bab361913d75a5ec8f179928daef855915e7995676303f9"
+    },
+    {
+      "ref": "private-evidence:upgrade-restore-pg18",
+      "sha256": "8a00650fb668ba7b3bab361913d75a5ec8f179928daef855915e7995676303f9"
+    },
+    {
+      "ref": "private-evidence:sdk-pg18",
+      "sha256": "e34e3a5b41dae62fdd0565137e2a80d8e6c72b1138ab5d55c65c30ce9c233932"
+    },
+    {
+      "ref": "private-evidence:make-lint",
+      "sha256": "520432fab3c8078b365815950aec7b9d144c2bbe06673d2c98e7c4a21d707745"
+    },
+    {
+      "ref": "private-evidence:deferred-pg17-99ffd627",
+      "sha256": "91e70b6bdeda60d14b9a7056e92055776551f187616121175881b56fea7169ba"
+    },
+    {
+      "ref": "private-evidence:deferred-pg18-99ffd627",
+      "sha256": "276f2bd63dd956b8a2ef7b3b1adbd373427269775cfe6ae39e5096fc763d7aa4"
+    },
+    {
+      "ref": "private-evidence:build-99ffd627",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "ref": "private-evidence:sql-pattern-check",
+      "sha256": "513a042d21536271325c8647a0989bc99d41ca31ac26f26dc5cd4331584908ab"
+    },
+    {
+      "ref": "private-evidence:race-nondb",
+      "sha256": "92d48f98da52bab7c985094511c22afece8f72b57fc25244d26c4f80df78dd9e"
+    },
+    {
+      "ref": "private-evidence:race-core-pg17",
+      "sha256": "8955c94dde97fc720b55cb2eb9fad9a1400a605261ab17511be3328595d0db83"
+    },
+    {
+      "ref": "private-evidence:race-apis-pg17",
+      "sha256": "61b53d350babea615cba525b466ea9f2e96e3ee6baf1b398600df73fb8b35464"
+    },
+    {
+      "ref": "private-evidence:race-apis-base-pg17",
+      "sha256": "7ff69740bafdd1f36f3853a446d50eb3c4837541b6a368c25ec49aea117c32aa"
+    },
+    {
+      "ref": "private-evidence:owner-decision-signing-key",
+      "sha256": "7e9228fade808efd0115f249f2b8e529b358f15633b106185ad41b37e075fd2a"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go build ./... (clean export of the candidate)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./bench/soak/... ./apis/ ./core/ (candidate export)",
+      "outcome": "pass"
+    },
+    {
+      "command": "make lint equivalent: golangci-lint run -c ./golangci.yml ./...",
+      "outcome": "pass"
+    },
+    {
+      "command": "scripts/check-sql-patterns.sh",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17 and 18: go test ./core/ -run 'RLS|Deferred|Settings|Tenant|Record|Auth'",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17 and 18: go test ./tests/e2e/ -run 'RLS' (forgery, isolation, snapshot, restore, upgrade, signing-key privacy)",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17 and 18: go test ./apis/ -run 'Realtime|Record|Subscription|Frontier|JWT|Auth|Update|Enrich|Export'",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17 and 18: go test ./migrations/",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17 and 18: go test ./tools/search/ (full package)",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17 and 18: TestPostgreSQL_SSEPoolFormalRecoveryAfterResyncThroughTheCampaignRuntime (both subtests, unmodified candidate harness)",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17 and 18: TestPostgreSQL_SSEVerifierFailsClosedAfterRetentionPrunesTheJournal",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17 and 18 on 99ffd627 export: go test -count=1 -v ./core/ -run Deferred (4 PASS each, 0 FAIL, 0 SKIP)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./tools/hook/ ./tools/router/ ./tools/store/ ./tools/security/ ./tools/subscriptions/",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race ./tools/hook/ ./tools/router/ ./tools/store/ ./tools/subscriptions/ ./tools/security/",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17: go test -race ./core/ -run 'RLS|Deferred|Settings|Tenant'",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17: go test -race ./apis/ -run 'Realtime|Subscription|JWT|Auth' (candidate)",
+      "outcome": "fail",
+      "finding": "F-10"
+    },
+    {
+      "command": "PostgreSQL 17: go test -race ./apis/ -run 'Realtime|Subscription|JWT|Auth' (base 8039d91a, for comparison)",
+      "outcome": "pass"
+    },
+    {
+      "command": "Upgrade, binary rollback, backup and restore with real old (8039d91a) and new binaries, PostgreSQL 17 and 18: 64 checks, 0 failures on each version",
+      "outcome": "pass"
+    },
+    {
+      "command": "scripts/sdk-test.sh against a disposable database, PostgreSQL 18: 28 of 28",
+      "outcome": "pass"
+    },
+    {
+      "command": "Earlier reproduction of the realtime resync failure on the previous candidate's harness (3000-3500 ms injected delay)",
+      "outcome": "fail",
+      "finding": "F-01"
+    },
+    {
+      "command": "go test -race on the remaining database packages (core, apis, tests/e2e, tools/search in full)",
+      "outcome": "not_run",
+      "reason": "only the RLS, realtime and auth subsets were run under -race"
+    },
+    {
+      "command": "Full bench/soak verifier package and full soak runs",
+      "outcome": "not_run",
+      "reason": "only the named F1 tests were run"
+    },
+    {
+      "command": "Unfiltered core, apis, tests/e2e and tools/search packages",
+      "outcome": "not_run",
+      "reason": "only name-filtered subsets were run"
+    },
+    {
+      "command": "RLS strict-mode suite as a separate run",
+      "outcome": "not_run",
+      "reason": "not isolated; some subsets may include strict cases"
+    },
+    {
+      "command": "Remote CI workflow",
+      "outcome": "not_run",
+      "reason": "no remote CI status was checked"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-01",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved"
+    },
+    {
+      "id": "F-02",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved"
+    },
+    {
+      "id": "F-03",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved"
+    },
+    {
+      "id": "F-04",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved"
+    },
+    {
+      "id": "F-05",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open"
+    },
+    {
+      "id": "F-06",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open"
+    },
+    {
+      "id": "F-07",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open"
+    },
+    {
+      "id": "F-08",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open"
+    },
+    {
+      "id": "F-09",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open"
+    },
+    {
+      "id": "F-10",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open"
+    }
+  ],
+  "limitations": [
+    "F-04 is resolved only for the residual the owner accepted. The owner decision's file reference is recorded by hash; its text is not reproduced here. One condition is met only in part: backup archive file permissions are not enforced by the application (F-09).",
+    "Not run by this review: -race on the remaining database packages, the full core, apis, tests/e2e and tools/search packages, the full verifier and soak packages, a separate RLS strict-mode run, and remote CI.",
+    "Coverage: all 73 changed paths were read in the unified diff of the candidate against the base (7976 lines, read in sections). core/rls_strict.go and core/tenant_scope.go are identical to the base. Test runs used a git archive export of the candidate, not the implementer's checkout.",
+    "The implementer session identifiers were supplied by the requester and were not verified.",
+    "PostgreSQL runs used local disposable containers, not CI. The RLS reasoning rests on code reading and on the forgery, replay, isolation and privacy tests, not on a formal proof.",
+    "The three untracked zz_ test files are in the implementer's checkout on the owner's instruction. They are not in the candidate commit and were not reviewed as candidate content.",
+    "The race detector run on the apis subset reports one pre-existing test-isolation race (F-10). A single base run was clean, so run-to-run variation is possible."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-96/secondary.md",
+    "sha256": "3068ba95533d4ef8f1ba4f1cc878de4f9374b064c6aea6fad1815f6d53e36310"
+  }
+}

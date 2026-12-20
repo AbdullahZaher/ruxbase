@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"slices"
 	"sort"
 	"sync"
 
@@ -71,12 +72,16 @@ func (h *Hook[T]) Bind(handler *Handler[T]) string {
 
 	var exists bool
 
+	// ruxbase: copy-on-write so Trigger can snapshot handlers without allocating.
+	next := make([]*Handler[T], len(h.handlers), len(h.handlers)+1)
+	copy(next, h.handlers)
+
 	if handler.Id == "" {
 		handler.Id = generateHookId()
 
 		// ensure that it doesn't exist
 	DUPLICATE_CHECK:
-		for _, existing := range h.handlers {
+		for _, existing := range next {
 			if existing.Id == handler.Id {
 				handler.Id = generateHookId()
 				goto DUPLICATE_CHECK
@@ -84,9 +89,9 @@ func (h *Hook[T]) Bind(handler *Handler[T]) string {
 		}
 	} else {
 		// replace existing
-		for i, existing := range h.handlers {
+		for i, existing := range next {
 			if existing.Id == handler.Id {
-				h.handlers[i] = handler
+				next[i] = handler
 				exists = true
 				break
 			}
@@ -95,13 +100,15 @@ func (h *Hook[T]) Bind(handler *Handler[T]) string {
 
 	// append new
 	if !exists {
-		h.handlers = append(h.handlers, handler)
+		next = append(next, handler)
 	}
 
 	// sort handlers by Priority, preserving the original order of equal items
-	sort.SliceStable(h.handlers, func(i, j int) bool {
-		return h.handlers[i].Priority < h.handlers[j].Priority
+	sort.SliceStable(next, func(i, j int) bool {
+		return next[i].Priority < next[j].Priority
 	})
+
+	h.handlers = next
 
 	return handler.Id
 }
@@ -120,13 +127,23 @@ func (h *Hook[T]) Unbind(idsToRemove ...string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
+	// ruxbase: copy-on-write so concurrent Trigger calls keep an immutable slice.
+	handlers := h.handlers
+	copied := false
 	for _, id := range idsToRemove {
-		for i := len(h.handlers) - 1; i >= 0; i-- {
-			if h.handlers[i].Id == id {
-				h.handlers = append(h.handlers[:i], h.handlers[i+1:]...)
+		for i := len(handlers) - 1; i >= 0; i-- {
+			if handlers[i].Id == id {
+				if !copied {
+					handlers = slices.Clone(handlers)
+					copied = true
+				}
+				handlers = append(handlers[:i], handlers[i+1:]...)
 				break // for now stop on the first occurrence since we don't allow handlers with duplicated ids
 			}
 		}
+	}
+	if copied {
+		h.handlers = handlers
 	}
 }
 
@@ -203,24 +220,55 @@ func (h *Hook[T]) HasApplicableHandlersExcludingPtrs(eventTags []string, exclude
 // NB! Each hook handler must call event.Next() in order the hook chain to proceed.
 func (h *Hook[T]) Trigger(event T, oneOffHandlerFuncs ...func(T) error) error {
 	h.mu.RLock()
-	handlers := make([]func(T) error, 0, len(h.handlers)+len(oneOffHandlerFuncs))
-	for _, handler := range h.handlers {
-		handlers = append(handlers, handler.Func)
-	}
-	handlers = append(handlers, oneOffHandlerFuncs...)
+	handlers := h.handlers
 	h.mu.RUnlock()
 
 	event.setNextFunc(nil) // reset in case the event is being reused
 
-	for i := len(handlers) - 1; i >= 0; i-- {
-		i := i
-		old := event.nextFunc()
-		event.setNextFunc(func() error {
-			event.setNextFunc(old)
-			return handlers[i](event)
-		})
+	nHandlers := len(handlers)
+	total := nHandlers + len(oneOffHandlerFuncs)
+	if total == 0 {
+		return nil
 	}
 
+	if total == 1 {
+		if nHandlers == 1 {
+			return handlers[0].Func(event)
+		}
+		return oneOffHandlerFuncs[0](event)
+	}
+
+	// ruxbase: advance a single cursor closure instead of allocating a slice and N closures per trigger.
+	// Capture scalar func pointers for 0/1 one-off handlers so the caller's variadic slice stays on the stack.
+	var oneOff func(T) error
+	var extraOneOffs []func(T) error
+	if len(oneOffHandlerFuncs) == 1 {
+		oneOff = oneOffHandlerFuncs[0]
+	} else if len(oneOffHandlerFuncs) > 1 {
+		extraOneOffs = slices.Clone(oneOffHandlerFuncs)
+	}
+
+	i := 0
+	event.setNextFunc(func() error {
+		var fn func(T) error
+		if i < nHandlers {
+			fn = handlers[i].Func
+		} else if i < total {
+			if oneOff != nil {
+				fn = oneOff
+			} else {
+				fn = extraOneOffs[i-nHandlers]
+			}
+		} else {
+			event.setNextFunc(nil)
+			return nil
+		}
+		i++
+		if i >= total {
+			event.setNextFunc(nil)
+		}
+		return fn(event)
+	})
 	return event.Next()
 }
 

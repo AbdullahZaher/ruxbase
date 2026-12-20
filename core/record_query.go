@@ -14,6 +14,7 @@ import (
 	"github.com/AbdullahZaher/ruxbase/tools/list"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
 	"github.com/AbdullahZaher/ruxbase/tools/security"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 var recordProxyType = reflect.TypeOf((*RecordProxy)(nil)).Elem()
@@ -485,60 +486,57 @@ func (app *BaseApp) FindAuthRecordByToken(token string, validTypes ...string) (*
 		return nil, errors.New("missing token")
 	}
 
-	unverifiedClaims, err := security.ParseUnverifiedJWT(token)
-	if err != nil {
-		return nil, err
-	}
-
-	// check required claims
-	id, _ := unverifiedClaims[TokenClaimId].(string)
-	collectionId, _ := unverifiedClaims[TokenClaimCollectionId].(string)
-	tokenType, _ := unverifiedClaims[TokenClaimType].(string)
-	if id == "" || collectionId == "" || tokenType == "" {
-		return nil, errors.New("missing or invalid token claims")
-	}
-
-	// check types (if explicitly set)
-	if len(validTypes) > 0 && !list.ExistInSlice(tokenType, validTypes) {
-		return nil, fmt.Errorf("invalid token type %q, expects %q", tokenType, strings.Join(validTypes, ","))
-	}
-
-	record, err := app.FindRecordById(collectionId, id)
-	if err != nil {
-		return nil, err
-	}
-
-	if !record.Collection().IsAuth() {
-		return nil, errors.New("the token is not associated to an auth collection record")
-	}
-
-	var baseTokenKey string
-	switch tokenType {
-	case TokenTypeAuth:
-		baseTokenKey = record.Collection().AuthToken.Secret
-	case TokenTypeFile:
-		baseTokenKey = record.Collection().FileToken.Secret
-	case TokenTypeVerification:
-		baseTokenKey = record.Collection().VerificationToken.Secret
-	case TokenTypePasswordReset:
-		baseTokenKey = record.Collection().PasswordResetToken.Secret
-	case TokenTypeEmailChange:
-		baseTokenKey = record.Collection().EmailChangeToken.Secret
-	case TokenTypeRLS:
-		// ruxbase: the RLS tokens are signed with the auth token secret but they
-		// are accepted only if explicitly allowed (they are not API auth tokens)
-		if !list.ExistInSlice(TokenTypeRLS, validTypes) {
-			return nil, errors.New("the RLS tokens must be explicitly allowed")
+	// ruxbase: parse and validate the JWT once while resolving the record's signing key via keyFunc.
+	var record *Record
+	_, err := security.ParseJWTWithKeyFunc(token, func(claims jwt.MapClaims) (string, error) {
+		// check required claims
+		id, _ := claims[TokenClaimId].(string)
+		collectionId, _ := claims[TokenClaimCollectionId].(string)
+		tokenType, _ := claims[TokenClaimType].(string)
+		if id == "" || collectionId == "" || tokenType == "" {
+			return "", errors.New("missing or invalid token claims")
 		}
-		baseTokenKey = record.Collection().AuthToken.Secret
-	default:
-		return nil, errors.New("unknown token type " + tokenType)
-	}
 
-	secret := record.TokenKey() + baseTokenKey
+		// check types (if explicitly set)
+		if len(validTypes) > 0 && !list.ExistInSlice(tokenType, validTypes) {
+			return "", fmt.Errorf("invalid token type %q, expects %q", tokenType, strings.Join(validTypes, ","))
+		}
 
-	// verify token signature
-	_, err = security.ParseJWT(token, secret)
+		rec, err := app.FindRecordById(collectionId, id)
+		if err != nil {
+			return "", err
+		}
+
+		if !rec.Collection().IsAuth() {
+			return "", errors.New("the token is not associated to an auth collection record")
+		}
+
+		var baseTokenKey string
+		switch tokenType {
+		case TokenTypeAuth:
+			baseTokenKey = rec.Collection().AuthToken.Secret
+		case TokenTypeFile:
+			baseTokenKey = rec.Collection().FileToken.Secret
+		case TokenTypeVerification:
+			baseTokenKey = rec.Collection().VerificationToken.Secret
+		case TokenTypePasswordReset:
+			baseTokenKey = rec.Collection().PasswordResetToken.Secret
+		case TokenTypeEmailChange:
+			baseTokenKey = rec.Collection().EmailChangeToken.Secret
+		case TokenTypeRLS:
+			// ruxbase: the RLS tokens are signed with the auth token secret but they
+			// are accepted only if explicitly allowed (they are not API auth tokens)
+			if !list.ExistInSlice(TokenTypeRLS, validTypes) {
+				return "", errors.New("the RLS tokens must be explicitly allowed")
+			}
+			baseTokenKey = rec.Collection().AuthToken.Secret
+		default:
+			return "", errors.New("unknown token type " + tokenType)
+		}
+
+		record = rec
+		return rec.TokenKey() + baseTokenKey, nil
+	})
 	if err != nil {
 		return nil, err
 	}

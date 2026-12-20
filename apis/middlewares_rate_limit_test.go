@@ -326,6 +326,59 @@ func TestDefaultRateLimitMiddlewareSkipChecks(t *testing.T) {
 	})
 }
 
+func TestDefaultRateLimitMiddlewareKeyedByTrustedIP(t *testing.T) {
+	app, _ := tests.NewTestApp()
+	defer app.Cleanup()
+
+	app.Settings().RateLimits.Enabled = true
+	app.Settings().RateLimits.Rules = []core.RateLimitRule{
+		{
+			Label:       "/rate",
+			MaxRequests: 1,
+			Duration:    5,
+		},
+	}
+	app.Settings().RateLimits.ExcludedIPs = nil
+	app.Settings().TrustedProxy.Headers = []string{"x-test-ip"}
+
+	pbRouter, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	pbRouter.GET("/rate", func(e *core.RequestEvent) error {
+		return e.String(200, "test")
+	})
+
+	mux, err := pbRouter.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// each trusted client IP has its own rate limit counter
+	scenarios := []struct {
+		ip       string
+		expected int
+	}{
+		{"127.0.0.1", 200},
+		{"127.0.0.1", 429},
+		{"127.0.0.2", 200},
+		{"127.0.0.2", 429},
+	}
+
+	for _, s := range scenarios {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/rate", nil)
+		req.Header.Set("x-test-ip", s.ip)
+
+		mux.ServeHTTP(rec, req)
+
+		if rec.Code != s.expected {
+			t.Fatalf("Expected status %d for client %s, got %d", s.expected, s.ip, rec.Code)
+		}
+	}
+}
+
 func TestSharedRateLimitMiddleware(t *testing.T) {
 	t.Parallel()
 

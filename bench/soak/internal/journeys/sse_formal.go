@@ -414,6 +414,13 @@ func (p *SSEPool) recordFormal(event state.SSERecoveryEvidenceEvent) bool {
 	return true
 }
 
+// journalUnavailableReport keeps the signed "journal" reason unchanged and logs the read
+// error that caused it; the error was previously discarded.
+func journalUnavailableReport(connectionID string, err error) recovery.ChainReport {
+	log.Printf("[soak] SSE evidence connection %s: journal read unavailable: %v", connectionID, err)
+	return unavailableReport("journal")
+}
+
 func unavailableReport(reason string) recovery.ChainReport {
 	sum := sha256.Sum256([]byte("unavailable|" + reason))
 	return recovery.ChainReport{Verdict: recovery.VerdictAmbiguous, Reasons: []string{"ambiguous: independent inputs unavailable: " + reason}, InventorySHA256: hex.EncodeToString(sum[:])}
@@ -556,7 +563,7 @@ func (p *SSEPool) formalConnectionEnded(idx int, user SyntheticUser, connectionI
 	if obsErr == nil {
 		rows, authorize, err := src.Journal(ctx, user.TenantID, from, bundle.Observation.JournalAtClose)
 		if err != nil {
-			report = unavailableReport("journal")
+			report = journalUnavailableReport(connectionID, err)
 		} else {
 			chainIn.Journal, chainIn.Authorize = rows, authorize
 			report = recovery.ReconcileChain(chainIn)
@@ -629,7 +636,10 @@ func (p *SSEPool) settleDeferred(idx int, st *formalSubscriberState, inv *closeG
 	in := recovery.ChainInput{
 		Principal: event.PrincipalID, Tenant: event.TenantID, Connections: []recovery.ConnectionBundle{prev},
 	}
-	if rows, authorize, err := src.Journal(ctx, event.TenantID, prev.Observation.BindJournal, prev.Observation.JournalAtClose); err == nil {
+	rows, authorize, err := src.Journal(ctx, event.TenantID, prev.Observation.BindJournal, prev.Observation.JournalAtClose)
+	if err != nil {
+		report = journalUnavailableReport(event.ConnectionID, err)
+	} else {
 		in.Journal, in.Authorize = rows, authorize
 		report = recovery.ReconcileChain(in)
 	}

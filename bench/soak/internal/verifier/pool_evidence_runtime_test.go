@@ -650,6 +650,8 @@ func (rt *poolRuntime) seed(n int) {
 
 // resyncAfterFirstPlannedReconnect removes the retained journal once, during the pause before a
 // planned reconnect, so the reconnect's cursor anchors are gone and the server must require a resync.
+// One write per tenant follows inside the same pause: without it, a delete that lands after the
+// churn has stopped leaves no retained row for the verifier to bind to, and the test depends on timing.
 func (rt *poolRuntime) resyncAfterFirstPlannedReconnect() func() {
 	done := make(chan struct{})
 	finished := make(chan struct{})
@@ -663,6 +665,9 @@ func (rt *poolRuntime) resyncAfterFirstPlannedReconnect() func() {
 			}
 			if rt.pool.PlannedReconnects.Load() >= 1 {
 				_, _ = rt.app.DB().NewQuery("DELETE FROM public._realtime_events").Execute()
+				for i, u := range rt.users {
+					rt.mutate(u.TenantID, len(rt.users)+i, 0)
+				}
 				return
 			}
 		}

@@ -222,11 +222,15 @@ func checkSharedRateLimit(e *core.RequestEvent, rtId string, rule core.RateLimit
 }
 
 func skipRateLimit(e *core.RequestEvent) bool {
+	excludedIPs := e.App.Settings().RateLimits.ExcludedIPs
+
 	return !e.App.Settings().RateLimits.Enabled ||
 		// ruxbase: already checked by the node that forwarded the request
 		isForwardedRequest(e.Request) ||
 		e.HasSuperuserAuth() ||
-		isIPInList(e.App.Settings().RateLimits.ExcludedIPs, e.RealIP())
+		// resolve the client IP only when there are excluded IPs to compare with
+		// (RealIP parses the trusted proxy headers on every call; isIPInList returns false for an empty list)
+		(len(excludedIPs) > 0 && isIPInList(excludedIPs, e.RealIP()))
 }
 
 var defaultAuthAudience = []string{core.RateLimitRuleAudienceAll, core.RateLimitRuleAudienceAuth}

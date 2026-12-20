@@ -1,0 +1,103 @@
+{
+  "schema_version": "extreme-efficiency-plan-v1",
+  "status": "PROPOSED_NOT_EXECUTION_AUTHORIZATION",
+  "phase": "RUXBASE_EXTREME_PERFORMANCE_RESOURCE_EFFICIENCY",
+  "engine_branch": "perf/extreme-performance-efficiency",
+  "bench_branch_if_needed": "feat/extreme-performance-validation",
+  "owner_approval_required_before_live_load": true,
+  "new_phase_only_never_reset_prior_ledger": true,
+  "environment": {
+    "cohort": "dedicated_local_LAN",
+    "parent_slice": "owner-configured",
+    "cpu_max_quota": 500000,
+    "cpu_max_period": 100000,
+    "memory_max_bytes": 6442450944,
+    "memory_swap_max_bytes": 0,
+    "historical_child_limits": {
+      "app_cpu": 2,
+      "app_memory_bytes": 2147483648,
+      "postgres_cpu": 3,
+      "postgres_memory_bytes": 4294967296
+    },
+    "host_governor_changes": false,
+    "fixture": {
+      "profile": "medium",
+      "seed": 42,
+      "tenants": 100,
+      "users": 200,
+      "categories": 400,
+      "posts": 100000,
+      "comments": 100000,
+      "total_rows": 200700
+    }
+  },
+  "budget": {
+    "unit": "scheduled_active_load_seconds",
+    "hard_max_seconds": 1800,
+    "planned_seconds_excluding_reserve": 1740,
+    "safety_reserve_seconds": 60,
+    "wall_clock_live_validation_limit_seconds": 5400,
+    "charge": ["warmup", "measured", "diagnostic_load", "profiling_load", "stub_load", "failed_load", "aborted_load", "restore_load", "actual_overrun"],
+    "sum_concurrent_windows": true,
+    "retry_automatically": false,
+    "reserve_before_launch": true,
+    "watchdog_required": true,
+    "buckets": [
+      {"id": "REHEARSAL", "max_seconds": 60},
+      {"id": "FRESH_BASELINE", "max_seconds": 180, "modes": 3, "repetitions": 3, "seconds_per_window": 20},
+      {"id": "ATTRIBUTION", "max_seconds": 180},
+      {"id": "ISOLATED_FIX", "max_seconds": 180},
+      {"id": "FINAL_PAIRED", "max_seconds": 600, "modes": 3, "versions": 2, "pairs": 5, "seconds_per_window": 20},
+      {"id": "CAPACITY", "max_seconds": 420, "modes": 3, "steps_per_mode": 5, "confirmation_windows_per_mode": 2, "seconds_per_window": 20},
+      {"id": "AUTH_REALTIME", "max_seconds": 120, "optional": true},
+      {"id": "SAFETY_RESERVE", "max_seconds": 60, "restricted": true}
+    ]
+  },
+  "matched_workloads": {
+    "read": {"rate_per_second": 100, "warmup_seconds": 10, "measured_seconds": 10},
+    "query": {"rate_per_second": 100, "warmup_seconds": 10, "measured_seconds": 10, "exact_total_preserved": true},
+    "mixed": {"rate_per_second": 10, "warmup_seconds": 10, "measured_seconds": 10, "get_fraction": 0.8, "patch_fraction": 0.2, "restore_required": true}
+  },
+  "final_pair_order": ["AB", "BA", "AB", "BA", "AB"],
+  "capacity_rates_per_second": {
+    "read": [100, 250, 500, 1000, 2000],
+    "query": [100, 250, 500, 750, 1000],
+    "mixed": [10, 25, 50, 100, 250]
+  },
+  "engineering_targets": {
+    "median_read_p95_ms": 1.2,
+    "median_query_p95_ms": 2.6,
+    "median_mixed_p95_ms": 20,
+    "median_mixed_p99_ms": 50,
+    "per_window_slo_fraction_min": 0.99,
+    "query_and_mixed_slo_ms": 50,
+    "read_slo": "preserve_verified_historical_stricter_threshold",
+    "invalid_iterations_max": 0,
+    "dropped_iterations_max": 0,
+    "authorization_failures_max": 0,
+    "restore_failures_max": 0,
+    "oom_kills_max": 0,
+    "platform_swap_bytes_max": 0,
+    "throttling": "preserve_strict_measurement_contract",
+    "capacity_confirmed_short_window_min_rps": {"read": 1000, "query": 500, "mixed": 100},
+    "unaffected_metric_median_ratio_max": 1.05,
+    "repeated_adverse_pairs_max": 3,
+    "directional_improvement_pairs_min_for_repeatable_claim": 4
+  },
+  "stretch_targets_not_claims": {
+    "read_p95_ms": 1,
+    "query_p95_ms": 1.5,
+    "mixed_p95_ms": 10,
+    "mixed_p99_ms": 25,
+    "query_cpu_ms_per_valid_iteration": 1,
+    "read_rps": 2000,
+    "query_rps": 1000,
+    "mixed_rps": 250,
+    "realtime_connections": [5000, 10000]
+  },
+  "additional_cohorts": {
+    "competitors": {"enabled": false, "owner_approval_required": true, "appwrite": "BLOCKED_READINESS", "pocketbase": "EXCLUDED"},
+    "public_vps": {"enabled": false, "owner_approval_required": true}
+  },
+  "publication": {"push": false, "merge": false, "production_certified": false, "ranked_ready_default": false}
+}

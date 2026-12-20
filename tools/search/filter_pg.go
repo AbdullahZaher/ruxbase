@@ -2,6 +2,7 @@ package search
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"strconv"
 	"strings"
@@ -315,30 +316,40 @@ func stringifyParams(params dbx.Params) dbx.Params {
 		return params
 	}
 
-	result := make(dbx.Params, len(params))
-
+	// ruxbase: copy on write so already-string params avoid allocating a new map.
+	var result dbx.Params
 	for k, v := range params {
-		result[k] = stringifyParam(v)
+		sv, changed := stringifyParam(v)
+		if !changed {
+			continue
+		}
+		if result == nil {
+			result = maps.Clone(params)
+		}
+		result[k] = sv
+	}
+	if result == nil {
+		return params
 	}
 
 	return result
 }
 
-func stringifyParam(v any) any {
+func stringifyParam(v any) (any, bool) {
 	switch val := v.(type) {
 	case nil, string, []byte:
-		return val
+		return val, false
 	case float64:
-		return strconv.FormatFloat(val, 'f', -1, 64)
+		return strconv.FormatFloat(val, 'f', -1, 64), true
 	case float32:
-		return strconv.FormatFloat(float64(val), 'f', -1, 32)
+		return strconv.FormatFloat(float64(val), 'f', -1, 32), true
 	case int, int64, int32, int16, int8, uint, uint64, uint32, uint16, uint8:
-		return fmt.Sprint(val)
+		return fmt.Sprint(val), true
 	case bool:
-		return strconv.FormatBool(val)
+		return strconv.FormatBool(val), true
 	case fmt.Stringer:
-		return val.String()
+		return val.String(), true
 	default:
-		return val
+		return val, false
 	}
 }

@@ -92,6 +92,41 @@ Retry it after the other transaction ends.
 Limit the transactions of the direct SQL clients (see
 [Untrusted database roles](CLUSTER.md#untrusted-database-roles)).
 
+## Upgrading a large realtime journal
+
+The upgrade adds two indexes on `_realtime_events`. All pending migrations run
+in one transaction and build their indexes with a plain `CREATE INDEX`, which
+blocks writes to the journal (and so writes of realtime captured collections)
+until that transaction commits. On a large journal, build **both** indexes
+before upgrading, as the table owner, one statement at a time and outside a
+transaction:
+
+```sql
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx__realtime_events_hooks_lookup
+  ON _realtime_events (collection_id, record_id, op, commit_xid DESC, created DESC, (id COLLATE "C") DESC)
+  WHERE source = 'hooks';
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx__realtime_events_capture_pending
+  ON _realtime_events (commit_xid, created, (id COLLATE "C"))
+  WHERE id LIKE 'rt.capture.%' AND capture_expires_at IS NULL;
+```
+
+Then check that both are valid:
+
+```sql
+SELECT c.relname, i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+WHERE c.relname IN ('idx__realtime_events_hooks_lookup', 'idx__realtime_events_capture_pending');
+```
+
+A failed concurrent build leaves an invalid index that the upgrade would keep.
+Drop it (`DROP INDEX CONCURRENTLY <name>`) and build it again.
+
+The upgrade still takes a short `SHARE` lock on `_realtime_events`, even when
+both indexes exist, and holds it until the upgrade transaction commits. The
+pre-build removes the index build time from that window, not the lock, so
+upgrade when writes can wait. This procedure has not been measured on a large
+journal.
+
 ## Multiple ruxbase databases on one server
 
 Some objects of Postgres are server-wide, so the databases of the same server
@@ -158,3 +193,122 @@ rejects more than 8 MiB of aggregate raw input (before MIME encoding)
 or more than 256 recipient/header/attachment entries. Arbitrary attachment
 readers may still block inside Read. QUIT is best effort, bounded to one
 second after DATA acceptance.
+
+## RLS policy functions: upgrade, rollback and restore
+
+Policy functions for rules that need a join (eg. a relation rule) take a signed
+auth snapshot once per statement. The objects are `ruxbase_rls.auth_snapshot()`,
+`ruxbase_rls.auth_checked(jsonb)` and the table `ruxbase_rls.snapshot_key` (the
+signing key, readable by the owner only). Migration `1763100000` installs them
+and regenerates the policies on an existing database.
+
+Databases that ran the intermediate builds `8f7a9fd1` or `8e574ccd` are not
+supported. Discard them and restore from a backup taken on a released build.
+
+**Destructive operations below are operator procedures.** Run them only with a
+verified backup of the database, and never against a shared or production
+database as part of an automated downgrade.
+
+### Upgrade
+
+1. Take a backup and verify it can be restored on a scratch database.
+2. Stop the old app instances and start the new binary (migrations run on start).
+3. Check the objects:
+
+   ```sql
+   SELECT to_regprocedure('ruxbase_rls.auth_snapshot()') IS NOT NULL;  -- t
+   ```
+
+4. Check one strict API read of a join-rule collection as an owner.
+
+Verified with real binaries on PostgreSQL 17 and 18: install with the old binary,
+start the new one, save an unrelated collection, read through the strict API.
+
+### Rollback to the previous binary
+
+Tested: one collection with a join rule, strict reads and writes as the owner, and
+one unrelated collection save, with the real binaries on PostgreSQL 17 and 18.
+Starting the previous binary on the upgraded database kept the strict API working,
+and the next collection save regenerated the policies with the previous binary's
+function signatures.
+
+The objects `auth_snapshot`, `auth_checked` and `snapshot_key` stay after a
+rollback, unused. Don't drop the `ruxbase_rls` schema for a rollback.
+
+Not tested: a rollback after collections were changed on the new binary, rule
+shapes other than the one above, and rolling rollbacks across several nodes.
+
+### Restoring a backup
+
+- A backup taken before the upgrade restores with the **new** binary, into the
+  upgraded database, or into a database the `ruxbase restore` command has just
+  initialised (the command runs migrations before it restores). Verified on
+  PostgreSQL 17 and 18: restore, then strict create, read, update and delete as
+  the owner.
+- A restore into a completely empty database was not tested. Restoring through
+  the dashboard or the API is not supported.
+- The restore keeps the `ruxbase_rls` schema (it doesn't drop it), because a
+  dump taken before the upgrade doesn't know the new objects.
+- A backup older than the newest collection of the database fails, and the
+  database is left unchanged. This limit existed before the upgrade.
+- A restore with a **previous** binary over an upgraded database fails with
+  `cannot drop schema ruxbase_rls because other objects depend on it`. Only if
+  that is needed, and with a verified backup of the current state:
+
+  1. Stop the app.
+  2. Take a backup of the current database. It is the fallback.
+  3. `DROP SCHEMA ruxbase_rls CASCADE;` This removes the RLS functions, the
+     policies that use them and their grants. Nothing recreates them on the next
+     start: if step 4 fails, the database has an empty `ruxbase_rls` schema and no
+     policies, and the list requests return an empty result with HTTP 200.
+  4. Restore the wanted backup with the binary you need. The backup must include
+     every current collection.
+  5. If step 4 fails, **don't start the app**. Restore the backup from step 2
+     (it restores with either binary, even if the app was started in between).
+
+  Verified on PostgreSQL 17 and 18 with real binaries: step 4 succeeds after step
+  3 and the strict API works after the next start; step 4 fails when the database
+  has a collection newer than the backup; restoring the step 2 backup then
+  succeeds with the new or the previous binary, and the strict API works.
+
+  Not verified: other causes of a failed restore (an interrupted `pg_restore`,
+  a full disk) and restores of very large databases.
+
+### Backup verification prerequisites
+
+`bench/soak/scripts/backup-verify.sh` restores into a scratch Postgres container
+and then re-applies the ownership and privileges. Its grant block grants EXECUTE
+on every `ruxbase_rls` function, and then revokes `auth_checked(jsonb)` from the
+restricted roles as defence in depth. `auth_checked` only verifies a snapshot, so
+a grant alone doesn't let a role choose the identity. Checked: the grant and
+revoke statements run on a scratch database, and the resulting privileges on
+PostgreSQL 17 and 18. The full script was not run.
+
+Between a restore and the next start, the restored database can have the
+`PUBLIC` execute privilege on the restored functions and the schema `USAGE`
+grants. Nothing exploitable was found, but start the app promptly after a restore.
+
+### Limitations not verified
+
+- **Rolling multi-node upgrade:** nodes on different binaries write the policy
+  definitions with different function signatures. Upgrade all nodes in one
+  maintenance window and don't mix versions. Not tested.
+- **Connection poolers:** the snapshot is per statement and the token is
+  transaction-local (`set_claims($1, true)`). Not tested with PgBouncer or
+  another pooler; qualify your pooler before using it for direct SQL clients.
+- **Key rotation and backups:** there is no supported procedure to rotate
+  `ruxbase_rls.snapshot_key`. The key is a table row, so every logical dump
+  (`pg_dump`), physical backup, replica and clone contains it. Whoever can read
+  a dump can compute valid auth snapshot signatures for that database. Store
+  dumps and clones with the protection of a credential, don't copy them into
+  less protected environments, and delete clones you no longer need. Restoring
+  a dump into a new environment keeps the same key.
+- **Cursors and large snapshots:** after the first fetch a cursor falls back to
+  the full `auth()` check, and the snapshot text grows with the number of
+  transactions in progress. Performance only, not measured.
+- **Performance:** only the local count and single-row diagnostics in
+  `docs/performance/extreme-efficiency/README.md` apply. Rules without an auth
+  reference, writes, mostly hidden rows and the strict API role were not
+  measured. No API or production claim.
+- **Owner mismatch:** restoring into a database whose function owner differs
+  falls back to the full `auth()` check (slower). It was not tested.
