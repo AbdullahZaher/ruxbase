@@ -245,8 +245,12 @@ shapes other than the one above, and rolling rollbacks across several nodes.
   initialised (the command runs migrations before it restores). Verified on
   PostgreSQL 17 and 18: restore, then strict create, read, update and delete as
   the owner.
-- A restore into a completely empty database was not tested. Restoring through
-  the dashboard or the API is not supported.
+- A backup also restores with `ruxbase restore` into an empty database that has
+  only the `vector` and `pgcrypto` extensions. Verified on PostgreSQL 17 and 18,
+  with backups taken before and after the upgrade. **Start the app after the
+  restore:** the dump has no privileges (`pg_restore --no-privileges`), so until
+  the app starts again the restored database denies the restricted roles.
+- Restoring through the dashboard or the API is not supported.
 - The restore keeps the `ruxbase_rls` schema (it doesn't drop it), because a
   dump taken before the upgrade doesn't know the new objects.
 - A backup older than the newest collection of the database fails, and the
@@ -303,6 +307,9 @@ grants. Nothing exploitable was found, but start the app promptly after a restor
   dumps and clones with the protection of a credential, don't copy them into
   less protected environments, and delete clones you no longer need. Restoring
   a dump into a new environment keeps the same key.
+  Local backup archives are created with mode `0600`, so another OS user (for
+  example a separate copy job) can't read them. Archives made by earlier builds
+  keep their mode, and S3 objects follow the bucket's access policy.
 - **Cursors and large snapshots:** after the first fetch a cursor falls back to
   the full `auth()` check, and the snapshot text grows with the number of
   transactions in progress. Performance only, not measured.

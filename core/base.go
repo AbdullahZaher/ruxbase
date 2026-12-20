@@ -1313,7 +1313,8 @@ func (app *BaseApp) NewBackupsFilesystem() (fsys *filesystem.System, err error) 
 		)
 	} else {
 		// fallback to local filesystem
-		fsys, err = filesystem.NewLocal(filepath.Join(app.DataDir(), LocalBackupsDirName))
+		// ruxbase: the stored backup archives are readable only by the app's user
+		fsys, err = filesystem.NewLocalWithFileMode(filepath.Join(app.DataDir(), LocalBackupsDirName), backupFileMode)
 	}
 	if err != nil {
 		return nil, err

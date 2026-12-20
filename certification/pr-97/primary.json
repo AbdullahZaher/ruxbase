@@ -1,0 +1,182 @@
+{
+  "kind": "A11_AGENT_CERTIFICATION",
+  "schema_version": 1,
+  "pr": 97,
+  "role": "primary",
+  "candidate": {
+    "commit": "a8bde36a191f5d1f968715cec9ecc719b107e2b6",
+    "tree": "d5c240419448a906e5513737a1077156565a3ef2",
+    "base": "a32bb6c494b47f40cb5f8a184d3aa94620c97bb9"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-haiku-5-5",
+    "session_id": "13e0aef7-e91c-4a5b-af42-56a2d7c9cf9c",
+    "invoked_at": "2026-12-20T21:16:33Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "11e22d82-8116-4efe-9a8e-07fef26975bc",
+      "31a74da8-c5df-48d5-9808-bd054da86ce7"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "apis/record_auth_with_oauth2_redirect_test.go",
+    "apis/record_list_exposed_ids_test.go",
+    "bench/soak/internal/verifier/pool_evidence_retention_test.go",
+    "core/backup_create.go",
+    "core/backup_create_dump_mode_test.go",
+    "core/backup_create_mode_internal_test.go",
+    "core/backup_create_mode_test.go",
+    "core/backup_pg.go",
+    "core/base.go",
+    "docs/OPERATIONS.md",
+    "docs/contracts/reference.json",
+    "scripts/agent_certification_gate.py",
+    "tests/e2e/rls_auth_forgery_test.go",
+    "tools/filesystem/filesystem.go",
+    "tools/filesystem/internal/fileblob/attrs.go",
+    "tools/filesystem/internal/fileblob/fileblob.go",
+    "tools/hook/hook_concurrency_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "logs/retention-head-pg18.txt",
+      "sha256": "e165332022d015045bf206430c9a8a10987ccbc47f1129a5247d397e2dad8c63",
+      "description": "a8bde36a: new test alone three times (about 1 s each, pass); new test with a transaction held 20 s (waited, pass); previous test under a 15 s hold (pass, CI symptom not reproduced); held-xid probe on dda5236d"
+    },
+    {
+      "ref": "logs/cand97c-lint.log",
+      "sha256": "e92606b0bf483111dff0a120c315ea165821348f31365020e2468a0059095c47",
+      "description": "golangci-lint with the repository configuration on the verifier package: 0 issues"
+    },
+    {
+      "ref": "logs/real-backup-modes-pg18.txt",
+      "sha256": "467c715293d377d8b59ce4afef24452d59ff5f95c37406709a984108bad30f10",
+      "description": "dda5236d reference: real backup modes (dir 0700, dump 0600) on PostgreSQL 18 (unchanged by this delta)"
+    },
+    {
+      "ref": "logs/cand97b-full-pg18.log",
+      "sha256": "ab145cbb4dde34f2b3836c4965c34d822c02c895271969637e9d6500eb21511b",
+      "description": "dda5236d full suite, PostgreSQL 18, one run (reference for F2)"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "delta from dda5236d is limited to bench/soak/internal/verifier/pool_evidence_retention_test.go (git diff --stat)",
+      "outcome": "pass"
+    },
+    {
+      "command": "new retention test, alone, three runs (PostgreSQL 18)",
+      "outcome": "pass",
+      "result": "about 1 s each"
+    },
+    {
+      "command": "new retention test while a transaction that took an xid is held 20 s on the same server (PostgreSQL 18)",
+      "outcome": "pass",
+      "result": "waited about 20 s for the head, then passed",
+      "finding": "F5"
+    },
+    {
+      "command": "previous retention test (dda5236d) while a transaction is held 15 s (PostgreSQL 18)",
+      "outcome": "pass",
+      "result": "passed; CI symptom not reproduced",
+      "finding": "F5"
+    },
+    {
+      "command": "held-xid probe before the seed on dda5236d (diagnostic)",
+      "outcome": "pass",
+      "result": "head non-empty because rows older than the held xid were visible; the probe did not isolate the failure",
+      "finding": "F5"
+    },
+    {
+      "command": "go test -count=1 ./bench/soak/internal/verifier (whole package, alone, PostgreSQL 18)",
+      "outcome": "pass",
+      "result": "ok in 236.7 s"
+    },
+    {
+      "command": "go vet ./bench/soak/internal/verifier; gofmt -l on the changed test",
+      "outcome": "pass",
+      "result": "no output"
+    },
+    {
+      "command": "make lint equivalent: golangci-lint run -c ./golangci.yml on the verifier package",
+      "outcome": "pass",
+      "result": "0 issues"
+    },
+    {
+      "command": "PostgreSQL 17 suites",
+      "outcome": "not_run",
+      "reason": "assigned to the other reviewer; this review ran PostgreSQL 18 only"
+    },
+    {
+      "command": "full PostgreSQL 18 suite on a8bde36a",
+      "outcome": "not_run",
+      "reason": "the delta is one test file in one package; the full run on dda5236d is the reference (F2)"
+    },
+    {
+      "command": "SDK suite and PocketBase parity (make test-accept)",
+      "outcome": "not_run",
+      "reason": "not run in this pass"
+    },
+    {
+      "command": "scripts/upgrade_restore.py",
+      "outcome": "not_run",
+      "reason": "not run in this pass"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Carried over from dda5236d and unchanged here: the plaintext dump and the temp directory are private during a backup (real backup on PostgreSQL 18: dir 0700, dump 0600; the previous candidate 0755/0644)."
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Carried over: test instability on the shared PostgreSQL server (connection slots and timing in e2e, see the dda5236d record). The verifier retention test is the subject of this delta; the other tests are not changed here."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Carried over: the OPERATIONS.md restore claim is reproduced only for post-upgrade backups into empty databases on PostgreSQL 18; the pre-upgrade backup and PostgreSQL 17 were not run."
+    },
+    {
+      "id": "F4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Carried over: docs/OPERATIONS.md does not mention that the temp directory and dumps are private; not a blocker."
+    },
+    {
+      "id": "F5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "The retention test's diagnosis matches the code: Source.Head (bench/soak/internal/sseevidence/source.go) reports only rows with commit_xid below pg_snapshot_xmin of its own snapshot, and commit_xid is the writing transaction's xid (default pg_current_xact_id()). A transaction that is open on the server and took its xid before the seed hides the seeded rows. The new test's wait showed the effect directly: with a transaction held for 20 s, the head stayed empty until it ended, and the test then passed. The exact CI failure (a single early head read) was not reproduced deterministically: the previous test passed in every attempt. The fix is test-only, bounded to 30 s, and fails closed if the wait expires. The added direct count of the remaining hooks rows after retention strengthens the prune check, because the head check alone cannot tell hidden rows from deleted ones."
+    }
+  ],
+  "limitations": [
+    "Read-only review: scratch worktrees at dda5236d and a8bde36a. Scratch test files were added to the earlier worktree for the probes and were overwritten to package-only; they are not part of any commit.",
+    "A11 did not read the other reviewer's output and did not use PostgreSQL 17.",
+    "The delta file was read in full; Source.Head and the commit_xid default were read in the code. The 15 product files from the dda5236d review are unchanged in this delta and are listed as inspected from that review.",
+    "The CI failure was not reproduced exactly; the diagnosis is supported by the code and by the wait's observed behaviour, not by a deterministic repro of the old test failing.",
+    "The certification/pr-97 records added by dda5236d are removed in this commit; they are not product code and are not inspected here. Their replacement is the record in the evidence folder."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-97/primary.md",
+    "sha256": "071a18eef45c963873e8df95d39a56b1dccfe012bd4449c9ec6665e7230d0c63"
+  }
+}

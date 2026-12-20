@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -13,10 +14,11 @@ import (
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tests"
 )
 
 // countSQLOfList returns the total count statement that a GET list request runs.
-func countSQLOfList(t *testing.T, app core.App, collectionName string) string {
+func countSQLOfList(t *testing.T, app core.App, collectionName string, query ...url.Values) string {
 	t.Helper()
 	db, ok := app.DB().(*dbx.DB)
 	if !ok {
@@ -39,7 +41,11 @@ func countSQLOfList(t *testing.T, app core.App, collectionName string) string {
 		t.Fatal(err)
 	}
 	response := httptest.NewRecorder()
-	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/collections/"+collectionName+"/records", nil))
+	target := "/api/collections/" + collectionName + "/records"
+	if len(query) > 0 {
+		target += "?" + query[0].Encode()
+	}
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
 	if response.Code != http.StatusOK {
 		t.Fatalf("list status %d: %s", response.Code, response.Body.String())
 	}
@@ -218,5 +224,35 @@ func TestRecordsListTotalCountsDistinctIdsOfExposedTableWithoutPrimaryKey(t *tes
 	}
 	if page.TotalItems != 2 {
 		t.Fatalf("totalItems = %d, want 2 distinct ids (3 rows share 2 ids)", page.TotalItems)
+	}
+}
+
+// A relation filter adds a join, so the count must stay distinct even though
+// the id is a primary key (aka. CountUnique(true)).
+func TestRecordsListRelationFilterKeepsDistinctCount(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+
+	col, err := app.FindCollectionByNameOrId("demo4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := ""
+	col.ListRule = &rule
+	if err := app.Save(col); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := countSQLOfList(t, app, col.Name); !strings.HasPrefix(got, "SELECT COUNT(*)") {
+		t.Fatalf("unfiltered list: want COUNT(*), got %q", got)
+	}
+
+	filter := url.Values{"filter": {`self_rel_many.title != ""`}}
+	got := countSQLOfList(t, app, col.Name, filter)
+	if !strings.HasPrefix(got, "SELECT COUNT(DISTINCT") || !strings.Contains(got, "JOIN") {
+		t.Fatalf("relation filter: want COUNT(DISTINCT ...) over a join, got %q", got)
 	}
 }

@@ -17,9 +17,9 @@ import (
 	"github.com/AbdullahZaher/ruxbase/ui"
 )
 
+// note: don't run in parallel because it mutates the global ui.DistDirFS
+// that apis.NewRouter reads in the other tests
 func TestRecordAuthWithOAuth2Redirect(t *testing.T) {
-	t.Parallel()
-
 	clientStubs := make([]map[string]subscriptions.Client, 0, 16)
 
 	for range 16 {

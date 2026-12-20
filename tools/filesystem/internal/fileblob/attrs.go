@@ -44,8 +44,8 @@ type xattrs struct {
 
 // setAttrs creates a "path.attrs" file along with blob to store the attributes,
 // it uses JSON format.
-func setAttrs(path string, xa xattrs) error {
-	f, err := os.Create(path + attrsExt)
+func setAttrs(path string, xa xattrs, mode os.FileMode) error { // ruxbase: mode
+	f, err := os.OpenFile(path+attrsExt, os.O_RDWR|os.O_CREATE|os.O_TRUNC, mode)
 	if err != nil {
 		return err
 	}
