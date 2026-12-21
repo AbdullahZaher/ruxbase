@@ -70,16 +70,16 @@ Developer tooling delivery and exact-commit verification are documented in the [
 
 ## Benchmarks
 
-In our November 2026 public API benchmark, three Ruxbase nodes handled **7,347 inserts/s** at concurrency 200, **2.60× the throughput** of tuned Supabase Self-Hosted. Each stack had 5 CPUs and 6 GiB of RAM. A single Ruxbase instance handled 4,707 inserts/s under the same limits.
+In a November 2026 public API benchmark run from a clean source revision, three Ruxbase nodes handled **7,347 inserts/s** at concurrency 200, **5.36×** the **1,372 inserts/s** of Supabase Self-Hosted v0.8.4 in its default configuration. Each stack had 5 CPUs and 6 GiB of RAM. A single Ruxbase instance handled 4,707 inserts/s under the same limits.
 
-![Insert and mixed read throughput at concurrency 200](assets/benchmarks/ruxbase-throughput.svg)
+![Insert and mixed read throughput at concurrency 200, Ruxbase compared with default-configured Supabase Self-Hosted](assets/benchmarks/ruxbase-throughput.svg)
 
-Ruxbase also served more reads per second. Tuned Supabase had lower p95 read latency at the same concurrency, averaging **63.27 ms** versus **72.38 ms** for three Ruxbase nodes.
+At concurrency 200, three Ruxbase nodes also served 6,543 mixed reads/s, compared with 1,940 reads/s for default-configured Supabase. The table lists the p95 latency for both concurrency levels.
 
 <details>
 <summary>View p95 latency by workload</summary>
 
-![Mean trial p95 latency for inserts and reads at concurrency 200](assets/benchmarks/ruxbase-latency.svg)
+![P95 latency at concurrency 200, Ruxbase compared with default-configured Supabase Self-Hosted](assets/benchmarks/ruxbase-latency.svg)
 
 </details>
 
@@ -87,16 +87,29 @@ Ruxbase also served more reads per second. Tuned Supabase had lower p95 read lat
 |---|---:|---:|---:|---:|---:|
 | Ruxbase (3 nodes) | 200 | 7,347.26 | 6,542.97 | 65.44 | 72.38 |
 | Ruxbase (1 node) | 200 | 4,707.24 | 5,618.25 | 102.57 | 96.82 |
-| Supabase Self-Hosted (tuned) | 200 | 2,822.51 | 3,478.11 | 124.66 | 63.27 |
+| Supabase Self-Hosted (default) | 200 | 1,371.71 | 1,939.66 | 251.57 | 121.60 |
 | Ruxbase (3 nodes) | 50 | 7,135.85 | 5,141.56 | 30.26 | 35.72 |
 | Ruxbase (1 node) | 50 | 4,809.43 | 6,248.65 | 25.77 | 21.48 |
+| Supabase Self-Hosted (default) | 50 | 1,860.71 | 1,969.38 | 63.23 | 63.38 |
+
+Supplementary, not used for headline claims: a tuned Supabase configuration reallocated CPU to PostgREST and the database within the same budget. Its harness run recorded uncommitted source changes (`sourceClean=false`) that cannot be traced to the measured source, so these numbers are excluded from the comparison above. The tuned run showed Supabase with lower p95 read latency than three Ruxbase nodes: 63.27 ms versus 72.38 ms at concurrency 200, and 16.50 ms versus 35.72 ms at concurrency 50.
+
+| Stack (tuned, `sourceClean=false`, supplementary) | Concurrency | Inserts/s | Reads/s | Insert p95 (ms) | Read p95 (ms) |
+|---|---:|---:|---:|---:|---:|
+| Supabase Self-Hosted (tuned) | 200 | 2,822.51 | 3,478.11 | 124.66 | 63.27 |
 | Supabase Self-Hosted (tuned) | 50 | 3,468.14 | 3,538.64 | 16.63 | 16.50 |
 
-**Test scope.** Ruxbase at `66d34926` and Supabase Self-Hosted v0.8.4 with CPU allocation tuned for PostgREST. The three-node setup used Envoy. Reads split evenly between key lookups and filtered, sorted lists. Inserts returned the full record. Each cell averages three 20-second trials with 10,000 seed records. All shown trials reported zero request errors.
+**Configuration differences and limits.**
 
-These project measurements cover unauthenticated public access on November 22, 2026. They do not establish current release performance, authenticated workloads, sustained capacity or a ranking against other platforms.
+- Ruxbase ran from harness source `66d34926`. The containers used image `qual-feaa7451`, built from its parent commit; the two differ by 39 lines in `ruxbase.go` and `ruxbase_test.go`. Supabase Self-Hosted v0.8.4 ran its default Compose distribution with the Envoy gateway; the three-node Ruxbase setup also used Envoy.
+- PostgreSQL settings were not equalized. Ruxbase used `shared_buffers=1GB` and `max_connections=400`; default Supabase used `shared_buffers=128MB` and `max_connections=100`. Both stacks had the same CPU and memory ceilings.
+- The load generator ran on the same 6-vCPU host as the stacks under test, so it competed for CPU with the systems being measured.
+- Reads split evenly between key lookups and filtered, sorted lists. Inserts returned the full record. Each cell averages three 20-second trials with 10,000 seed records after a 5-second warmup. All trials reported zero request errors.
+- The runs cover unauthenticated public access on November 22, 2026. They were a single campaign, have not been repeated on later revisions, and have not been independently reproduced.
 
-[Method and configuration](docs/architecture/W11-06-MATCHED-SUPABASE-BENCHMARK.md) · [Raw trials including default Supabase](bench/results/20261122-122216-matched-supabase.jsonl) · [Tuned trials](bench/results/20261122-124102-matched-supabase-tuned.jsonl)
+These measurements do not establish current release performance, authenticated workloads, sustained capacity, behavior at other concurrency levels, or a ranking against other platforms.
+
+[Method and configuration](docs/architecture/W11-06-MATCHED-SUPABASE-BENCHMARK.md) · [Raw trials, default Supabase](bench/results/20261122-122216-matched-supabase.jsonl) · [Raw trials, tuned Supabase (`sourceClean=false`)](bench/results/20261122-124102-matched-supabase-tuned.jsonl)
 
 [Benchmark methodology and limitations](docs/BENCHMARKS.md) · [Ongoing benchmark development](https://github.com/ruxbase/benchmarks)
 
@@ -274,5 +287,5 @@ PocketBase is the only ongoing upstream. The reference tag and commit, integrati
 ## License
 
 Ruxbase is distributed under the MIT license, the same as PocketBase. PocketBase
-is created and maintained by Gani Georgiev; ruxbase is not affiliated with the
+is created and maintained by Gani Georgiev; Ruxbase is not affiliated with the
 PocketBase project.
