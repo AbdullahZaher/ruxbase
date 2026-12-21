@@ -524,7 +524,7 @@ This section supersedes the program-level disposition recorded above. The earlie
 
 **Final engineering disposition (owner-accepted):** `EXTREME_PERFORMANCE_ENGINEERING_CLOSED_WITH_LIMITATIONS`. The program remains `ranked_ready=false`, `production_certified=false`, with production verdict `PRODUCTION_NO_GO`.
 
-The four statements below are kept separate.
+The statements below are kept separate.
 
 ### 1. Engineering completion
 
@@ -585,7 +585,7 @@ Each job ran the whole suite through `scripts/ci-test.sh` against its PostgreSQL
 - Detailed memory attribution.
 - RLS and realtime ablation where justified.
 - Remaining capacity and production recovery gates.
-- The RLS candidate `9d2f7793`, cited in the earlier sections above for A11 acceptance, does not resolve as a git object in this repository clone. It appears in the commit message of `6d3a6bffcc4a124eede4d2905ff867d5de0c434f`. The acceptance record is held outside this repository, so this README does not verify that acceptance from git objects. The owner should confirm the SHA is resolvable before relying on it.
+- The RLS candidate `9d2f7793`, cited in the earlier sections above for A11 acceptance, does not resolve as a git object in this repository clone. It appears in the commit message of the integrated RLS snapshot `9a5c77974904402c914a225ce907731c855e181f`. The acceptance record is held outside this repository, so this README does not verify that acceptance from git objects. The owner should confirm the SHA is resolvable before relying on it.
 - Two realtime non-race assertions failed in one full run and did not reproduce when rerun alone or in later full runs; cause not established.
 - The Mixed EX-02 prerequisite assumes a read-only workload and must be extended before any write-containing result is accepted. (Owner-supplied limitation from the closure directive; not previously recorded in this README.)
 
