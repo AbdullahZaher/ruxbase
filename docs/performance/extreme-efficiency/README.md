@@ -545,7 +545,7 @@ Work-package dispositions (A01–A12), as recorded in the work-package table:
 | A11 Concurrency and resource | Investigated, no actionable gain. Independent A11 acceptance recorded for the RLS candidate `9d2f7793`; the program-level A11 verdict is `ACCEPT_WITH_CONDITIONS` at `97a43948`, as recorded in the README |
 | A12 Final cross-cutting | Implemented and validated on the integrated tree |
 
-Rejected for correctness or safety: durable realtime journal stamp removal; realtime fan-out snapshot reuse; A02 relation batching.
+Rejected for correctness or safety: removal of the realtime commit stamp; realtime fan-out snapshot reuse; A02 relation batching.
 
 ### 2. Final measured engine identity
 
@@ -563,6 +563,8 @@ GitHub Actions run `50683255957` (`ci`, push to `181b8e483d6c8ca0fda30e272bb8a0e
 Each job ran the whole suite through `scripts/ci-test.sh` against its PostgreSQL version: `go test -json ./...`, the recovered-panic check, and the parity verifier. Each job also ran the RLS strict-mode run, the focused race regression, the isolated physical crash-recovery and standby-promotion checks, the matched realtime diagnostics, and the concurrent fan-out preflight. The other jobs in the same run (`lint`, `build`, `dev` on Ubuntu, Windows and macOS, `sdk`, `ui`, `release-snapshot`) were also successful. This run does not contain lighthouse, compose or starter-integration jobs, so this README does not cite them as passing.
 
 ### 4. LAN confirmation methodology (diagnostic scope)
+
+Every figure in this section (environment, workload, design, descriptive results and the statistical statement) comes from the private LAN accounting ledger and the owner-held campaign records. None is verifiable from this repository.
 
 - Environment: one system under test on a LAN; application limited to 2 CPU and 2 GiB; PostgreSQL 18 limited to 3 CPU and 4 GiB; mechanical HDD root filesystem; load generator on a separate machine over Wi-Fi 5 GHz; wall-clock offset bounded from repeated probes.
 - Workload: Query at 250 requests per second, 10 seconds measured per trial, one fixture (medium profile, 200,700 rows).
