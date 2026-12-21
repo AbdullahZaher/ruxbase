@@ -517,3 +517,80 @@ the earlier PG18 failure is preserved as a failure):
 Certification verdicts are not recorded here; see `certification/pr-96/`.
 No performance campaign was run; the measurement budget is unchanged (9.7 s).
 `ranked_ready=false`, `production_certified=false`, `PRODUCTION_NO_GO`.
+
+## Superseding engineering closure (2026-12-21)
+
+This section supersedes the program-level disposition recorded above. The earlier verdict lines (`EXTREME_PERFORMANCE_PARTIAL_SUCCESS`, 2026-12-19 and 2026-12-20) are historical records and are not edited.
+
+**Final engineering disposition (owner-accepted):** `EXTREME_PERFORMANCE_ENGINEERING_CLOSED_WITH_LIMITATIONS`. The program remains `ranked_ready=false`, `production_certified=false`, with production verdict `PRODUCTION_NO_GO`.
+
+The subsections below are kept separate.
+
+### 1. Engineering completion
+
+Work-package dispositions (A01–A12), as recorded in the work-package table:
+
+| Item | Disposition |
+|---|---|
+| A01 Read path | Implemented and validated; probe rewrites investigated, no actionable gain |
+| A02 Write path | Implemented and validated; relation batching rejected for correctness or safety |
+| A03 PostgreSQL execution | Implemented and validated; large-journal index pre-build documented, not verified on a large journal |
+| A04 RLS and authorization | Implemented and validated (signed auth snapshot); materialized-auth design withdrawn |
+| A05 Authentication | Implemented and validated for allocations (−17%) and bytes (−15%). Token-path wall time and CPU per operation are 2–9% above baseline, with overlapping ranges. Not claimed as a gain |
+| A06 Memory and allocation | Implemented and validated (allocation reductions only) |
+| A07 Serialization | Implemented and validated |
+| A08 Hooks and internal events | Implemented and validated |
+| A09 Realtime | Implemented and validated. Fan-out about equal to baseline; no gain claimed |
+| A10 HTTP, router, middleware | Implemented and validated |
+| A11 Concurrency and resource | Investigated, no actionable gain. Independent A11 acceptance for the RLS candidate `9d2f7793` is cited from the earlier sections; its record is held outside this repository (see section 6); the program-level A11 verdict is `ACCEPT_WITH_CONDITIONS` at `97a43948`, as recorded in the README |
+| A12 Final cross-cutting | Implemented and validated on the integrated tree |
+
+Rejected for correctness or safety: removal of the realtime commit stamp; realtime fan-out snapshot reuse; A02 relation batching.
+
+### 2. Final measured engine identity
+
+- Measured candidate: `181b8e483d6c8ca0fda30e272bb8a0e9f97cf1cf` (merge of PR #97; parents `a32bb6c4`, `dd045c44`), tree `9e952e688b4da8a03b2168045eb3c73879298b5c`. This commit is the current `main` head.
+- Baseline: `8039d91a541a6ab12f137faba121420e360b11b1`, tree `25031b047706e6cb19bbd5167429d55dcd8f2ba4`.
+- The integrated RLS candidate `9a5c77974904402c914a225ce907731c855e181f` is an ancestor of the measured candidate. Commits between them are recorded in the program history.
+
+### 3. PostgreSQL 17 and 18 CI validation (verifiable references)
+
+GitHub Actions run `50683255957` (`ci`, push to `181b8e483d6c8ca0fda30e272bb8a0e9f97cf1cf`, 2026-12-20) completed with every check successful:
+
+- `test (17)`, job `156393422628`: successful.
+- `test (18)`, job `156393422443`: successful.
+
+Each job ran the whole suite through `scripts/ci-test.sh` against its PostgreSQL version: `go test -json ./...`, the recovered-panic check, and the parity verifier. Each job also ran the RLS strict-mode run, the focused race regression, the isolated physical crash-recovery and standby-promotion checks, the matched realtime diagnostics, and the concurrent fan-out preflight. The other jobs in the same run (`lint`, `build`, `dev` on Ubuntu, Windows and macOS, `sdk`, `ui`, `release-snapshot`) were also successful. This run does not contain lighthouse, compose or starter-integration jobs, so this README does not cite them as passing.
+
+### 4. LAN confirmation methodology (diagnostic scope)
+
+Every figure in this section (environment, workload, design, descriptive results and the statistical statement) comes from the private LAN accounting ledger and the owner-held campaign records. None is verifiable from this repository.
+
+- Environment: one system under test on a LAN; application limited to 2 CPU and 2 GiB; PostgreSQL 18 limited to 3 CPU and 4 GiB; mechanical HDD root filesystem; load generator on a separate machine over Wi-Fi 5 GHz; wall-clock offset bounded from repeated probes.
+- Workload: Query at 250 requests per second, 10 seconds measured per trial, one fixture (medium profile, 200,700 rows).
+- Design: five predeclared matched pairs (ten trials, baseline and candidate alternated, first position fixed in advance). Each trial was bracketed by EX-02 pre- and post-fixture verification bound to trial, deployment, container, image revision, manifest and observation time, with a post-window observation. All ten trials passed EX-02, all 2,500 requests per trial were valid, and resource sampling covered each window.
+- Source of the figures below: the private LAN accounting ledger held by the program owner (not stored in this repository). The owner has confirmed the accounting figures and this ledger as the source. This provenance statement is not verifiable from this repository.
+- Descriptive results (ratio of medians; median of pair differences in brackets): P50 −61.2% (−61.4%); P95 −61.8% (−62.2%); P99 −50.0% (−49.0%, pair range −60.0% to −45.1%); PostgreSQL CPU −80.3%; application CPU +3.5% (about 0.005 cores; higher in every pair); CPU per successful request −62.3%.
+- Statistical limit: with five pairs an exact two-sided sign test cannot go below p = 0.0625. These results are descriptive and are supported only within the tested scope.
+
+### 5. Final measurement ledger
+
+- The figures in this section (the 59 measured windows, the 1,790.3 s and 9.7 s program figures, and the 590 s and 10 s LAN figures) rest on the private LAN accounting ledger held by the program owner. They are not verifiable from this repository.
+- Measured windows: 59 in total (campaign 1: 1; campaign 2: 42; pilot runs: 6; confirmation 1: 10). Pilot trial 13 aborted before its window and is not charged.
+- Budgets are independent and neither replaces or supersedes the other. Original EXTREME Performance Program: allocated 1,800 s, consumed 1,790.3 s, remaining 9.7 s (the 9.7 s figures earlier in this README refer to this program). Separate LAN Diagnostic Benchmark Campaign: allocated 600 s, consumed 590 s, remaining 10 s.
+- Warm-up windows are recorded separately in the private ledger and are not charged against the measured budget. This README does not state a warm-up count.
+
+### 6. Remaining qualification limitations (not performed, not claimed)
+
+- Production certification was not performed: `production_certified=false` and the production verdict `PRODUCTION_NO_GO` stand.
+- High-rate Mixed workload; maximum sustainable throughput.
+- SSD/NVMe and wired-Ethernet comparisons.
+- Contabo VPS comparison; Contabo networking remains unresolved. (Owner-supplied limitation from the closure directive; not previously recorded in this README; not verifiable from this repository.)
+- Detailed memory attribution.
+- RLS and realtime ablation where justified.
+- Remaining capacity and production recovery gates.
+- The RLS candidate `9d2f7793`, cited in the earlier sections above for A11 acceptance, does not resolve as a git object in this repository clone. It appears in the commit message of the integrated RLS snapshot `9a5c77974904402c914a225ce907731c855e181f`. The acceptance record is held outside this repository, so this README does not verify that acceptance from git objects. The owner should confirm the SHA is resolvable before relying on it.
+- Two realtime non-race assertions failed in one full run and did not reproduce when rerun alone or in later full runs; cause not established.
+- The Mixed EX-02 prerequisite assumes a read-only workload and must be extended before any write-containing result is accepted. (Owner-supplied limitation from the closure directive; not previously recorded in this README; not verifiable from this repository.)
+
+`ranked_ready=false`, `production_certified=false`, `PRODUCTION_NO_GO`.
