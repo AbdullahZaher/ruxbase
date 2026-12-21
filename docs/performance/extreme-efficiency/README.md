@@ -585,6 +585,7 @@ Each job ran the whole suite through `scripts/ci-test.sh` against its PostgreSQL
 - Detailed memory attribution.
 - RLS and realtime ablation where justified.
 - Remaining capacity and production recovery gates.
+- The RLS candidate `9d2f7793`, cited in the earlier sections above for A11 acceptance, does not resolve as a git object in this repository clone. It appears in the commit message of `6d3a6bffcc4a124eede4d2905ff867d5de0c434f`. The acceptance record is held outside this repository, so this README does not verify that acceptance from git objects. The owner should confirm the SHA is resolvable before relying on it.
 - Two realtime non-race assertions failed in one full run and did not reproduce when rerun alone or in later full runs; cause not established.
 - The Mixed EX-02 prerequisite assumes a read-only workload and must be extended before any write-containing result is accepted. (Owner-supplied limitation from the closure directive; not previously recorded in this README.)
 
