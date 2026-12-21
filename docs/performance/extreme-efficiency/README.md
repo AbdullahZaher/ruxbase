@@ -567,24 +567,25 @@ Each job ran the whole suite through `scripts/ci-test.sh` against its PostgreSQL
 - Environment: one system under test on a LAN; application limited to 2 CPU and 2 GiB; PostgreSQL 18 limited to 3 CPU and 4 GiB; mechanical HDD root filesystem; load generator on a separate machine over Wi-Fi 5 GHz; wall-clock offset bounded from repeated probes.
 - Workload: Query at 250 requests per second, 10 seconds measured per trial, one fixture (medium profile, 200,700 rows).
 - Design: five predeclared matched pairs (ten trials, baseline and candidate alternated, first position fixed in advance). Each trial was bracketed by EX-02 pre- and post-fixture verification bound to trial, deployment, container, image revision, manifest and observation time, with a post-window observation. All ten trials passed EX-02, all 2,500 requests per trial were valid, and resource sampling covered each window.
+- Source of the figures below: the private campaign ledger held by the program owner (not stored in this repository). The ratio-of-medians and pair-difference values were reconciled from the raw counters by an offline check; owner confirmation of the source records is pending.
 - Descriptive results (ratio of medians; median of pair differences in brackets): P50 −61.2% (−61.4%); P95 −61.8% (−62.2%); P99 −50.0% (−49.0%, pair range −60.0% to −45.1%); PostgreSQL CPU −80.3%; application CPU +3.5% (about 0.005 cores; higher in every pair); CPU per successful request −62.3%.
 - Statistical limit: with five pairs an exact two-sided sign test cannot go below p = 0.0625. These results are descriptive and are supported only within the tested scope.
 
 ### 5. Final measurement ledger
 
 - Measured windows: 59 in total (campaign 1: 1; campaign 2: 42; pilot runs: 6; confirmation 1: 10). Pilot trial 13 aborted before its window and is not charged.
-- Charged measured time: 590 s of an allocated 600 s; the remaining 10 s reserve is unused.
+- Charged measured time: 590 s of an allocated 600 s; the remaining 10 s reserve is unused. Earlier checkpoints in this README record 9.7 s remaining; those refer to their own budget accounting and are superseded by this ledger, pending owner reconciliation.
 - Warm-up windows (59) are recorded separately and are not charged against the measured budget.
 
 ### 6. Remaining qualification limitations (not performed, not claimed)
 
 - High-rate Mixed workload; maximum sustainable throughput.
 - SSD/NVMe and wired-Ethernet comparisons.
-- Contabo VPS comparison; Contabo networking remains unresolved.
+- Contabo VPS comparison; Contabo networking remains unresolved. (Owner-supplied limitation from the closure directive; not previously recorded in this README.)
 - Detailed memory attribution.
 - RLS and realtime ablation where justified.
 - Remaining capacity and production recovery gates.
 - Two realtime non-race assertions failed in one full run and did not reproduce when rerun alone or in later full runs; cause not established.
-- The Mixed EX-02 prerequisite assumes a read-only workload and must be extended before any write-containing result is accepted.
+- The Mixed EX-02 prerequisite assumes a read-only workload and must be extended before any write-containing result is accepted. (Owner-supplied limitation from the closure directive; not previously recorded in this README.)
 
 `ranked_ready=false`, `production_certified=false`, `PRODUCTION_NO_GO`.
