@@ -560,7 +560,7 @@ GitHub Actions run `50683255957` (`ci`, push to `181b8e483d6c8ca0fda30e272bb8a0e
 - `test (17)`, job `156393422628`: successful.
 - `test (18)`, job `156393422443`: successful.
 
-Each job ran the whole suite through `scripts/ci-test.sh` against its PostgreSQL version: `go test -json ./...`, the recovered-panic check, and the parity verifier. Each job also ran the RLS strict-mode run, the focused race regression, the isolated physical crash-recovery and standby-promotion checks, the matched realtime diagnostics, and the concurrent fan-out preflight. Other check runs on the same commit (lint, build, dev matrix on Ubuntu, Windows and macOS, SDK, UI, lighthouse, compose, starter integration, release snapshot) were also successful.
+Each job ran the whole suite through `scripts/ci-test.sh` against its PostgreSQL version: `go test -json ./...`, the recovered-panic check, and the parity verifier. Each job also ran the RLS strict-mode run, the focused race regression, the isolated physical crash-recovery and standby-promotion checks, the matched realtime diagnostics, and the concurrent fan-out preflight. The other jobs in the same run (`lint`, `build`, `dev` on Ubuntu, Windows and macOS, `sdk`, `ui`, `release-snapshot`) were also successful. This run does not contain lighthouse, compose or starter-integration jobs, so this README does not cite them as passing.
 
 ### 4. LAN confirmation methodology (diagnostic scope)
 
@@ -575,7 +575,7 @@ Each job ran the whole suite through `scripts/ci-test.sh` against its PostgreSQL
 
 - Measured windows: 59 in total (campaign 1: 1; campaign 2: 42; pilot runs: 6; confirmation 1: 10). Pilot trial 13 aborted before its window and is not charged.
 - Budgets are independent and neither replaces or supersedes the other. Original EXTREME Performance Program: allocated 1,800 s, consumed 1,790.3 s, remaining 9.7 s (the 9.7 s figures earlier in this README refer to this program). Separate LAN Diagnostic Benchmark Campaign: allocated 600 s, consumed 590 s, remaining 10 s.
-- Warm-up windows (59) are recorded separately and are not charged against the measured budget.
+- Warm-up windows are recorded separately in the private ledger and are not charged against the measured budget. This README does not state a warm-up count.
 
 ### 6. Remaining qualification limitations (not performed, not claimed)
 
