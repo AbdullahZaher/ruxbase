@@ -1,14 +1,14 @@
 <p align="center">
-    <img src="assets/brand/ruxbase.png" alt="ruxbase" width="320" />
+    <img src="assets/brand/ruxbase.png" alt="Ruxbase" width="320" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/AbdullahZaher/ruxbase/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/AbdullahZaher/ruxbase/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
+  <a href="https://github.com/ruxbase/ruxbase/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ruxbase/ruxbase/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
   <a href="LICENSE.md"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue" /></a>
-  <a href="https://abdullahzaher.github.io/ruxbase/">Documentation</a>
-  · <a href="https://abdullahzaher.github.io/ruxbase/getting-started/quickstart/">Quickstart</a>
-  · <a href="https://abdullahzaher.github.io/ruxbase/reference/api/">API Reference</a>
-  · <a href="https://github.com/AbdullahZaher/ruxbase/releases">Releases</a>
+  <a href="https://ruxbase.github.io/ruxbase/">Documentation</a>
+  · <a href="https://ruxbase.github.io/ruxbase/getting-started/quickstart/">Quickstart</a>
+  · <a href="https://ruxbase.github.io/ruxbase/reference/api/">API Reference</a>
+  · <a href="https://github.com/ruxbase/ruxbase/releases">Releases</a>
   · <a href="UPSTREAM.md">Upstream policy</a>
   · <a href="docs/COMPATIBILITY.md">Compatibility</a>
 </p>
@@ -25,9 +25,9 @@
 
 Choose Ruxbase if you want a collection-based API and admin UI while keeping your data in PostgreSQL 17 or later. Start with two containers using [Docker Compose](compose.yaml). For a larger deployment, [run multiple application instances](docs/CLUSTER.md) behind a load balancer.
 
-- **Building a web app?** Start with [React or Next.js](#create-a-react-or-nextjs-project) and use the [REST API](https://abdullahzaher.github.io/ruxbase/reference/api/) from any HTTP client.
+- **Building a web app?** Start with [React or Next.js](#create-a-react-or-nextjs-project) and use the [REST API](https://ruxbase.github.io/ruxbase/reference/api/) from any HTTP client.
 - **Building search?** Combine [PostgreSQL full-text search](docs/SEARCH.md) with [pgvector similarity search](docs/VECTOR.md).
-- **Extending the backend?** Add a [Go route](#use-as-a-go-framework) or write [JavaScript hooks](https://abdullahzaher.github.io/ruxbase/extend-js/overview/).
+- **Extending the backend?** Add a [Go route](#use-as-a-go-framework) or write [JavaScript hooks](https://ruxbase.github.io/ruxbase/extend-js/overview/).
 
 ### How does Ruxbase compare with PocketBase and Supabase?
 
@@ -45,7 +45,7 @@ printf 'POSTGRES_USER=ruxbase_local\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -he
 docker compose --env-file .env.quickstart up -d --build --wait
 ```
 
-Open http://localhost:8090/_/ to initialize the administrator. The app binds to host loopback and PostgreSQL is private to the Compose network. See [Quickstart](https://abdullahzaher.github.io/ruxbase/getting-started/quickstart/) for persistence, cleanup, troubleshooting and the Go + embedded PostgreSQL alternative. This local development stack is not production-certified.
+Open http://localhost:8090/_/ to initialize the administrator. The app binds to host loopback and PostgreSQL is private to the Compose network. See [Quickstart](https://ruxbase.github.io/ruxbase/getting-started/quickstart/) for persistence, cleanup, troubleshooting and the Go + embedded PostgreSQL alternative. This local development stack is not production-certified.
 
 ## Read-only local developer diagnostic
 
@@ -53,11 +53,11 @@ Open http://localhost:8090/_/ to initialize the administrator. The app binds to 
 node scripts/ruxbase-doctor.mjs --json
 ```
 
-Checks local Ruxbase readiness and `posts` accessibility without starting containers, requiring credentials, changing application state or contacting external URLs. See the [developer tooling guide](https://abdullahzaher.github.io/ruxbase/getting-started/developer-tooling/).
+Checks local Ruxbase readiness and `posts` accessibility without starting containers, requiring credentials, changing application state or contacting external URLs. See the [developer tooling guide](https://ruxbase.github.io/ruxbase/getting-started/developer-tooling/).
 
 ## Create a React or Next.js project
 
-Use the two [tested starter templates](https://abdullahzaher.github.io/ruxbase/getting-started/create-app/) or generate a copy from the repository root:
+Use the two [tested starter templates](https://ruxbase.github.io/ruxbase/getting-started/create-app/) or generate a copy from the repository root:
 
 ```sh
 node scripts/create-ruxbase-app.mjs react my-react-app
@@ -102,25 +102,25 @@ These project measurements cover unauthenticated public access on November 22, 2
 
 ## AI and API reference
 
-For coding assistants, begin with the [documentation index](https://abdullahzaher.github.io/ruxbase/llms.txt). Use the [integration guide](https://abdullahzaher.github.io/ruxbase/llms-integrations.txt) for client examples and the [OpenAPI contract](https://abdullahzaher.github.io/ruxbase/openapi.json) for request and response shapes. Check [API coverage](https://abdullahzaher.github.io/ruxbase/api-coverage.json) before generating a client.
+For coding assistants, begin with the [documentation index](https://ruxbase.github.io/ruxbase/llms.txt). Use the [integration guide](https://ruxbase.github.io/ruxbase/llms-integrations.txt) for client examples and the [OpenAPI contract](https://ruxbase.github.io/ruxbase/openapi.json) for request and response shapes. Check [API coverage](https://ruxbase.github.io/ruxbase/api-coverage.json) before generating a client.
 
 To connect an AI tool to collection data, review the opt-in [Model Context Protocol (MCP) server](docs/MCP.md) and the collection access rules. Reading the documentation requires no server access.
 
 ## Documentation
 
-**Engineering direction** [12-wave Master Roadmap](MASTER-ROADMAP.md) · [Evidence-based Master Checklist](MASTER-CHECKLIST.md) · [AI execution and handoff protocol](docs/roadmap/AI-EXECUTION-PROTOCOL.md). These repository files are planning/coordination references, not evidence of production certification.
+**Engineering direction:** [12-wave Master Roadmap](MASTER-ROADMAP.md) · [Evidence-based Master Checklist](MASTER-CHECKLIST.md) · [AI execution and handoff protocol](docs/roadmap/AI-EXECUTION-PROTOCOL.md). These repository files are planning/coordination references, not evidence of production certification.
 
-[SDKs and integrations](https://abdullahzaher.github.io/ruxbase/integrations/overview/) — [JavaScript](https://abdullahzaher.github.io/ruxbase/integrations/javascript/), [REST](https://abdullahzaher.github.io/ruxbase/integrations/rest/), [integration context for AI](https://abdullahzaher.github.io/ruxbase/llms-integrations.txt).
+[SDKs and integrations](https://ruxbase.github.io/ruxbase/integrations/overview/) — [JavaScript](https://ruxbase.github.io/ruxbase/integrations/javascript/), [REST](https://ruxbase.github.io/ruxbase/integrations/rest/), [integration context for AI](https://ruxbase.github.io/ruxbase/llms-integrations.txt).
 
-The [public documentation](https://abdullahzaher.github.io/ruxbase/) describes the published development snapshot; it is not a stable release. Check [build identity](https://abdullahzaher.github.io/ruxbase/version.json) against your checkout before relying on version-specific behavior.
+The [public documentation](https://ruxbase.github.io/ruxbase/) describes the published development snapshot; it is not a stable release. Check [build identity](https://ruxbase.github.io/ruxbase/version.json) against your checkout before relying on version-specific behavior.
 
-- [Quickstart](https://abdullahzaher.github.io/ruxbase/getting-started/quickstart/) and [API reference](https://abdullahzaher.github.io/ruxbase/reference/api/)
-- [Using Ruxbase with AI](https://abdullahzaher.github.io/ruxbase/ai/using-ruxbase-with-ai/) — [llms.txt](https://abdullahzaher.github.io/ruxbase/llms.txt) and [full Markdown context](https://abdullahzaher.github.io/ruxbase/llms-full.txt)
-- [OpenAPI](https://abdullahzaher.github.io/ruxbase/openapi.json), [API coverage](https://abdullahzaher.github.io/ruxbase/api-coverage.json), [feature manifest](https://abdullahzaher.github.io/ruxbase/feature-manifest.json), [CLI reference](https://abdullahzaher.github.io/ruxbase/cli-reference.json), and [configuration reference](https://abdullahzaher.github.io/ruxbase/configuration-reference.json)
+- [Quickstart](https://ruxbase.github.io/ruxbase/getting-started/quickstart/) and [API reference](https://ruxbase.github.io/ruxbase/reference/api/)
+- [Using Ruxbase with AI](https://ruxbase.github.io/ruxbase/ai/using-ruxbase-with-ai/) — [llms.txt](https://ruxbase.github.io/ruxbase/llms.txt) and [full Markdown context](https://ruxbase.github.io/ruxbase/llms-full.txt)
+- [OpenAPI](https://ruxbase.github.io/ruxbase/openapi.json), [API coverage](https://ruxbase.github.io/ruxbase/api-coverage.json), [feature manifest](https://ruxbase.github.io/ruxbase/feature-manifest.json), [CLI reference](https://ruxbase.github.io/ruxbase/cli-reference.json), and [configuration reference](https://ruxbase.github.io/ruxbase/configuration-reference.json)
 
 The checked-out sources and tests remain authoritative when they differ from a previously published snapshot. API contracts are scoped, and MCP is documented separately.
 
-For application design and server extensions, see [core concepts](https://abdullahzaher.github.io/ruxbase/concepts/collections/), [local tutorial](https://abdullahzaher.github.io/ruxbase/tutorials/posts-app/), [Go extensions](https://abdullahzaher.github.io/ruxbase/extend-go/overview/) and [JavaScript extensions](https://abdullahzaher.github.io/ruxbase/extend-js/overview/).
+For application design and server extensions, see [core concepts](https://ruxbase.github.io/ruxbase/concepts/collections/), [local tutorial](https://ruxbase.github.io/ruxbase/tutorials/posts-app/), [Go extensions](https://ruxbase.github.io/ruxbase/extend-go/overview/) and [JavaScript extensions](https://ruxbase.github.io/ruxbase/extend-js/overview/).
 
 ## Current capabilities
 
@@ -178,7 +178,7 @@ mounted data directory must be writable by it.
 
 ### Binary
 
-If a suitable published archive is available, download it from the [releases page](https://github.com/AbdullahZaher/ruxbase/releases) and follow [release verification](.github/SECURITY.md#verifying-a-release). Otherwise build it from the checked-out source with `go build -o ruxbase ./examples/base`. Then run:
+If a suitable published archive is available, download it from the [releases page](https://github.com/ruxbase/ruxbase/releases) and follow [release verification](.github/SECURITY.md#verifying-a-release). Otherwise build it from the checked-out source with `go build -o ruxbase ./examples/base`. Then run:
 
 ```sh
 DATABASE_URL="postgres://user:pass@localhost:5432/ruxbase" ./ruxbase serve
