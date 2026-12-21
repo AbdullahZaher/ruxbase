@@ -39,13 +39,13 @@ for(const asset of ['favicon-16.png','favicon-32.png','pagefind/pagefind.js','op
 console.log('Verified static output for ' + routes.size + ' pages, mapped anchors, favicon and Pagefind entrypoint.');
 
 // Ensure repository entry points link only to files actually emitted by the public profile.
-const origin='https://abdullahzaher.github.io/ruxbase/';
+const origin='https://ruxbase.github.io/ruxbase/';
 for (const name of ['README.md','AGENTS.md']) {
   const source=await readFile(join(site,'..',name),'utf8');
   for(const required of ['', 'llms.txt', 'llms-full.txt', 'openapi.json', 'version.json']) {
     if(!source.includes(origin+required))throw new Error('Missing documentation discovery link in '+name+': '+required);
   }
-  const links=[...source.matchAll(/https:\/\/abdullahzaher\.github\.io\/ruxbase\/[^\s"<>\])`]+|https:\/\/abdullahzaher\.github\.io\/ruxbase\//g)].map(m=>m[0]);
+  const links=[...source.matchAll(/https:\/\/ruxbase\.github\.io\/ruxbase\/[^\s"<>\])`]+|https:\/\/ruxbase\.github\.io\/ruxbase\//g)].map(m=>m[0]);
   for(const link of new Set(links)) {
     const path=new URL(link).pathname.slice('/ruxbase/'.length);
     if(path.split('/').includes('..'))throw new Error('Invalid discovery link: '+link);
