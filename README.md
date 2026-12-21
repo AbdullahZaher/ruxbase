@@ -3,11 +3,6 @@
 </p>
 
 <p align="center">
-    <strong>Powerful by design. Lightweight by default.</strong><br />
-    A PostgreSQL-native, self-hosted backend platform.
-</p>
-
-<p align="center">
   <a href="https://github.com/AbdullahZaher/ruxbase/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/AbdullahZaher/ruxbase/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
   <a href="LICENSE.md"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue" /></a>
   <a href="https://abdullahzaher.github.io/ruxbase/">Documentation</a>
@@ -18,9 +13,31 @@
   · <a href="docs/COMPATIBILITY.md">Compatibility</a>
 </p>
 
+# Ruxbase — Self-hosted PostgreSQL backend for Go and JavaScript
+
+**Ruxbase is an open-source backend as a service (BaaS) that runs as one Go application with PostgreSQL.** Define a collection in the built-in admin dashboard, set access rules and query records over REST. The same app handles authentication, file storage and realtime updates.
+
+[Run locally](#quickstart-with-docker-compose) · [Explore features](#current-capabilities) · [Compare performance](#benchmarks) · [Build with AI](#ai-and-api-reference) · [Migrate from PocketBase](#migrating-from-pocketbase)
+
+> **Development preview.** The Docker quickstart is for local use. Review the [deployment constraints](docs/OPERATIONS.md) before planning a production rollout.
+
+## What is Ruxbase?
+
+Choose Ruxbase if you want a collection-based API and admin UI while keeping your data in PostgreSQL 17 or later. Start with two containers using [Docker Compose](compose.yaml). For a larger deployment, [run multiple application instances](docs/CLUSTER.md) behind a load balancer.
+
+- **Building a web app?** Start with [React or Next.js](#create-a-react-or-nextjs-project) and use the [REST API](https://abdullahzaher.github.io/ruxbase/reference/api/) from any HTTP client.
+- **Building search?** Combine [PostgreSQL full-text search](docs/SEARCH.md) with [pgvector similarity search](docs/VECTOR.md).
+- **Extending the backend?** Add a [Go route](#use-as-a-go-framework) or write [JavaScript hooks](https://abdullahzaher.github.io/ruxbase/extend-js/overview/).
+
+### How does Ruxbase compare with PocketBase and Supabase?
+
+Ruxbase adapts PocketBase’s Go application and collection model to PostgreSQL in place of SQLite. Check the [upstream lock](UPSTREAM.lock.json) for the tracked revision and the [compatibility guide](docs/COMPATIBILITY.md) for API and SDK differences.
+
+If you are evaluating a self-hosted Supabase alternative, compare the [service layouts and measured workloads](#benchmarks). Ruxbase exposes a collection API, so an existing Supabase client needs integration changes.
+
 ## Quickstart with Docker Compose
 
-Use a checked-out repository and Docker Compose v2 to run Ruxbase with PostgreSQL 18 and pgvector locally. Generate a private random password, then start the services:
+Use a fresh checkout and Docker Compose v2 to run Ruxbase with PostgreSQL 18 and pgvector locally. In a fresh directory without an existing `.env.quickstart`, generate a private random password and start the services.
 
 ```sh
 umask 077
@@ -51,24 +68,47 @@ Start Ruxbase first using the above Docker Compose Quickstart, then run `npm ci 
 
 Developer tooling delivery and exact-commit verification are documented in the [Developer Experience status report](docs/architecture/developer-experience-status.md). This completed documentation/tooling scope does not certify the broader Wave 04 milestone or a production release.
 
-## What is Ruxbase?
+## Benchmarks
 
-Ruxbase is an independent, open-source backend platform based on
-[PocketBase v0.40.6](https://github.com/pocketbase/pocketbase/tree/v0.40.6).
-It replaces SQLite in the server with **PostgreSQL 17+** while retaining the
-lightweight Go application, integrated administration dashboard and familiar
-collection-based development experience.
+In our November 2026 public API benchmark, three Ruxbase nodes handled **7,347 inserts/s** at concurrency 200, **2.60× the throughput** of tuned Supabase Self-Hosted. Each stack had 5 CPUs and 6 GiB of RAM. A single Ruxbase instance handled 4,707 inserts/s under the same limits.
 
-Our goal is to deliver a full-featured alternative to larger self-hosted BaaS
-stacks, including Supabase, without unnecessary operational complexity. The
-official PocketBase repository is the **sole ongoing upstream** for inherited
-application code. PostgreSQL integration and Ruxbase-specific features are
-maintained independently. No third-party fork is required as a runtime
-dependency or synchronization source.
+![Insert and mixed read throughput at concurrency 200](assets/benchmarks/ruxbase-throughput.svg)
+
+Ruxbase also served more reads per second. Tuned Supabase had lower p95 read latency at the same concurrency, averaging **63.27 ms** versus **72.38 ms** for three Ruxbase nodes.
+
+<details>
+<summary>View p95 latency by workload</summary>
+
+![Mean trial p95 latency for inserts and reads at concurrency 200](assets/benchmarks/ruxbase-latency.svg)
+
+</details>
+
+| Stack | Concurrency | Inserts/s ↑ | Reads/s ↑ | Insert p95 (ms) ↓ | Read p95 (ms) ↓ |
+|---|---:|---:|---:|---:|---:|
+| Ruxbase (3 nodes) | 200 | 7,347.26 | 6,542.97 | 65.44 | 72.38 |
+| Ruxbase (1 node) | 200 | 4,707.24 | 5,618.25 | 102.57 | 96.82 |
+| Supabase Self-Hosted (tuned) | 200 | 2,822.51 | 3,478.11 | 124.66 | 63.27 |
+| Ruxbase (3 nodes) | 50 | 7,135.85 | 5,141.56 | 30.26 | 35.72 |
+| Ruxbase (1 node) | 50 | 4,809.43 | 6,248.65 | 25.77 | 21.48 |
+| Supabase Self-Hosted (tuned) | 50 | 3,468.14 | 3,538.64 | 16.63 | 16.50 |
+
+**Test scope.** Ruxbase at `66d34926` and Supabase Self-Hosted v0.8.4 with CPU allocation tuned for PostgREST. The three-node setup used Envoy. Reads split evenly between key lookups and filtered, sorted lists. Inserts returned the full record. Each cell averages three 20-second trials with 10,000 seed records. All shown trials reported zero request errors.
+
+These project measurements cover unauthenticated public access on November 22, 2026. They do not establish current release performance, authenticated workloads, sustained capacity or a ranking against other platforms.
+
+[Method and configuration](docs/architecture/W11-06-MATCHED-SUPABASE-BENCHMARK.md) · [Raw trials including default Supabase](bench/results/20261122-122216-matched-supabase.jsonl) · [Tuned trials](bench/results/20261122-124102-matched-supabase-tuned.jsonl)
+
+[Benchmark methodology and limitations](docs/BENCHMARKS.md) · [Ongoing benchmark development](https://github.com/ruxbase/benchmarks)
+
+## AI and API reference
+
+For coding assistants, begin with the [documentation index](https://abdullahzaher.github.io/ruxbase/llms.txt). Use the [integration guide](https://abdullahzaher.github.io/ruxbase/llms-integrations.txt) for client examples and the [OpenAPI contract](https://abdullahzaher.github.io/ruxbase/openapi.json) for request and response shapes. Check [API coverage](https://abdullahzaher.github.io/ruxbase/api-coverage.json) before generating a client.
+
+To connect an AI tool to collection data, review the opt-in [Model Context Protocol (MCP) server](docs/MCP.md) and the collection access rules. Reading the documentation requires no server access.
 
 ## Documentation
 
-**Engineering direction:** [12-wave Master Roadmap](MASTER-ROADMAP.md) · [Evidence-based Master Checklist](MASTER-CHECKLIST.md) · [AI execution and handoff protocol](docs/roadmap/AI-EXECUTION-PROTOCOL.md). These repository files are planning/coordination references, not evidence of production certification.
+**Engineering direction** [12-wave Master Roadmap](MASTER-ROADMAP.md) · [Evidence-based Master Checklist](MASTER-CHECKLIST.md) · [AI execution and handoff protocol](docs/roadmap/AI-EXECUTION-PROTOCOL.md). These repository files are planning/coordination references, not evidence of production certification.
 
 [SDKs and integrations](https://abdullahzaher.github.io/ruxbase/integrations/overview/) — [JavaScript](https://abdullahzaher.github.io/ruxbase/integrations/javascript/), [REST](https://abdullahzaher.github.io/ruxbase/integrations/rest/), [integration context for AI](https://abdullahzaher.github.io/ruxbase/llms-integrations.txt).
 
@@ -118,7 +158,7 @@ Ruxbase is under active development. Do not treat a passing CI run as a
 production security or reliability certification. Review the documented RLS,
 cluster, realtime and recovery constraints before deploying sensitive workloads.
 
-## Quick start
+## Other ways to run Ruxbase
 
 ### Docker
 
@@ -176,10 +216,6 @@ DATABASE_URL="postgres://..." ruxbase-import -dir ./ruxbase_data ./pb_data
 
 The importer is designed to migrate collections, records, settings, logs and files. Its report lists items requiring manual changes, such as SQLite-specific view queries. Validate data integrity, authentication and client compatibility in a disposable staging environment before cutover. See [MIGRATING.md](docs/MIGRATING.md).
 
-## Benchmarks
-
-Existing benchmark results describe specific configurations and workloads; the PostgreSQL and SQLite setups do not have equal resource allocations. See [BENCHMARKS.md](docs/BENCHMARKS.md) for methodology and limitations. Independent, resource-matched measurements of Ruxbase against Supabase remain future work. No universal performance or memory advantage is claimed.
-
 ## Use as a Go framework
 
 Ruxbase is a Go library with familiar PocketBase extension APIs (hooks, routes,
@@ -215,7 +251,7 @@ func main() {
 The raw SQL of the hooks and migrations must be Postgres SQL (see
 [COMPATIBILITY.md](docs/COMPATIBILITY.md)).
 
-## Development of ruxbase
+## Development of Ruxbase
 
 ```sh
 # Postgres 18 + pgvector for development (credentials in .env)
@@ -237,6 +273,6 @@ PocketBase is the only ongoing upstream. The reference tag and commit, integrati
 
 ## License
 
-ruxbase is distributed under the MIT license, the same as PocketBase. PocketBase
+Ruxbase is distributed under the MIT license, the same as PocketBase. PocketBase
 is created and maintained by Gani Georgiev; ruxbase is not affiliated with the
 PocketBase project.
