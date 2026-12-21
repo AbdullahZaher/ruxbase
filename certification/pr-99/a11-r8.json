@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 99,
+  "role": "primary",
+  "candidate": {
+    "commit": "a73e11f54b7f048c57ca21442af1e7beadb29606",
+    "tree": "d6a41aca71fa7f3547b530894592fd8f0fcd5abc",
+    "base": "181b8e483d6c8ca0fda30e272bb8a0e9f97cf1cf"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-haiku-5-5",
+    "session_id": "local_e38b13aa-a6a0-4477-8387-62f4f1171eb1",
+    "invoked_at": "2026-12-21T21:17:05.440Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "fb629ebe-806a-44ba-a3e1-45c701998af2",
+      "2425bc39-1073-4caf-a05d-9168f0f5ef70"
+    ]
+  },
+  "scope": {
+    "critical": false
+  },
+  "inspected_files": [
+    "docs/performance/extreme-efficiency/README.md",
+    "docs/performance/extreme-efficiency/CHECKLIST.md",
+    "scripts/agent_certification_gate.py (origin/main, read via git show)",
+    ".github/workflows/ci.yml (commit 181b8e48, read via git show)",
+    "scripts/ci-test.sh (commit 181b8e48, read via git show)"
+  ],
+  "evidence": [
+    {
+      "ref": "docs/performance/extreme-efficiency/README.md",
+      "sha256": "5f2821385028df6a7b43eff6254f17b7a96dc959e11ee74056f620ebab6b11e8"
+    },
+    {
+      "ref": "docs/performance/extreme-efficiency/CHECKLIST.md",
+      "sha256": "4b7a1cf453a2c902884934f583b0e5239c90d4daa020ca32d15712d96fb00cf2"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "git rev-parse HEAD; git rev-parse HEAD^{tree}; git merge-base origin/main HEAD",
+      "outcome": "pass"
+    },
+    {
+      "command": "git diff --name-status HEAD~1 HEAD; git diff --name-only origin/main HEAD; git diff origin/main HEAD -- docs/ (removed-line grep)",
+      "outcome": "pass"
+    },
+    {
+      "command": "git ls-tree -r --name-only HEAD -- certification/ | grep pr-99",
+      "outcome": "pass"
+    },
+    {
+      "command": "git cat-file -t 9d2f7793",
+      "outcome": "fail",
+      "finding": "F-001"
+    },
+    {
+      "command": "GITHUB_REPOSITORY=ruxbase/ruxbase python3 -I gate_main.py --pr 99 (gate from origin/main, pre-record state)",
+      "outcome": "fail",
+      "finding": "F-001"
+    },
+    {
+      "command": "gh pr view 99 --repo ruxbase/ruxbase --json state,headRefOid,baseRefName,headRefName",
+      "outcome": "pass"
+    },
+    {
+      "command": "gh api repos/ruxbase/ruxbase/actions/runs/50683255957/jobs --jq '.jobs[] | \"\\(.name) \\(.conclusion)\"'",
+      "outcome": "pass"
+    },
+    {
+      "command": "gh api repos/ruxbase/ruxbase/actions/runs/50683255957 and actions/jobs/156393422628 and actions/jobs/156393422443",
+      "outcome": "pass"
+    },
+    {
+      "command": "git show 181b8e48:.github/workflows/ci.yml; git show 181b8e48:scripts/ci-test.sh (step grep)",
+      "outcome": "pass"
+    },
+    {
+      "command": "scan of added docs lines for IPv4 addresses, personal paths, emails and credential words",
+      "outcome": "pass"
+    },
+    {
+      "command": "shasum -a 256 on candidate README and CHECKLIST (git show HEAD:path)",
+      "outcome": "pass"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-001",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open"
+    },
+    {
+      "id": "F-002",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open"
+    }
+  ],
+  "limitations": [
+    "Live GitHub state checked only for PR 99 (open, head a73e11f5) and run 50683255957; the clone's origin/main (181b8e48) is used as the main head.",
+    "Section 1 rows were spot-checked against earlier README text, not traced to raw benchmark logs.",
+    "The LAN accounting ledger, owner campaign records and RLS acceptance record are outside the repository and were not read; their figures are marked not verifiable from the repository.",
+    "The gate was run only in its pre-record state; the acceptance path with a committed A11 record was not exercised.",
+    "No Go tests, lint or benchmarks were run; documentation-only review, no source changed.",
+    "F-002: the 9.7 s budget wording in section 5 should be reconciled with the earlier 36.6 s round statement by the owner."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-99/a11-r8.md",
+    "sha256": "10284bb5c38493f5512812d52c0dcf18c7674254f971eac4af2b4c27f8aa520a"
+  }
+}

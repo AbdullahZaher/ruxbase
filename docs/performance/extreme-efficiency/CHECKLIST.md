@@ -522,3 +522,9 @@ Dependencies: VAL07.
 | REMEDIATION | DONE (local); certification pending | `a246df4e` / `388199d1...` | README "Certification remediation"; logs outside the repository | 2026-12-20 | Reviewers pending | `WP01/RLS` (`8df28cfd`) REVERTED in `74325d45`; PG17/18 ci-test 6836 pass, 0 fail; realtime resync failure reproduced on baseline, classification pending review |
 | F1 | DONE (test-only); re-certification pending | this commit | README "Certification remediation"; logs outside the repository | 2026-12-20 | Both reviewers HOLD on `c22d50ee` | Harness made independent of delete timing; fail-closed retention test added; idle-journal verifier limitation remains open and pre-existing |
 | F13 | DONE (docs-only); re-certification pending | this commit | `docs/RLS.md` | 2026-12-20 | Primary REQUEST_CHANGES on `854b655b` | Removed a limitation left over from the reverted `8df28cfd`; no code change |
+
+## Superseding engineering closure — 2026-12-21 (documentation only)
+
+- Disposition: `EXTREME_PERFORMANCE_ENGINEERING_CLOSED_WITH_LIMITATIONS`; `ranked_ready=false`; `production_certified=false`; `PRODUCTION_NO_GO`.
+- Engineering completion, diagnostic evidence, external qualification and production certification are recorded separately in the README closure section. Earlier verdict lines are historical and are unchanged.
+- Qualification items listed in the README closure section remain open. No checklist item is claimed complete beyond the verified evidence cited there.
