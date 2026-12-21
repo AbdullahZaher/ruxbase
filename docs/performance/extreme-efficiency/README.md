@@ -542,7 +542,7 @@ Work-package dispositions (A01–A12), as recorded in the work-package table:
 | A08 Hooks and internal events | Implemented and validated |
 | A09 Realtime | Implemented and validated. Fan-out about equal to baseline; no gain claimed |
 | A10 HTTP, router, middleware | Implemented and validated |
-| A11 Concurrency and resource | Investigated, no actionable gain. Independent A11 acceptance recorded for the RLS candidate `9d2f7793`; the program-level A11 verdict is `ACCEPT_WITH_CONDITIONS` at `97a43948`, as recorded in the README |
+| A11 Concurrency and resource | Investigated, no actionable gain. Independent A11 acceptance for the RLS candidate `9d2f7793` is cited from the earlier sections; its record is held outside this repository (see section 6); the program-level A11 verdict is `ACCEPT_WITH_CONDITIONS` at `97a43948`, as recorded in the README |
 | A12 Final cross-cutting | Implemented and validated on the integrated tree |
 
 Rejected for correctness or safety: removal of the realtime commit stamp; realtime fan-out snapshot reuse; A02 relation batching.
@@ -585,12 +585,12 @@ Every figure in this section (environment, workload, design, descriptive results
 - Production certification was not performed: `production_certified=false` and the production verdict `PRODUCTION_NO_GO` stand.
 - High-rate Mixed workload; maximum sustainable throughput.
 - SSD/NVMe and wired-Ethernet comparisons.
-- Contabo VPS comparison; Contabo networking remains unresolved. (Owner-supplied limitation from the closure directive; not previously recorded in this README.)
+- Contabo VPS comparison; Contabo networking remains unresolved. (Owner-supplied limitation from the closure directive; not previously recorded in this README; not verifiable from this repository.)
 - Detailed memory attribution.
 - RLS and realtime ablation where justified.
 - Remaining capacity and production recovery gates.
 - The RLS candidate `9d2f7793`, cited in the earlier sections above for A11 acceptance, does not resolve as a git object in this repository clone. It appears in the commit message of the integrated RLS snapshot `9a5c77974904402c914a225ce907731c855e181f`. The acceptance record is held outside this repository, so this README does not verify that acceptance from git objects. The owner should confirm the SHA is resolvable before relying on it.
 - Two realtime non-race assertions failed in one full run and did not reproduce when rerun alone or in later full runs; cause not established.
-- The Mixed EX-02 prerequisite assumes a read-only workload and must be extended before any write-containing result is accepted. (Owner-supplied limitation from the closure directive; not previously recorded in this README.)
+- The Mixed EX-02 prerequisite assumes a read-only workload and must be extended before any write-containing result is accepted. (Owner-supplied limitation from the closure directive; not previously recorded in this README; not verifiable from this repository.)
 
 `ranked_ready=false`, `production_certified=false`, `PRODUCTION_NO_GO`.
