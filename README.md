@@ -92,7 +92,7 @@ At concurrency 200, three Ruxbase nodes also served 6,543 mixed reads/s, compare
 | Ruxbase (1 node) | 50 | 4,809.43 | 6,248.65 | 25.77 | 21.48 |
 | Supabase Self-Hosted (default) | 50 | 1,860.71 | 1,969.38 | 63.23 | 63.38 |
 
-Supplementary, not used for headline claims: a tuned Supabase configuration reallocated CPU to PostgREST and the database within the same budget. Its harness run recorded uncommitted source changes (`sourceClean=false`) that cannot be traced to the measured source, so these numbers are excluded from the comparison above. The tuned run showed Supabase with lower p95 read latency than three Ruxbase nodes: 63.27 ms versus 72.38 ms at concurrency 200, and 16.50 ms versus 35.72 ms at concurrency 50.
+Supplementary, not used for headline claims: a tuned Supabase configuration moved CPU from the database (1.75 to 1.25 CPUs) to PostgREST (1.0 to 2.0 CPUs) within the same budget. Its harness run recorded uncommitted source changes (`sourceClean=false`) that cannot be traced to the measured source, so these numbers are excluded from the comparison above. The tuned run showed Supabase with lower p95 read latency than three Ruxbase nodes: 63.27 ms versus 72.38 ms at concurrency 200, and 16.50 ms versus 35.72 ms at concurrency 50.
 
 | Stack (tuned, `sourceClean=false`, supplementary) | Concurrency | Inserts/s | Reads/s | Insert p95 (ms) | Read p95 (ms) |
 |---|---:|---:|---:|---:|---:|
