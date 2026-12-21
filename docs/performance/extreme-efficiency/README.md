@@ -524,7 +524,7 @@ This section supersedes the program-level disposition recorded above. The earlie
 
 **Final engineering disposition (owner-accepted):** `EXTREME_PERFORMANCE_ENGINEERING_CLOSED_WITH_LIMITATIONS`. The program remains `ranked_ready=false`, `production_certified=false`, with production verdict `PRODUCTION_NO_GO`.
 
-The statements below are kept separate.
+The subsections below are kept separate.
 
 ### 1. Engineering completion
 
@@ -573,12 +573,14 @@ Each job ran the whole suite through `scripts/ci-test.sh` against its PostgreSQL
 
 ### 5. Final measurement ledger
 
+- The figures in this section (the 59 measured windows, the 1,790.3 s and 9.7 s program figures, and the 590 s and 10 s LAN figures) rest on the private LAN accounting ledger held by the program owner. They are not verifiable from this repository.
 - Measured windows: 59 in total (campaign 1: 1; campaign 2: 42; pilot runs: 6; confirmation 1: 10). Pilot trial 13 aborted before its window and is not charged.
 - Budgets are independent and neither replaces or supersedes the other. Original EXTREME Performance Program: allocated 1,800 s, consumed 1,790.3 s, remaining 9.7 s (the 9.7 s figures earlier in this README refer to this program). Separate LAN Diagnostic Benchmark Campaign: allocated 600 s, consumed 590 s, remaining 10 s.
 - Warm-up windows are recorded separately in the private ledger and are not charged against the measured budget. This README does not state a warm-up count.
 
 ### 6. Remaining qualification limitations (not performed, not claimed)
 
+- Production certification was not performed: `production_certified=false` and the production verdict `PRODUCTION_NO_GO` stand.
 - High-rate Mixed workload; maximum sustainable throughput.
 - SSD/NVMe and wired-Ethernet comparisons.
 - Contabo VPS comparison; Contabo networking remains unresolved. (Owner-supplied limitation from the closure directive; not previously recorded in this README.)
