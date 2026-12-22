@@ -59,7 +59,7 @@ requirements for competitive performance evaluation.
 
 ## CI smoke evidence — 2026-11-20
 
-[Run #44665505623](https://github.com/AbdullahZaher/ruxbase/actions/runs/44665505623)
+[Run #44665505623](https://github.com/ruxbase/ruxbase/actions/runs/44665505623)
 passed on candidate `98403be2c933192fb4d9f3c5df01d29753f25e61`.
 This is one single-instance disposable run: 1,000 initial records, 8 workers,
 8 seconds per CRUD scenario, 20 SSE clients and 20 events. All request and

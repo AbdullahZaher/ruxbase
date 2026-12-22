@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 102,
+  "role": "primary",
+  "candidate": {
+    "commit": "a1a1bcff60559bfc82011dcf818fe8f1952128ae",
+    "tree": "ac0330c476c511762da55217259266c6c85df520",
+    "base": "4fe54a93ba266ccc1f17d36e1e6aea89d5127387"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "local_4e474ba1-891a-4a18-a406-944723f74ee6",
+    "invoked_at": "2026-12-22T08:36:05Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0",
+      "local_279d07ff-bbc9-4fe8-9b1a-bdd4c0ff78b5"
+    ]
+  },
+  "scope": {
+    "critical": false,
+    "description": "owner name in documentation https URLs, six Markdown files"
+  },
+  "inspected_files": [
+    "NOTICE.md",
+    "UPSTREAM.md",
+    "docs/BENCHMARKS.md",
+    "docs/BRANCH-STRATEGY.md",
+    "docs/UPSTREAM-ANCESTRY.md",
+    "docs/roadmap/AI-EXECUTION-PROTOCOL.md"
+  ],
+  "evidence": [
+    {
+      "ref": "external:a11-pr102/ev-diff.patch",
+      "sha256": "6f0da42108adf25f19ed7f4bf6eea9a648c7494cc4ebd800efb788894124442f"
+    },
+    {
+      "ref": "external:a11-pr102/ev-links.txt",
+      "sha256": "7c5ffd184b33178445b47119ffd055e02a45c6da9ea2c844b6f48dd69fe6c5a3"
+    },
+    {
+      "ref": "external:a11-pr102/ev-docstatus.txt",
+      "sha256": "3a0f7d2406aff15e00914c3ca61941726008c1ec565d0b932e57afffe06d9e5d"
+    },
+    {
+      "ref": "external:a11-pr102/ev-gatetests.txt",
+      "sha256": "3f4fb06616bfc7c79ed6f5282b468d4805c219570ab78930a9f61ecc1f16044d"
+    },
+    {
+      "ref": "external:a11-pr102/ev-ci.txt",
+      "sha256": "03210f5a36c102259affea50fa2b85bfe4f0d803ec29a9cba20e26fef01b78ba"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "node scripts/check-documentation-status.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "curl -L each changed URL (5 of 5 returned 200)",
+      "outcome": "pass"
+    },
+    {
+      "command": "cmp base-with-owner-replaced against candidate for each of the 6 changed files",
+      "outcome": "pass"
+    },
+    {
+      "command": "git diff --check 4fe54a93ba266ccc1f17d36e1e6aea89d5127387 a1a1bcff60559bfc82011dcf818fe8f1952128ae",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/test_agent_certification_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./... and SDK/UI suites",
+      "outcome": "not_run",
+      "reason": "documentation-only change; no code changed"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Old-owner https links remain in MASTER-CHECKLIST.md, MASTER-ROADMAP.md and historical files; sampled old issue URLs return 404."
+    },
+    {
+      "id": "F2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Two historical documents still name the old github.io site, which returns 404."
+    }
+  ],
+  "limitations": [
+    "Some CI jobs were still pending when this record was written; mandatory CI must be green before merge.",
+    "URL resolution was checked once, without authentication.",
+    "Hash-pin search covered content SHA-256 and Git blob IDs of changed files only.",
+    "Agent assessment only; it grants no merge, release or deployment authority."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-102/a11-primary.md",
+    "sha256": "19436247cbb5b28d3e716b94b0ac9a1c9ef903c466e6fc3eb3eab0ab4d8d5353"
+  }
+}

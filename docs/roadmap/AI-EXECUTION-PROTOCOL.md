@@ -32,8 +32,8 @@ If files cannot be accessed, disclose the limitation and do not invent their con
 
 `Wave 00–11` are the **twelve master roadmap waves**. `Wave 01` has its own **M01–M07 internal increments**. The phrase “M02 Platform Kernel Contracts” is **not** “Wave 02 PostgreSQL Native Engine.”
 
-- M00 / Wave 00: foundation; [Issue #4](https://github.com/AbdullahZaher/ruxbase/issues/4), which must be checked live.
-- Wave 01 / M01: closed for **restricted Scope A** in [Issue #9](https://github.com/AbdullahZaher/ruxbase/issues/9); *not* a production grant.
+- M00 / Wave 00: foundation; [Issue #4](https://github.com/ruxbase/ruxbase/issues/4), which must be checked live.
+- Wave 01 / M01: closed for **restricted Scope A** in [Issue #9](https://github.com/ruxbase/ruxbase/issues/9); *not* a production grant.
 - Wave 01 / M02: Platform Kernel Contracts, pending separate accepted authorization.
 - Labels of the remaining Wave 01 increments have varied in historical reports. Reconcile authoritative decisions before implementing; do not silently rename or widen scope.
 - Subsequent Waves 02–11 are deliverables, not claims that code is already written.

@@ -20,7 +20,7 @@ The historical Git ancestry baseline is PocketBase `v0.40.6` (`9d281ccaba65f2686
 
 The repository was initialized from snapshots. The official `v0.40.6` reference is
 a Git ancestor of canonical `main` through
-[PR #33](https://github.com/AbdullahZaher/ruxbase/pull/33). The reconstruction
+[PR #33](https://github.com/ruxbase/ruxbase/pull/33). The reconstruction
 preserved the Ruxbase source tree. Check ancestry on each integration target
 with `git merge-base --is-ancestor 9d281ccaba65f2686eb7b0b614ccda72d1116a1b <target-ref>`.
 See the [ancestry record](docs/UPSTREAM-ANCESTRY.md) for the merge evidence.
