@@ -75,7 +75,7 @@ For safe CLI flags, machine-readable output, setup checks and the opt-in AI eval
 Use the deterministic tool command rather than asking an AI assistant to invent integration APIs:
 
 ```text
-Read https://abdullahzaher.github.io/ruxbase/llms-integrations.txt and the current repo docs.
+Read https://ruxbase.github.io/ruxbase/llms-integrations.txt and the current repo docs.
 Generate a React or Next.js project using scripts/create-ruxbase-app.mjs.
 Start Ruxbase separately with the documented Docker Compose Quickstart.
 Use the ordinary users/posts example schema, not a superuser client.

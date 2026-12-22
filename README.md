@@ -101,7 +101,7 @@ Supplementary, not used for headline claims: a tuned Supabase configuration move
 
 **Configuration differences and limits.**
 
-- Ruxbase ran from harness source `66d34926`. The containers used image `qual-feaa7451`, built from its parent commit; the two differ by 39 lines in `ruxbase.go` and `ruxbase_test.go`. Supabase Self-Hosted v0.8.4 ran its default Compose distribution with the Envoy gateway; the three-node Ruxbase setup also used Envoy.
+- Ruxbase ran from harness source `66d34926`. The containers used image `ruxbase:qual-feaa7451`, built from commit `feaa7451`. Relative to the harness source `66d34926`, that commit removes 39 lines from `ruxbase.go` and `ruxbase_test.go`: two accessor methods (`DatabaseURL`, `LogsDatabaseURL`) that forward database URLs to the restore command, and a test for them. The benchmark measured REST reads and writes. Supabase Self-Hosted v0.8.4 ran its default Compose distribution with the Envoy gateway; the three-node Ruxbase setup also used Envoy.
 - PostgreSQL settings were not equalized. Ruxbase used `shared_buffers=1GB` and `max_connections=400`; default Supabase used `shared_buffers=128MB` and `max_connections=100`. Both stacks had the same CPU and memory ceilings.
 - The load generator ran on the same 6-vCPU host as the stacks under test, so it competed for CPU with the systems being measured.
 - Reads split evenly between key lookups and filtered, sorted lists. Inserts returned the full record. Each cell averages three 20-second trials with 10,000 seed records after a 5-second warmup. All trials reported zero request errors.

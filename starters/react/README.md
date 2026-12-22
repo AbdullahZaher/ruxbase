@@ -6,7 +6,7 @@ This sample uses **React 19.3.1**, **Vite 8.3.8** and **pocketbase 0.28.1**. It 
 
 This section applies to the starter **inside the Ruxbase repository**. A generated standalone project does not include the root Compose stack; use the standalone npm instructions below after starting Ruxbase separately.
 
-From the repository root, create the [local Quickstart credentials](https://abdullahzaher.github.io/ruxbase/getting-started/quickstart/) and start:
+From the repository root, create the [local Quickstart credentials](https://ruxbase.github.io/ruxbase/getting-started/quickstart/) and start:
 
 ```sh
 docker compose --env-file .env.quickstart -f compose.yaml -f starters/react/compose.yaml up -d --build --wait react
@@ -31,7 +31,7 @@ The local Vite proxy targets 127.0.0.1:8090 by default. Copying this starter out
 
 ## Prerequisites for example data
 
-In the Ruxbase dashboard create the `posts` collection and the ordinary `users` from [the documented schema and owner rules](https://abdullahzaher.github.io/ruxbase/integrations/example-app/). Create two ordinary test users. Do **not** put superuser credentials or PostgreSQL URLs in browser code. The browser uses an in-memory SDK auth store: refresh signs out. Do not interpret this minimal demo as MFA, production session, CSRF, OAuth or row-level security certification.
+In the Ruxbase dashboard create the `posts` collection and the ordinary `users` from [the documented schema and owner rules](https://ruxbase.github.io/ruxbase/integrations/example-app/). Create two ordinary test users. Do **not** put superuser credentials or PostgreSQL URLs in browser code. The browser uses an in-memory SDK auth store: refresh signs out. Do not interpret this minimal demo as MFA, production session, CSRF, OAuth or row-level security certification.
 
 ## Common setup failures
 
