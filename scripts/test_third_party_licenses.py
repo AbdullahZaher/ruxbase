@@ -4,7 +4,7 @@ import shutil
 import unittest
 from pathlib import Path
 
-from collect_third_party_licenses import ROOT, go_modules
+from collect_third_party_licenses import ROOT, go_modules, license_files
 
 LICENSES = ROOT / "THIRD-PARTY-LICENSES"
 EMBEDDED = ("leaflet", "pocketbase-js-sdk", "uplot", "prismjs", "shablon", "ibm-plex-sans", "ibm-plex-mono")
@@ -16,6 +16,15 @@ class ThirdPartyLicenseTests(unittest.TestCase):
         missing = [f"{path}@{version}" for path, version, _ in go_modules()
                    if not any((LICENSES / "go" / f"{path}@{version}").glob("*"))]
         self.assertEqual(missing, [], "run scripts/collect_third_party_licenses.py")
+
+    @unittest.skipUnless(shutil.which("go"), "go is not installed")
+    def test_licenses_of_code_bundled_inside_a_module_are_included(self):
+        for module, version, directory in go_modules():
+            source = Path(directory)
+            for file in license_files(source):
+                copy = LICENSES / "go" / f"{module}@{version}" / file.relative_to(source)
+                with self.subTest(str(copy.relative_to(LICENSES))):
+                    self.assertTrue(copy.is_file() and copy.read_bytes() == file.read_bytes())
 
     def test_the_go_standard_library_and_embedded_dashboard_assets_are_covered(self):
         self.assertTrue((LICENSES / "go/std/LICENSE").is_file())

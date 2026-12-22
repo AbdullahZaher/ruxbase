@@ -40,14 +40,6 @@ regexTarget = "line"
 regexes = ['''_pb_users_auth_''', '''IdempotencyKey\s*:''', '''noneToken\s*:?=''']
 
 [[allowlists]]
-description = "PEM marker strings in a test that generates its key at runtime"
-targetRules = ["private-key"]
-condition = "AND"
-paths = ['''^scripts/test_github_app_token\.py$''']
-regexTarget = "match"
-regexes = ['''BEGIN (RSA )?PRIVATE KEY''']
-
-[[allowlists]]
 description = "Git blob hash of a brand token file"
 targetRules = ["generic-api-key"]
 condition = "AND"

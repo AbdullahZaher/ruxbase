@@ -38,6 +38,7 @@ __pycache__/
 
 # private keys and credentials
 *.pem
+*.key
 *.p12
 *.pfx
 id_rsa*
