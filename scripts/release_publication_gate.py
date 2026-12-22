@@ -15,7 +15,10 @@ from pathlib import Path
 
 from version_alignment_gate import ARCHIVE_TAGS, DISPLAY_TAG_RE, git, release_order, require, validate_repo_alignment
 
-REPO = "AbdullahZaher/ruxbase"
+REPO = "ruxbase/ruxbase"
+# The repository belongs to an organization, which cannot author comments. Publication stays
+# bound to one named person, by the immutable numeric account id (AbdullahZaher).
+MAINTAINER_ID = 29790195
 AGENT_CERTIFICATION_CONTEXT = "agent-certification"
 CI_JOBS = {
     "lint", "ui", "build", "dev (ubuntu-latest)", "dev (windows-latest)", "dev (macos-latest)",
@@ -37,12 +40,12 @@ def github(path, *, paginate=False, settings=False):
 def verify_publication(api, manifest, tag, sha, tree, certification, authorization, agent_app_slug, agent_app_id, *, pre_tag=False):
     """Solo-maintainer model (docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md).
 
-    The owner account records both the independently invoked A11 agent certification and,
-    as a separate later comment, the owner's publication authorization. Agent independence
+    The named maintainer account records both the independently invoked A11 agent certification and,
+    as a separate later comment, that maintainer's publication authorization. Agent independence
     is enforced by the agent-certification status on the release preparation PR head.
     """
     repo = api("")
-    owner_id = repo["owner"]["id"]
+    require(repo["full_name"] == REPO, "publication preflight must run against the canonical repository")
     require(certification != authorization, "certification and authorization must be separate records")
     # Configured values, not an /apps lookup: a private App is not visible to the workflow token.
     require(isinstance(agent_app_slug, str) and agent_app_slug.strip() and isinstance(agent_app_id, int) and agent_app_id > 0,
@@ -56,7 +59,7 @@ def verify_publication(api, manifest, tag, sha, tree, certification, authorizati
     }
     cert = api(f"issues/comments/{certification}")
     approval = api(f"issues/comments/{authorization}")
-    for comment, user_id, kind in ((cert, owner_id, "A11_AGENT_CERTIFICATION"), (approval, owner_id, "PUBLICATION_AUTHORIZATION")):
+    for comment, user_id, kind in ((cert, MAINTAINER_ID, "A11_AGENT_CERTIFICATION"), (approval, MAINTAINER_ID, "PUBLICATION_AUTHORIZATION")):
         require(comment["user"]["id"] == user_id and comment["user"]["type"] == "User", f"unexpected author for {kind}")
         require(comment["created_at"] == comment["updated_at"], f"edited {kind} record; post a fresh record")
         body = json.loads(comment["body"])

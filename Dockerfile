@@ -33,7 +33,7 @@ ARG RUXBASE_UPSTREAM_VERSION
 ARG RUXBASE_SOURCE_REVISION
 
 LABEL org.opencontainers.image.title="Ruxbase" \
-      org.opencontainers.image.source="https://github.com/AbdullahZaher/ruxbase" \
+      org.opencontainers.image.source="https://github.com/ruxbase/ruxbase" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${RUXBASE_SOURCE_REVISION}" \
       io.ruxbase.base-version="${RUXBASE_BASE_VERSION}" \

@@ -30,7 +30,7 @@ from datetime import datetime, timedelta, timezone
 from fnmatch import fnmatch
 from urllib.parse import quote
 
-REPO = os.environ.get("GITHUB_REPOSITORY", "AbdullahZaher/ruxbase")
+REPO = os.environ.get("GITHUB_REPOSITORY", "ruxbase/ruxbase")
 STATUS_CONTEXT = "agent-certification"
 SCHEMA_VERSION = 1
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")

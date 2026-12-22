@@ -16,7 +16,7 @@ improvements are welcome.
 ## Before you start
 
 - For a bug, open an
-  [issue](https://github.com/AbdullahZaher/ruxbase/issues/new/choose) with the
+  [issue](https://github.com/ruxbase/ruxbase/issues/new/choose) with the
   steps to reproduce it.
 - For a new feature or a bigger change, open an issue first to discuss it, so
   that your work fits the project before you spend time on it.

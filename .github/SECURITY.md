@@ -15,7 +15,7 @@ The security fixes are released as patch versions of the latest minor version.
 problem.**
 
 Report it privately through GitHub:
-[**Report a vulnerability**](https://github.com/AbdullahZaher/ruxbase/security/advisories/new)
+[**Report a vulnerability**](https://github.com/ruxbase/ruxbase/security/advisories/new)
 (the "Security" tab of the repository). Only the maintainers can see the report.
 
 A useful report includes:
@@ -76,7 +76,7 @@ Sigstore bundle format of the signature) and then the archive checksum:
 
 ```sh
 cosign verify-blob --bundle checksums.txt.sigstore.json \
-  --certificate-identity-regexp '^https://github.com/AbdullahZaher/ruxbase/\.github/workflows/release\.yaml@refs/tags/v' \
+  --certificate-identity 'https://github.com/ruxbase/ruxbase/.github/workflows/release.yaml@refs/heads/main' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   checksums.txt
 

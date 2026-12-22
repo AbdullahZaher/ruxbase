@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the report! For a security problem, don't open an issue: use the [private vulnerability report](https://github.com/AbdullahZaher/ruxbase/security/advisories/new) instead.
+        Thanks for the report! For a security problem, don't open an issue: use the [private vulnerability report](https://github.com/ruxbase/ruxbase/security/advisories/new) instead.
 
   - type: textarea
     id: description
@@ -76,5 +76,5 @@ body:
     attributes:
       label: Checks
       options:
-        - label: I searched the existing issues and the [compatibility notes](https://github.com/AbdullahZaher/ruxbase/blob/main/docs/COMPATIBILITY.md).
+        - label: I searched the existing issues and the [compatibility notes](https://github.com/ruxbase/ruxbase/blob/main/docs/COMPATIBILITY.md).
           required: true

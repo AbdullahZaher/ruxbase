@@ -5,7 +5,7 @@ import hashlib
 import json
 import unittest
 
-from release_publication_gate import CI_JOBS, REPO, verify_publication
+from release_publication_gate import CI_JOBS, MAINTAINER_ID, REPO, verify_publication
 from version_alignment_gate import VersionAlignmentError
 
 TAG, SHA, TREE = "v0.42.3", "1" * 40, "2" * 40
@@ -15,6 +15,7 @@ PR_HEAD = "7" * 40
 REPORT = b"A11 technical report"
 REPORT_PATH = "certification/pr-70/A11-primary.md"
 NOW = "2026-11-30T00:00:00Z"
+CANONICAL, LEGACY, ORGANIZATION_ID = "ruxbase/ruxbase", "AbdullahZaher/ruxbase", 999
 
 
 class PublicationGateTests(unittest.TestCase):
@@ -33,7 +34,7 @@ class PublicationGateTests(unittest.TestCase):
 
         self.ci_path = f"actions/workflows/ci.yml/runs?head_sha={SHA}&branch=main&event=push&per_page=100"
         self.replies = {
-            "": {"owner": {"id": 1}},
+            "": {"full_name": CANONICAL, "owner": {"id": ORGANIZATION_ID, "type": "Organization"}},
             "git/ref/heads/main": {"object": {"sha": SHA}},
             "immutable-releases": {"enabled": True},
             "rules/branches/main": [
@@ -42,11 +43,11 @@ class PublicationGateTests(unittest.TestCase):
                 {"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": True, "required_status_checks": [
                     {"context": "build"}, {"context": "agent-certification", "integration_id": 4242}]}},
             ],
-            "issues/comments/11": comment(1, {"kind": "A11_AGENT_CERTIFICATION", "result": "PASS", "unresolved_mandatory_findings": [],
+            "issues/comments/11": comment(MAINTAINER_ID, {"kind": "A11_AGENT_CERTIFICATION", "result": "PASS", "unresolved_mandatory_findings": [],
                                               "evidence": "report", "agent": {"name": "A11", "model": "m", "session_id": "s"},
                                               "participated_in_implementation": False, "read_only": True,
                                               "report_path": REPORT_PATH, "report_sha256": hashlib.sha256(REPORT).hexdigest()}),
-            "issues/comments/12": comment(1, {"kind": "PUBLICATION_AUTHORIZATION", "decision": "GO", "staging_evidence": "staging report"}),
+            "issues/comments/12": comment(MAINTAINER_ID, {"kind": "PUBLICATION_AUTHORIZATION", "decision": "GO", "staging_evidence": "staging report"}),
             # owner authorization strictly after the certification record
             f"git/commits/{SHA}": {"tree": {"sha": TREE}},
             f"git/commits/{PR_HEAD}": {"tree": {"sha": TREE}},
@@ -205,4 +206,36 @@ class PublicationGateTests(unittest.TestCase):
     def test_preexisting_release_draft_blocks_artifact_reuse(self):
         self.replies["releases?per_page=100"].append([{"tag_name": TAG, "draft": True}])
         with self.assertRaisesRegex(VersionAlignmentError, "release identity already exists"):
+            self.check()
+
+    def test_gate_reads_the_canonical_repository(self):
+        self.assertEqual(REPO, CANONICAL)
+        self.assertEqual(MAINTAINER_ID, 29790195)
+
+    def test_organization_or_other_accounts_cannot_certify_or_authorize(self):
+        for comment_id, kind in ((11, "A11_AGENT_CERTIFICATION"), (12, "PUBLICATION_AUTHORIZATION")):
+            for author in (ORGANIZATION_ID, 2):
+                with self.subTest(kind=kind, author=author):
+                    self.setUp()
+                    self.replies[f"issues/comments/{comment_id}"]["user"]["id"] = author
+                    with self.assertRaisesRegex(VersionAlignmentError, f"unexpected author for {kind}"):
+                        self.check()
+
+    def test_bot_account_cannot_authorize(self):
+        self.replies["issues/comments/12"]["user"]["type"] = "Bot"
+        with self.assertRaisesRegex(VersionAlignmentError, "unexpected author"):
+            self.check()
+
+    def test_another_repository_is_rejected(self):
+        for name in (LEGACY, "someone/ruxbase"):
+            with self.subTest(name=name):
+                self.replies[""]["full_name"] = name
+                with self.assertRaisesRegex(VersionAlignmentError, "canonical repository"):
+                    self.check()
+
+    def test_records_from_the_legacy_repository_url_are_rejected(self):
+        legacy = f"https://api.github.com/repos/{LEGACY}/issues/70"
+        for comment_id in (11, 12):
+            self.replies[f"issues/comments/{comment_id}"]["issue_url"] = legacy
+        with self.assertRaisesRegex(VersionAlignmentError, "same release preparation PR"):
             self.check()
