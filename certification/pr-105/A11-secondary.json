@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 105,
+  "role": "secondary",
+  "candidate": {
+    "commit": "bb87bc4ec9176357a561c508f83d06b61534a2e7",
+    "tree": "911914168f7852166633286e863f07ec0b8d77e1",
+    "base": "d3698deea645acf9d1e43f276f13eff0527bcd05"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a69172a23b68ad3a4",
+    "invoked_at": "2026-12-22T19:19:19Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "release infrastructure: handling of the release settings token"
+  },
+  "inspected_files": [
+    ".github/workflows/release.yaml",
+    "docs/releases/RELEASE-PROCESS.md",
+    "scripts/test_release_identity.py"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-105/A11-secondary.md",
+      "sha256": "c24ca005a1aa35870b8a1aed48dd53f8892b3a8714a929557eb2ed87f8bc0a14"
+    },
+    {
+      "ref": "external:a11-secondary-pr105-logs/release.log",
+      "sha256": "35969ac47721249f5a0b197a3acecc6d5c4fb85d0960e3669d3434bc7b5a05f8"
+    },
+    {
+      "ref": "external:a11-secondary-pr105-logs/test_py.log",
+      "sha256": "a2b013d9bf69397b09b06ef74465c2ab2af482e656d5cd327f040d7a08e0f0b5"
+    },
+    {
+      "ref": "external:a11-secondary-pr105-logs/base_all.log",
+      "sha256": "c5f9f0feec495db9a6af3810155e07dae0817035fce568f6034c08c04c615dec"
+    },
+    {
+      "ref": "external:a11-secondary-pr105-logs/shim_all.log",
+      "sha256": "8cbc64e999a47df1df93d95b584eca9c956fa50fff4d2ef85dcbce8d6c1b608f"
+    },
+    {
+      "ref": "external:a11-secondary-pr105-logs/mutation.log",
+      "sha256": "da1d48233694a7ffca1149cc8b3ab0b7aa66c2ca91ec3e417b7a2c44c1a24c40"
+    },
+    {
+      "ref": "external:a11-secondary-pr105-logs/gate_token.log",
+      "sha256": "17a46c4db8cdc18b6a05e037140920c42de56ac4b0ad225417de71e88c17ff25"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_release*.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_*.py' (plain macOS host, candidate; same 3 tests fail on the merge-base)",
+      "outcome": "fail",
+      "finding": "I4"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_*.py' (candidate, stand-ins for missing Linux tools on PATH)",
+      "outcome": "pass"
+    },
+    {
+      "command": "mutations of release.yaml against test_release*.py: environment removed, renamed, commented out, moved; publish or new plain-named job reads token (detected; undetected cases are finding L1)",
+      "outcome": "pass"
+    },
+    {
+      "command": "release_publication_gate settings read with token absent and empty",
+      "outcome": "pass"
+    },
+    {
+      "command": "git diff --check against the merge-base",
+      "outcome": "pass"
+    },
+    {
+      "command": "read-only gh api checks of the release environment, secrets and rulesets",
+      "outcome": "pass"
+    },
+    {
+      "command": "release.yaml workflow dispatch",
+      "outcome": "not_run",
+      "reason": "read-only assessment; no workflow runs"
+    },
+    {
+      "command": "actionlint",
+      "outcome": "not_run",
+      "reason": "not installed"
+    },
+    {
+      "command": "Go, PostgreSQL, SDK and dashboard tests",
+      "outcome": "not_run",
+      "reason": "no such code changed"
+    }
+  ],
+  "findings": [
+    {
+      "id": "L1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The new test does not detect the token being read by a hyphen-named job between preflight and publish, a workflow-level env block, index syntax, or another workflow file; none exists in the candidate."
+    },
+    {
+      "id": "I1",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The protection depends on the environment branch policy and on no repository or organization secret of the same name; neither is verified by a test or the preflight."
+    },
+    {
+      "id": "I2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The environment trusts whatever is merged into main, with the residual limits stated by the certification policy; not widened by this change (by reading configuration)."
+    },
+    {
+      "id": "I3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The token is not yet set as an environment secret; preflight stops until the owner adds it."
+    },
+    {
+      "id": "I4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Three unrelated audit10 runner tests fail on macOS for lack of Linux tools, identically on the merge-base."
+    }
+  ],
+  "limitations": [
+    "release.yaml was not dispatched; environment admission and refusal follow from live configuration and documented GitHub behaviour.",
+    "actionlint was not available.",
+    "CI was incomplete at writing: test (17), test (18), release-snapshot and dev (macos-latest) were running or queued.",
+    "Organization secret settings could only be read through the repository view.",
+    "Go, PostgreSQL, SDK and dashboard tests were not run.",
+    "The session identifier was supplied by the coordinating session."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-105/A11-secondary.md",
+    "sha256": "c24ca005a1aa35870b8a1aed48dd53f8892b3a8714a929557eb2ed87f8bc0a14"
+  }
+}
