@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 104,
+  "role": "secondary",
+  "candidate": {
+    "commit": "596e06f069a9f7e8375ec1eae8c5b298bc41ce8c",
+    "tree": "7292becefdead3586d53cc991506b96a8548e4a8",
+    "base": "1b862c353369cda5dbdaf19a4bb8eb39884bfeb7"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "local_181b4679-86a9-4bd4-bab4-a463f9ffb8ee",
+    "invoked_at": "2026-12-22T17:55:33Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_064e3c63-fb1d-4954-9538-ef4202eea37e",
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "collection cache consistency, authorization correctness and realtime reliability"
+  },
+  "inspected_files": [
+    "apis/realtime.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_collection_lookup_test.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_rule_transition_test.go",
+    "core/base.go",
+    "core/collection_cache.go",
+    "core/collection_cache_test.go",
+    "core/collection_model.go",
+    "core/collection_query.go",
+    "core/db_tx.go",
+    "core/prepared_bootstrap.go",
+    "core/rls.go",
+    "core/tenant_scope.go",
+    "docs/COMPATIBILITY.md",
+    "docs/contracts/reference.json"
+  ],
+  "evidence": [
+    {
+      "ref": "external:a11-secondary-private/report-4394e250.md",
+      "sha256": "c922e704ff27357802bec844339678381996b4ea2d2521d9ceb6ed0373090590"
+    },
+    {
+      "ref": "external:a11-secondary-private/report-9db5d4e4.md",
+      "sha256": "db91261413c093f2ac6169fb6d6683f2c1f35bab0024f525d6b63fc9f51be4d3"
+    },
+    {
+      "ref": "external:a11-secondary-private/report.md",
+      "sha256": "7aa7cd54d56249206ab4ae2a521e9298ccfbb6d18f70c850461bae37c20979ad"
+    },
+    {
+      "ref": "external:a11-secondary-logs/c43-suite-pg17-default.jsonl",
+      "sha256": "ebf4be84324a45182e87b878f719fe25eac9fb8c14d01b7a85c14b5dae59c913"
+    },
+    {
+      "ref": "external:a11-secondary-logs/c43-suite-pg17-strict.jsonl",
+      "sha256": "d2d729dbd8de457a2af7fc5c09b09e0feec83c5279e30682d6bfe65f8cec5381"
+    },
+    {
+      "ref": "external:a11-secondary-logs/c43-suite-pg18-default.jsonl",
+      "sha256": "02123b2a4bbd9dc2d7ff2f4795b89f8901f749c7f7339e9cc3cfa8f9bdd9b43b"
+    },
+    {
+      "ref": "external:a11-secondary-logs/c43-suite-pg18-strict.jsonl",
+      "sha256": "7c7f410a7d8cc52d7ea2326027669e5fd6c93dcc7d2cbaf3f25428739b498bb4"
+    },
+    {
+      "ref": "external:a11-secondary-logs/c43-race-ci-pg17.jsonl",
+      "sha256": "bb8dd39fec4eed388f38321ed323eeb49d032f4d2cb20b727b07c2445f79f282"
+    },
+    {
+      "ref": "external:a11-secondary-logs/c43-race-ci-pg18.jsonl",
+      "sha256": "fac8fb69aad8d85ad1c2d6c4853dbda63a8f6ef58e5b6a24417e38d4a7127f0e"
+    },
+    {
+      "ref": "external:a11-secondary-logs/c43-race-new-pg17.jsonl",
+      "sha256": "3f8bd61b2d066d785d414cce297dafce7a0af9390bc3c973a28d3aba07affaa0"
+    },
+    {
+      "ref": "external:a11-secondary-logs/c43-race-new-pg18.jsonl",
+      "sha256": "a701396ec47b29deb8d87883a06a5f2ebd587d258304106461843f024b449a65"
+    },
+    {
+      "ref": "external:a11-secondary-logs/c43-race-obs-pg17.jsonl",
+      "sha256": "2dfaeaa71af2749f474b583c52437b927576fee68d5ed68fd8f4dbed98d44099"
+    },
+    {
+      "ref": "external:a11-secondary-logs/c43-race-obs-pg18.jsonl",
+      "sha256": "ab48ce40127e48232ad7f3da6a9455ce07ed0034e972c3459975ff48f0bed02d"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "PostgreSQL 17: go test -count=1 -p 4 -json ./... (bench excluded, three measurement tests skipped by name) [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17: RUXBASE_RLS_STRICT=true go test -count=1 -p 4 -json ./apis/... ./tests/... [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17: CI focused race regression (go test -race) with recovered-panic check [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17: go test -race -count=1 -run '^TestRealtimeObserver_' ./apis [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17: go test -race -count=5, collection cache and realtime delivery tests in ./apis ./core [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 17: go run ./tests/cmd/parity on the full suite output [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 18: go test -count=1 -p 4 -json ./... (bench excluded, three measurement tests skipped by name) [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 18: RUXBASE_RLS_STRICT=true go test -count=1 -p 4 -json ./apis/... ./tests/... [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 18: CI focused race regression (go test -race) with recovered-panic check [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 18: go test -race -count=1 -run '^TestRealtimeObserver_' ./apis [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 18: go test -race -count=5, collection cache and realtime delivery tests in ./apis ./core [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 18: go run ./tests/cmd/parity on the full suite output [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 18: reviewer checks of completion callbacks, message content and same-transaction schema changes (not committed) [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 18: control run of the new tests against the merge-base production code (failures there are expected) [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false (bench excluded) [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "./scripts/check-sql-patterns.sh [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "gofmt -l on changed Go files and git diff --check [run on 4394e2501c4bd5f1e7734382a944241e2c84ee9f, identical Go content]",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race ./...",
+      "outcome": "not_run",
+      "reason": "only focused race selections were run"
+    },
+    {
+      "command": "./scripts/sdk-test.sh",
+      "outcome": "not_run",
+      "reason": "no SDK surface change; not run in this assessment"
+    },
+    {
+      "command": "make lint",
+      "outcome": "not_run",
+      "reason": "not run in this assessment"
+    },
+    {
+      "command": "dashboard build and tests",
+      "outcome": "not_run",
+      "reason": "no dashboard change"
+    },
+    {
+      "command": "tests and benchmarks under bench/",
+      "outcome": "not_run",
+      "reason": "excluded from this assessment"
+    },
+    {
+      "command": "repeated parallel-load runs of the multi-instance interruption test",
+      "outcome": "not_run",
+      "reason": "not repeated for this candidate"
+    },
+    {
+      "command": "git diff against the previous commit: only three checksums in docs/contracts/reference.json changed",
+      "outcome": "pass"
+    },
+    {
+      "command": "verifyReferenceInputs from website/scripts/export-references.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "node scripts/check-documentation-status.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 18: go test -count=1 -run '^TestOpenAPIContract_RouteCoverageAndInventory$' ./tests/e2e/",
+      "outcome": "pass"
+    },
+    {
+      "command": "CI workflows for this candidate",
+      "outcome": "not_run",
+      "reason": "not assessed by this record"
+    }
+  ],
+  "findings": [
+    {
+      "id": "L1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "After a field rename, a message for a record loaded through an older definition carries the new name with an empty default value."
+    },
+    {
+      "id": "I1",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Delete events are authorized at the time of the delete; a later permission change in the same transaction does not alter that decision (same as the merge-base)."
+    },
+    {
+      "id": "I2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Writers holding a definition from before tenant scoping was enabled produce messages withheld from non-superuser subscribers (by reading)."
+    },
+    {
+      "id": "I3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The compatibility note can be extended with more detail later."
+    }
+  ],
+  "limitations": [
+    "Suite, race and static results were obtained on 4394e2501c4bd5f1e7734382a944241e2c84ee9f; only reference, documentation and one e2e contract check ran on the candidate.",
+    "CI results for the candidate were not assessed.",
+    "Race detection covered focused selections only, not the whole repository.",
+    "SDK suite, lint, dashboard, bench and performance were not run.",
+    "The cost of binding records to the cached definition was not measured.",
+    "The window between commit and cache reload and the cross-instance resync interval were not measured."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-104/A11-secondary.md",
+    "sha256": "812008336b203580ee6a1613aaccd8588948c543cde110402de977db305bfe5e"
+  }
+}
