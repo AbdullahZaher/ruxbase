@@ -1,0 +1,3 @@
+# Default rules. Add only narrow, documented exceptions below.
+[extend]
+useDefault = true
