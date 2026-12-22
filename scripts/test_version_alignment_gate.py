@@ -27,6 +27,9 @@ class VersionAlignmentGateTests(unittest.TestCase):
             shutil.copyfile(ROOT / rel, dst)
         self.manifest = json.loads(self.manifest_path.read_text())
         self.base = self.manifest["ruxbase_base_version"]
+        # every scenario starts from an unprepared candidate, whatever state the checkout is in
+        self.update_manifest(release_qualification_status="candidate_pending_human_approval",
+                             last_certified_upstream_version=None, last_merged_upstream_version="v0.42.3")
         assets = self.root / "ui/dist/assets"
         assets.mkdir(parents=True)
         self.bundle = assets / "index-test.js"
@@ -61,7 +64,9 @@ class VersionAlignmentGateTests(unittest.TestCase):
 """)
 
     def test_current_checkout_passes(self):
-        self.assertEqual(expected_candidate_version(validate_repo_alignment(ROOT)), f"{self.base}-dev")
+        manifest = validate_repo_alignment(ROOT)
+        prepared = manifest["release_qualification_status"] == "qualified_for_release"
+        self.assertEqual(expected_candidate_version(manifest), self.base if prepared else f"{self.base}-dev")
 
     def test_candidate_cannot_prepare_release(self):
         with self.assertRaisesRegex(VersionAlignmentError, "candidate_pending_human_approval"):
