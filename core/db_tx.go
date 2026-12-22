@@ -194,6 +194,7 @@ func (app *BaseApp) createTxApp(tx *dbx.Tx, isForAuxDB bool) *BaseApp {
 		clone.txInfo.auxFailure = &txFailureState{}
 	} else {
 		clone.txInfo.mainFailure = &txFailureState{}
+		clone.mainTx = &mainTxState{info: clone.txInfo} // ruxbase
 	}
 
 	return &clone
@@ -224,6 +225,8 @@ func (app *BaseApp) createNestedTxApp(tx *dbx.Tx, isForAuxDB bool) *BaseApp {
 // TxAppInfo represents an active transaction context associated to an existing app instance.
 type TxAppInfo struct {
 	parent      *BaseApp
+	completed   atomic.Bool // ruxbase: the after callbacks have started
+	reload      func()      // ruxbase: collections reload that runs before the after callbacks
 	afterFuncs  []func(txErr error) error
 	mu          sync.Mutex
 	isForAuxDB  bool
@@ -246,8 +249,17 @@ func (a *TxAppInfo) OnComplete(fn func(txErr error) error) {
 
 // note: can be called only once because TxAppInfo is cleared
 func (a *TxAppInfo) runAfterFuncs(txErr error) error {
+	a.completed.Store(true) // ruxbase
+
 	a.mu.Lock()
 	defer a.mu.Unlock()
+
+	// ruxbase: first, so that the callbacks see the current collections and
+	// a failing one can't prevent it
+	if a.reload != nil {
+		a.reload()
+		a.reload = nil
+	}
 
 	var errs []error
 

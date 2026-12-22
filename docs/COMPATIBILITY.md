@@ -174,6 +174,18 @@ With the default `hooks` source the realtime events work as in PocketBase. With
 The superusers health data (`GET /api/health`) has an extra `realtime` object
 with the realtime source and the replication slot metrics.
 
+## Collection definitions cache and live delivery
+
+A main database transaction that changes collections, including through an
+auxiliary transaction nested in it, reads them from the database. The shared
+collections cache changes when that transaction ends.
+
+Realtime delivery uses the cached collection definition instead of the one of
+the saved record object. A field that the object has no compatible value for (for
+example a field added after the object was loaded) is omitted from the message.
+A collection object taken from the shared cache and modified in place is not
+covered, so don't modify cached collections.
+
 ## Row level security
 
 The collection API rules are also compiled to Postgres RLS policies for the

@@ -721,6 +721,9 @@ func onCollectionDeleteExecute(e *CollectionEvent) error {
 		return fmt.Errorf("[%s] system collections cannot be deleted", e.Collection.Name)
 	}
 
+	// ruxbase: in an outer transaction the shared cache is reloaded after it ends
+	deferCollectionsReloadOf(e.App)
+
 	defer func() {
 		if err := e.App.ReloadCachedCollections(); err != nil {
 			e.App.Logger().Warn("Failed to reload collections cache", "error", err)
@@ -895,6 +898,9 @@ func onCollectionSave(e *CollectionEvent) error {
 }
 
 func onCollectionSaveExecute(e *CollectionEvent) error {
+	// ruxbase: in an outer transaction the shared cache is reloaded after it ends
+	deferCollectionsReloadOf(e.App)
+
 	defer func() {
 		if err := e.App.ReloadCachedCollections(); err != nil {
 			e.App.Logger().Warn("Failed to reload collections cache", "error", err)

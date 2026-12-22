@@ -1,0 +1,319 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 104,
+  "role": "primary",
+  "candidate": {
+    "commit": "596e06f069a9f7e8375ec1eae8c5b298bc41ce8c",
+    "tree": "7292becefdead3586d53cc991506b96a8548e4a8",
+    "base": "1b862c353369cda5dbdaf19a4bb8eb39884bfeb7"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "local_71269d71-9142-4840-8fda-7f6fde087dde",
+    "invoked_at": "2026-12-22T17:54:58Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_064e3c63-fb1d-4954-9538-ef4202eea37e",
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "collection cache consistency, authorization correctness and realtime reliability"
+  },
+  "inspected_files": [
+    "apis/realtime.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_collection_lookup_test.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_rule_transition_test.go",
+    "core/base.go",
+    "core/collection_cache.go",
+    "core/collection_cache_test.go",
+    "core/collection_model.go",
+    "core/collection_query.go",
+    "core/db_tx.go",
+    "core/prepared_bootstrap.go",
+    "core/rls.go",
+    "core/tenant_scope.go",
+    "docs/COMPATIBILITY.md",
+    "docs/contracts/reference.json"
+  ],
+  "evidence": [
+    {
+      "ref": "external:a11-pr104-primary/report-4394e250.md",
+      "sha256": "96447ccf7984520241e9ed1d7c6ddd9ff8d8ae2af02486cd873bb62b94012d37"
+    },
+    {
+      "ref": "external:a11-pr104-primary/report-9db5d4e4.md",
+      "sha256": "d532369cc2688158d2f8699859ddfbfea6be42a40993da7dd472ac5e80a5ee37"
+    },
+    {
+      "ref": "external:a11-pr104-primary/report.md",
+      "sha256": "b5ae9320941a0c59adba75911888302b518733e7d9f490c44fa19fa460e2b9ec"
+    },
+    {
+      "ref": "external:a11-pr104-primary/c4_apis_17_rerun.jsonl",
+      "sha256": "916a82090933ce76bdc3364c1ec08bf2d59acfd1640fcdcbed34fc9d06bcf49d"
+    },
+    {
+      "ref": "external:a11-pr104-primary/c4_full_17.jsonl",
+      "sha256": "cbb306b946d8272c6ce7beb5563a6f970c68e02428cdcc51c0def652101dcf89"
+    },
+    {
+      "ref": "external:a11-pr104-primary/c4_full_18.jsonl",
+      "sha256": "5e20072ded67c9c71494ef8504ca20e68f420ea48b7e78449f169c64ec2132bb"
+    },
+    {
+      "ref": "external:a11-pr104-primary/c4_race_17.jsonl",
+      "sha256": "593885ef54a8dd7c6ed2051629e9cb9d0402c5d7cf0b3d8a518d9c7466b7fdc7"
+    },
+    {
+      "ref": "external:a11-pr104-primary/c4_race_18.jsonl",
+      "sha256": "fdc67119e605d11ba630657f47766a7f9ce5042a6615f3bd36b51189e81c73c3"
+    },
+    {
+      "ref": "external:a11-pr104-primary/c4_strict_17.jsonl",
+      "sha256": "c33ecde0333b5b8c0aa54f83b119f1aef9b53891c756e1bde32854663a458f6b"
+    },
+    {
+      "ref": "external:a11-pr104-primary/c4_strict_18.jsonl",
+      "sha256": "587c1f24457af6392f1b98e4c11baa01733bcb472967a51675ff76f435bb24ab"
+    },
+    {
+      "ref": "external:a11-pr104-primary/c5_openapi.jsonl",
+      "sha256": "ec241f8c83b3c789981fed6af9c3882d43fa89cc1b5fd748eb89e742238b5d6c"
+    },
+    {
+      "ref": "external:a11-pr104-primary/racebase_17.jsonl",
+      "sha256": "194e0b6c7ec22e9aaf4669e9888685045e40ca90c96e5d542f0c78957ab03d01"
+    },
+    {
+      "ref": "external:a11-pr104-primary/racebase_18.jsonl",
+      "sha256": "40b012e0e85245fb055422c727a26b44d25c099c8f30de90088b321ea863e823"
+    },
+    {
+      "ref": "external:a11-pr104-primary/rr_apis_suitebase_17.jsonl",
+      "sha256": "9f70511486de2b1c3f0a9ed8ae30d2bf9f001387576a3e0553eb8a6a15f699ea"
+    },
+    {
+      "ref": "external:a11-pr104-primary/rr_apis_suitebase_18.jsonl",
+      "sha256": "3c1bba632b10e4af4de4f4f8072a8098341b31a71383c2d99d43a014613e2bdb"
+    },
+    {
+      "ref": "external:a11-pr104-primary/rr_del_suite3_17.jsonl",
+      "sha256": "09298c1e9a0b2f1422e1f7b62b4a6923ce6b21f2ef6c9ffada3c84f9d07f2c9f"
+    },
+    {
+      "ref": "external:a11-pr104-primary/rr_del_suitebase_17.jsonl",
+      "sha256": "1b26a96535bc25c0ffa3433627bc63dc63531d6d62334506b472f030c0a55271"
+    },
+    {
+      "ref": "external:a11-pr104-primary/v3_apis_18.log",
+      "sha256": "f542485078e24fade369d5e6a587aeb2b358621646618dd2d9e18fb41b8eb068"
+    },
+    {
+      "ref": "external:a11-pr104-primary/v3_base_18.log",
+      "sha256": "7115d66e9ead34abc65523937f55a863304b190f0f04e79db34a62265b5964b5"
+    },
+    {
+      "ref": "external:a11-pr104-primary/v3_core_18.log",
+      "sha256": "0badbbc5852d959b47e7ad6e8ff39c9cf2fb3c723564fd9a51e186ce2c0af7a8"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go test -count=1 -p 2 $(go list ./... | grep -v /bench), PostgreSQL 17: 6273 passed, 1 failed, 15 skipped [run on parent 4394e250, same Go sources]",
+      "outcome": "fail",
+      "finding": "F9"
+    },
+    {
+      "command": "go test -count=1 -p 2 $(go list ./... | grep -v /bench), PostgreSQL 18: 6274 passed, 0 failed, 15 skipped [run on parent 4394e250, same Go sources]",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 ./apis, PostgreSQL 17 (rerun): 1229 passed [run on parent 4394e250, same Go sources]",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=30 -run '^TestCollectionDelete$' ./apis, PostgreSQL 17, candidate and base [run on parent 4394e250, same Go sources]",
+      "outcome": "pass"
+    },
+    {
+      "command": "RUXBASE_RLS_STRICT=true go test -count=1 -p 2 ./apis/... ./tests/... ./core/..., PostgreSQL 17: 4457 passed, 0 failed, 14 skipped [run on parent 4394e250, same Go sources]",
+      "outcome": "pass"
+    },
+    {
+      "command": "RUXBASE_RLS_STRICT=true go test -count=1 -p 2 ./apis/... ./tests/... ./core/..., PostgreSQL 18: 4457 passed, 0 failed, 14 skipped [run on parent 4394e250, same Go sources]",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race -count=1 -p 2 (all packages except bench), PostgreSQL 17, tests/e2e: part of 6263 passed, 11 failed [run on parent 4394e250, same Go sources]",
+      "outcome": "fail",
+      "finding": "F7"
+    },
+    {
+      "command": "go test -race -count=1 -p 2 (all packages except bench), PostgreSQL 17, apis test query log: 1 of the 11 failures [run on parent 4394e250, same Go sources]",
+      "outcome": "fail",
+      "finding": "F8"
+    },
+    {
+      "command": "go test -race -count=1 -p 2 (all packages except bench), PostgreSQL 18: 6264 passed, 10 failed (all tests/e2e) [run on parent 4394e250, same Go sources]",
+      "outcome": "fail",
+      "finding": "F7"
+    },
+    {
+      "command": "reviewer-written consistency and delivery checks on apis and core, PostgreSQL 18 [run on parent 4394e250, same Go sources]",
+      "outcome": "pass"
+    },
+    {
+      "command": "go run ./tests/cmd/parity on the full-suite output, PostgreSQL 17: 1 test missing (the one in F9) [run on parent 4394e250, same Go sources]",
+      "outcome": "fail",
+      "finding": "F9"
+    },
+    {
+      "command": "go run ./tests/cmd/parity on the full-suite output, PostgreSQL 18: nothing missing [run on parent 4394e250, same Go sources]",
+      "outcome": "pass"
+    },
+    {
+      "command": "scripts/check-recovered-panics.sh on the full-suite output, PostgreSQL 17 and 18 [run on parent 4394e250, same Go sources]",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./core ./apis [run on parent 4394e250, same Go sources]",
+      "outcome": "pass"
+    },
+    {
+      "command": "golangci-lint run --new-from-rev=1b862c353369cda5dbdaf19a4bb8eb39884bfeb7 -c ./golangci.yml ./... [run on parent 4394e250, same Go sources]",
+      "outcome": "pass"
+    },
+    {
+      "command": "gofmt -l on changed Go files; git diff --check [run on parent 4394e250, same Go sources]",
+      "outcome": "pass"
+    },
+    {
+      "command": "./scripts/check-sql-patterns.sh [run on parent 4394e250, same Go sources]",
+      "outcome": "pass"
+    },
+    {
+      "command": "node: verifyReferenceInputs() from website/scripts/export-references.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "git hash-object of all 57 evidence entries in docs/contracts/reference.json",
+      "outcome": "pass"
+    },
+    {
+      "command": "node scripts/check-documentation-status.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 -run '^TestOpenAPIContract_(SchemaValidation|RouteCoverageAndInventory)$' ./tests/e2e (reads reference.json)",
+      "outcome": "pass"
+    },
+    {
+      "command": "git diff --check 4394e250 596e06f0",
+      "outcome": "pass"
+    },
+    {
+      "command": "./scripts/sdk-test.sh",
+      "outcome": "not_run",
+      "reason": "not run by this reviewer; no SDK code changed"
+    },
+    {
+      "command": "dashboard build",
+      "outcome": "not_run",
+      "reason": "no dashboard change"
+    },
+    {
+      "command": "benchmarks and tests under bench/",
+      "outcome": "not_run",
+      "reason": "excluded by the assignment; no performance measurements"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "A record written with a collection object other than the cached one is rebuilt for each realtime event. The cost was not measured."
+    },
+    {
+      "id": "F2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "From code reading, not run: an enrich hook that unhides an omitted field by name would export its zero value."
+    },
+    {
+      "id": "F3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "From code reading, not run: events from a writer object older than the collection's tenant field carry no tenant value and reach superusers only."
+    },
+    {
+      "id": "F4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Existing on the base: a panic in a transaction completion callback skips the later callbacks. The cache reload no longer depends on them."
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Existing on the base: an unusual lock ordering between an outer transaction and a nested collection save that rolls back can block."
+    },
+    {
+      "id": "F6",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "A cached collection object modified in place is outside the guarantee; the compatibility document says not to do it."
+    },
+    {
+      "id": "F7",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Race reports in tests/e2e (10 tests on each PostgreSQL version) have the same signatures as on the base."
+    },
+    {
+      "id": "F8",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "A race in a test's own query log (TestRecordsListSkipTotalSkipsCountAndPrimaryKeyLookup) also reproduces on the base."
+    },
+    {
+      "id": "F9",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "TestCollectionDelete failed once on PostgreSQL 17: background file cleanup had not finished when the test checked. 30 repeats and a package rerun passed, as did 30 repeats on the base; not reproduced."
+    }
+  ],
+  "limitations": [
+    "The full, strict and race suites, parity, static and reviewer-written checks were run on the parent commit 4394e2501c4bd5f1e7734382a944241e2c84ee9f, not on this commit. The only difference is three checksums in docs/contracts/reference.json, so the Go sources are identical; the tests that read that file were run on this commit.",
+    "The reviewer-written checks ran on PostgreSQL 18 only; the suites ran on PostgreSQL 17 and 18.",
+    "CI results on this commit were not assessed; mandatory CI must be green before merge.",
+    "The base comparisons for the tests/e2e and test query log races use base runs made earlier on the same base commit and machine.",
+    "A short window remains between a commit and the cache reload; another instance that misses a notification relies on the existing resync interval.",
+    "Performance, the SDK suite and the dashboard were not assessed.",
+    "Test logs and working reports are kept outside the repository and cited by SHA-256.",
+    "Agent assessment only; it grants no merge, release or deployment authority."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-104/A11-primary.md",
+    "sha256": "0afa18ba74199848fd6848e1ee63f62f48a4e190f54d8210829bafb94d0afc19"
+  }
+}

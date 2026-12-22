@@ -243,6 +243,6 @@ func (app *BaseApp) clearPreparedBootstrap() error {
 	app.auxConcurrentDB = nil
 	app.auxNonconcurrentDB = nil
 	app.settings = newDefaultSettings()
-	app.Store().Set(StoreKeyCachedCollections, []*Collection(nil))
+	app.publishCachedCollections(app.collectionsOrder.issued.Add(1), nil) // ruxbase: discards in-flight loads
 	return errors.Join(errs...)
 }

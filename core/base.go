@@ -325,6 +325,10 @@ type BaseApp struct {
 	nonconcurrentDB     dbx.Builder
 	auxConcurrentDB     dbx.Builder
 	auxNonconcurrentDB  dbx.Builder
+
+	// ruxbase: see collection_cache.go
+	collectionsOrder *collectionsCacheOrder // shared with the transaction app clones
+	mainTx           *mainTxState           // set only in a main database transaction
 }
 
 // NewBaseApp creates and returns a new BaseApp instance
@@ -342,6 +346,7 @@ func NewBaseApp(config BaseAppConfig) *BaseApp {
 		config:              &config,
 		hooks:               &appHooks{},
 		clusterFingerprints: &clusterFingerprints{},
+		collectionsOrder:    &collectionsCacheOrder{},
 		systemTablesOnce:    &systemTablesState{},
 		bgTasks:             newBgTaskScope(),
 		modules:             newModuleRegistry(),
