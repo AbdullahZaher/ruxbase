@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 100,
+  "role": "primary",
+  "candidate": {
+    "commit": "412166da17b7ed620029298fa5e2c196e3da3496",
+    "tree": "6e501a788d9bead780e5141a99d3825ef87eea10",
+    "base": "35cba3f832558867a4f71599f5d96935e9691ba9"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "local_71269d71-9142-4840-8fda-7f6fde087dde",
+    "invoked_at": "2026-12-22T05:51:10Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0",
+      "local_279d07ff-bbc9-4fe8-9b1a-bdd4c0ff78b5"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "reason": "Changes the documentation deployment guard."
+  },
+  "inspected_files": [
+    "docs/RLS.md",
+    "docs/contracts/reference.json",
+    "website/astro.config.mjs",
+    "website/package.json",
+    "website/scripts/check-main-ci.mjs",
+    "website/tests/check-main-ci.test.mjs"
+  ],
+  "evidence": [
+    {
+      "ref": "a11-pr100-primary/logs/candidate.diff",
+      "sha256": "e8df42ea1bc5f709efbb80dab8faefd90f41f6bdef7611f71c6b230852c94607"
+    },
+    {
+      "ref": "a11-pr100-primary/logs/mutation.log",
+      "sha256": "834ce473277f642d9e52c101b71d204eecdb5be51d80f340c5bd9bd022d42764"
+    },
+    {
+      "ref": "a11-pr100-primary/logs/npm_ci_--no-audit_--no-fund.log",
+      "sha256": "6f43f0f083759f0136e91afee81757b1250219b40a9f001d358a0145fcf091e7"
+    },
+    {
+      "ref": "a11-pr100-primary/logs/npm_run_test_foundation.log",
+      "sha256": "7f67c7ecbc0dbe1be71f9d34a8c083c604d5e77ae499249544dc8fa71b277879"
+    },
+    {
+      "ref": "a11-pr100-primary/logs/npm_run_test_ai.log",
+      "sha256": "a3eb6add9625ead40c23a86a5424cd539e5131c38f05dba81d595e4350c334b4"
+    },
+    {
+      "ref": "a11-pr100-primary/logs/npm_run_build.log",
+      "sha256": "444c836d4b91306f89283df8c249e98dd10d31d160631400a9b3d6f7d745fa90"
+    },
+    {
+      "ref": "a11-pr100-primary/logs/node_scripts_check-build.mjs.log",
+      "sha256": "48fe3b077b6c98f92f0469e91e4924fac1e3e48e111b9ffdc36b2f775739d346"
+    },
+    {
+      "ref": "a11-pr100-primary/logs/node_scripts_check-ai.mjs.log",
+      "sha256": "bead1c18430d8da78af6921fc1c2e391203c45074bb8792660cfe1907622c4ff"
+    },
+    {
+      "ref": "a11-pr100-primary/logs/npm_run_test_retrieval.log",
+      "sha256": "70cc435aa8ab07815a29b8bc8a1c49aa2be3271f9e2b982be0c96e3d62521031"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "npm ci --no-audit --no-fund",
+      "outcome": "pass"
+    },
+    {
+      "command": "npm run test:foundation",
+      "outcome": "pass"
+    },
+    {
+      "command": "npm run test:ai",
+      "outcome": "pass"
+    },
+    {
+      "command": "npm run build",
+      "outcome": "pass"
+    },
+    {
+      "command": "node scripts/check-build.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "node scripts/check-ai.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "npm run test:retrieval",
+      "outcome": "pass"
+    },
+    {
+      "command": "node --test tests/check-main-ci.test.mjs (unmutated and six guard mutations)",
+      "outcome": "pass"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Legacy identity remains outside this PR (release.yaml line 31, SECURITY.md, issue templates)."
+    },
+    {
+      "id": "F2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Guard tests omit the HTTP-error and over-100-runs branches (unchanged code)."
+    },
+    {
+      "id": "F3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Tracked website/graphify-out contains local path strings; predates this PR."
+    }
+  ],
+  "limitations": [
+    "Several CI jobs were still pending at the last check; they are not attested.",
+    "Local Node 26.13.0; CI uses 25.2.1.",
+    "Browser smoke, Lighthouse, OpenAPI validation, recovery rehearsal and npm audit not run.",
+    "No live guard run against GitHub and no deployment."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-100/a11-primary.md",
+    "sha256": "a9456dfc797c6b9d7dd2c5084ada1d9a7dcbc22f7342322b7b0a5b5a8aa4191e"
+  }
+}
