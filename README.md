@@ -191,7 +191,7 @@ mounted data directory must be writable by it.
 
 ### Binary
 
-If a suitable published archive is available, download it from the [releases page](https://github.com/ruxbase/ruxbase/releases) and follow [release verification](.github/SECURITY.md#verifying-a-release). Otherwise build it from the checked-out source with `go build -o ruxbase ./examples/base`. Then run:
+Release archives are provided for Linux (amd64, arm64, armv7, ppc64le, s390x), macOS and Windows (amd64, arm64). If a suitable published archive is available, download it from the [releases page](https://github.com/ruxbase/ruxbase/releases) and follow [release verification](.github/SECURITY.md#verifying-a-release). Otherwise build it from the checked-out source with `go build -o ruxbase ./examples/base`. Then run:
 
 ```sh
 DATABASE_URL="postgres://user:pass@localhost:5432/ruxbase" ./ruxbase serve
