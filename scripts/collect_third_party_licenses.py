@@ -9,7 +9,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGES = ("./examples/base", "./cmd/ruxbase-import")
-SYSTEMS = ("linux", "darwin", "windows")
+# every target built by .goreleaser.yaml
+TARGETS = (*(("linux", arch) for arch in ("amd64", "arm64", "arm", "s390x", "ppc64le")),
+           *((system, arch) for system in ("darwin", "windows") for arch in ("amd64", "arm64")))
 PREFIXES = ("license", "licence", "copying", "notice", "patents", "authors")
 
 
@@ -18,9 +20,9 @@ def linked_packages():
     """(module path, version, module directory, package directory) of every dependency package."""
     found = set()
     template = "{{if .Module}}{{if not .Module.Main}}{{.Module.Path}}\t{{.Module.Version}}\t{{.Module.Dir}}\t{{.Dir}}{{end}}{{end}}"
-    for system in SYSTEMS:
+    for system, arch in TARGETS:
         output = subprocess.run(["go", "list", "-deps", "-f", template, *PACKAGES], cwd=ROOT, check=True,
-                                capture_output=True, text=True, env={**os.environ, "GOOS": system, "CGO_ENABLED": "0"}).stdout
+                                capture_output=True, text=True, env={**os.environ, "GOOS": system, "GOARCH": arch, "GOARM": "7", "CGO_ENABLED": "0"}).stdout
         found.update(tuple(line.split("\t")) for line in output.splitlines() if line)
     return tuple(sorted(found))
 
