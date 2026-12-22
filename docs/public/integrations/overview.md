@@ -37,4 +37,4 @@ For integration questions, retrieve [llms-integrations.txt](/ruxbase/llms-integr
 
 ## Evidence and limitations
 
-The current JS SDK lock is 0.28.1. See [Ruxbase JS SDK test suite](https://github.com/AbdullahZaher/ruxbase/blob/d03ba38b8fa2063cd1479c9198c44de21a16de93/tests/sdk/js/sdk.test.js) and [PocketBase client integration guidance](https://pocketbase.io/docs/how-to-use/). Framework names identify possible client environments, not a claim that Ruxbase ships or certifies their adapters.
+The current JS SDK lock is 0.28.1. See [Ruxbase JS SDK test suite](https://github.com/ruxbase/ruxbase/blob/d03ba38b8fa2063cd1479c9198c44de21a16de93/tests/sdk/js/sdk.test.js) and [PocketBase client integration guidance](https://pocketbase.io/docs/how-to-use/). Framework names identify possible client environments, not a claim that Ruxbase ships or certifies their adapters.

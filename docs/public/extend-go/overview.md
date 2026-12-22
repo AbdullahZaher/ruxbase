@@ -42,4 +42,4 @@ GET http://127.0.0.1:8091/docs-example/hello returns {"message":"hello"}. The ro
 Register hooks on app before Start. Use e.Next() to continue the hook chain; an error interrupts it. Protect routes that access application data; custom server routes do not automatically implement collection API rules.
 
 ## Evidence
-[Source: examples/base/main.go](https://github.com/AbdullahZaher/ruxbase/blob/54be0f41431f45eb039bf877a96637f48ba1da43/examples/base/main.go), [Source: core/app.go](https://github.com/AbdullahZaher/ruxbase/blob/54be0f41431f45eb039bf877a96637f48ba1da43/core/app.go). See [data and hook patterns](/ruxbase/extend-go/data-hooks/).
+[Source: examples/base/main.go](https://github.com/ruxbase/ruxbase/blob/54be0f41431f45eb039bf877a96637f48ba1da43/examples/base/main.go), [Source: core/app.go](https://github.com/ruxbase/ruxbase/blob/54be0f41431f45eb039bf877a96637f48ba1da43/core/app.go). See [data and hook patterns](/ruxbase/extend-go/data-hooks/).

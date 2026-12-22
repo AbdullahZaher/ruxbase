@@ -58,4 +58,4 @@ Do not assume 404 always means the record is absent: API rules can conceal inacc
 
 ## Evidence and limits
 
-See [API coverage](/ruxbase/api-coverage.json), [OpenAPI](/ruxbase/openapi.json) and [Ruxbase JS SDK test suite](https://github.com/AbdullahZaher/ruxbase/blob/d03ba38b8fa2063cd1479c9198c44de21a16de93/tests/sdk/js/sdk.test.js). The shared HTTP listing function tests the request header, guest filtering and authenticated visibility. The scope does not establish every schema or language-specific client behavior, and the documented REST paths do not define application-specific collection schemas.
+See [API coverage](/ruxbase/api-coverage.json), [OpenAPI](/ruxbase/openapi.json) and [Ruxbase JS SDK test suite](https://github.com/ruxbase/ruxbase/blob/d03ba38b8fa2063cd1479c9198c44de21a16de93/tests/sdk/js/sdk.test.js). The shared HTTP listing function tests the request header, guest filtering and authenticated visibility. The scope does not establish every schema or language-specific client behavior, and the documented REST paths do not define application-specific collection schemas.

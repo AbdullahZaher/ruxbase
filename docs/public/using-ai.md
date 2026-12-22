@@ -30,7 +30,7 @@ Start from llms.txt and select the smallest topic that answers the question. All
 
 ## Working in the source repository
 
-Read the project's [AGENTS.md](https://github.com/AbdullahZaher/ruxbase/blob/main/AGENTS.md), upstream policy and relevant tests. Review [compatibility](/ruxbase/migration/compatibility/) before relying on upstream SDK behavior.
+Read the project's [AGENTS.md](https://github.com/ruxbase/ruxbase/blob/main/AGENTS.md), upstream policy and relevant tests. Review [compatibility](/ruxbase/migration/compatibility/) before relying on upstream SDK behavior.
 
 The [Ruxbase MCP server](/ruxbase/ai/mcp/) is an optional runtime integration for application collections, not a documentation crawler. Do not give an assistant production credentials merely to read these public docs.
 

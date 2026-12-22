@@ -58,4 +58,4 @@ Use a second account to verify denied operations. A client filter narrows result
 
 ## Evidence
 
-The model, filter rules and ordinary-user access cases are based on [Ruxbase JS SDK test suite](https://github.com/AbdullahZaher/ruxbase/blob/d03ba38b8fa2063cd1479c9198c44de21a16de93/tests/sdk/js/sdk.test.js). Additional production policies, field immutability, registration controls and application-specific data validation require their own tests. See [RLS scope](/ruxbase/authorization/row-level-security/).
+The model, filter rules and ordinary-user access cases are based on [Ruxbase JS SDK test suite](https://github.com/ruxbase/ruxbase/blob/d03ba38b8fa2063cd1479c9198c44de21a16de93/tests/sdk/js/sdk.test.js). Additional production policies, field immutability, registration controls and application-specific data validation require their own tests. See [RLS scope](/ruxbase/authorization/row-level-security/).

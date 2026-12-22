@@ -67,7 +67,7 @@ Batch 02 adds a **separate** authenticated server-route example to the Next.js s
 
 The required starter CI deterministically creates and runs projects, including real browser login, two-user owner-rule denial and frontend Docker containers. It **does not mean an LLM independently generated source code**.
 
-A separate manually dispatched [`docs-ai-model-eval` workflow](https://github.com/AbdullahZaher/ruxbase/actions/workflows/docs-ai-model-eval.yml) is available to evaluate actual model responses. An owner must intentionally configure the `RUXBASE_AI_EVAL_API_KEY` repository secret and the `RUXBASE_AI_EVAL_MODEL` repository variable before invoking it. This consumes the selected external model API and may incur charges; no automatic PR/push trigger calls it.
+A separate manually dispatched [`docs-ai-model-eval` workflow](https://github.com/ruxbase/ruxbase/actions/workflows/docs-ai-model-eval.yml) is available to evaluate actual model responses. An owner must intentionally configure the `RUXBASE_AI_EVAL_API_KEY` repository secret and the `RUXBASE_AI_EVAL_MODEL` repository variable before invoking it. This consumes the selected external model API and may incur charges; no automatic PR/push trigger calls it.
 
 The workflow asks a real model to select the **approved generator tool** for four bounded React/Next.js tasks (including two hostile-instruction tasks). Only a strictly validated `{tool, framework, name}` plan is accepted; the model cannot pass source code, shell commands, network endpoints or credentials to the execution job. A second job, which does not receive the model API key, compiles the model-selected projects with `npm ci`, runs them against disposable Ruxbase/PostgreSQL and checks Chromium interactions and owner-only records.
 
