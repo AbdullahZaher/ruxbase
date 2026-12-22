@@ -795,7 +795,9 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 				f.app.Logger().Debug("Failed to update clients auth", slog.String("error", err.Error()))
 			}
 		}
-		d, err := realtimeRecordDeliverer(f.app, ev.Op, rec, false, func(r *core.Record, info *core.RequestInfo, rule *string) (bool, error) {
+		// ruxbase: col was loaded for this batch, no further lookup is needed
+		rec = realtimeBindRecord(rec, col)
+		d, err := realtimeBoundRecordDeliverer(f.app, ev.Op, getDryCacheKey(ev.Op, rec), rec, true, false, func(r *core.Record, info *core.RequestInfo, rule *string) (bool, error) {
 			return realtimeCheckRecordAccess(f.app, r, info, rule)
 		}, cursor, orderPtr)
 		if err != nil {

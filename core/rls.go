@@ -916,7 +916,7 @@ func RLSRuleTranslatable(app App, collection *Collection, ruleName string) bool 
 		return v.(bool)
 	}
 
-	collections, _ := app.Store().Get(StoreKeyCachedCollections).([]*Collection)
+	collections := cachedCollectionsOf(app)
 	if collections == nil {
 		var err error
 		collections, err = app.FindAllCollections()

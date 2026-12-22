@@ -900,8 +900,8 @@ func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool
 	return group.Wait()
 }
 
-// realtimeRecordDeliverer prepares the broadcast of one record (everything that
-// does not depend on the client) and returns its per-client delivery.
+// realtimeRecordDeliverer prepares the broadcast of one record with the current
+// definition of its collection.
 func realtimeRecordDeliverer(
 	app core.App,
 	action string,
@@ -916,9 +916,38 @@ func realtimeRecordDeliverer(
 		return realtimeClientDelivery{}, errors.New("[broadcastRecord] Record collection not set")
 	}
 
-	subscriptionRuleMap := realtimeSubscriptionRuleMap(collection, record.Id)
+	// ruxbase: bind to the current collection definition
+	current, exists, err := realtimeCurrentCollection(app, collection)
+	if err != nil {
+		return realtimeUndecidedDelivery(app, record, err), nil
+	}
 
-	dryCacheKey := getDryCacheKey(action, record)
+	return realtimeBoundRecordDeliverer(app, action, getDryCacheKey(action, record), realtimeBindRecord(record, current), exists, dryCache, canAccess, cursor, order)
+}
+
+// realtimeBoundRecordDeliverer prepares everything of the broadcast that does not
+// depend on the client. The record must be bound to the current collection.
+// A collection that doesn't exist anymore is delivered to superusers only.
+func realtimeBoundRecordDeliverer(
+	app core.App,
+	action string,
+	dryCacheKey string,
+	record *core.Record,
+	exists bool,
+	dryCache bool,
+	canAccess realtimeAccessCheck,
+	cursor string,
+	order *realtimeJournalKey,
+) (realtimeClientDelivery, error) {
+	collection := record.Collection()
+
+	subscriptionRuleMap := realtimeSubscriptionRuleMap(collection, record.Id)
+	if !exists {
+		for prefix := range subscriptionRuleMap {
+			subscriptionRuleMap[prefix] = nil
+		}
+	}
+
 	// ruxbase: authorization must be fresh for each delivery, not shared
 	// across connections or subscriptions in the same broadcast.
 	recordTenant := record.GetString(core.TenantIdField)
@@ -1021,6 +1050,91 @@ func realtimeRecordDeliverer(
 		}
 	}
 	return realtimeClientDelivery{prepare: prepare, commit: commit, collectionID: collection.Id}, nil
+}
+
+// realtimeCurrentCollection returns the current definition of the collection.
+//
+// The second result is false if the collection doesn't exist anymore.
+func realtimeCurrentCollection(app core.App, collection *core.Collection) (*core.Collection, bool, error) {
+	if !app.IsBootstrapped() {
+		return collection, true, nil
+	}
+
+	current, err := app.FindCachedCollectionByNameOrId(collection.Id)
+	switch {
+	case err == nil:
+		return current, true, nil
+	case errors.Is(err, sql.ErrNoRows):
+		return collection, false, nil
+	default:
+		return nil, false, fmt.Errorf("failed to load the current collection rules: %w", err)
+	}
+}
+
+// realtimeBindRecord returns the record bound to the current collection, so that
+// rules, filters and visibility are evaluated with its definition. It keeps the
+// loaded and the original values and marks the other fields as unloaded.
+func realtimeBindRecord(record *core.Record, current *core.Collection) *core.Record {
+	old := record.Collection()
+	if old == current {
+		return record
+	}
+
+	// the fields with a compatible value in the record, as current to record name
+	loaded := map[string]string{}
+	var unloaded []string
+	for _, field := range current.Fields {
+		previous := old.Fields.GetById(field.GetId()) // fields can be renamed
+		if previous != nil && previous.Type() == field.Type() && realtimeIsMultiple(previous) == realtimeIsMultiple(field) {
+			loaded[field.GetName()] = previous.GetName()
+		} else {
+			unloaded = append(unloaded, field.GetName())
+		}
+	}
+
+	bound := core.NewRecord(current)
+	setValues := func(source *core.Record) {
+		for name, previousName := range loaded {
+			bound.SetRaw(name, source.GetRaw(previousName))
+		}
+	}
+	if original := record.Original(); original.Id != "" {
+		setValues(original)
+		_ = bound.PostScan() // fails only without an id
+	}
+	setValues(record)
+	bound.MarkAsNotNew()
+	if len(unloaded) > 0 {
+		bound.SetRaw(realtimeUnloadedFieldsKey, unloaded)
+	}
+
+	return bound
+}
+
+func realtimeIsMultiple(field core.Field) bool {
+	multiple, ok := field.(interface{ IsMultiple() bool })
+	return ok && multiple.IsMultiple()
+}
+
+// realtimeUnloadedFieldsKey is a custom record data key (not a valid field name)
+// with the fields that have no loaded value and must not be exported.
+const realtimeUnloadedFieldsKey = "@realtimeUnloadedFields"
+
+// realtimeUndecidedDelivery closes the streams subscribed to a record whose
+// delivery can't be decided, the same as a failed access check.
+func realtimeUndecidedDelivery(app core.App, record *core.Record, cause error) realtimeClientDelivery {
+	collection := record.Collection()
+	prefixes := realtimeSubscriptionPrefixes(realtimeSubscriptionRuleMap(collection, record.Id))
+
+	return realtimeClientDelivery{
+		collectionID: collection.Id,
+		commit: func(client subscriptions.Client, _ []realtimeFrame) {
+			if realtimeClientHasPrefix(client, prefixes) {
+				realtimeAccessFailure(app, record, cause)
+				client.Discard()
+			}
+		},
+	}
 }
 
 func realtimeSubscriptionRuleMap(collection *core.Collection, recordId string) map[string]*string {
@@ -1172,6 +1286,9 @@ func realtimeBuildRecordMessage(
 	// enable hidden fields for superuser subscribers
 	if requestInfo.HasSuperuserAuth() {
 		cleanRecord.Unhide(collection.Fields.FieldNames()...)
+	}
+	if unloaded, ok := record.GetRaw(realtimeUnloadedFieldsKey).([]string); ok {
+		cleanRecord.Hide(unloaded...)
 	}
 
 	// trigger the enrich hooks

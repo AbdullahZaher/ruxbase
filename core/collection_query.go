@@ -48,13 +48,25 @@ func (app *BaseApp) FindAllCollections(collectionTypes ...string) ([]*Collection
 }
 
 // ReloadCachedCollections fetches all collections and caches them into the app store.
+//
+// ruxbase: in a transaction the reload happens after the transaction ends
+// (until then the transaction reads the collections from the database).
 func (app *BaseApp) ReloadCachedCollections() error {
+	if app.deferCollectionsReload() {
+		return nil
+	}
+
+	// ruxbase: the ticket is taken before the load (see publishCachedCollections)
+	ticket := app.collectionsOrder.issued.Add(1)
+
 	collections, err := app.FindAllCollections()
 	if err != nil {
+		// ruxbase: readers query the database until a load succeeds
+		app.publishCachedCollections(ticket, nil)
 		return err
 	}
 
-	app.Store().Set(StoreKeyCachedCollections, collections)
+	app.publishCachedCollections(ticket, collections)
 
 	return nil
 }
@@ -93,8 +105,8 @@ func (app *BaseApp) FindCollectionByNameOrId(nameOrId string) (*Collection, erro
 //   - The returned Collection should be used only for read-only operations.
 //     Avoid directly modifying the returned cached Collection as it will affect
 //     the global cached value even if you don't persist the changes in the database!
-//   - If you are updating a Collection in a transaction and then call this method before commit,
-//     it'll return the cached Collection state and not the one from the uncommitted transaction.
+//   - A transaction that changed the collections reads them from the database, while the
+//     cache outside of it keeps the committed state until the transaction ends.
 //   - The cache is automatically updated on collections db change (create/update/delete).
 //     To manually reload the cache you can call [BaseApp.ReloadCachedCollections].
 func (app *BaseApp) FindCachedCollectionByNameOrId(nameOrId string) (*Collection, error) {
@@ -104,7 +116,7 @@ func (app *BaseApp) FindCachedCollectionByNameOrId(nameOrId string) (*Collection
 		return app.FindCollectionByNameOrId(nameOrId)
 	}
 
-	collections, _ := app.Store().Get(StoreKeyCachedCollections).([]*Collection)
+	collections := app.cachedCollections() // ruxbase: transaction aware
 	if collections == nil {
 		// cache is not initialized yet (eg. run in a system migration)
 		return app.FindCollectionByNameOrId(nameOrId)
@@ -183,8 +195,8 @@ func (app *BaseApp) FindCollectionReferences(collection *Collection, excludeIds 
 //   - The returned Collection should be used only for read-only operations.
 //     Avoid directly modifying the returned cached Collection as it will affect
 //     the global cached value even if you don't persist the changes in the database!
-//   - If you are updating a Collection in a transaction and then call this method before commit,
-//     it'll return the cached Collection state and not the one from the uncommitted transaction.
+//   - A transaction that changed the collections reads them from the database, while the
+//     cache outside of it keeps the committed state until the transaction ends.
 //   - The cache is automatically updated on collections db change (create/update/delete).
 //     To manually reload the cache you can call [BaseApp.ReloadCachedCollections].
 func (app *BaseApp) FindCachedCollectionReferences(collection *Collection, excludeIds ...string) (map[*Collection][]Field, error) {
@@ -194,7 +206,7 @@ func (app *BaseApp) FindCachedCollectionReferences(collection *Collection, exclu
 		return app.FindCollectionReferences(collection, excludeIds...)
 	}
 
-	collections, _ := app.Store().Get(StoreKeyCachedCollections).([]*Collection)
+	collections := app.cachedCollections() // ruxbase: transaction aware
 	if collections == nil {
 		// cache is not initialized yet (eg. run in a system migration)
 		return app.FindCollectionReferences(collection, excludeIds...)

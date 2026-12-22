@@ -200,8 +200,8 @@ func checkedTenantRestriction(app App, collection *Collection, info *RequestInfo
 
 // HasTenantScopedCollections reports whether the app has a tenant scoped collection.
 func HasTenantScopedCollections(app App) bool {
-	collections, ok := app.Store().Get(StoreKeyCachedCollections).([]*Collection)
-	if !ok {
+	collections := cachedCollectionsOf(app) // ruxbase: transaction aware
+	if collections == nil {
 		var err error
 		collections, err = app.FindAllCollections()
 		if err != nil {
