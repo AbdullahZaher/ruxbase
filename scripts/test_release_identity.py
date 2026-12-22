@@ -36,6 +36,12 @@ class ReleaseWorkflowGuardTests(unittest.TestCase):
             with self.subTest(**context):
                 self.assertFalse(preflight_allows(**context))
 
+    def test_the_settings_token_is_read_only_from_the_release_environment(self):
+        jobs = re.split(r"(?m)^  (?=[a-z]+:\n)", WORKFLOW.split("\njobs:\n", 1)[1])
+        holders = [job for job in jobs if "secrets.RUXBASE_RELEASE_SETTINGS_TOKEN" in job]
+        self.assertEqual([job.split(":", 1)[0] for job in holders], ["preflight"])
+        self.assertRegex(holders[0], r"(?m)^    environment: release\n")
+
     def test_publish_still_depends_on_preflight(self):
         self.assertRegex(WORKFLOW, r"(?m)^  publish:\n    needs: preflight\n")
 
