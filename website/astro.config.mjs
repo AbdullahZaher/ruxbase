@@ -27,7 +27,7 @@ export default defineConfig({
       { tag: 'meta', attrs: { property: 'og:image:height', content: '724' } },
       { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
     ],
-    social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/AbdullahZaher/ruxbase' }],
+    social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/ruxbase/ruxbase' }],
     sidebar: [
       { label: 'Getting started', items: [{ autogenerate: { directory: 'getting-started' } }] },
       { label: 'SDKs & Integrations', items: [{ autogenerate: { directory: 'integrations' } }] },
