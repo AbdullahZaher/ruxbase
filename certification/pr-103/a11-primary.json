@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 103,
+  "role": "primary",
+  "candidate": {
+    "commit": "88a7cad1456c46681d22af0eaa8d09203e663ff0",
+    "tree": "6cdda366c09330b34c00d42562f37bda183dcb92",
+    "base": "5850fd5ee14e8ab7cc38bb38c4e2eb8c5b392e23"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "local_4e474ba1-891a-4a18-a406-944723f74ee6",
+    "invoked_at": "2026-12-22T08:55:00Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0",
+      "local_279d07ff-bbc9-4fe8-9b1a-bdd4c0ff78b5"
+    ]
+  },
+  "scope": {
+    "critical": false,
+    "description": "owner name in repository URLs in the roadmap and checklist"
+  },
+  "inspected_files": [
+    "MASTER-CHECKLIST.md",
+    "MASTER-ROADMAP.md"
+  ],
+  "evidence": [
+    {
+      "ref": "external:a11-pr103/ev-diff.patch",
+      "sha256": "2043746f63ef2f3f8fcafee883dd05d3b77a4d282808bcb7cb221680c2194272"
+    },
+    {
+      "ref": "external:a11-pr103/ev-url-counts.txt",
+      "sha256": "15f194bf4398af79744521018e9af4ec9acb1fc62407bdf7153435bc2178441f"
+    },
+    {
+      "ref": "external:a11-pr103/ev-links.txt",
+      "sha256": "9c6f50df575b4c457fb500027b764229956dcbb497a7f18d6244cac282ac46f9"
+    },
+    {
+      "ref": "external:a11-pr103/ev-old-urls.txt",
+      "sha256": "43f7953a0571608344408deb46934431c4e7568ff78b460ac786ddbeff5a4536"
+    },
+    {
+      "ref": "external:a11-pr103/ev-old-links.txt",
+      "sha256": "a1cc0eb0b697c39d78d8250ecb1ebd76613e8c90a777caa99f445523334c4bc2"
+    },
+    {
+      "ref": "external:a11-pr103/ev-docstatus.txt",
+      "sha256": "3a0f7d2406aff15e00914c3ca61941726008c1ec565d0b932e57afffe06d9e5d"
+    },
+    {
+      "ref": "external:a11-pr103/ev-release.txt",
+      "sha256": "ce9e66022cb03db25d6378b90b8c76c3e4bbd94ef67279b91060f14a6c571489"
+    },
+    {
+      "ref": "external:a11-pr103/ev-ci.txt",
+      "sha256": "f2987a8eca7e39f6af9a910765317194be9926ab516b71b6e4757abb8fe7a707"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "cmp base-with-owner-replaced against candidate for both files",
+      "outcome": "pass"
+    },
+    {
+      "command": "node scripts/check-documentation-status.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/check_release_evidence.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/test_release_evidence.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "git diff --check 5850fd5ee14e8ab7cc38bb38c4e2eb8c5b392e23 88a7cad1456c46681d22af0eaa8d09203e663ff0",
+      "outcome": "pass"
+    },
+    {
+      "command": "curl -L each of 28 changed URLs (27 returned 200, 1 returned 404, already unreachable at base)",
+      "outcome": "fail",
+      "finding": "F1"
+    },
+    {
+      "command": "go test ./... and SDK/UI suites",
+      "outcome": "not_run",
+      "reason": "documentation-only change; no code changed"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Pre-existing: cited run 44953924989 cannot be retrieved; the passing ci run on that commit is 44954351401."
+    }
+  ],
+  "limitations": [
+    "Some CI jobs were pending when this record was written; mandatory CI must be green before merge.",
+    "URLs were checked once, without authentication, for reachability only.",
+    "Hash search covered full SHA-256 and Git blob IDs of the two files only.",
+    "Agent assessment only; it grants no merge, release or deployment authority."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-103/a11-primary.md",
+    "sha256": "06b87df687694bcefbcee2a642e7193214f1df15945e56b249b1bb385a5b48d6"
+  }
+}
