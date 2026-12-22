@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 100,
+  "role": "secondary",
+  "candidate": {
+    "commit": "412166da17b7ed620029298fa5e2c196e3da3496",
+    "tree": "6e501a788d9bead780e5141a99d3825ef87eea10",
+    "base": "35cba3f832558867a4f71599f5d96935e9691ba9"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "local_181b4679-86a9-4bd4-bab4-a463f9ffb8ee",
+    "invoked_at": "2026-12-22T05:51:10Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0",
+      "local_279d07ff-bbc9-4fe8-9b1a-bdd4c0ff78b5"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "Docs deployment guard repository identity and its tests; docs links and evidence hash."
+  },
+  "inspected_files": [
+    "docs/RLS.md",
+    "docs/contracts/reference.json",
+    "website/astro.config.mjs",
+    "website/package.json",
+    "website/scripts/check-main-ci.mjs",
+    "website/tests/check-main-ci.test.mjs",
+    ".github/workflows/docs-deploy.yml"
+  ],
+  "evidence": [
+    {
+      "ref": "git diff 35cba3f8 412166da",
+      "sha256": "e8df42ea1bc5f709efbb80dab8faefd90f41f6bdef7611f71c6b230852c94607"
+    },
+    {
+      "ref": "a11-secondary-scratch/inspect-lock.log",
+      "sha256": "c35e6544855ae8d2ee661611fb48b54d631fe196543553af0b531900e9ca2dad"
+    },
+    {
+      "ref": "a11-secondary-scratch/npm-ci.log",
+      "sha256": "6f43f0f083759f0136e91afee81757b1250219b40a9f001d358a0145fcf091e7"
+    },
+    {
+      "ref": "a11-secondary-scratch/foundation.log",
+      "sha256": "cd9342b843484a423ee9e5e1a0b35dff1fa149bf95e3bd0c609f79d686406281"
+    },
+    {
+      "ref": "a11-secondary-scratch/guard-test.log",
+      "sha256": "549de1ad5e9342ed82cc15915c510b670dc1037085604dd5bd51cf1d891c8aa2"
+    },
+    {
+      "ref": "a11-secondary-scratch/probe.log",
+      "sha256": "8e64f3ceb4188af1f916d287324c407cd6a7c14d9b1a39723838c66453bacb56"
+    },
+    {
+      "ref": "a11-secondary-scratch/mutate.log",
+      "sha256": "a2986432995c8311561d0c3928c66f03c5f787fe2f99bb066a789c51fdf20798"
+    },
+    {
+      "ref": "a11-secondary-scratch/probe.mjs",
+      "sha256": "323ca93d3d429779edd28c7fadb1e5bd023b47ae978736547b20134df6d4b7a6"
+    },
+    {
+      "ref": "a11-secondary-scratch/mutate.py",
+      "sha256": "0e5d339480b0cdd735ea5a23dce1d28373d4a983e80686f85f936b0573efcce0"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "node scripts/inspect-lock.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "npm ci --no-audit --no-fund",
+      "outcome": "pass"
+    },
+    {
+      "command": "npm run test:foundation",
+      "outcome": "pass"
+    },
+    {
+      "command": "node --test tests/check-main-ci.test.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "node probe.mjs website/scripts/check-main-ci.mjs (59 adversarial cases, 0 unexpected)",
+      "outcome": "pass"
+    },
+    {
+      "command": "actionlint .github/workflows/docs-deploy.yml",
+      "outcome": "not_run",
+      "reason": "actionlint not installed"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "New tests do not pin response.ok, the 100-run cap, the status check or redirect:'error'."
+    },
+    {
+      "id": "F2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Guard matches runs by workflow display name, not path (unchanged from base)."
+    },
+    {
+      "id": "F3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "github-pages environment has no required reviewer and allows admin bypass (repository setting)."
+    },
+    {
+      "id": "F4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Legacy repository references remain outside the guard."
+    }
+  ],
+  "limitations": [
+    "Guard run with stubbed fetch; docs-deploy not dispatched.",
+    "Local Node v26.13.0; CI pins 25.2.1.",
+    "No site build, test:ai, browser or Lighthouse checks.",
+    "actionlint not available.",
+    "Some PR checks pending and gate/agent-certification failing at inspection time.",
+    "Implementer session ids taken from the task statement."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-100/a11-secondary.md",
+    "sha256": "64fea9dbaa668fc1a247e6d771fc0c15956955bf64a5b7014e037699ec0c289f"
+  }
+}
