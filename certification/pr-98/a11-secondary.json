@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 98,
+  "role": "secondary",
+  "candidate": {
+    "commit": "639ab300c41593255a5292dc45388c3c59f441c3",
+    "tree": "48a55a283308b793339c23087f890e44f534b5c8",
+    "base": "3581372ea155eca5970dfdc4a50dce0358e20edc"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-haiku-5-5",
+    "session_id": "local_e07e6a64-3528-4d7d-affc-993668045c77",
+    "invoked_at": "2026-12-22T05:02:52Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_279d07ff-bbc9-4fe8-9b1a-bdd4c0ff78b5",
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "summary": "touches .github/workflows/docs-deploy.yml, AGENTS.md and scripts/*"
+  },
+  "inspected_files": [
+    ".github/workflows/docs-deploy.yml",
+    "AGENTS.md",
+    "README.md",
+    "assets/benchmarks/ruxbase-latency.svg",
+    "assets/benchmarks/ruxbase-throughput.svg",
+    "docs/architecture/documentation-publishing.md",
+    "docs/public/concepts/authentication.md",
+    "docs/public/concepts/collections.md",
+    "docs/public/concepts/fields.md",
+    "docs/public/concepts/files.md",
+    "docs/public/concepts/records.md",
+    "docs/public/concepts/relations.md",
+    "docs/public/concepts/rules.md",
+    "docs/public/extend-go/data-hooks.md",
+    "docs/public/extend-go/overview.md",
+    "docs/public/extend-js/data-migrations.md",
+    "docs/public/extend-js/overview.md",
+    "docs/public/getting-started/create-app.md",
+    "docs/public/getting-started/developer-tooling.md",
+    "docs/public/index.md",
+    "docs/public/integrations/example-app.md",
+    "docs/public/integrations/javascript.md",
+    "docs/public/integrations/nextjs.md",
+    "docs/public/integrations/overview.md",
+    "docs/public/integrations/react.md",
+    "docs/public/integrations/rest.md",
+    "docs/public/operations/deployment.md",
+    "docs/public/operations/recovery.md",
+    "docs/public/postgresql/overview.md",
+    "docs/public/quickstart.md",
+    "docs/public/reference/account-api.md",
+    "docs/public/reference/file-api.md",
+    "docs/public/reference/records-api.md",
+    "docs/public/using-ai.md",
+    "scripts/create-ruxbase-app.mjs",
+    "scripts/test-create-ruxbase-app.mjs",
+    "starters/nextjs/README.md",
+    "starters/react/README.md",
+    "ui/.env",
+    "ui/dist/assets/docsAuthWithOAuth2-C3aFDiVC.js",
+    "ui/dist/assets/docsAuthWithOAuth2-HLTnDVSx.js",
+    "ui/dist/assets/docsCreate-BxVDK97Y.js",
+    "ui/dist/assets/docsCreate-C1UqkqEz.js",
+    "ui/dist/assets/docsRealtime-B9g6szOk.js",
+    "ui/dist/assets/docsRealtime-C06IiqD9.js",
+    "ui/dist/assets/docsUpdate-CQVBirHZ.js",
+    "ui/dist/assets/docsUpdate-CqiTtVWR.js",
+    "ui/dist/assets/index-Djcq32Sx.js",
+    "ui/dist/assets/index-OomrrWUX.js",
+    "ui/dist/assets/pageConfirmEmailChange-BGNKTLVz.js",
+    "ui/dist/assets/pageConfirmEmailChange-GnJs0ZDq.js",
+    "ui/dist/assets/pageConfirmPasswordReset-BUxxEXzU.js",
+    "ui/dist/assets/pageConfirmPasswordReset-DmkIV3CN.js",
+    "ui/dist/assets/pageConfirmVerification-B2mdmvno.js",
+    "ui/dist/assets/pageConfirmVerification-BeBk_Y4C.js",
+    "ui/dist/assets/pageInstaller-Bw779IX5.js",
+    "ui/dist/assets/pageInstaller-CG5V0gil.js",
+    "ui/dist/index.html",
+    "website/README.md",
+    "website/scripts/check-build.mjs",
+    "website/scripts/site-config.mjs"
+  ],
+  "evidence": [
+    {
+      "ref": "git show 639ab300c41593255a5292dc45388c3c59f441c3:.github/workflows/docs-deploy.yml",
+      "sha256": "b4e781060f0bc9a84c018e8520b4c781af141900dfd3a52e00a3e4b2df9ade2c"
+    },
+    {
+      "ref": "git show 639ab300c41593255a5292dc45388c3c59f441c3:ui/.env",
+      "sha256": "08a0d51fd0b15e1024a747e0af3dd136a7d2e2e0654f2eb3e5d9b1e334f09bff"
+    },
+    {
+      "ref": "git show 639ab300c41593255a5292dc45388c3c59f441c3:ui/dist/index.html",
+      "sha256": "af44a7fba63c63c2bbdb706c13475b087552f0602303fae88d5541f9bfcbcc35"
+    },
+    {
+      "ref": "git show 639ab300c41593255a5292dc45388c3c59f441c3:scripts/test-create-ruxbase-app.mjs",
+      "sha256": "25896460dd69780b965faecd54b5df43b959610fd638485c2acce41d621b4375"
+    },
+    {
+      "ref": "git show 639ab300c41593255a5292dc45388c3c59f441c3:scripts/create-ruxbase-app.mjs",
+      "sha256": "f5a1a018e5339d4be16bb3a18a99165034eeed1be20390d4b252b22f67a7250f"
+    },
+    {
+      "ref": "git show 639ab300c41593255a5292dc45388c3c59f441c3:AGENTS.md",
+      "sha256": "e7a60e46fd167ce16e2fdaa792e16ce5908f058ca6a399a7c13ad033bdba05fd"
+    },
+    {
+      "ref": "git show 639ab300c41593255a5292dc45388c3c59f441c3:website/scripts/site-config.mjs",
+      "sha256": "d63c471ee9fd666896db086de6c7b6dbd3ba8bc741352c47d999f83ff6b9f542"
+    },
+    {
+      "ref": "git show 639ab300c41593255a5292dc45388c3c59f441c3:README.md",
+      "sha256": "fa1e77ca2e41703a70499489ab7ca8d48230bf4bd5971fb57aa3c1802f59297d"
+    },
+    {
+      "ref": "git show 639ab300c41593255a5292dc45388c3c59f441c3:bench/results/20261122-122216-matched-supabase.jsonl",
+      "sha256": "f398a23edd6c961da76bfc28d34053fcd0d3e7105d3e2b436a400027a7d92627"
+    },
+    {
+      "ref": "git show 639ab300c41593255a5292dc45388c3c59f441c3:bench/results/20261122-124102-matched-supabase-tuned.jsonl",
+      "sha256": "55982ffd58c227afcc811c603dcba9744ff7d02f9e7de5d3eb7102eae9b2b741"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "node scripts/check-documentation-status.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "node scripts/check-starter-locks.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "node --test scripts/test-create-ruxbase-app.mjs scripts/test-ruxbase-doctor.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "node --test scripts/test-ai-project-eval.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "node --check scripts/check-starter-browser.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "node --check scripts/create-ruxbase-app.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m py_compile scripts/test-starters-e2e.py scripts/check-nextjs-session.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "npm ci && npm run build && npm run test:foundation (website, scratch clone at candidate)",
+      "outcome": "pass"
+    },
+    {
+      "command": "normalised comparison of renamed ui/dist/assets chunks and modified text files vs base",
+      "outcome": "pass"
+    },
+    {
+      "command": "recomputed benchmark averages from bench/results raw JSONL vs README table",
+      "outcome": "pass"
+    },
+    {
+      "command": "docker compose starter E2E: python3 scripts/test-starters-e2e.py (RUXBASE_STARTER_E2E=1)",
+      "outcome": "not_run",
+      "reason": "requires Docker and a full UI build; not available in this review"
+    },
+    {
+      "command": "scripts/agent_certification_gate.py against live PR #98",
+      "outcome": "not_run",
+      "reason": "no GitHub API access used by this review"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "docs/architecture/documentation-platform.md:11 still names the old origin as the initial site base"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "scripts/test-create-ruxbase-app.mjs lacks a negative assertion against the old origin"
+    },
+    {
+      "id": "F3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "website build reports static route coverage 58/61; not compared with base"
+    },
+    {
+      "id": "F4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "PB_RELEASES org ruxbase/ruxbase not verified against GitHub"
+    },
+    {
+      "id": "F5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "tracked graphify-out generated files still reference old origin; unchanged by this PR"
+    }
+  ],
+  "limitations": [
+    "Docker starter E2E not run",
+    "no live GitHub API or gate run against PR #98",
+    "Pages guard verified by reading and diff, not by deployment",
+    "website build run from a local clone, not a GitHub checkout",
+    "primary A11 record not read"
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-98/a11-secondary.md",
+    "sha256": "53701fa564486d893881ea3a80ae63a0105f1a0e3b03702318c8f0e74836e14b"
+  }
+}
