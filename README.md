@@ -70,7 +70,7 @@ Developer tooling delivery and exact-commit verification are documented in the [
 
 ## Benchmarks
 
-In a November 2026 public API benchmark run from a clean source revision, three Ruxbase nodes handled **7,347 inserts/s** at concurrency 200, **5.36×** the **1,372 inserts/s** of Supabase Self-Hosted v0.8.4 in its default configuration. Each stack had 5 CPUs and 6 GiB of RAM. A single Ruxbase instance handled 4,707 inserts/s under the same limits.
+In a November 2026 public API benchmark run with a clean harness source revision (`66d34926`; the measured images were built from `feaa7451`, see the configuration notes), three Ruxbase nodes handled **7,347 inserts/s** at concurrency 200, **5.36×** the **1,372 inserts/s** of Supabase Self-Hosted v0.8.4 in its default configuration. Each stack had 5 CPUs and 6 GiB of RAM. A single Ruxbase instance handled 4,707 inserts/s under the same limits.
 
 ![Insert and mixed read throughput at concurrency 200, Ruxbase compared with default-configured Supabase Self-Hosted](assets/benchmarks/ruxbase-throughput.svg)
 
@@ -87,7 +87,7 @@ At concurrency 200, three Ruxbase nodes also served 6,543 mixed reads/s, compare
 |---|---:|---:|---:|---:|---:|
 | Ruxbase (3 nodes) | 200 | 7,347.26 | 6,542.97 | 65.44 | 72.38 |
 | Ruxbase (1 node) | 200 | 4,707.24 | 5,618.25 | 102.57 | 96.82 |
-| Supabase Self-Hosted (default) | 200 | 1,371.71 | 1,939.66 | 251.57 | 121.60 |
+| Supabase Self-Hosted (default) | 200 | 1,371.71 | 1,939.66 | 251.58 | 121.60 |
 | Ruxbase (3 nodes) | 50 | 7,135.85 | 5,141.56 | 30.26 | 35.72 |
 | Ruxbase (1 node) | 50 | 4,809.43 | 6,248.65 | 25.77 | 21.48 |
 | Supabase Self-Hosted (default) | 50 | 1,860.71 | 1,969.38 | 63.23 | 63.38 |

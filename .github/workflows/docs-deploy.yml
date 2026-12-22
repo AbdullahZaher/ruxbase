@@ -104,7 +104,7 @@ jobs:
           import os, json, urllib.request, time, hashlib
           base = os.environ['PAGE_URL'].rstrip('/') + '/'
           expected = os.environ['EXPECTED_COMMIT']
-          if base != 'https://abdullahzaher.github.io/ruxbase/':
+          if base != 'https://ruxbase.github.io/ruxbase/':
               raise SystemExit('Unexpected Pages URL: ' + base)
           def get(path):
               with urllib.request.urlopen(base + path, timeout=15) as response:
