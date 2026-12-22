@@ -13,8 +13,8 @@ PACKAGES = ("./examples/base", "./cmd/ruxbase-import")
 TARGETS = (*(("linux", arch) for arch in ("amd64", "arm64", "arm", "s390x", "ppc64le")),
            *((system, arch) for system in ("darwin", "windows") for arch in ("amd64", "arm64")))
 PREFIXES = ("license", "licence", "copying", "notice", "patents", "authors")
-# notices kept outside the linked package directories: generated data whose source license is elsewhere
-EXTRA = {"github.com/dlclark/regexp2/v2": ("internal/unicodegen/UNICODE-LICENSE.txt",)}
+# notices the prefixes miss: ported code (ATTRIB) and generated data whose source license is elsewhere
+EXTRA = {"github.com/dlclark/regexp2/v2": ("ATTRIB", "internal/unicodegen/UNICODE-LICENSE.txt")}
 
 
 @functools.lru_cache(maxsize=None)
