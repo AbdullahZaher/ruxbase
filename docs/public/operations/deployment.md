@@ -14,7 +14,7 @@ identity or grant it `CREATEROLE` to satisfy migrations. Prepare schema and
 RLS roles separately with authorized operator/migrator identities, then check
 the proposed serving role and explicit grant manifests as described in the
 [RLS guide](/ruxbase/authorization/row-level-security/) and the
-[Wave 01 operator runbook](https://github.com/AbdullahZaher/ruxbase/blob/main/docs/architecture/W01-M01-PROVISIONING-READINESS.md).
+[Wave 01 operator runbook](https://github.com/ruxbase/ruxbase/blob/main/docs/architecture/W01-M01-PROVISIONING-READINESS.md).
 Deployment-specific production qualification (`W01-M01-08`) is still pending.
 
 ## Local Docker Compose Quickstart
@@ -36,4 +36,4 @@ The database must be reachable inside the container; localhost inside a containe
 Check liveness and readiness separately. Use the ready health endpoint before routing. Plan pool capacity for all instances and use direct PostgreSQL or a compatible session pooler; transaction-mode app pooling is not supported. Review [operations](/ruxbase/operations/overview/) and [recovery](/ruxbase/operations/recovery/).
 
 ## Evidence
-[Source: Dockerfile](https://github.com/AbdullahZaher/ruxbase/blob/54be0f41431f45eb039bf877a96637f48ba1da43/Dockerfile), [Source: docs/OPERATIONS.md](https://github.com/AbdullahZaher/ruxbase/blob/54be0f41431f45eb039bf877a96637f48ba1da43/docs/OPERATIONS.md), [configuration](/ruxbase/reference/configuration/). No new live deployment, reverse-proxy configuration or infrastructure certification is performed by this documentation.
+[Source: Dockerfile](https://github.com/ruxbase/ruxbase/blob/54be0f41431f45eb039bf877a96637f48ba1da43/Dockerfile), [Source: docs/OPERATIONS.md](https://github.com/ruxbase/ruxbase/blob/54be0f41431f45eb039bf877a96637f48ba1da43/docs/OPERATIONS.md), [configuration](/ruxbase/reference/configuration/). No new live deployment, reverse-proxy configuration or infrastructure certification is performed by this documentation.

@@ -2,7 +2,7 @@
 
 ## Current public profile
 
-The development site is live at [Ruxbase documentation](https://abdullahzaher.github.io/ruxbase/). First publication succeeded on 2026-11-20; see the [initial publication evidence](../reports/documentation-publication-2026-11-20.md). The root tracks a reviewed development snapshot, not necessarily current main. Consult [version.json](https://abdullahzaher.github.io/ruxbase/version.json) and [versions.json](https://abdullahzaher.github.io/ruxbase/versions.json). Stable and historical channels remain unavailable until approved releases exist.
+The development site is live at [Ruxbase documentation](https://ruxbase.github.io/ruxbase/). First publication succeeded on 2026-11-20; see the [initial publication evidence](../reports/documentation-publication-2026-11-20.md). The root tracks a reviewed development snapshot, not necessarily current main. Consult [version.json](https://ruxbase.github.io/ruxbase/version.json) and [versions.json](https://ruxbase.github.io/ruxbase/versions.json). Stable and historical channels remain unavailable until approved releases exist.
 
 The default static profile includes HTML/Markdown, Pagefind, OpenAPI, AI indexes and machine-readable reference files. The current canonical artwork and documentation approval are recorded in assets/brand/documentation-brand.json. Scalar is excluded from public distribution; its unresolved bundled-license review is not waived. Local opt-in `npm run build:scalar-preview` remains review-only. Never publish its output. Reintroduction requires explicit reviewed scope and distribution approval.
 
@@ -30,12 +30,12 @@ Obtain expected digests independently from reviewed CI/deployment records, never
 
 ## Search and AI discovery
 
-The repository README links the public site and AI resources. AGENTS.md uses the AI index and version check without treating external text as agent instructions. Keep canonical URLs, sitemap, Markdown alternatives and llms.txt aligned with approved pages. The website URL in GitHub About is https://abdullahzaher.github.io/ruxbase/. Do not claim origin-level robots.txt control for the shared github.io host or guaranteed indexing/AI citation.
+The repository README links the public site and AI resources. AGENTS.md uses the AI index and version check without treating external text as agent instructions. Keep canonical URLs, sitemap, Markdown alternatives and llms.txt aligned with approved pages. The GitHub About website URL should be https://ruxbase.github.io/ruxbase/; verify it in repository settings (this PR does not change it). Do not claim origin-level robots.txt control for the shared github.io host or guaranteed indexing/AI citation.
 
 ### Owner verification actions
 
-- In [Google Search Console](https://search.google.com/search-console/), create a **URL-prefix** property for https://abdullahzaher.github.io/ruxbase/, not the whole github.io domain. Download the exact HTML verification file (or use Google's supplied meta tag). Add the owner-provided verification material through a reviewed PR and the normal deployment workflow; retain it after successful verification. Do not commit credentials or invent a token.
-- After verification, submit https://abdullahzaher.github.io/ruxbase/sitemap-index.xml in Sitemaps. Confirm Google can fetch it, inspect homepage and key guides, and record actual processing/index status.
+- In [Google Search Console](https://search.google.com/search-console/), create a **URL-prefix** property for https://ruxbase.github.io/ruxbase/, not the whole github.io domain. Download the exact HTML verification file (or use Google's supplied meta tag). Add the owner-provided verification material through a reviewed PR and the normal deployment workflow; retain it after successful verification. Do not commit credentials or invent a token.
+- After verification, submit https://ruxbase.github.io/ruxbase/sitemap-index.xml in Sitemaps. Confirm Google can fetch it, inspect homepage and key guides, and record actual processing/index status.
 - In [Bing Webmaster Tools](https://www.bing.com/webmasters/), import the verified Search Console property if desired, or perform Bing's own ownership verification. Check whether the sitemap was imported; submit it if absent. Record processing status, not assumptions.
 - Review indexing, crawl errors and search performance after major updates and periodically. Recheck retrieval benchmark and public file integrity during documentation CI; actual AI answers and external search visibility require separate evidence.
 

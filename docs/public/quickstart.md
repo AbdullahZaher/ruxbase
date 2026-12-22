@@ -9,7 +9,7 @@ Ruxbase provides two ways to start locally. **Docker Compose is recommended** fo
 
 ## Option A: Docker Compose (recommended)
 
-**Prerequisites:** Docker Engine/Desktop with Compose v2, internet access to build the image and download dependencies, a free port 8090, and a checkout of the [Ruxbase source](https://github.com/AbdullahZaher/ruxbase). OpenSSL is optional for password generation.
+**Prerequisites:** Docker Engine/Desktop with Compose v2, internet access to build the image and download dependencies, a free port 8090, and a checkout of the [Ruxbase source](https://github.com/ruxbase/ruxbase). OpenSSL is optional for password generation.
 
 Create a private credentials file. On macOS/Linux with OpenSSL:
 
@@ -51,7 +51,7 @@ To restart without rebuilding, run `docker compose --env-file .env.quickstart up
 
 For diagnostics, use `docker compose --env-file .env.quickstart ps` and `docker compose --env-file .env.quickstart logs --tail=100 ruxbase postgres`; keep logs and connection credentials private.
 
-The older [docker-compose.dev.yml](https://github.com/AbdullahZaher/ruxbase/blob/main/docker-compose.dev.yml) runs only a development PostgreSQL service. You do not need it for this Quickstart, and you should not start both stacks on the same database accidentally.
+The older [docker-compose.dev.yml](https://github.com/ruxbase/ruxbase/blob/main/docker-compose.dev.yml) runs only a development PostgreSQL service. You do not need it for this Quickstart, and you should not start both stacks on the same database accidentally.
 
 ## Option B: Go + embedded PostgreSQL
 

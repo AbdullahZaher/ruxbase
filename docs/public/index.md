@@ -14,14 +14,14 @@ Powerful by design. Lightweight by default.
 
 The development documentation is published from reviewed GitHub Pages snapshots.
 For checkout-specific installation guidance and compatibility limits, consult the
-[project README](https://github.com/AbdullahZaher/ruxbase/blob/main/README.md)
-and the published [version identity](https://abdullahzaher.github.io/ruxbase/version.json).
+[project README](https://github.com/ruxbase/ruxbase/blob/main/README.md)
+and the published [version identity](https://ruxbase.github.io/ruxbase/version.json).
 Review [compatibility](/ruxbase/migration/compatibility/)
 and [operational guidance](/ruxbase/operations/overview/)
 before choosing a deployment configuration.
 
-[Source code](https://github.com/AbdullahZaher/ruxbase) ·
-[Releases](https://github.com/AbdullahZaher/ruxbase/releases)
+[Source code](https://github.com/ruxbase/ruxbase) ·
+[Releases](https://github.com/ruxbase/ruxbase/releases)
 
 [Start with the quickstart](/ruxbase/getting-started/quickstart/).
 

@@ -104,7 +104,7 @@ async function main() {
       "Use npm ci (locked, no npm install) then npm run build and npm run dev.\n"+
       "Ruxbase backend: http://127.0.0.1:8090; run the root Docker Compose Quickstart.\n"+
       "Create the example posts collection and ordinary test users. Never put admin or database credentials into browser code.\n"+
-      "See https://abdullahzaher.github.io/ruxbase/llms-integrations.txt and https://abdullahzaher.github.io/ruxbase/integrations/server-side/\n"+
+      "See https://ruxbase.github.io/ruxbase/llms-integrations.txt and https://ruxbase.github.io/ruxbase/integrations/server-side/\n"+
       "Next.js protected session API requires a trusted RUXBASE_APP_ORIGIN, strict Origin validation and HTTPS in production.\n");
     out({ok:true,framework,name,target,install:"npm ci",launch:"npm run dev"},
         "Created "+framework+" starter at "+target+"\nNext: cd "+target+" && npm ci && npm run dev");

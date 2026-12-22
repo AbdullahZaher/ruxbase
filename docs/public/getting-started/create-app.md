@@ -75,7 +75,7 @@ For safe CLI flags, machine-readable output, setup checks and the opt-in AI eval
 Use the deterministic tool command rather than asking an AI assistant to invent integration APIs:
 
 ```text
-Read https://abdullahzaher.github.io/ruxbase/llms-integrations.txt and the current repo docs.
+Read https://ruxbase.github.io/ruxbase/llms-integrations.txt and the current repo docs.
 Generate a React or Next.js project using scripts/create-ruxbase-app.mjs.
 Start Ruxbase separately with the documented Docker Compose Quickstart.
 Use the ordinary users/posts example schema, not a superuser client.
@@ -83,4 +83,4 @@ Build the generated app and verify /api/health and owner-only draft access.
 Do not claim production readiness or real user session security from this starter.
 ```
 
-See the checked-in [AI project tasks](https://github.com/AbdullahZaher/ruxbase/blob/main/starters/ai-tasks.json) and [Developer Experience delivery status](https://github.com/AbdullahZaher/ruxbase/blob/main/docs/architecture/developer-experience-status.md). The CI tests deterministically generated project build, browser login, draft isolation, theme rendering and API proxy integration using a disposable Ruxbase/PostgreSQL setup. It is an executable scaffold acceptance proxy, **not** a measurement of open-ended LLM answer quality or tool-use reliability.
+See the checked-in [AI project tasks](https://github.com/ruxbase/ruxbase/blob/main/starters/ai-tasks.json) and [Developer Experience delivery status](https://github.com/ruxbase/ruxbase/blob/main/docs/architecture/developer-experience-status.md). The CI tests deterministically generated project build, browser login, draft isolation, theme rendering and API proxy integration using a disposable Ruxbase/PostgreSQL setup. It is an executable scaffold acceptance proxy, **not** a measurement of open-ended LLM answer quality or tool-use reliability.

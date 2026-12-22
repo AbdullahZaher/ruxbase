@@ -25,4 +25,4 @@ Replace symbolic values within your HTTP library; do not paste actual tokens int
 Status depends on endpoint, validation and configured rules. A denied show/update/delete can return 404. Check the HTTP result before decoding; don't decode an empty body. Client retries of mutations require application-level reconciliation, not assumptions of idempotency.
 
 ## Evidence
-[tested HTTP listing helper](/ruxbase/integrations/rest/); [scoped OpenAPI](/ruxbase/openapi.json); [Source: tests/sdk/js/sdk.test.js](https://github.com/AbdullahZaher/ruxbase/blob/54be0f41431f45eb039bf877a96637f48ba1da43/tests/sdk/js/sdk.test.js). The POST body is an illustrative schema-specific example; no universal idempotency contract is asserted.
+[tested HTTP listing helper](/ruxbase/integrations/rest/); [scoped OpenAPI](/ruxbase/openapi.json); [Source: tests/sdk/js/sdk.test.js](https://github.com/ruxbase/ruxbase/blob/54be0f41431f45eb039bf877a96637f48ba1da43/tests/sdk/js/sdk.test.js). The POST body is an illustrative schema-specific example; no universal idempotency contract is asserted.

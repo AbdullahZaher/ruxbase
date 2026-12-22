@@ -1,6 +1,6 @@
 # Ruxbase documentation website
 
-The [official development documentation](https://abdullahzaher.github.io/ruxbase/) is live on GitHub Pages. See the [publishing and discovery runbook](../docs/architecture/documentation-publishing.md), [initial publication evidence](../docs/reports/documentation-publication-2026-11-20.md) and [architecture plan and implementation history](../docs/architecture/documentation-platform.md).
+The [official development documentation](https://ruxbase.github.io/ruxbase/) is live on GitHub Pages. See the [publishing and discovery runbook](../docs/architecture/documentation-publishing.md), [initial publication evidence](../docs/reports/documentation-publication-2026-11-20.md) and [architecture plan and implementation history](../docs/architecture/documentation-platform.md).
 
 ## Source and build
 
@@ -40,4 +40,4 @@ Scalar 1.69.2 is an optional **local-only** preview: use `npm run build:scalar-p
 
 ## Deploy and recover
 
-Use the reviewed main-only docs-deploy workflow after all six exact-main push workflows succeed. The public site can intentionally lag main; check [version.json](https://abdullahzaher.github.io/ruxbase/version.json). Deployment verifies the published manifest and representative file digests. Retain reviewed snapshots and external digests beyond the 30-day CI retention period. For local recovery use scripts/recover-docs-snapshot.py with trusted archive/manifest SHA-256 and expected source commit; actual remote rollback requires separate authorization. See the publishing runbook for owner-side search verification and maintenance.
+Use the reviewed main-only docs-deploy workflow after all six exact-main push workflows succeed. The public site can intentionally lag main; check [version.json](https://ruxbase.github.io/ruxbase/version.json). Deployment verifies the published manifest and representative file digests. Retain reviewed snapshots and external digests beyond the 30-day CI retention period. For local recovery use scripts/recover-docs-snapshot.py with trusted archive/manifest SHA-256 and expected source commit; actual remote rollback requires separate authorization. See the publishing runbook for owner-side search verification and maintenance.

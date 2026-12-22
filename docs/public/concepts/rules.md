@@ -24,4 +24,4 @@ Test guest, owner, and a separate authenticated user with the same application c
 Direct SQL is a separate boundary. Read [RLS policy compilation and limits](/ruxbase/authorization/row-level-security/); request-dependent rules need not be compilable for direct SQL. Do not assume the privileged application role is constrained by all generated policies.
 
 ## Evidence
-[Source: tests/sdk/js/sdk.test.js](https://github.com/AbdullahZaher/ruxbase/blob/54be0f41431f45eb039bf877a96637f48ba1da43/tests/sdk/js/sdk.test.js) includes guest filtering and denied ordinary-user writes. [Source: docs/RLS.md](https://github.com/AbdullahZaher/ruxbase/blob/54be0f41431f45eb039bf877a96637f48ba1da43/docs/RLS.md) defines direct database limitations.
+[Source: tests/sdk/js/sdk.test.js](https://github.com/ruxbase/ruxbase/blob/54be0f41431f45eb039bf877a96637f48ba1da43/tests/sdk/js/sdk.test.js) includes guest filtering and denied ordinary-user writes. [Source: docs/RLS.md](https://github.com/ruxbase/ruxbase/blob/54be0f41431f45eb039bf877a96637f48ba1da43/docs/RLS.md) defines direct database limitations.

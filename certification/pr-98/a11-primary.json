@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 98,
+  "role": "primary",
+  "candidate": {
+    "commit": "639ab300c41593255a5292dc45388c3c59f441c3",
+    "tree": "48a55a283308b793339c23087f890e44f534b5c8",
+    "base": "3581372ea155eca5970dfdc4a50dce0358e20edc"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-haiku-5-5",
+    "session_id": "local_38425834-ef87-4601-9663-6dfed3a832f3",
+    "invoked_at": "2026-12-22T05:02:10Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_279d07ff-bbc9-4fe8-9b1a-bdd4c0ff78b5",
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "critical_reason": ".github/workflows/docs-deploy.yml, AGENTS.md, scripts/ changed; secondary assessment required"
+  },
+  "inspected_files": [
+    ".github/workflows/docs-deploy.yml",
+    "AGENTS.md",
+    "README.md",
+    "assets/benchmarks/ruxbase-latency.svg",
+    "assets/benchmarks/ruxbase-throughput.svg",
+    "docs/architecture/documentation-publishing.md",
+    "docs/public/concepts/authentication.md",
+    "docs/public/concepts/collections.md",
+    "docs/public/concepts/fields.md",
+    "docs/public/concepts/files.md",
+    "docs/public/concepts/records.md",
+    "docs/public/concepts/relations.md",
+    "docs/public/concepts/rules.md",
+    "docs/public/extend-go/data-hooks.md",
+    "docs/public/extend-go/overview.md",
+    "docs/public/extend-js/data-migrations.md",
+    "docs/public/extend-js/overview.md",
+    "docs/public/getting-started/create-app.md",
+    "docs/public/getting-started/developer-tooling.md",
+    "docs/public/index.md",
+    "docs/public/integrations/example-app.md",
+    "docs/public/integrations/javascript.md",
+    "docs/public/integrations/nextjs.md",
+    "docs/public/integrations/overview.md",
+    "docs/public/integrations/react.md",
+    "docs/public/integrations/rest.md",
+    "docs/public/operations/deployment.md",
+    "docs/public/operations/recovery.md",
+    "docs/public/postgresql/overview.md",
+    "docs/public/quickstart.md",
+    "docs/public/reference/account-api.md",
+    "docs/public/reference/file-api.md",
+    "docs/public/reference/records-api.md",
+    "docs/public/using-ai.md",
+    "scripts/create-ruxbase-app.mjs",
+    "scripts/test-create-ruxbase-app.mjs",
+    "starters/nextjs/README.md",
+    "starters/react/README.md",
+    "ui/.env",
+    "ui/dist/assets/docsAuthWithOAuth2-C3aFDiVC.js",
+    "ui/dist/assets/docsAuthWithOAuth2-HLTnDVSx.js",
+    "ui/dist/assets/docsCreate-BxVDK97Y.js",
+    "ui/dist/assets/docsCreate-C1UqkqEz.js",
+    "ui/dist/assets/docsRealtime-B9g6szOk.js",
+    "ui/dist/assets/docsRealtime-C06IiqD9.js",
+    "ui/dist/assets/docsUpdate-CQVBirHZ.js",
+    "ui/dist/assets/docsUpdate-CqiTtVWR.js",
+    "ui/dist/assets/index-Djcq32Sx.js",
+    "ui/dist/assets/index-OomrrWUX.js",
+    "ui/dist/assets/pageConfirmEmailChange-BGNKTLVz.js",
+    "ui/dist/assets/pageConfirmEmailChange-GnJs0ZDq.js",
+    "ui/dist/assets/pageConfirmPasswordReset-BUxxEXzU.js",
+    "ui/dist/assets/pageConfirmPasswordReset-DmkIV3CN.js",
+    "ui/dist/assets/pageConfirmVerification-B2mdmvno.js",
+    "ui/dist/assets/pageConfirmVerification-BeBk_Y4C.js",
+    "ui/dist/assets/pageInstaller-Bw779IX5.js",
+    "ui/dist/assets/pageInstaller-CG5V0gil.js",
+    "ui/dist/index.html",
+    "website/README.md",
+    "website/scripts/check-build.mjs",
+    "website/scripts/site-config.mjs"
+  ],
+  "evidence": [
+    {
+      "ref": "bench/results/20261122-122216-matched-supabase.jsonl",
+      "sha256": "f398a23edd6c961da76bfc28d34053fcd0d3e7105d3e2b436a400027a7d92627"
+    },
+    {
+      "ref": "bench/results/20261122-124102-matched-supabase-tuned.jsonl",
+      "sha256": "55982ffd58c227afcc811c603dcba9744ff7d02f9e7de5d3eb7102eae9b2b741"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "node --test scripts/test-create-ruxbase-app.mjs (git archive of 639ab300)",
+      "outcome": "pass"
+    },
+    {
+      "command": "python recomputation of all benchmark cells from bench/results/*.jsonl (mean of 3 trials)",
+      "outcome": "pass"
+    },
+    {
+      "command": "sha256sum of bench/results/*.jsonl against W11-06 record",
+      "outcome": "pass"
+    },
+    {
+      "command": "normalized comparison of changed ui/dist bundles against base",
+      "outcome": "pass"
+    },
+    {
+      "command": "gh pr view 98 --repo ruxbase/ruxbase (head, state, base)",
+      "outcome": "pass"
+    },
+    {
+      "command": "curl canonical and old Pages version.json",
+      "outcome": "pass"
+    },
+    {
+      "command": "website build and scripts/check-build.mjs",
+      "outcome": "not_run",
+      "reason": "requires npm ci and build; not executed in read-only review"
+    },
+    {
+      "command": "ui build (npm ci, vite build)",
+      "outcome": "not_run",
+      "reason": "dependency install not performed in read-only review"
+    },
+    {
+      "command": "agent-certification gate script against PR 98",
+      "outcome": "not_run",
+      "reason": "no certification record exists in the candidate tree; gate runs in the workflow"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "website/astro.config.mjs line 30 GitHub social link still points to github.com/AbdullahZaher/ruxbase"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "headline 5.36x is default-config only; tuned Supabase 2,822.51 inserts/s gives about 2.60x, not stated in headline"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "README intro no longer names the PocketBase v0.40.6 base version explicitly"
+    },
+    {
+      "id": "F4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "critical scope: secondary independent agent assessment required"
+    }
+  ],
+  "limitations": [
+    "website build, UI build and dependency installation not run",
+    "sitemap and robots output not checked; generated at build time",
+    "gate script not executed against PR 98",
+    "benchmark results not independently reproduced",
+    "agent technical certification only; not owner acceptance, merge or release authorization"
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-98/a11-primary.md",
+    "sha256": "5d3dc598075ac92c4b1d03f794791812c246fe2725ddf4627ce0a81587844703"
+  },
+  "recorded_at": "2026-12-22T05:02:54Z"
+}
