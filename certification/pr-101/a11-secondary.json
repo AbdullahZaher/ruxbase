@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 101,
+  "role": "secondary",
+  "candidate": {
+    "commit": "65a4e0258062d1dbecddda54e29d6e5ad97512fe",
+    "tree": "501d7d02624db47f26873664d0926648a43dfe24",
+    "base": "4fcc1fa8bd86f22d052ac1d8a5e646aa7e192311"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "local_181b4679-86a9-4bd4-bab4-a463f9ffb8ee",
+    "invoked_at": "2026-12-22T06:13:49Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0",
+      "local_279d07ff-bbc9-4fe8-9b1a-bdd4c0ff78b5"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "Release workflow guard, publication gate, certification gate default, signing identity, CI test step, links."
+  },
+  "inspected_files": [
+    ".github/ISSUE_TEMPLATE/bug_report.yml",
+    ".github/ISSUE_TEMPLATE/config.yml",
+    ".github/SECURITY.md",
+    ".github/workflows/ci.yml",
+    ".github/workflows/release.yaml",
+    ".goreleaser.yaml",
+    "CONTRIBUTING.md",
+    "Dockerfile",
+    "docs/UPSTREAM-ANCESTRY.md",
+    "docs/releases/RELEASE-PROCESS.md",
+    "scripts/agent_certification_gate.py",
+    "scripts/release_publication_gate.py",
+    "scripts/test_release_identity.py",
+    "scripts/test_release_publication_gate.py"
+  ],
+  "evidence": [
+    {
+      "ref": "a11-pr101-secondary/evidence/candidate.diff",
+      "sha256": "c7b322791ba3532aeb9328ae26bd18b39704178873a9b0f7103bc7fd2d0ffc67"
+    },
+    {
+      "ref": "a11-pr101-secondary/evidence/cert.log",
+      "sha256": "12c37d3f76c158feea8e1acf275b0557bbe954d9c6f1a43081ac013b6db4edcb"
+    },
+    {
+      "ref": "a11-pr101-secondary/evidence/mutate.log",
+      "sha256": "f730925250b203865f084eda602ced505761332a519ee840ed7b780097df0f36"
+    },
+    {
+      "ref": "a11-pr101-secondary/evidence/mutate.py",
+      "sha256": "fb1398ac7bca8b62036b832d61a7e5c78493cee0b404c0ea953fc97692ef408a"
+    },
+    {
+      "ref": "a11-pr101-secondary/evidence/probe.log",
+      "sha256": "d86f7014203ea5de5afc3b86f4c40594e712a53d030e8982c0a771a5ff9731fd"
+    },
+    {
+      "ref": "a11-pr101-secondary/evidence/probe.py",
+      "sha256": "d726d2ea601beb0cad880a559a21f53966a9bb1296d18bd431d81bf3c13b0a67"
+    },
+    {
+      "ref": "a11-pr101-secondary/evidence/release.log",
+      "sha256": "b3f119c6ab164ae996a91f0d09b98b906110ee0b3dbfcb45f7a1474424c13b89"
+    },
+    {
+      "ref": "a11-pr101-secondary/evidence/verify.log",
+      "sha256": "d10ffbd9f0faa72cd6837063279524e199b59fbc3d035051302a1e8dbc4b36ad"
+    },
+    {
+      "ref": "a11-pr101-secondary/evidence/version.log",
+      "sha256": "a0f4118b266d1b2e81f01bc13f32228de040de181429cff3366e1df13ed2001e"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_release*.py' (42)",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_verify_release_assets.py' (1)",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_agent_certification_gate.py' (38)",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_version_alignment_gate.py' (8)",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 probe.py <scratch clone> (36 adversarial cases, 0 unexpected)",
+      "outcome": "pass"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Second write collaborator can act around the named-maintainer controls (repository settings, outside the diff)."
+    },
+    {
+      "id": "F2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Actor pin is by login; maintainer-delegated tokens also pass (unchanged)."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Static tests miss six weakened variants."
+    },
+    {
+      "id": "F4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Historical v1.1.0 release note keeps the legacy identity."
+    },
+    {
+      "id": "F5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "New lint step duplicates an existing test discovery step."
+    }
+  ],
+  "limitations": [
+    "No workflow dispatched; nothing released, tagged or signed.",
+    "Organization roles, apps and environment secrets not fully checked.",
+    "Several PR checks pending, gate and agent-certification failing at inspection time.",
+    "Implementer session ids taken from the review request.",
+    "Same session issued the PR 100 secondary record."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-101/a11-secondary.md",
+    "sha256": "676bac9fe8b2c990bb8566cb5efd9b2a83a96ba40246d93117bbf7390e1e59e9"
+  }
+}

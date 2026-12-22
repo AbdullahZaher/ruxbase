@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 101,
+  "role": "primary",
+  "candidate": {
+    "commit": "65a4e0258062d1dbecddda54e29d6e5ad97512fe",
+    "tree": "501d7d02624db47f26873664d0926648a43dfe24",
+    "base": "4fcc1fa8bd86f22d052ac1d8a5e646aa7e192311"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "local_71269d71-9142-4840-8fda-7f6fde087dde",
+    "invoked_at": "2026-12-22T06:13:49Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0",
+      "local_279d07ff-bbc9-4fe8-9b1a-bdd4c0ff78b5"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "reason": "Release preflight, publication authorization, signing identity and CI."
+  },
+  "inspected_files": [
+    ".github/ISSUE_TEMPLATE/bug_report.yml",
+    ".github/ISSUE_TEMPLATE/config.yml",
+    ".github/SECURITY.md",
+    ".github/workflows/ci.yml",
+    ".github/workflows/release.yaml",
+    ".goreleaser.yaml",
+    "CONTRIBUTING.md",
+    "Dockerfile",
+    "docs/UPSTREAM-ANCESTRY.md",
+    "docs/releases/RELEASE-PROCESS.md",
+    "scripts/agent_certification_gate.py",
+    "scripts/release_publication_gate.py",
+    "scripts/test_release_identity.py",
+    "scripts/test_release_publication_gate.py"
+  ],
+  "evidence": [
+    {
+      "ref": "a11-pr101-primary/logs/base_full.log",
+      "sha256": "a2b5617123ada7eeb2280dd1b8a20b42838423ada7b480acb8cc3c6052ab31b1"
+    },
+    {
+      "ref": "a11-pr101-primary/logs/candidate.diff",
+      "sha256": "c7b322791ba3532aeb9328ae26bd18b39704178873a9b0f7103bc7fd2d0ffc67"
+    },
+    {
+      "ref": "a11-pr101-primary/logs/candidate_full.log",
+      "sha256": "04b55232c8059c8648b51949f372e773c28c75c9fa3d2a50a9f2f49f11af0e01"
+    },
+    {
+      "ref": "a11-pr101-primary/logs/ci-checks.txt",
+      "sha256": "4d63e2043bdf216a274e626621d7d16c5a4551ba8b314ca37076fceccd8514fe"
+    },
+    {
+      "ref": "a11-pr101-primary/logs/github-state.txt",
+      "sha256": "ce2e00821930562c9b1f11a2fd0f729c5c5a0bf6355afe171b7b65d755f97e16"
+    },
+    {
+      "ref": "a11-pr101-primary/logs/mutation.log",
+      "sha256": "952e9207cc88d4758c1c67a8e1ad3e4693af9abc120313dc8890a661d5e31649"
+    },
+    {
+      "ref": "a11-pr101-primary/logs/newtests_on_base.log",
+      "sha256": "37916e414f6f14907abad8386c07017efd21338bf923e66e08722455bb92ab07"
+    },
+    {
+      "ref": "a11-pr101-primary/logs/newtests_on_base_shim.log",
+      "sha256": "1c6c75cac3b94cefdfffeb97e124e080a7db2b8045acbe9efc12e7182bd21d3d"
+    },
+    {
+      "ref": "a11-pr101-primary/logs/old-identity-refs.txt",
+      "sha256": "5d4bb90bf04de55ca4bf829bd8a1e8414251f9436cf567f4e6a21d93bf0c8622"
+    },
+    {
+      "ref": "a11-pr101-primary/logs/test___py.log",
+      "sha256": "d6cd4b0d894176a6a6c0516fc75b01fc56737ac800ece2093b714867d349dec6"
+    },
+    {
+      "ref": "a11-pr101-primary/logs/test_agent_certification__py.log",
+      "sha256": "00b02042dae815cb7c628ea2da4862b8be8fc0f6b980ec5942bbe12cfd31f5aa"
+    },
+    {
+      "ref": "a11-pr101-primary/logs/test_release__py.log",
+      "sha256": "b3f119c6ab164ae996a91f0d09b98b906110ee0b3dbfcb45f7a1474424c13b89"
+    },
+    {
+      "ref": "a11-pr101-primary/logs/test_verify_release__py.log",
+      "sha256": "c346f1228fe88f4ab3cb336ffa610dc3a34ec7c7bb7d05df7a1c222f2d928881"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_release*.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_verify_release*.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_agent_certification*.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_*.py' (3 macOS-only failures, identical on base)",
+      "outcome": "fail",
+      "finding": "F2"
+    },
+    {
+      "command": "new release tests against base code fail as expected",
+      "outcome": "pass"
+    },
+    {
+      "command": "seven guard mutations are each detected by test_release*.py",
+      "outcome": "pass"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Publication prerequisites are unconfigured (immutable releases, variables, secrets); fails closed."
+    },
+    {
+      "id": "F2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Three audit10 runner tests fail on macOS for lack of timeout; same on base."
+    },
+    {
+      "id": "F3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "A few non-release documents still name the old location."
+    },
+    {
+      "id": "F4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "SECURITY.md refers to releases from v1.1.0 although none is published here."
+    },
+    {
+      "id": "F5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "New CI step duplicates tests already run by the build job."
+    }
+  ],
+  "limitations": [
+    "CI jobs release-snapshot, test (17) and test (18) pending at last check; not attested.",
+    "Release workflow and publication preflight not executed; no signature produced or verified.",
+    "Organization-level settings not inspected.",
+    "Local runs on macOS with Python 3.13.7."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-101/a11-primary.md",
+    "sha256": "dbf85f7bc44db820b7eedc1b210af7e98968adc4d83393bdc35ec289f54c8f4f"
+  }
+}
