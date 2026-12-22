@@ -30,9 +30,9 @@
   "in_progress_target": null,
   "current_synchronization_target": "v0.43.1",
   "last_reviewed_upstream_version": "v0.43.1",
-  "last_certified_upstream_version": null,
-  "last_merged_upstream_version": "v0.42.3",
-  "release_qualification_status": "candidate_pending_human_approval",
+  "last_certified_upstream_version": "v0.43.1",
+  "last_merged_upstream_version": "v0.43.1",
+  "release_qualification_status": "qualified_for_release",
   "maintenance_convention": {
     "adr": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
     "adr_status": "proposed_pending_owner_authorization",
