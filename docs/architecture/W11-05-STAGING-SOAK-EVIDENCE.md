@@ -23,7 +23,7 @@ Per the Ruxbase Master Roadmap, Phase 0 Mandatory Isolation Boundaries, and Rele
 
 ## 2. Forensic Reconciliation & Historical Manifest Status of `W11-05-PILOT-20261123T110530Z` (`PILOT_FAILED`, `HISTORICAL_MANIFEST_MISMATCH_DOCUMENTED`)
 
-An initial user-authorized 60-minute pilot on shared host `srv1037165` (`W11-05-PILOT-20261123T110530Z`, evidence preserved completely untouched and read-only at `/srv/ruxbase-soak/evidence/W11-05-PILOT-20261123T110530Z/`) triggered emergency stop after 15 minutes (`2026-11-23T11:20:44Z`) with `107 committed ledger row(s) missing from PostgreSQL`, `10.04%` reported heap drift, and missing backup verification evidence. That campaign remains permanently recorded as **`PILOT_FAILED`**.
+An initial user-authorized 60-minute pilot on shared host `<staging-host>` (`W11-05-PILOT-20261123T110530Z`, evidence preserved completely untouched and read-only at `/srv/ruxbase-soak/evidence/W11-05-PILOT-20261123T110530Z/`) triggered emergency stop after 15 minutes (`2026-11-23T11:20:44Z`) with `107 committed ledger row(s) missing from PostgreSQL`, `10.04%` reported heap drift, and missing backup verification evidence. That campaign remains permanently recorded as **`PILOT_FAILED`**.
 
 Independent PostgreSQL forensic reconciliation executed against `ruxbase_staging` conclusively established the root causes (`ROOT_CAUSE_CONCLUSIVELY_ESTABLISHED`), subject to explicit evidence-scope limits:
 
