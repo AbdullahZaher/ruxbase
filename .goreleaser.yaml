@@ -12,6 +12,8 @@ builds:
   - id: build_noncgo
     main: ./examples/base
     binary: ruxbase
+    flags:
+      - -trimpath
     ldflags:
       - -s -w
     env:
@@ -46,6 +48,8 @@ builds:
   - id: build_import
     main: ./cmd/ruxbase-import
     binary: ruxbase-import
+    flags:
+      - -trimpath
     ldflags:
       - -s -w
     env:
