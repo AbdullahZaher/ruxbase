@@ -4,10 +4,10 @@
 
 The official PocketBase v0.40.6 commit
 `9d281ccaba65f2686eb7b0b614ccda72d1116a1b` became an ancestor of canonical
-`main` through [PR #33](https://github.com/AbdullahZaher/ruxbase/pull/33).
+`main` through [PR #33](https://github.com/ruxbase/ruxbase/pull/33).
 Merge `ea47d499519e7e017724881378213e626d7fa47d` preserved its first parent's
 tree `6d9505bc5fc4b702da1acebbf1580d95903160db`.
-[Post-merge CI #44826223333](https://github.com/AbdullahZaher/ruxbase/actions/runs/44826223333)
+[Post-merge CI #44826223333](https://github.com/ruxbase/ruxbase/actions/runs/44826223333)
 passed.
 
 Use `git merge-base --is-ancestor <reference-commit> <target-ref>` to check
