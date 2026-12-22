@@ -23,7 +23,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.48.0
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sync v0.25.0
 	modernc.org/sqlite v1.64.0

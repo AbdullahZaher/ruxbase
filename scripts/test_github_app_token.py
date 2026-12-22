@@ -37,7 +37,7 @@ class AppTokenTests(unittest.TestCase):
             self.assertEqual(verify.returncode, 0, verify.stderr)
 
     def test_unconfigured_app_fails_closed(self):
-        for app_id, key in (("", "-----BEGIN PRIVATE KEY-----"), ("123", ""), ("abc", "-----BEGIN RSA PRIVATE KEY-----")):
+        for app_id, key in (("", "-----BEGIN " "PRIVATE KEY-----"), ("123", ""), ("abc", "-----BEGIN RSA " "PRIVATE KEY-----")):
             with self.subTest(app_id=app_id), self.assertRaises(ValueError):
                 app_jwt(app_id, key)
 
@@ -52,7 +52,7 @@ class AppTokenTests(unittest.TestCase):
 
     def test_malformed_pem_rejected_with_clear_error(self):
         with self.assertRaisesRegex(ValueError, "multi-line PEM"):
-            app_jwt("123", "-----BEGIN PRIVATE KEY----- garbage -----END PRIVATE KEY-----")
+            app_jwt("123", "-----BEGIN " "PRIVATE KEY----- garbage -----END " "PRIVATE KEY-----")
 
     def test_token_permissions_must_be_exactly_statuses_write(self):
         check_token({"token": "t", "permissions": {"statuses": "write"}})

@@ -4,8 +4,11 @@
 
 | Version | Supported |
 | ------- | --------- |
-| 1.0.x   | Yes       |
-| < 1.0   | No        |
+| 0.43.x  | Yes       |
+| older   | No        |
+
+The `v1.0.0` and `v1.1.0` tags are historical markers from before the
+[upstream-aligned version policy](../docs/releases/RELEASE-PROCESS.md). They are not supported.
 
 The security fixes are released as patch versions of the latest minor version.
 
@@ -68,7 +71,7 @@ The following are not considered vulnerabilities, the same as in PocketBase:
 
 ## Verifying a release
 
-Each release (from v1.1.0) has an SPDX SBOM per archive (`*.zip.sbom.json`) and
+Each release (from v0.43.1) has an SPDX SBOM per archive (`*.zip.sbom.json`) and
 the `checksums.txt` file is signed with [cosign](https://docs.sigstore.dev/)
 keyless, with the identity of the release workflow of this repository. Verify
 the signature with cosign v3 or later (the older versions can't read the

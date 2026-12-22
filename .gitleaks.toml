@@ -1,0 +1,48 @@
+title = "ruxbase secret scan: narrow exceptions for synthetic fixtures"
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic JWTs in Go tests signed for fixture identities"
+targetRules = ["jwt"]
+condition = "AND"
+paths = [
+  '''^apis/[a-z0-9_]+_test\.go$''',
+  '''^core/record_query_test\.go$''',
+  '''^cmd/ruxbase-import/internal/importer/importer_test\.go$''',
+  '''^plugins/jsvm/binds_test\.go$''',
+  '''^tools/security/jwt_test\.go$''',
+]
+regexes = ['''eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*''']
+
+[[allowlists]]
+description = "Git blob hashes of source files in the API contract reference"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^docs/contracts/reference\.json$''']
+regexTarget = "line"
+regexes = ['''"[A-Za-z0-9_./-]+\.go"\s*:\s*"[0-9a-f]{40}"''']
+
+[[allowlists]]
+description = "Disposable fixture collection secrets in the test database dump"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^tests/data/data\.pg\.sql$''']
+regexTarget = "match"
+regexes = ['''secret"?\s*:\s*"[A-Za-z0-9]{50}"''']
+
+[[allowlists]]
+description = "Test literals: record id, idempotency key, alg=none token"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^apis/record_crud_test\.go$''', '''^tests/e2e/durable_jobs_test\.go$''', '''^tools/security/jwt_test\.go$''']
+regexTarget = "line"
+regexes = ['''_pb_users_auth_''', '''IdempotencyKey\s*:''', '''noneToken\s*:?=''']
+
+[[allowlists]]
+description = "Git blob hash of a brand token file"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^assets/brand/documentation-brand\.json$''']
+regexTarget = "line"
+regexes = ['''"brand-tokens\.json"\s*:\s*"[0-9a-f]{40}"''']

@@ -12,6 +12,8 @@ builds:
   - id: build_noncgo
     main: ./examples/base
     binary: ruxbase
+    flags:
+      - -trimpath
     ldflags:
       - -s -w
     env:
@@ -46,6 +48,8 @@ builds:
   - id: build_import
     main: ./cmd/ruxbase-import
     binary: ruxbase-import
+    flags:
+      - -trimpath
     ldflags:
       - -s -w
     env:
@@ -74,6 +78,8 @@ archives:
       - THIRD-PARTY-LICENSES/remixicon/4.6.0/LICENSE
       - THIRD-PARTY-LICENSES/tinymce/6.8.6/license.txt
       - THIRD-PARTY-LICENSES/tinymce/6.8.6/notices.txt
+      - THIRD-PARTY-LICENSES/dashboard/**/*
+      - THIRD-PARTY-LICENSES/go/**/*
 
   - id: archive_import
     ids: [build_import]
@@ -84,6 +90,7 @@ archives:
       - NOTICE.md
       - THIRD-PARTY-LICENSES/modernc-sqlite/v1.64.0/LICENSE
       - THIRD-PARTY-LICENSES/modernc-sqlite/v1.64.0/LICENSE-3RD-PARTY.md
+      - THIRD-PARTY-LICENSES/go/**/*
 
 checksum:
   name_template: "checksums.txt"

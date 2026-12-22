@@ -3,7 +3,7 @@
   "status": "PILOT_BLOCKED_PENDING_ISOLATED_STAGING",
   "launchState": "BLOCKED",
   "blockerCategory": "DEDICATED_STAGING_HOST_REQUIRED",
-  "blockerSummary": "All W11-05 soak harness correctness, duration, concurrent ledger/DB consistency, manifest integrity, verdict consistency, and doc reconciliation findings (W11-05-FINAL-P1-01 through P2-03) have been closed, verified on PostgreSQL 17 and 18 (standard & Strict RLS) plus 18/18 GitHub Actions CI, and certified by strictly read-only A11 as SOAK_HARNESS_FINAL_ENGINEERING_CERTIFIED. Pilot requalification and the 168-hour soak remain blocked pending provisioning of an isolated dedicated staging VPS (current host srv1037165 runs live production workloads).",
+  "blockerSummary": "All W11-05 soak harness correctness, duration, concurrent ledger/DB consistency, manifest integrity, verdict consistency, and doc reconciliation findings (W11-05-FINAL-P1-01 through P2-03) have been closed, verified on PostgreSQL 17 and 18 (standard & Strict RLS) plus 18/18 GitHub Actions CI, and certified by strictly read-only A11 as SOAK_HARNESS_FINAL_ENGINEERING_CERTIFIED. Pilot requalification and the 168-hour soak remain blocked pending provisioning of an isolated dedicated staging VPS (current host <staging-host> runs live production workloads).",
   "candidateBaseline": {
     "repository": "https://github.com/AbdullahZaher/ruxbase",
     "baseBranch": "main",

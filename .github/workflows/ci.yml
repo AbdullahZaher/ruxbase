@@ -19,7 +19,7 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.x'
+          go-version: '1.27.5'
 
       - name: Install golangci-lint
         run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}
@@ -51,7 +51,7 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.x'
+          go-version: '1.27.5'
 
       # structtag is disabled because tools/router/unmarshal_request_data_test.go
       # tests on purpose an unexported field with a json tag (upstream marks it //nolint:all)
@@ -101,7 +101,7 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.x'
+          go-version: '1.27.5'
 
       - name: Test the embedded Postgres
         env:
@@ -118,7 +118,7 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.x'
+          go-version: '1.27.5'
 
       - name: GoReleaser snapshot
         run: |
@@ -151,6 +151,11 @@ jobs:
               ruxbase-import_*) notices+=("$sqlite_notices/LICENSE" "$sqlite_notices/LICENSE-3RD-PARTY.md") ;;
               *) notices+=("$remixicon_license" "$tinymce_notices/license.txt" "$tinymce_notices/notices.txt") ;;
             esac
+            trees=(THIRD-PARTY-LICENSES/go)
+            [[ "${archive##*/}" == ruxbase-import_* ]] || trees+=(THIRD-PARTY-LICENSES/dashboard)
+            while IFS= read -r file; do
+              notices+=("$file")
+            done < <(find "${trees[@]}" -type f)
             for notice in "${notices[@]}"; do
               unzip -p "$archive" "$notice" | cmp "$notice" -
             done
@@ -180,7 +185,7 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.x'
+          go-version: '1.27.5'
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -220,7 +225,7 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.x'
+          go-version: '1.27.5'
 
       # GitHub Actions services can't pass -c flags to postgres, so the
       # container is started manually with the same settings as docker-compose.dev.yml
