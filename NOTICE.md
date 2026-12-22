@@ -41,10 +41,17 @@ All applicable inherited copyright and license notices must be retained.
   third-party notices are in `THIRD-PARTY-LICENSES/tinymce/6.8.6/`, copied from
   the [TinyMCE npm package](https://www.npmjs.com/package/tinymce/v/6.8.6).
   The inherited TinyMCE distribution includes modified assets.
-- The standalone importer links `modernc.org/sqlite` v1.62.0. Its BSD 3-Clause
+- The standalone importer links `modernc.org/sqlite` v1.64.0. Its BSD 3-Clause
   license and upstream third-party notices are in
-  `THIRD-PARTY-LICENSES/modernc-sqlite/v1.62.0/`, copied from the pinned Go
-  module. [SQLite Go module](https://pkg.go.dev/modernc.org/sqlite@v1.62.0)
+  `THIRD-PARTY-LICENSES/modernc-sqlite/v1.64.0/`, copied from the pinned Go
+  module. [SQLite Go module](https://pkg.go.dev/modernc.org/sqlite@v1.64.0)
+
+- The dashboard also embeds Leaflet, the PocketBase JavaScript SDK, uPlot,
+  PrismJS, Shablon and the IBM Plex fonts. Their licenses are in
+  `THIRD-PARTY-LICENSES/dashboard/`, copied from their npm packages.
+- The licenses of the Go standard library and of the Go modules linked into the
+  release binaries are in `THIRD-PARTY-LICENSES/go/`
+  (`scripts/collect_third_party_licenses.py`).
 
 The server and importer archives include their respective notices. The runtime
 container includes both binaries and both sets of notices.
