@@ -27,6 +27,9 @@ jobs:
       - name: Lint
         run: golangci-lint run -c ./golangci.yml ./...
 
+      - name: Release guard tests
+        run: python3 -m unittest discover -s scripts -p 'test_release*.py'
+
   ui:
     runs-on: ubuntu-latest
     steps:

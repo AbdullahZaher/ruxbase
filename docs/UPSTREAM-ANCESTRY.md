@@ -21,7 +21,7 @@ Run in an authorized local clone, with a clean working tree, after the
 foundation documentation PR is merged. These commands do not alter main.
 
 ```sh
-git clone https://github.com/AbdullahZaher/ruxbase.git
+git clone https://github.com/ruxbase/ruxbase.git
 cd ruxbase
 git remote add upstream https://github.com/pocketbase/pocketbase.git
 git config remote.upstream.tagOpt --no-tags

@@ -28,7 +28,7 @@ concurrency:
 jobs:
   preflight:
     if: >-
-      github.repository == 'AbdullahZaher/ruxbase' && github.ref == 'refs/heads/main' &&
+      github.repository == 'ruxbase/ruxbase' && github.ref == 'refs/heads/main' &&
       github.actor == 'AbdullahZaher' && github.triggering_actor == 'AbdullahZaher'
     runs-on: ubuntu-latest
     permissions:
