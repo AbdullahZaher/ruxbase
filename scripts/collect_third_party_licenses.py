@@ -13,6 +13,8 @@ PACKAGES = ("./examples/base", "./cmd/ruxbase-import")
 TARGETS = (*(("linux", arch) for arch in ("amd64", "arm64", "arm", "s390x", "ppc64le")),
            *((system, arch) for system in ("darwin", "windows") for arch in ("amd64", "arm64")))
 PREFIXES = ("license", "licence", "copying", "notice", "patents", "authors")
+# notices kept outside the linked package directories: generated data whose source license is elsewhere
+EXTRA = {"github.com/dlclark/regexp2/v2": ("internal/unicodegen/UNICODE-LICENSE.txt",)}
 
 
 @functools.lru_cache(maxsize=None)
@@ -42,8 +44,11 @@ def license_files(module_dir):
             while path != root:
                 directories.add(path)
                 path = path.parent
-    return sorted(f for d in directories for f in d.iterdir()
-                  if f.is_file() and f.name.lower().startswith(PREFIXES) and f.suffix != ".go")
+    found = {f for d in directories for f in d.iterdir()
+             if f.is_file() and f.name.lower().startswith(PREFIXES) and f.suffix != ".go"}
+    found.update(root / extra for module, _, directory, _ in linked_packages()
+                 if Path(directory) == root for extra in EXTRA.get(module, ()))
+    return sorted(found)
 
 
 def copy_licenses(files, source, target):
