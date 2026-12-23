@@ -4,6 +4,8 @@
 
 - Realtime: deleting, recreating and deleting one record id again no longer loses the second delete event.
 
+- Realtime: concurrent deletes of one record id no longer race on a subscriber's prepared messages.
+
 - Realtime: a resume subscription forwarded to another node now waits for the replay, and answers 503 instead of an unknown client 404 when it times out.
 
 - Realtime: other tenants' records, and subscription filters or request values that cannot be evaluated, no longer force a client to resynchronize.

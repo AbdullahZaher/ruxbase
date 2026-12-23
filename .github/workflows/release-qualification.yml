@@ -247,8 +247,9 @@ jobs:
             fi
           }
           forbid -laE '/home/runner/|/Users/[a-z]'
-          # -z matches across lines: a PEM header followed by its base64 body
-          forbid -lzaP -- '-----BEGIN [A-Z ]*PRIVATE KEY-----\r?\n[A-Za-z0-9+/=]{40}'
+          # -z matches across lines: a PEM header followed by its base64 body, also
+          # written on one line or with escaped newlines
+          forbid -lzaP -- '-----BEGIN [A-Z ]*PRIVATE KEY-----(\r?\n|(\\r)?\\n)?[A-Za-z0-9+/=]{40}'
       - name: Installation smoke test from the linux archive
         run: |
           set -euo pipefail

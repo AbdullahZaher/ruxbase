@@ -993,10 +993,10 @@ func realtimeBoundRecordDeliverer(
 		if !realtimeClientHasPrefix(client, prefixes) {
 			return nil
 		}
-		if dryCache && client.Get(dryCacheKey) == nil {
+		if dryCache {
 			// ruxbase: this client was eligible when the delete was authorized (nothing to release if it
 			// was denied). A client that subscribes only later has no mark and is served from the snapshot.
-			client.Set(dryCacheKey, []realtimePendingDelivery{})
+			realtimeInitDryCache(client, dryCacheKey)
 		}
 
 		// ruxbase: for tenant-scoped records, reject unauthenticated guests and sessions
@@ -1072,9 +1072,7 @@ func realtimeBoundRecordDeliverer(
 		for i := range frames {
 			fr := &frames[i]
 			if dryCache {
-				messages, _ := client.Get(dryCacheKey).([]realtimePendingDelivery)
-				messages = append(messages, realtimePendingDelivery{message: fr.msg, auth: fr.auth, tenant: fr.tenant})
-				client.Set(dryCacheKey, messages)
+				realtimeAppendDryCache(client, dryCacheKey, realtimePendingDelivery{message: fr.msg, auth: fr.auth, tenant: fr.tenant})
 			} else if realtimeDeliveryAuthorized(app, client, fr.auth, fr.tenant, fr.sub) {
 				realtimeQueueLive(app, client, &fr.msg, fr.auth, fr.tenant)
 			}
@@ -1451,15 +1449,10 @@ func realtimeBroadcastDryCacheKey(app core.App, key, cursor string) error {
 // realtimeDryCacheDelivery releases the pre-authorized messages of a delete.
 func realtimeDryCacheDelivery(app core.App, key, cursor string, order *realtimeJournalKey) realtimeClientDelivery {
 	return realtimeClientDelivery{commit: func(client subscriptions.Client, _ []realtimeFrame) {
-		messages, ok := client.Get(key).([]realtimePendingDelivery)
+		messages, ok := realtimeTakeDryCache(client, key)
 		if !ok {
-			if _, collided := client.Get(key).(realtimeSealCollision); collided {
-				client.Unset(key) // ruxbase: the marker has done its work once a release row has seen it
-			}
 			return
 		}
-
-		client.Unset(key)
 
 		for _, pending := range messages {
 			if realtimeDeliveryAuthorized(app, client, pending.auth, pending.tenant, pending.message.Name) {
@@ -1483,17 +1476,9 @@ func realtimeSealDryCacheKey(app core.App, key, sealed string) bool {
 	touched := false
 	for _, chunk := range app.SubscriptionsBroker().ChunkedClients(clientsChunkSize) {
 		for _, client := range chunk {
-			pending := client.Get(key)
-			if pending == nil {
-				continue
+			if realtimeMoveDryCache(client, key, sealed) {
+				touched = true
 			}
-			touched = true
-			client.Unset(key)
-			if client.Get(sealed) != nil {
-				client.Set(sealed, realtimeSealCollision{})
-				continue
-			}
-			client.Set(sealed, pending)
 		}
 	}
 	return touched
@@ -1570,9 +1555,7 @@ func realtimeUnsetDryCacheKey(app core.App, key string) error {
 	for _, chunk := range chunks {
 		group.Go(routine.SafeWrap(func() error {
 			for _, client := range chunk {
-				if client.Get(key) != nil {
-					client.Unset(key)
-				}
+				realtimeTakeDryCache(client, key)
 			}
 
 			return nil
