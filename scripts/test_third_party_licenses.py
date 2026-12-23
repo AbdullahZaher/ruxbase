@@ -26,6 +26,12 @@ class ThirdPartyLicenseTests(unittest.TestCase):
                 with self.subTest(str(copy.relative_to(LICENSES))):
                     self.assertTrue(copy.is_file() and copy.read_bytes() == file.read_bytes())
 
+    def test_the_unicode_notice_of_the_generated_regexp_tables_is_shipped(self):
+        self.assertTrue(list((LICENSES / "go").glob("github.com/dlclark/regexp2/v2@*/internal/unicodegen/UNICODE-LICENSE.txt")))
+
+    def test_the_attribution_of_the_ported_regexp_engine_is_shipped(self):
+        self.assertTrue(list((LICENSES / "go").glob("github.com/dlclark/regexp2/v2@*/ATTRIB")))
+
     def test_the_go_standard_library_and_embedded_dashboard_assets_are_covered(self):
         self.assertTrue((LICENSES / "go/std/LICENSE").is_file())
         for name in EMBEDDED:

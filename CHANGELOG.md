@@ -1,4 +1,11 @@
-## v0.43.1
+## Ruxbase v0.43.1
+
+The first public release of Ruxbase. Upstream PocketBase changes are listed in the sections below.
+
+- Security: fixed outdated collection access rules remaining in effect after a change
+  ([GHSA-wx6v-3q45-8q4w](https://github.com/ruxbase/ruxbase/security/advisories/GHSA-wx6v-3q45-8q4w), High).
+- Updated `golang.org/x/net` to v0.64.0 (GO-2026-7051); release binaries are built with Go 1.27.5
+  without build-machine paths and ship third-party license texts.
 
 - Realtime: a record write made by a hook during live delivery no longer deadlocks the node, and a slow delivery no longer delays writes beyond the two second bound.
 
@@ -20,6 +27,48 @@
 - Realtime: a resume subscription forwarded to another node now waits for the replay, and answers 503 instead of an unknown client 404 when it times out.
 
 - Realtime: other tenants' records, and subscription filters or request values that cannot be evaluated, no longer force a client to resynchronize.
+
+- Synchronized upstream PocketBase fixes and features from `v0.40.6` through
+  `v0.42.3` (`ganigeorgiev.com/pocketbase/pocketbase`):
+  - **Security & API:** Added `rejectUnknownToken` global middleware returning
+    `401` on unknown/expired `Authorization` tokens (preserving Ruxbase Service
+    Account `rx_svc_...` principals); lowered default `PB_THUMBS_MAX_SOURCE_PIXELS`
+    to `100<<20` with env configuration hint; upgraded external dependencies
+    (`ganigeorgiev.com/*`, `goja`, `mimetype`, `golang.org/x/*`, and importer
+    `modernc.org/sqlite v1.62.0`).
+  - **Core, Storage & Mailer:** Added `core.App.CountLogs()`, `hook.Event.Extra`,
+    `ServeEvent.StartBannerFunc`, S3 `CompleteMultipartUpload` HTTP 200 XML
+    `<Error>` detection, benign client-disconnect `INFO` request logging,
+    hex encoding optimization in `tools/security`, and Sendmail/SMTP empty HTML
+    & `Message-ID` fixes (excluding SQLite log `VACUUM` / `PRAGMA` cleanup).
+  - **Realtime & OAuth2:** Relaxed realtime subscription IP checks with
+    `@oauth2` fallback IP validation (`RealtimeOAuth2SubscriptionClientIPKey`).
+  - **Admin UI & SDK:** Updated PocketBase JS SDK to `^0.29.0` (UI and SDK test
+    suite), removed `dprint` build dependency, added vendored font `README.md`
+    notices (`ibm-plex-sans`, `ibm-plex-mono`, `remixicon`), sortable OAuth2
+    provider reordering, `.jxl`/`.webm` preview support, logs chart Y-axis
+    scaling, and 401 `authStore` fallback handling.
+- Added automated daily PocketBase release monitoring workflow and
+  upstream synchronization governance ledger/ADRs.
+- Synchronized upstream PocketBase `v0.43.1` (14 upstream commits beyond the
+  `v0.42.3` baseline; 63 cumulative in the ledger): context API migration
+  (`app.WithContext`), hidden-relation expand authorization fix, OAuth2
+  redirect handler refactor, dependency updates (`dbx v1.14.0`,
+  `modernc.org/sqlite v1.64.0`, `golang.org/x/*`), preserving PostgreSQL
+  transactional capture, tenant isolation, strict RLS and cluster behavior.
+  See `upstream/ledger/v0.40.6-to-v0.43.1.json` (issue #83).
+
+- New `search` field type for the full text search of the text fields of a
+  collection (a generated `tsvector` column with a GIN index, always in sync
+  also for the SQL changes), with the word stemming of a Postgres text search
+  language. Filter with `field ~ 'words'` (web search syntax: phrases, `or` and
+  `-word`) and sort by relevance with `-@textRank(field, 'words')`. See
+  [SEARCH.md](docs/SEARCH.md).
+- Fixed the first records query of each database connection failing after a
+  collection field change ("cached plan must not change result type"): the query
+  is retried (outside of a transaction).
+
+## v0.43.1
 
 - Disallow expand of hidden `relation` fields for non-superusers.
     This was reported as security issue by LLM bot but it is treated as regular bug fix because it has little to no implications _(we already require the user to satisfy the View API rule of the related collection on expand enriching)_.
@@ -182,48 +231,6 @@
     - (`sendmail`) set a random `Message-ID` and load the custom user provided mail headers for consistency with the SMTP implementation.
 
 - Minor UI fixes _(removed extra preview popup horizontal scroll for very small images, replaced github.com urls with the new host, etc.)_.
-
-## ruxbase v1.2.0 (unreleased)
-
-- Synchronized upstream PocketBase fixes and features from `v0.40.6` through
-  `v0.42.3` (`ganigeorgiev.com/pocketbase/pocketbase`):
-  - **Security & API:** Added `rejectUnknownToken` global middleware returning
-    `401` on unknown/expired `Authorization` tokens (preserving Ruxbase Service
-    Account `rx_svc_...` principals); lowered default `PB_THUMBS_MAX_SOURCE_PIXELS`
-    to `100<<20` with env configuration hint; upgraded external dependencies
-    (`ganigeorgiev.com/*`, `goja`, `mimetype`, `golang.org/x/*`, and importer
-    `modernc.org/sqlite v1.62.0`).
-  - **Core, Storage & Mailer:** Added `core.App.CountLogs()`, `hook.Event.Extra`,
-    `ServeEvent.StartBannerFunc`, S3 `CompleteMultipartUpload` HTTP 200 XML
-    `<Error>` detection, benign client-disconnect `INFO` request logging,
-    hex encoding optimization in `tools/security`, and Sendmail/SMTP empty HTML
-    & `Message-ID` fixes (excluding SQLite log `VACUUM` / `PRAGMA` cleanup).
-  - **Realtime & OAuth2:** Relaxed realtime subscription IP checks with
-    `@oauth2` fallback IP validation (`RealtimeOAuth2SubscriptionClientIPKey`).
-  - **Admin UI & SDK:** Updated PocketBase JS SDK to `^0.29.0` (UI and SDK test
-    suite), removed `dprint` build dependency, added vendored font `README.md`
-    notices (`ibm-plex-sans`, `ibm-plex-mono`, `remixicon`), sortable OAuth2
-    provider reordering, `.jxl`/`.webm` preview support, logs chart Y-axis
-    scaling, and 401 `authStore` fallback handling.
-- Added automated daily PocketBase release monitoring workflow and
-  upstream synchronization governance ledger/ADRs.
-- Synchronized upstream PocketBase `v0.43.1` (14 upstream commits beyond the
-  `v0.42.3` baseline; 63 cumulative in the ledger): context API migration
-  (`app.WithContext`), hidden-relation expand authorization fix, OAuth2
-  redirect handler refactor, dependency updates (`dbx v1.14.0`,
-  `modernc.org/sqlite v1.64.0`, `golang.org/x/*`), preserving PostgreSQL
-  transactional capture, tenant isolation, strict RLS and cluster behavior.
-  See `upstream/ledger/v0.40.6-to-v0.43.1.json` (issue #83).
-
-- New `search` field type for the full text search of the text fields of a
-  collection (a generated `tsvector` column with a GIN index, always in sync
-  also for the SQL changes), with the word stemming of a Postgres text search
-  language. Filter with `field ~ 'words'` (web search syntax: phrases, `or` and
-  `-word`) and sort by relevance with `-@textRank(field, 'words')`. See
-  [SEARCH.md](docs/SEARCH.md).
-- Fixed the first records query of each database connection failing after a
-  collection field change ("cached plan must not change result type"): the query
-  is retried (outside of a transaction).
 
 ## ruxbase v1.1.0
 

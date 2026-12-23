@@ -51,7 +51,9 @@ All applicable inherited copyright and license notices must be retained.
   `THIRD-PARTY-LICENSES/dashboard/`, copied from their npm packages.
 - The licenses of the Go standard library and of the Go modules linked into the
   release binaries are in `THIRD-PARTY-LICENSES/go/`
-  (`scripts/collect_third_party_licenses.py`).
+  (`scripts/collect_third_party_licenses.py`). This includes its attribution of the ported
+  .NET and Go code and the Unicode license
+  for the character tables generated into `github.com/dlclark/regexp2`.
 
 The server and importer archives include their respective notices. The runtime
 container includes both binaries and both sets of notices.
