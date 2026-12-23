@@ -329,6 +329,7 @@ type BaseApp struct {
 	// ruxbase: see collection_cache.go
 	collectionsOrder *collectionsCacheOrder // shared with the transaction app clones
 	mainTx           *mainTxState           // set only in a main database transaction
+	reserved         *reservedPool          // ruxbase
 }
 
 // NewBaseApp creates and returns a new BaseApp instance
@@ -350,6 +351,7 @@ func NewBaseApp(config BaseAppConfig) *BaseApp {
 		systemTablesOnce:    &systemTablesState{},
 		bgTasks:             newBgTaskScope(),
 		modules:             newModuleRegistry(),
+		reserved:            &reservedPool{},
 	}
 
 	// ruxbase: the cluster of the app instances (nodes)
@@ -790,6 +792,12 @@ func (app *BaseApp) ClearBootstrap() error {
 			app.systemTablesOnce.reset()
 		}
 		app.dataDB = nil
+
+		if app.reserved != nil {
+			if err := app.reserved.close(); err != nil {
+				errs = append(errs, err)
+			}
+		}
 
 		dbs := []*dbx.Builder{
 			&app.concurrentDB,
@@ -1807,6 +1815,16 @@ func (app *BaseApp) initDataDB() error {
 	app.concurrentDB = db
 	app.nonconcurrentDB = db
 	app.dataDB = db
+
+	// ruxbase: see db_reserved.go
+	url := app.config.DatabaseURL
+	app.reserved.setConnector(func() (*sql.DB, error) {
+		reserved, err := app.config.DBConnect(url)
+		if err != nil {
+			return nil, err
+		}
+		return reserved.DB(), nil
+	})
 
 	return nil
 }

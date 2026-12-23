@@ -623,7 +623,9 @@ func bindRealtimeEvents(app core.App) {
 				// note: use the outside scoped app instance for the access checks so that the API rules
 				// are performed out of the delete transaction ensuring that they would still work even if
 				// a cascade-deleted record's API rule relies on an already deleted parent record
-				err := realtimeBroadcastRecord(e.App, "delete", record, true, "", app)
+				canAccess, done := realtimeDeleteAccessCheck(app, e.App)
+				defer done()
+				err := realtimeBroadcastRecordWithDecision(e.App, "delete", record, true, canAccess, "")
 				if err != nil {
 					app.Logger().Debug(
 						"Failed to dry cache record delete",
@@ -659,6 +661,41 @@ func bindRealtimeEvents(app core.App) {
 		},
 		Priority: -99,
 	})
+}
+
+// realtimeDeleteCheckTimeout bounds each access check of a delete that runs in a transaction: it can
+// queue behind a lock that waits for that same transaction, which the database cannot detect. After the
+// first check that times out the remaining ones fail at once; their clients are disconnected and resume
+// from their last event.
+const realtimeDeleteCheckTimeout = 10 * time.Second
+
+// ruxbase: realtimeDeleteAccessCheck returns the access check of a delete and its release function.
+// The check runs outside of the delete transaction and, when the delete already holds a connection, on
+// the reserved pool. The transaction app is asked for it because the app the hooks were bound with can
+// hide the method (ruxbase.PocketBase embeds only the core.App interface).
+func realtimeDeleteAccessCheck(app, eventApp core.App) (realtimeAccessCheck, func()) {
+	plain := func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
+		return realtimeCheckRecordAccess(app, record, requestInfo, rule)
+	}
+
+	source, ok := eventApp.(interface{ ReservedReadApp() (core.App, error) })
+	if eventApp.TxInfo() == nil || !ok {
+		return plain, func() {}
+	}
+	reserved, err := source.ReservedReadApp()
+	if err != nil {
+		app.Logger().Warn("Failed to open the reserved connections", slog.String("error", err.Error()))
+		return plain, func() {}
+	}
+
+	ctx, cancel := context.WithCancel(reserved.Context())
+	checkApp := reserved.WithContext(ctx)
+
+	return func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
+		timer := time.AfterFunc(realtimeDeleteCheckTimeout, cancel)
+		defer timer.Stop()
+		return realtimeCheckRecordAccess(checkApp, record, requestInfo, rule)
+	}, cancel
 }
 
 // resolveRecord converts *if possible* the provided model interface to a Record.
@@ -815,6 +852,25 @@ func realtimePrepareBudget(app core.App) int {
 // realtimeFanOutPrepareConcurrency bounds the concurrent prepares of one client.
 const realtimeFanOutPrepareConcurrency = 8
 
+// realtimeFanOutSequential runs the deliveries one client after another.
+func realtimeFanOutSequential(clients map[string]subscriptions.Client, deliveries []realtimeClientDelivery) error {
+	var failed error
+	for _, client := range clients {
+		err := routine.SafeWrap(func() error {
+			for _, delivery := range deliveries {
+				delivery.run(client)
+			}
+			return nil
+		})()
+		if err != nil {
+			// A failed delivery is not a denial: stop this stream.
+			client.Discard()
+			failed = err
+		}
+	}
+	return failed
+}
+
 // realtimeFanOut runs the prepared deliveries for every connected client. The
 // clients are processed in parallel; each client sees the commits in the given
 // order, which is what keeps its stream in journal order.
@@ -832,6 +888,11 @@ func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool
 	total := broker.TotalClients()
 	if total == 0 {
 		return nil // no subscribers
+	}
+	if app.TxInfo() != nil {
+		// ruxbase: a transaction has one connection, which cannot run the queries of several
+		// clients at once
+		return realtimeFanOutSequential(broker.Clients(), deliveries)
 	}
 	if fine && len(deliveries) == 1 {
 		// Single-row release is typically dominated by per-client database reads,

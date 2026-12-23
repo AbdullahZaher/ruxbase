@@ -1,0 +1,192 @@
+{
+ "schema_version": 1,
+ "kind": "A11_AGENT_CERTIFICATION",
+ "pr": 112,
+ "role": "primary",
+ "candidate": {
+  "commit": "5979a89ec1057af91ad33d08c61ff01dcdf176d9",
+  "tree": "b92552e60610ac771c971aeb94306b92a2061df5",
+  "base": "00286a5c1ccbd13d95f6d77ee34e5a5cb1e54820"
+ },
+ "agent": {
+  "name": "A11",
+  "model": "claude-sonnet-5-6",
+  "session_id": "a11-primary-pr112-5979a89e-20261223-r3",
+  "invoked_at": "2026-12-23T15:01:02Z"
+ },
+ "independence": {
+  "participated_in_implementation": false,
+  "read_only": true,
+  "implementer_session_ids": [
+   "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+  ]
+ },
+ "scope": {
+  "critical": true,
+  "description": "database connection use of the access checks and delivery preparation of a realtime delete"
+ },
+ "inspected_files": [
+  "CHANGELOG.md",
+  "apis/realtime.go",
+  "apis/realtime_blockers_test.go",
+  "apis/realtime_delete_pool_test.go",
+  "core/base.go",
+  "core/db_reserved.go",
+  "core/db_reserved_test.go",
+  "core/pool.go",
+  "core/prepared_bootstrap.go",
+  "docs/OPERATIONS.md",
+  "docs/contracts/reference.json"
+ ],
+ "evidence": [
+  {
+   "ref": "certification/pr-112/A11-primary.md",
+   "sha256": "5933e95a10ad0e38656526c386a297daa78245af91177a0da756aaefce59a412"
+  },
+  {
+   "ref": "git:5979a89ec1057af91ad33d08c61ff01dcdf176d9:CHANGELOG.md",
+   "sha256": "cccfd2361edd14471ac76d5fba79e456abd41d62d5cf1a2a3b5d2604434d8ee8"
+  },
+  {
+   "ref": "git:5979a89ec1057af91ad33d08c61ff01dcdf176d9:apis/realtime.go",
+   "sha256": "ed23aa00a168064e8a0a747c867a7bfba201cf2f47478d24a26aadeeede09b74"
+  },
+  {
+   "ref": "git:5979a89ec1057af91ad33d08c61ff01dcdf176d9:apis/realtime_blockers_test.go",
+   "sha256": "f8d5796768512f7c980fa82c28a2211b7b40ebbb8380a7f8c83be419a9fcf66c"
+  },
+  {
+   "ref": "git:5979a89ec1057af91ad33d08c61ff01dcdf176d9:apis/realtime_delete_pool_test.go",
+   "sha256": "955ca805f03a3fc095c3d196ebf117aff1d9bfd2caef1c032aa5509e5cf00f3a"
+  },
+  {
+   "ref": "git:5979a89ec1057af91ad33d08c61ff01dcdf176d9:core/base.go",
+   "sha256": "b21691c2de337ec09d2e4d4c856ecce330e6e5234df80237d51bc0f9f8dcc69d"
+  },
+  {
+   "ref": "git:5979a89ec1057af91ad33d08c61ff01dcdf176d9:core/db_reserved.go",
+   "sha256": "c1edb44effbd09b70c80757091676fe955d13ddb3631957e0e83a740453e53fc"
+  },
+  {
+   "ref": "git:5979a89ec1057af91ad33d08c61ff01dcdf176d9:core/db_reserved_test.go",
+   "sha256": "4c4275ae7dc73cec433db6362bb5847e00f8bd4341db4fd80eb4376bd60a8abc"
+  },
+  {
+   "ref": "git:5979a89ec1057af91ad33d08c61ff01dcdf176d9:core/pool.go",
+   "sha256": "36d69a0451649c2cc6d93ab38b2862855f0976bdfc295042ab6b1cdc89cd302d"
+  },
+  {
+   "ref": "git:5979a89ec1057af91ad33d08c61ff01dcdf176d9:core/prepared_bootstrap.go",
+   "sha256": "f45a20bd481e2cdd6e74031c1e2c99f3f56f09197593442e8e3d2c6f15c5849d"
+  },
+  {
+   "ref": "git:5979a89ec1057af91ad33d08c61ff01dcdf176d9:docs/OPERATIONS.md",
+   "sha256": "c3ff6cefe7fb701460451ad17a4e7fd7ebe81eb9a7b462d01822121c8c59647b"
+  },
+  {
+   "ref": "git:5979a89ec1057af91ad33d08c61ff01dcdf176d9:docs/contracts/reference.json",
+   "sha256": "192c4275dc10d16d0be5f14e2e24fb9f80c0bcede6af96f9149bfdd876c3f669"
+  }
+ ],
+ "tests_executed": [
+  {
+   "command": "go test -race -run 'ConcurrentDeletesDoNotExhaust|DeleteBehindQueuedSchema|ReservedPool|DeleteInTransactionWithManySubscribers' ./apis ./core (PostgreSQL 17)",
+   "outcome": "pass"
+  },
+  {
+   "command": "same set without the race detector (PostgreSQL 18)",
+   "outcome": "pass"
+  },
+  {
+   "command": "go test -run '^TestRealtime.*(Delete|DryCache|Seal|Recreat|Tombstone)' ./apis (PostgreSQL 17)",
+   "outcome": "pass"
+  },
+  {
+   "command": "reviewer probes: round 2 reproduction, larger subscriber count, check time limit expiry (PostgreSQL 17)",
+   "outcome": "pass"
+  },
+  {
+   "command": "go vet -structtag=false ./apis ./core && gofmt -l apis core",
+   "outcome": "pass"
+  },
+  {
+   "command": "full test suite",
+   "outcome": "not_run",
+   "reason": "targeted review; full verification is run separately"
+  }
+ ],
+ "findings": [
+  {
+   "id": "A11P-112-01",
+   "severity": "high",
+   "mandatory": true,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-112-02",
+   "severity": "low",
+   "mandatory": false,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-112-03",
+   "severity": "medium",
+   "mandatory": false,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-112-04",
+   "severity": "low",
+   "mandatory": false,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-112-05",
+   "severity": "low",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-112-06",
+   "severity": "high",
+   "mandatory": true,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-112-07",
+   "severity": "medium",
+   "mandatory": false,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-112-08",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-112-09",
+   "severity": "low",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-112-10",
+   "severity": "low",
+   "mandatory": false,
+   "status": "open"
+  }
+ ],
+ "limitations": [
+  "The full test suite, the SDK suite, lint and long stability runs were not run by this reviewer.",
+  "Delete throughput under many simultaneous transactions and on a remote database was not measured.",
+  "The prepared profile was assessed by reading the code only.",
+  "Other test runs shared the machine.",
+  "This review does not certify production readiness."
+ ],
+ "verdict": "PASS",
+ "report": {
+  "path": "certification/pr-112/A11-primary.md",
+  "sha256": "5933e95a10ad0e38656526c386a297daa78245af91177a0da756aaefce59a412"
+ }
+}

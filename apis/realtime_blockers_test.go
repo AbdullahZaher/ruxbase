@@ -35,6 +35,12 @@ type rtNode struct {
 
 func rtNodes(t *testing.T, total int, clusterMode bool) []rtNode {
 	t.Helper()
+	return rtNodesServing(t, total, clusterMode, func(app *tests.TestApp) core.App { return app })
+}
+
+// rtNodesServing serves the value returned by wrap for each node app.
+func rtNodesServing(t *testing.T, total int, clusterMode bool, wrap func(*tests.TestApp) core.App) []rtNode {
+	t.Helper()
 	db, err := tests.NewFixturesTestDatabase()
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +53,7 @@ func rtNodes(t *testing.T, total int, clusterMode bool) []rtNode {
 			t.Fatal(err)
 		}
 		t.Cleanup(app.Cleanup)
-		router, err := apis.NewRouter(app)
+		router, err := apis.NewRouter(wrap(app))
 		if err != nil {
 			t.Fatal(err)
 		}

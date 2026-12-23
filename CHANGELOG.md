@@ -4,8 +4,16 @@
 
 - Realtime: deleting, recreating and deleting one record id again no longer loses the second delete event.
 
+- Realtime: a delete inside a transaction no longer queries on the transaction
+  connection for several subscribers at once.
+
+- Realtime: many simultaneous deletes with subscribed clients could use up every
+  database connection and stall the server. The access checks of a delete now use up
+  to 4 additional connections per instance and time out after 10 seconds, after
+  which the affected clients reconnect.
+
 - Realtime: a transaction that deletes a record id, creates it again and deletes it
-  again now announces both deletes to every subscriber.
+  again now announces both deletes to the subscribers its rules allow.
 
 - Realtime: concurrent deletes of one record id no longer race on a subscriber's prepared messages.
 
