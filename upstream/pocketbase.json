@@ -24,7 +24,7 @@
   "integrated_tree": "14bf3dca001b0222e4063644e2a559ea08b63ce7",
   "ancestry_baseline_version": "v0.40.6",
   "ancestry_baseline_commit": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
-  "latest_discovered_upstream_version": "v0.43.1",
+  "latest_discovered_upstream_version": "v0.43.3",
   "upstream_under_evaluation": null,
   "integration_status": "idle",
   "in_progress_target": null,
@@ -83,6 +83,14 @@
     "v0.43.1": {
       "commit": "8e44a21343687c926bc03aadf19e64cf2065ad5d",
       "tree": "14bf3dca001b0222e4063644e2a559ea08b63ce7"
+    },
+    "v0.43.2": {
+      "commit": "e8c0117a0cd66d425b7a3d29764fa0ca3c550c6a",
+      "tree": "390986bbbd93b56e5b43a7f41eeeb7bd8196cf0c"
+    },
+    "v0.43.3": {
+      "commit": "4149fda8c52905f09fdfc8e8265aa56c3f057016",
+      "tree": "009548e093772d9913597301199c860de4ca0cb6"
     }
   }
 }

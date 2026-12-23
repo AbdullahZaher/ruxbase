@@ -1,0 +1,182 @@
+{
+ "schema_version": 1,
+ "kind": "A11_AGENT_CERTIFICATION",
+ "pr": 113,
+ "role": "primary",
+ "candidate": {
+  "commit": "3f41309ac7b8df9ab8806327ac64946d07f65d49",
+  "tree": "0b06bfa6bfc68ebf9f96c38a3526c462e4af6ca9",
+  "base": "82bb56b297b4bde452805cc7a461c137863b09bb"
+ },
+ "agent": {
+  "name": "A11",
+  "model": "claude-sonnet-5-6",
+  "session_id": "a11-primary-pr113-3f41309a-20261223-r4",
+  "invoked_at": "2026-12-23T18:31:36Z"
+ },
+ "independence": {
+  "participated_in_implementation": false,
+  "read_only": true,
+  "implementer_session_ids": [
+   "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+  ]
+ },
+ "scope": {
+  "critical": true,
+  "description": "file handling security backport and a version alignment release gate fallback"
+ },
+ "inspected_files": [
+  "CHANGELOG.md",
+  "core/field_file.go",
+  "core/field_file_record_check_test.go",
+  "core/field_file_test.go",
+  "docs/releases/RELEASE-PROCESS.md",
+  "docs/releases/v0.43.1.md",
+  "scripts/test_version_alignment_fallback.py",
+  "scripts/version_alignment_gate.py",
+  "tools/filesystem/filesystem.go",
+  "upstream/pocketbase.json"
+ ],
+ "evidence": [
+  {
+   "ref": "certification/pr-113/A11-primary.md",
+   "sha256": "248565e28236b553ae5b850f5149d4a23a759c88af2f5af64388226f1ecc94cc"
+  },
+  {
+   "ref": "git:3f41309ac7b8df9ab8806327ac64946d07f65d49:CHANGELOG.md",
+   "sha256": "60e78f5b3787847279b1b8c2dab63bed25b012e3da51b8bc0df18994252626c8"
+  },
+  {
+   "ref": "git:3f41309ac7b8df9ab8806327ac64946d07f65d49:core/field_file.go",
+   "sha256": "31f2b33888dec65ece28e5358577b2ad06254e689a35e44601d1dcb8adb05a41"
+  },
+  {
+   "ref": "git:3f41309ac7b8df9ab8806327ac64946d07f65d49:core/field_file_record_check_test.go",
+   "sha256": "c3fe31b1c7127e6dcf70a64556d92f4df93c4d98ffff126310c6f3954c080383"
+  },
+  {
+   "ref": "git:3f41309ac7b8df9ab8806327ac64946d07f65d49:core/field_file_test.go",
+   "sha256": "c9798c0b0c5282181ce245d659c15db4b02cfac58cc600b9b91af7f8bd7511d7"
+  },
+  {
+   "ref": "git:3f41309ac7b8df9ab8806327ac64946d07f65d49:docs/releases/RELEASE-PROCESS.md",
+   "sha256": "1d87c0b2216a94a1b6ace6949400e24b957996e97449d66b83da41df086c65d3"
+  },
+  {
+   "ref": "git:3f41309ac7b8df9ab8806327ac64946d07f65d49:docs/releases/v0.43.1.md",
+   "sha256": "4acea72a7fda0127a3dbcf1c2020728e2da30a58707b718727eaee77c284ac6a"
+  },
+  {
+   "ref": "git:3f41309ac7b8df9ab8806327ac64946d07f65d49:scripts/test_version_alignment_fallback.py",
+   "sha256": "67c0a0f64903fac57fdf2e12e7bd2102ac8fff9e73403152bb9625201f0b74d8"
+  },
+  {
+   "ref": "git:3f41309ac7b8df9ab8806327ac64946d07f65d49:scripts/version_alignment_gate.py",
+   "sha256": "9dcabb9dc1c49be1a756e2f8e2e79a6f03e802b7304dd8133805486594da5620"
+  },
+  {
+   "ref": "git:3f41309ac7b8df9ab8806327ac64946d07f65d49:tools/filesystem/filesystem.go",
+   "sha256": "dd4c0273e9ce45eb2107ebe4232233327a6365eab420bc268f6f92fdadab8f6f"
+  },
+  {
+   "ref": "git:3f41309ac7b8df9ab8806327ac64946d07f65d49:upstream/pocketbase.json",
+   "sha256": "111bba771f1ddeaddf765ca9991219c467a165d9f157321e00e4064d9e563f04"
+  }
+ ],
+ "tests_executed": [
+  {
+   "command": "python3 -m unittest test_version_alignment_fallback test_version_alignment_gate test_agent_certification_gate",
+   "outcome": "pass"
+  },
+  {
+   "command": "python3 scripts/version_alignment_gate.py --verify-upstream against the real services",
+   "outcome": "pass"
+  },
+  {
+   "command": "require_only_evidence_differs on the candidate tree with a simulated evidence directory",
+   "outcome": "pass"
+  },
+  {
+   "command": "[round 2, unchanged code] targeted core, filesystem and apis tests and probes on PostgreSQL 17 and 18",
+   "outcome": "pass"
+  },
+  {
+   "command": "publication preflight and release workflow",
+   "outcome": "not_run",
+   "reason": "need owner authorization and a hosted runner"
+  }
+ ],
+ "findings": [
+  {
+   "id": "A11P-113-01",
+   "severity": "medium",
+   "mandatory": true,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-113-02",
+   "severity": "medium",
+   "mandatory": true,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-113-03",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-113-04",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-113-05",
+   "severity": "low",
+   "mandatory": false,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-113-06",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-113-07",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-113-08",
+   "severity": "medium",
+   "mandatory": true,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-113-09",
+   "severity": "info",
+   "mandatory": false,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-113-10",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  }
+ ],
+ "limitations": [
+  "Go tests were not rerun because the Go code is unchanged since round 2.",
+  "The publication preflight and release workflow were not executed.",
+  "The Go module proxy and the GitHub repository are trusted as described and cannot be compared with the unavailable endpoint.",
+  "This review does not certify production readiness."
+ ],
+ "verdict": "PASS",
+ "report": {
+  "path": "certification/pr-113/A11-primary.md",
+  "sha256": "248565e28236b553ae5b850f5149d4a23a759c88af2f5af64388226f1ecc94cc"
+ }
+}

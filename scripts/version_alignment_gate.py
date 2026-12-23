@@ -10,12 +10,17 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.request
 from pathlib import Path
 
 BASE_TAG_RE = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 DISPLAY_TAG_RE = re.compile(BASE_TAG_RE.pattern + r"(?:-r([1-9][0-9]*))?")
 HEX40_RE = re.compile(r"[0-9a-f]{40}")
 UPSTREAM_GIT = "https://ganigeorgiev.com/git/pocketbase/pocketbase"
+UPSTREAM_MODULE = "ganigeorgiev.com/pocketbase/pocketbase"
+# Used only while UPSTREAM_GIT is unavailable, see verify_official_range.
+UPSTREAM_OBJECT_MIRROR = "https://github.com/pocketbase/pocketbase"
+MODULE_PROXY = "https://proxy.golang.org"
 ARCHIVE_TAGS = {"v1.0.0", "v1.1.0"}
 CLASSIFICATIONS = {
     "DIRECT_IMPORT", "ADAPTED_IMPORT", "NOT_APPLICABLE", "DEPENDENCY_UPDATE",
@@ -48,18 +53,67 @@ def expected_candidate_version(manifest):
     return f"{display}-dev"
 
 
-def verify_official_range(manifest, commits):
-    """Fetch only the official tags into a temporary repository. Never update local tags."""
+def module_origin(tag):
+    """The Go module proxy's record of where it read the upstream tag from."""
+    with urllib.request.urlopen(f"{MODULE_PROXY}/{UPSTREAM_MODULE}/@v/{tag}.info", timeout=60) as response:
+        return json.loads(response.read(65536))
+
+
+def fetch_upstream(repository, depth, refspecs):
+    """Fetch into a new temporary bare repository and return its directory handle."""
+    tmp = tempfile.TemporaryDirectory(prefix="ruxbase-upstream-")
+    try:
+        git(tmp.name, "init", "--bare", "--quiet")
+        git(tmp.name, "-c", "http.followRedirects=false", "-c", "fetch.fsckObjects=true",
+            "fetch", "--quiet", "--no-tags", f"--depth={depth}", repository, *refspecs)
+    except BaseException:
+        tmp.cleanup()
+        raise
+    return tmp
+
+
+def is_listable(repository):
+    """Whether the endpoint answers at all, as opposed to lacking what was asked for."""
+    try:
+        subprocess.run(["git", "-c", "http.followRedirects=false", "ls-remote", repository],
+                       check=True, capture_output=True, timeout=120)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return False
+    return True
+
+
+def verify_official_range(manifest, commits, *, canonical=UPSTREAM_GIT, mirror=UPSTREAM_OBJECT_MIRROR, origin=module_origin):
+    """Verify the pinned tags and the complete commit range. Never update local tags.
+
+    The official endpoint is authoritative: whatever it answers is what counts.
+    Only when it cannot even be listed, each pinned commit must be attested for
+    its tag by the Go module proxy, as read from that same endpoint, and the
+    content-addressed objects are fetched by commit ID from the mirror. The
+    fallback cannot see a tag moved upstream after the proxy recorded it.
+    """
     target = manifest["integrated_version"]
     baseline = manifest["ancestry_baseline_version"]
-    with tempfile.TemporaryDirectory(prefix="ruxbase-upstream-") as tmp:
-        git(tmp, "init", "--bare", "--quiet")
-        tags = [f"refs/tags/{tag}" for tag in {baseline, target}]
-        # Include one generation beyond the claimed range. Reject a truncated
-        # range rather than trusting an incomplete list from a shallow checkout.
-        git(tmp, "-c", "http.followRedirects=false", "fetch", "--quiet", "--no-tags", f"--depth={len(commits) + 2}", UPSTREAM_GIT,
-            *[f"{ref}:{ref}" for ref in tags])
-        for tag in (baseline, target):
+    tags = [baseline, target]
+    # Include one generation beyond the claimed range. Reject a truncated
+    # range rather than trusting an incomplete list from a shallow checkout.
+    depth = len(commits) + 2
+    source = "canonical"
+    try:
+        fetched = fetch_upstream(canonical, depth, [f"refs/tags/{tag}:refs/tags/{tag}" for tag in set(tags)])
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        if is_listable(canonical):
+            raise
+        source = "module-proxy"
+        print(f"Version alignment: {canonical} is unavailable, using the Go module proxy attestation", file=sys.stderr)
+        for tag in tags:
+            expected = {"VCS": "git", "URL": UPSTREAM_GIT, "Ref": f"refs/tags/{tag}", "Hash": manifest["known_tags"][tag]["commit"]}
+            record = origin(tag)
+            require(isinstance(record, dict) and record.get("Version") == tag and record.get("Origin") == expected,
+                    f"the Go module proxy does not attest the pinned {tag} commit")
+        fetched = fetch_upstream(mirror, depth, [f"{manifest['known_tags'][tag]['commit']}:refs/tags/{tag}" for tag in set(tags)])
+
+    with fetched as tmp:
+        for tag in tags:
             ref = f"refs/tags/{tag}"
             identity = manifest["known_tags"][tag]
             require(git(tmp, "rev-parse", f"{ref}^{{commit}}") == identity["commit"], f"official {tag} commit mismatch")
@@ -71,6 +125,7 @@ def verify_official_range(manifest, commits):
         require(not shallow.is_file() or not (expected & set(shallow.read_text().splitlines())),
                 "official upstream range was truncated by a shallow boundary")
         require(commits == expected, "ledger does not classify the complete official upstream range")
+    return source
 
 
 def validate_repo_alignment(root, *, verify_upstream=False, release_tag=None):
