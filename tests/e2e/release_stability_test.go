@@ -157,6 +157,10 @@ func (s *stabilityStream) checkExact(t *testing.T, who string, want []string) {
 	if s.resync != "" {
 		t.Fatalf("%s: unexpected resync: %s", who, s.resync)
 	}
+	if s.closed {
+		// a closed stream can't show what it must not receive
+		t.Fatalf("%s: the stream was closed", who)
+	}
 	wanted := make(map[string]bool, len(want))
 	for _, key := range want {
 		wanted[key] = true
@@ -327,14 +331,6 @@ func TestReleaseStability(t *testing.T) {
 		}
 	}
 
-	// guests may subscribe, but the rules give them no record
-	var guests []*stabilityStream
-	for _, url := range urls {
-		s := openStabilityStream(t, url, "", "", "", topic)
-		t.Cleanup(s.cancel)
-		guests = append(guests, s)
-	}
-
 	var counts struct {
 		cycles, writes, reads, denied, events, resumes int
 	}
@@ -376,6 +372,15 @@ func TestReleaseStability(t *testing.T) {
 		writer := urls[counts.cycles%2]
 		other := urls[(counts.cycles+1)%2]
 		ids := make([][]string, len(tenants))
+
+		// guests may subscribe, but the rules give them no record; they are
+		// reopened every cycle because the server closes idle connections
+		var guests []*stabilityStream
+		for _, url := range urls {
+			s := openStabilityStream(t, url, "", "", "", topic)
+			t.Cleanup(s.cancel)
+			guests = append(guests, s)
+		}
 
 		for i, tenant := range tenants {
 			var keys []string
@@ -476,6 +481,7 @@ func TestReleaseStability(t *testing.T) {
 		}
 		for node, s := range guests {
 			s.checkExact(t, fmt.Sprintf("cycle %d guest node %d", counts.cycles, node), nil)
+			s.cancel()
 		}
 		clear(delivered)
 	}

@@ -1,0 +1,186 @@
+{
+ "schema_version": 1,
+ "kind": "A11_AGENT_CERTIFICATION",
+ "pr": 110,
+ "role": "primary",
+ "candidate": {
+  "commit": "66c4fd5d67bd39d53d7a88461e614208eb70c4ad",
+  "tree": "6fee92d17b85599a75bab6b8263a4dd8a3233fca",
+  "base": "447d518faf08d2fbd894cdc2d0ce6181a95a855c"
+ },
+ "agent": {
+  "name": "A11",
+  "model": "claude-sonnet-5-6",
+  "session_id": "a11-primary-pr110-66c4fd5d-20261223",
+  "invoked_at": "2026-12-23T12:48:44Z"
+ },
+ "independence": {
+  "participated_in_implementation": false,
+  "read_only": true,
+  "implementer_session_ids": [
+   "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+  ]
+ },
+ "scope": {
+  "critical": true,
+  "description": "realtime delete delivery locking, stability test, release qualification key scan"
+ },
+ "inspected_files": [
+  ".github/workflows/release-qualification.yml",
+  "CHANGELOG.md",
+  "apis/realtime.go",
+  "apis/realtime_drycache.go",
+  "apis/realtime_drycache_internal_test.go",
+  "docs/contracts/reference.json",
+  "tests/e2e/release_stability_test.go",
+  "apis/realtime_frontier.go",
+  "tools/subscriptions/client.go"
+ ],
+ "evidence": [
+  {
+   "ref": "certification/pr-110/A11-primary.md",
+   "sha256": "42c3efa90505e5ad4a1e46546192b767dec0575f6374e90024307d37dfe0adb2"
+  },
+  {
+   "ref": "git:66c4fd5d67bd39d53d7a88461e614208eb70c4ad:.github/workflows/release-qualification.yml",
+   "sha256": "bcba9b7b51062c7726e3b69893fb34bba11ab6a5b760fe1d64b33e67e03c03f4"
+  },
+  {
+   "ref": "git:66c4fd5d67bd39d53d7a88461e614208eb70c4ad:CHANGELOG.md",
+   "sha256": "2f3117118c8ccfef01e670f44cb280bd64ea8796dfce139c6fbfaf5e16545215"
+  },
+  {
+   "ref": "git:66c4fd5d67bd39d53d7a88461e614208eb70c4ad:apis/realtime.go",
+   "sha256": "e9fcc4907737904bf848847fe91d93e68db1b057af202254c2d448bf1c8cc048"
+  },
+  {
+   "ref": "git:66c4fd5d67bd39d53d7a88461e614208eb70c4ad:apis/realtime_drycache.go",
+   "sha256": "b038cc85db228c5f01af325d43e3d0544a6696450c809ba9f53c98b1d81c96bf"
+  },
+  {
+   "ref": "git:66c4fd5d67bd39d53d7a88461e614208eb70c4ad:apis/realtime_drycache_internal_test.go",
+   "sha256": "394b10c0f7a01c75b6cce7f023e178c55720c60b1b15f5d50659ce1a3678b5ce"
+  },
+  {
+   "ref": "git:66c4fd5d67bd39d53d7a88461e614208eb70c4ad:docs/contracts/reference.json",
+   "sha256": "db881ad67bd4a2db31f58bdbaf9db04165da16e9b3a474f59a7c59095ac7ae93"
+  },
+  {
+   "ref": "git:66c4fd5d67bd39d53d7a88461e614208eb70c4ad:tests/e2e/release_stability_test.go",
+   "sha256": "aa83da9a8f06880ac670db75e3f5dfd6ad67d0d87d312a4a393dd5564ef8518a"
+  },
+  {
+   "ref": "git:66c4fd5d67bd39d53d7a88461e614208eb70c4ad:apis/realtime_frontier.go",
+   "sha256": "953585424e373abff1eebe6ccef2396705fc5a7e7acca67bde6480e923aa7151"
+  },
+  {
+   "ref": "git:66c4fd5d67bd39d53d7a88461e614208eb70c4ad:tools/subscriptions/client.go",
+   "sha256": "e8f65b53ca3a831f8c39fdc9bfaa7132b730f6feadbce4f54cab63dca6c553a2"
+  }
+ ],
+ "tests_executed": [
+  {
+   "command": "go test -race -count=3 -run 'Delete|DryCache|Seal|Recreat|Tombstone' ./apis (PostgreSQL 17)",
+   "outcome": "fail",
+   "finding": "A11P-110-06"
+  },
+  {
+   "command": "go test -race -count=3 -run 'Delete|DryCache|Seal|Recreat|Tombstone' ./apis (PostgreSQL 18)",
+   "outcome": "fail",
+   "finding": "A11P-110-06"
+  },
+  {
+   "command": "go test -race -count=3 -run 'Realtime.*(Delete|Recreat)' ./tests/e2e (PostgreSQL 18)",
+   "outcome": "pass"
+  },
+  {
+   "command": "go test -race -count=3 -run 'TestRealtimeDryCacheKeepsConcurrentAppends|TestA11' ./apis (reviewer stress tests in a private copy)",
+   "outcome": "pass"
+  },
+  {
+   "command": "mutation check: the same tests with one lock removed at a time (append, create, move detected; take not detected)",
+   "outcome": "pass"
+  },
+  {
+   "command": "RUXBASE_STABILITY_DURATION=7m go test -run '^TestReleaseStability$' ./tests/e2e (PostgreSQL 17)",
+   "outcome": "pass"
+  },
+  {
+   "command": "go test -run '^TestOpenAPIContract' ./tests/e2e (PostgreSQL 18)",
+   "outcome": "pass"
+  },
+  {
+   "command": "key scan pattern under GNU grep 3.11 on synthetic data and cross-built release binaries",
+   "outcome": "pass"
+  },
+  {
+   "command": "python3 -m unittest discover -s scripts -p 'test_release*.py' && node scripts/check-documentation-status.mjs && python3 scripts/check_release_evidence.py",
+   "outcome": "pass"
+  },
+  {
+   "command": "go vet -structtag=false ./apis ./tests/e2e && gofmt -l apis tests/e2e && golangci-lint run --new-from-rev=447d518f ./apis/... ./tests/e2e/...",
+   "outcome": "pass"
+  },
+  {
+   "command": "full test suite",
+   "outcome": "not_run",
+   "reason": "targeted review; full verification is run separately by the implementer"
+  },
+  {
+   "command": "release qualification workflow dispatch",
+   "outcome": "not_run",
+   "reason": "read-only review"
+  }
+ ],
+ "findings": [
+  {
+   "id": "A11P-110-01",
+   "severity": "low",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-110-02",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-110-03",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-110-04",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-110-05",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-110-06",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  }
+ ],
+ "limitations": [
+  "The full test suite was not run by this reviewer.",
+  "The release workflow was not dispatched.",
+  "The stability run was 7 minutes on PostgreSQL 17 without the race detector.",
+  "Delete fan-out with many clients was not benchmarked.",
+  "Local runs differ in operating system and architecture from the runner and shared the machine with other test runs.",
+  "This review does not certify production readiness."
+ ],
+ "verdict": "PASS",
+ "report": {
+  "path": "certification/pr-110/A11-primary.md",
+  "sha256": "42c3efa90505e5ad4a1e46546192b767dec0575f6374e90024307d37dfe0adb2"
+ }
+}
