@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 112,
+  "role": "secondary",
+  "candidate": {
+    "commit": "5979a89ec1057af91ad33d08c61ff01dcdf176d9",
+    "tree": "b92552e60610ac771c971aeb94306b92a2061df5",
+    "base": "00286a5c1ccbd13d95f6d77ee34e5a5cb1e54820"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr112-5979a89e-20261223T150102Z",
+    "invoked_at": "2026-12-23T15:01:02Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "delta review: sequential subscriber delivery on a transaction and a per-check time limit for delete access checks"
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/realtime.go",
+    "apis/realtime_blockers_test.go",
+    "apis/realtime_delete_pool_test.go",
+    "core/base.go",
+    "core/db_reserved.go",
+    "core/db_reserved_test.go",
+    "core/pool.go",
+    "core/prepared_bootstrap.go",
+    "docs/OPERATIONS.md",
+    "docs/contracts/reference.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-112/A11-secondary.md",
+      "sha256": "eb2054e5dc5660d4c56c2aa982a22aa336fe7e55eab5bee176412f984735b51d"
+    },
+    {
+      "ref": "a11-secondary-logs/r3/build.log",
+      "sha256": "c24f1869aaf97741a6d7ee869e78ed7c889b7eef36efe592d35e3e25b32a8f8f"
+    },
+    {
+      "ref": "a11-secondary-logs/r3/cand-race.log",
+      "sha256": "191fe1e042b2f329c5481fabb8c2bd22d70e52e7e318f76ac20cfdc737506370"
+    },
+    {
+      "ref": "a11-secondary-logs/r3/load-ddl.log",
+      "sha256": "bb585af46a5ea20d005c83a6e9f6cc040635dd771112bdceb0f43152d501fffe"
+    },
+    {
+      "ref": "a11-secondary-logs/r3/many-cand.log",
+      "sha256": "f159f351081a82086a8cec146703f2cc47b8f4acf7189bf1f0e1ebef77b1af4f"
+    },
+    {
+      "ref": "a11-secondary-logs/r3/many-prev.log",
+      "sha256": "0b30e96e5946fe1d4c5accd5741bab269a3425ab836c5f125a68bd0fde97904d"
+    },
+    {
+      "ref": "a11-secondary-logs/r3/release-all.log",
+      "sha256": "a4170f55cd89bb0abda244ac216ded417d105cf7db9205d375645957f530afb4"
+    },
+    {
+      "ref": "a11-secondary-logs/r3/shipped-pg18.log",
+      "sha256": "ee6272ee75c8067357bf2358f8877963fedb0c90ac57bf6ddcf130458f46c805"
+    },
+    {
+      "ref": "a11-secondary-logs/r3/zz_probe3_test.go.txt",
+      "sha256": "6fe0494064c01e2c536e14de21f9e9cf3e4851dfbc69db0a2d33f53d83f84890"
+    },
+    {
+      "ref": "a11-secondary-logs/r3/zz_probe4_test.go.txt",
+      "sha256": "c01d8c28dcb78729fd4ee22c27084aa70fc717b2bf5adcdf906707d4ed0b13fb"
+    },
+    {
+      "ref": "a11-secondary-logs/r3/zz_probe5_test.go.txt",
+      "sha256": "b4ad16491eda2d3cdf5508b5407a8ee8ea2cb174840cb08c670416e3159d6ae0"
+    },
+    {
+      "ref": "a11-secondary-logs/r3/zz_probe_test.go.txt",
+      "sha256": "0f461474642f2db2ae923d7943808b2855097a1983a7b592559dbe1123a0caf0"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "own many-subscriber transaction delete probes ./apis, PG17, candidate",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probes ./apis, PG18, shipped application type, candidate",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 -timeout 270s ./apis/ -run TestRealtimeRelease_, PG17",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race ./apis/ selected TestRealtimeRelease_ delete tests, PG17",
+      "outcome": "pass"
+    },
+    {
+      "command": "go build ./..., go vet -structtag=false ./apis/ ./core/, gofmt -l apis core",
+      "outcome": "pass"
+    },
+    {
+      "command": "full suite and lint",
+      "outcome": "not_run",
+      "reason": "outside this review's scope; run by the coordinator"
+    }
+  ],
+  "findings": [
+    {
+      "id": "G1",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Concurrent queries on a transaction connection lost events; fixed in this candidate."
+    },
+    {
+      "id": "F1",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Change takes effect for the shipped application type."
+    },
+    {
+      "id": "N1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Delete inside a transaction serves subscribers sequentially; duration grows with their number."
+    },
+    {
+      "id": "R1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Time limit protects each delete, not a whole transaction."
+    },
+    {
+      "id": "R2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Inspection: one timed-out check ends the remaining checks of that delete."
+    },
+    {
+      "id": "R3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Inspection: one lookup has no time limit of its own."
+    },
+    {
+      "id": "R4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Inspection: previous pool is used, with a warning, if the new one cannot be opened."
+    },
+    {
+      "id": "R5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Inspection: custom connectors should return a separate handle per call."
+    },
+    {
+      "id": "F5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Behaviour without a free database connection slot is untested."
+    }
+  ],
+  "limitations": [
+    "No full suite or lint run.",
+    "Core tests not repeated; core unchanged in this delta.",
+    "Strict RLS, tenant rules, concurrent batch API and shutdown not probed for this delta.",
+    "R2 to R5 rest on code reading."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-112/A11-secondary.md",
+    "sha256": "eb2054e5dc5660d4c56c2aa982a22aa336fe7e55eab5bee176412f984735b51d"
+  }
+}
