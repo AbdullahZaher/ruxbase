@@ -71,7 +71,7 @@ Every new stable PocketBase release executes this controlled pipeline:
 
 `scripts/version_alignment_gate.py --verify-upstream`, used by CI and the publication preflight, reads the pinned tags and the ledger range from the official Git endpoint. Its answer is authoritative: a mismatch fails.
 
-Only when a fetch from it fails, the gate requires the Go module proxy (`proxy.golang.org`) to attest that each pinned tag named the pinned commit when it read it from that same endpoint, then fetches those commit IDs from the upstream project's GitHub repository. Commit, tree, ancestry and range checks are the same. The gate prints a notice when it takes this path. It cannot see a tag that upstream moved after the proxy recorded it.
+Only when the endpoint cannot even be listed, the gate requires the Go module proxy (`proxy.golang.org`) to attest that each pinned tag named the pinned commit when it read it from that same endpoint, then fetches those commit IDs from the upstream project's GitHub repository. Commit, tree, ancestry and range checks are the same. The gate prints a notice when it takes this path. It cannot see a tag that upstream moved after the proxy recorded it.
 
 ### Publication preflight and immutable delivery
 

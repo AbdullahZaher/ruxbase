@@ -72,11 +72,21 @@ def fetch_upstream(repository, depth, refspecs):
     return tmp
 
 
+def is_listable(repository):
+    """Whether the endpoint answers at all, as opposed to lacking what was asked for."""
+    try:
+        subprocess.run(["git", "-c", "http.followRedirects=false", "ls-remote", repository],
+                       check=True, capture_output=True, timeout=120)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return False
+    return True
+
+
 def verify_official_range(manifest, commits, *, canonical=UPSTREAM_GIT, mirror=UPSTREAM_OBJECT_MIRROR, origin=module_origin):
     """Verify the pinned tags and the complete commit range. Never update local tags.
 
     The official endpoint is authoritative: whatever it answers is what counts.
-    Only when it cannot be fetched from, each pinned commit must be attested for
+    Only when it cannot even be listed, each pinned commit must be attested for
     its tag by the Go module proxy, as read from that same endpoint, and the
     content-addressed objects are fetched by commit ID from the mirror. The
     fallback cannot see a tag moved upstream after the proxy recorded it.
@@ -91,6 +101,8 @@ def verify_official_range(manifest, commits, *, canonical=UPSTREAM_GIT, mirror=U
     try:
         fetched = fetch_upstream(canonical, depth, [f"refs/tags/{tag}:refs/tags/{tag}" for tag in set(tags)])
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        if is_listable(canonical):
+            raise
         source = "module-proxy"
         print(f"Version alignment: {canonical} is unavailable, using the Go module proxy attestation", file=sys.stderr)
         for tag in tags:

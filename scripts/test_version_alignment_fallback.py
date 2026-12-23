@@ -67,6 +67,11 @@ class UpstreamFallbackTests(unittest.TestCase):
         with self.assertRaisesRegex(VersionAlignmentError, "v0.2.0 commit mismatch"):
             self.verify(canonical=self.canonical)
 
+    def test_reachable_endpoint_without_a_pinned_tag_is_not_rescued_by_the_fallback(self):
+        git(self.upstream, "tag", "--delete", "v0.2.0")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.verify(canonical=self.canonical)
+
     def test_incorrect_attested_identity_fails(self):
         cases = {
             "other commit": self.record("v0.2.0", self.middle),
