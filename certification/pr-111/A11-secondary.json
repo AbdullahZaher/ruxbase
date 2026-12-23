@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 111,
+  "role": "secondary",
+  "candidate": {
+    "commit": "dc3a561f9bef720d72b6c1b3aae803cfadd27b13",
+    "tree": "8c95e6094a70c55558b89364b55e9ba347b17de9",
+    "base": "cbd900a8369b58e58437c8bf6b72c8b14c9d8ce8"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr111-dc3a561f-20261223T134749Z",
+    "invoked_at": "2026-12-23T13:47:49Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "realtime delete delivery for ids deleted more than once in one transaction"
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/realtime_blockers_test.go",
+    "apis/realtime_collection_lookup_test.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_repeated_delete.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-111/A11-secondary.md",
+      "sha256": "86d09f76865ae603793f9651f1949909b876a1e82acb394f46e11fb715217feb"
+    },
+    {
+      "ref": "a11-secondary-logs/probe_a11_test.go",
+      "sha256": "0dea5d3223ecdd974023057b45e1643bc9704860730e69684b8cb5473253d46f"
+    },
+    {
+      "ref": "a11-secondary-logs/probe-cand.log",
+      "sha256": "43960907fa246fd18cce16d36341250cdd37d91bd278f8b52781395c7749f965"
+    },
+    {
+      "ref": "a11-secondary-logs/probe-base.log",
+      "sha256": "2973c466170f3ec960ed7f0109f0e96d27bac942ae9f2af824f345a75476e6f2"
+    },
+    {
+      "ref": "a11-secondary-logs/stall-cand.log",
+      "sha256": "9984763ff668a6ced5e2aff1faf33ef23ef55611166ac99f9a7cdb4c00e4ee00"
+    },
+    {
+      "ref": "a11-secondary-logs/stall-base.log",
+      "sha256": "c48d69c369beb82206aeb2a8636a956ca142a9a8704272621b3e22bfddabb606"
+    },
+    {
+      "ref": "a11-secondary-logs/concurrent-open-rule.log",
+      "sha256": "651735bb429d45f49856111ba884fdcde26c9f64d6d2a382d00ee67f76aa366c"
+    },
+    {
+      "ref": "a11-secondary-logs/targeted-pg18.log",
+      "sha256": "8749c23c4d63d94002cb32352d504c447d3ebf7a17ca9ca2bd1e3a8cbdb54277"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "own delivery probe TestA11Probe ./apis, PG17, candidate (observation probe)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own delivery probe TestA11Probe ./apis, PG17, base control (observation probe)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own concurrent delete probe with open rule ./apis, PG17, candidate",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 ./apis -run delete tests and TestRealtimeReleaseNeedsNoCollectionLookup, PG18, candidate",
+      "outcome": "pass"
+    },
+    {
+      "command": "full suite, race detector and stability run",
+      "outcome": "not_run",
+      "reason": "outside this review's scope; run by the coordinator"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Introduced: in a narrow repeated-delete case with a rule on a related record removed in the same transaction, an event the base delivered is withheld; nothing is disclosed."
+    },
+    {
+      "id": "F2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Changelog wording is broader than the behaviour, subscription rules still apply."
+    },
+    {
+      "id": "F3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "One added read on the release path, covered by the existing hold and disconnect handling."
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Pre-existing: rules on a related record removed in the same transaction withhold both delete events."
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Pre-existing: concurrent delete transactions with many subscribers stalled delivery for minutes; same on base."
+    },
+    {
+      "id": "F6",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Base loses or misattributes some delete events that the candidate delivers correctly."
+    }
+  ],
+  "limitations": [
+    "No full suite, race detector, stability or multi-node run.",
+    "New tests not run against base; base compared with own probe.",
+    "Tenant, expand and replay paths reviewed by reading only.",
+    "Own probes on PostgreSQL 17 only.",
+    "Cause of F5 inferred, not proven."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-111/A11-secondary.md",
+    "sha256": "86d09f76865ae603793f9651f1949909b876a1e82acb394f46e11fb715217feb"
+  }
+}
