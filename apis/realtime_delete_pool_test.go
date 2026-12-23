@@ -7,8 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
+	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
 )
 
 // More simultaneous deletes than pool connections must all finish: a delete
@@ -132,4 +134,54 @@ func rtDelete(tx core.App, col *core.Collection, id string) error {
 		return err
 	}
 	return tx.Delete(record)
+}
+
+// The subscribers of a delete inside a transaction are prepared on one
+// connection, also when there are more than fit in a single batch.
+func TestRealtimeRelease_DeleteInTransactionWithManySubscribers(t *testing.T) {
+	node := rtNodes(t, 1, false)[0]
+	app := node.app
+	col := rtCollection(t, app, "rt_many", "@request.auth.id != ''")
+	record := rtSave(t, app, col, map[string]any{"title": "one"})
+	user, err := app.FindAuthRecordByEmail("users", "test@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const subscribers = 400 // several client batches
+	received := make(chan struct{}, subscribers)
+	for range subscribers {
+		client := subscriptions.NewDefaultClient()
+		client.Set(apis.RealtimeClientAuthKey, user)
+		client.Subscribe(col.Name + "/*")
+		app.SubscriptionsBroker().Register(client)
+		t.Cleanup(func() { app.SubscriptionsBroker().Unregister(client.Id()) })
+		go func() {
+			if _, ok := <-client.Channel(); ok {
+				received <- struct{}{}
+			}
+		}()
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		done <- app.RunInTransaction(func(tx core.App) error { return rtDelete(tx, col, record.Id) })
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(60 * time.Second):
+		t.Fatal("the delete did not finish")
+	}
+
+	deadline := time.After(20 * time.Second)
+	for i := range subscribers {
+		select {
+		case <-received:
+		case <-deadline:
+			t.Fatalf("%d of %d subscribers received the delete", i, subscribers)
+		}
+	}
 }

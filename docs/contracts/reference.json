@@ -51,7 +51,7 @@
     "apis/logs.go": "5bd1bcf6616f8a07772f94da2a2e5270e0dc1e87",
     "apis/cron.go": "f0b9ee5f6ee4b7371aa3acd228d6e32052e4133b",
     "apis/batch.go": "3bd8e7db16506c769b839f3636b7cc820ade82ef",
-    "apis/realtime.go": "bb40564c14a9e47de28940659b7c0abbab4e75dc",
+    "apis/realtime.go": "40660e1a9cd574509a505a788a1f937daf0933bd",
     "apis/sql.go": "9f53ce4429e98a87d0fb7edc61ff86cb38d5cd33",
     "apis/rls_token.go": "a8ff90e5943ec2ed6447f4fef7bec9f7efdee624",
     "apis/mcp_api.go": "0972711fb49b886e88888b013c00f0b9bbec3fbc",
