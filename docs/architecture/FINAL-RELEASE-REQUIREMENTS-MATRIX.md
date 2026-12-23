@@ -1,5 +1,9 @@
 # Final Release Requirements Matrix (Waves 00–11 & End-to-End Journeys)
 
+> **`SUPERSEDED_BY_OWNER_POLICY` (2026-12-23):** the 168-hour staging soak (`W11-05`) named
+> below is no longer a release condition. It was not executed or passed. The text is kept as
+> a historical record; see the [decision](decisions/ADR-RELEASE-QUALIFICATION.md).
+
 **Document:** `docs/architecture/FINAL-RELEASE-REQUIREMENTS-MATRIX.md`  
 **Repository:** `AbdullahZaher/ruxbase`  
 **Baseline `main` Commit:** `6b443e4b2aaa9ee50276416af5830ba9daf11db6` (tree `2d4de9f4731d30360532bba555649ee015dedccb`)  

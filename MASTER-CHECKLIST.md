@@ -1,7 +1,5 @@
 ---
 
-> **Release policy (2026-12-23):** wherever this ledger names the 168-hour soak as a pending
-> gate, it is superseded by [bounded release qualification](docs/architecture/decisions/ADR-RELEASE-QUALIFICATION.md).
 document_id: RUXBASE-MASTER-CHECKLIST
 version: 1.0
 status: candidate-progress-ledger
@@ -9,6 +7,9 @@ last_reviewed: 2026-11-21
 roadmap: MASTER-ROADMAP.md
 agent_protocol: docs/roadmap/AI-EXECUTION-PROTOCOL.md
 ---
+
+> **Release policy (2026-12-23):** wherever this ledger names the 168-hour soak as a pending
+> gate, it is superseded by [bounded release qualification](docs/architecture/decisions/ADR-RELEASE-QUALIFICATION.md).
 
 # Ruxbase — Master Engineering Checklist (Wave 00–11)
 
@@ -32,7 +33,7 @@ agent_protocol: docs/roadmap/AI-EXECUTION-PROTOCOL.md
 **Checklist accounting:** 125 of 127 unique requirement IDs are checked:
 113 of 115 Wave 00–11 items and 12 of 12 mandatory journeys. Two distinct
 IDs remain unchecked (`W11-05`, `W11-08`), representing two types of operational/human
-release gates (168-hour staging soak and human release authorization).
+release gates (168-hour staging soak, now `SUPERSEDED_BY_OWNER_POLICY`, and human release authorization).
 These are counts of checklist entries, not completed independent releases;
 do not combine IDs when counting checkboxes.
 
@@ -43,7 +44,7 @@ do not combine IDs when counting checkboxes.
 | Branch governance | **HISTORICAL: `1` APPROVAL REQUIRED, VERIFIED ON PR #63; superseded by the [Solo Maintainer & Agent-Based Certification Policy](docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md) once its ruleset migration is recorded** | ruleset `27761929` active with PR requirement, ten required checks, `bypass_actors: []`, and `required_approving_review_count: 1`. Collaborator reviewer `vibress` accepted invitation and submitted independent `APPROVED` review (`4618163276`) on [PR #63](https://github.com/ruxbase/ruxbase/pull/63), closing [issue #36](https://github.com/ruxbase/ruxbase/issues/36). |
 | Wave 01 / M01 Scope A | **CLOSED / CERTIFIED RESTRICTED** | [Issue #9](https://github.com/ruxbase/ruxbase/issues/9), [PR #30](https://github.com/ruxbase/ruxbase/pull/30), [CI #44820224648](https://github.com/ruxbase/ruxbase/actions/runs/44820224648) |
 | Waves 01–11 Engineering Scope | **IMPLEMENTED, MERGED TO MAIN & AUDITED** | Merged through [PR #51](https://github.com/ruxbase/ruxbase/pull/51)–[PR #62](https://github.com/ruxbase/ruxbase/pull/62); see `docs/architecture/FINAL-RELEASE-REQUIREMENTS-MATRIX.md` and `FINAL-INTEGRATED-ENGINEERING-VERIFICATION.md`. |
-| Overall production release | **NO-GO (`ENGINEERING_COMPLETE_RELEASE_GATES_PENDING`)** | Engineering, matched benchmark, and deployment qualification complete; blocked on 168-hour staging soak (`W11-05`) and human owner release authorization (`W11-08`). |
+| Overall production release | **NO-GO (`ENGINEERING_COMPLETE_RELEASE_GATES_PENDING`)** | Engineering, matched benchmark, and deployment qualification complete; blocked on human owner release authorization (`W11-08`); the 168-hour soak (`W11-05`) is `SUPERSEDED_BY_OWNER_POLICY`, not executed. |
 | Developer Experience documentation/tooling | **ENGINEERING COMPLETE & INTEGRATED IN WAVE 04** | [PR #32](https://github.com/ruxbase/ruxbase/pull/32), [PR #35](https://github.com/ruxbase/ruxbase/pull/35), and [PR #55](https://github.com/ruxbase/ruxbase/pull/55) merged; seven post-merge workflows and docs deployment succeeded. |
 
 ### Evidence register — update when a checkbox changes
@@ -334,7 +335,7 @@ A wave may add relevant journeys earlier, but release readiness requires the ful
 2. Operational release gates status:
    - `W11-06` / `W00-08` / `JOURNEY-11`: VERIFIED. Side-by-side matched benchmark comparison completed against official Supabase Self-Hosted (`self-hosted/v0.8.4`) under matched 5.00 CPUs / 6.00 GiB RAM (`docs/architecture/W11-06-MATCHED-SUPABASE-BENCHMARK.md`).
    - `W01-M01-08`: VERIFIED. Target deployment privilege manifests, operator tooling, negative DDL denial, and live recovery rehearsal completed (`docs/architecture/W01-M01-08-DEPLOYMENT-QUALIFICATION.md`).
-   - `W11-05` (`SUPERSEDED_BY_OWNER_POLICY`, not a condition): 168-hour continuous unattended staging soak (`docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md`). Pending completion of 168 wall-clock hours on authorized staging infrastructure.
+   - `W11-05` (`SUPERSEDED_BY_OWNER_POLICY`, not a condition): 168-hour continuous unattended staging soak (`docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md`). Never executed.
 3. Obtain explicit human maintainer release authorization (`W11-08`) and a signed immutable release tag per `docs/architecture/W11-08-PRODUCTION-GO-NOGO.md` and `docs/releases/RELEASE-PROCESS.md`.
 4. Update the evidence register after each reviewed merge. Never backfill hypothetical completion or edit the upstream/release status to match a desired narrative.
 

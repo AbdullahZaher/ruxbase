@@ -55,6 +55,7 @@ def verify_qualification(api, sha, approval):
     require(run["id"] == json.loads(approval["body"])["qualification_run"],
             "owner authorization must name the latest release qualification run of the candidate")
     require(run["status"] == "completed" and run["conclusion"] == "success", "release qualification run did not pass")
+    require(run.get("run_attempt") == 1, "a re-run does not qualify: dispatch a new release qualification run")
     require(approval["created_at"] > run["updated_at"], "publication authorization must be recorded after the qualification run")
     pages = api(f"actions/runs/{run['id']}/jobs?filter=latest&per_page=100", paginate=True)
     jobs = [job for page in pages for job in page["jobs"]]

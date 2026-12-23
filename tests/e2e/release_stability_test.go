@@ -30,6 +30,9 @@ const (
 	stabilityWarmupCycles = 5
 	stabilityMaxGrowth    = 100       // goroutines above the post warm-up level
 	stabilityHeapSlack    = 128 << 20 // bytes above twice the post warm-up live heap
+	// stabilitySettle is how long a stream stays under observation after its last
+	// expected event, to catch late duplicates and records it must not receive.
+	stabilitySettle = 500 * time.Millisecond
 )
 
 type stabilityTenant struct {
@@ -139,6 +142,34 @@ func (s *stabilityStream) receive(connected chan<- string, tenant, id, event, da
 	if id != "" {
 		s.cursor = id
 	}
+}
+
+// checkExact fails unless the stream received exactly the wanted keys, each
+// once, and then forgets them, so anything delivered later shows up as
+// unexpected in the next check.
+func (s *stabilityStream) checkExact(t *testing.T, who string, want []string) {
+	t.Helper()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.foreign > 0 {
+		t.Fatalf("%s: received %d record(s) of another tenant", who, s.foreign)
+	}
+	if s.resync != "" {
+		t.Fatalf("%s: unexpected resync: %s", who, s.resync)
+	}
+	wanted := make(map[string]bool, len(want))
+	for _, key := range want {
+		wanted[key] = true
+		if s.seen[key] != 1 {
+			t.Fatalf("%s: %q delivered %d times", who, key, s.seen[key])
+		}
+	}
+	for key, n := range s.seen {
+		if !wanted[key] {
+			t.Fatalf("%s: unexpected event %q (%d times)", who, key, n)
+		}
+	}
+	clear(s.seen)
 }
 
 // expect waits until every key was received exactly once.
@@ -296,6 +327,14 @@ func TestReleaseStability(t *testing.T) {
 		}
 	}
 
+	// guests may subscribe, but the rules give them no record
+	var guests []*stabilityStream
+	for _, url := range urls {
+		s := openStabilityStream(t, url, "", "", "", topic)
+		t.Cleanup(s.cancel)
+		guests = append(guests, s)
+	}
+
 	var counts struct {
 		cycles, writes, reads, denied, events, resumes int
 	}
@@ -322,8 +361,11 @@ func TestReleaseStability(t *testing.T) {
 		_ = json.Unmarshal([]byte(res), &record)
 		return record.ID
 	}
+	// delivered collects, per tenant, every event its live streams owe in this cycle
+	delivered := map[*stabilityTenant][]string{}
 	expectLive := func(t *testing.T, tenant *stabilityTenant, keys []string) {
 		t.Helper()
+		delivered[tenant] = append(delivered[tenant], keys...)
 		for node, s := range tenant.live {
 			s.expect(t, fmt.Sprintf("cycle %d node %d", counts.cycles, node), keys)
 			counts.events += len(keys)
@@ -356,6 +398,17 @@ func TestReleaseStability(t *testing.T) {
 			}
 			counts.reads++
 
+			// neither a spoofed tenant header nor a foreign tenant in the body helps
+			foreignID := tenants[1-i].id
+			if status, res := stabilityRequest(t, http.MethodGet, other+items+"?perPage=500", "", foreignID, tenant.token); status == http.StatusOK && strings.Contains(res, `"tenant_id":"`+foreignID+`"`) {
+				t.Fatalf("spoofed tenant header listed another tenant's records: %s", res)
+			}
+			body := fmt.Sprintf(`{"title":"planted","tenant_id":%q}`, foreignID)
+			if status, res := stabilityRequest(t, http.MethodPost, other+items, body, tenant.id, tenant.token); status < 400 || status >= 500 {
+				t.Fatalf("cross tenant create: status %d: %s", status, res)
+			}
+			counts.denied += 2
+
 			// every access to the other tenant's records is denied
 			victim := other + items + "/" + ids[1-i][0]
 			for _, method := range []string{http.MethodGet, http.MethodPatch, http.MethodDelete} {
@@ -364,7 +417,7 @@ func TestReleaseStability(t *testing.T) {
 				}
 				counts.denied++
 			}
-			if status, res := stabilityRequest(t, http.MethodDelete, other+items+"/"+ids[i][0], "", "", ""); status < 400 {
+			if status, res := stabilityRequest(t, http.MethodDelete, other+items+"/"+ids[i][0], "", "", ""); status != http.StatusNotFound {
 				t.Fatalf("guest delete: status %d: %s", status, res)
 			}
 			counts.denied++
@@ -391,10 +444,19 @@ func TestReleaseStability(t *testing.T) {
 		write(t, noisy, http.MethodDelete, writer+items+"/"+gone, "", http.StatusNoContent)
 		expectLive(t, noisy, []string{"delete " + gone})
 
+		// the sentinel is written after the other tenant's noise: once it arrives,
+		// the replay has passed everything that must not be delivered
 		resumed := openStabilityStream(t, other, cursor, offline.id, offline.token, topic)
-		resumed.expect(t, "resume", missed)
+		sentinel := write(t, offline, http.MethodPost, writer+items, fmt.Sprintf(`{"title":"sentinel","tenant_id":%q}`, offline.id), http.StatusOK)
+		resumedKeys := append(append([]string{}, missed...), "create "+sentinel)
+		resumed.expect(t, "resume", resumedKeys)
+		expectLive(t, offline, []string{"create " + sentinel})
+		time.Sleep(stabilitySettle)
+		resumed.checkExact(t, fmt.Sprintf("cycle %d resume", counts.cycles), resumedKeys)
 		resumed.cancel()
-		counts.events += len(missed)
+		write(t, offline, http.MethodDelete, writer+items+"/"+sentinel, "", http.StatusNoContent)
+		expectLive(t, offline, []string{"delete " + sentinel})
+		counts.events += len(resumedKeys)
 		counts.resumes++
 
 		for i, tenant := range tenants {
@@ -405,6 +467,17 @@ func TestReleaseStability(t *testing.T) {
 			}
 			expectLive(t, tenant, keys)
 		}
+
+		time.Sleep(stabilitySettle)
+		for _, tenant := range tenants {
+			for node, s := range tenant.live {
+				s.checkExact(t, fmt.Sprintf("cycle %d node %d", counts.cycles, node), delivered[tenant])
+			}
+		}
+		for node, s := range guests {
+			s.checkExact(t, fmt.Sprintf("cycle %d guest node %d", counts.cycles, node), nil)
+		}
+		clear(delivered)
 	}
 
 	started := time.Now()

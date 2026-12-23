@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# bash runs with -eo pipefail, so a failing command in a pipeline fails the step
+defaults:
+  run:
+    shell: bash
+
 env:
   GO_VERSION: '1.27.5'
   # throwaway credentials of the CI containers only
@@ -23,6 +28,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -30,8 +37,19 @@ jobs:
         run: scripts/ci-postgres.sh 18
       - name: Realtime, cluster and subscription tests with the race detector
         run: |
-          go test -race -count=1 -timeout 45m -run 'Realtime|Cluster|Forward|Subscri|Client|Broker' \
-            ./apis ./core/cluster ./tools/subscriptions ./tests/e2e
+          go test -json -race -count=1 -timeout 45m -run 'Realtime|Cluster|Forward|Subscri|Client|Broker' \
+            ./apis ./core/cluster ./tools/subscriptions ./tests/e2e | tee "$RUNNER_TEMP/race.json"
+          python3 scripts/require_tests.py "$RUNNER_TEMP/race.json" \
+            TestRealtimeRelease_WriteFromEnrichHookDuringDelivery \
+            TestRealtimeRelease_SlowDeliveryStallsUnrelatedWrite \
+            TestRealtimeRelease_OtherTenantActivityForcesResync \
+            TestRealtimeRelease_CustomModelDeleteKeepsLaterDeletes \
+            TestClusterRealtime
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: race
+          path: ${{ runner.temp }}/race.json
 
   recovery:
     runs-on: ubuntu-latest
@@ -42,6 +60,8 @@ jobs:
         postgres: ['17', '18']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -49,10 +69,25 @@ jobs:
         run: scripts/ci-postgres.sh ${{ matrix.postgres }} client-tools
       - name: Interruption, reconnection, delivery, migration, upgrade and backup tests
         run: |
-          go test -count=1 -timeout 30m -v \
+          go test -json -count=1 -timeout 30m \
             -run 'Backup|Restore|Upgrade|Migration|Failover|Reconnect|Recovery|Resilience|Durab|Interrupt|ReleaseBlockers|CoreSelfHosted' \
-            ./tests/e2e ./migrations | tee recovery.log
-          grep -q -- '--- PASS' recovery.log
+            ./tests/e2e ./migrations | tee "$RUNNER_TEMP/recovery.json"
+          python3 scripts/require_tests.py "$RUNNER_TEMP/recovery.json" \
+            TestBackupAndRestore \
+            TestStorage_CoordinatedBackupRestoreIntegrity \
+            TestRLSAuthSnapshotUpgrade \
+            TestRealtimeCapturePendingIndexMigration \
+            TestReplicationLeaderFailover \
+            TestRealtime_DatabaseInterruptionLosesNoCommittedRow \
+            TestRealtime_ExactCursorRecoveryAfterHTTPNodeInterruption \
+            TestRealtime_ClusterListenReconnectUnderDisconnect \
+            TestRealtime_ReconnectWithValidCursorReplaysEvents \
+            TestRelease_CoreSelfHostedIntegratedJourney
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: recovery-pg${{ matrix.postgres }}
+          path: ${{ runner.temp }}/recovery.json
 
   stability:
     runs-on: ubuntu-latest
@@ -63,6 +98,8 @@ jobs:
         postgres: ['17', '18']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -72,13 +109,13 @@ jobs:
         env:
           RUXBASE_STABILITY_DURATION: 12m
         run: |
-          set -o pipefail
-          go test -count=1 -timeout 20m -v -run '^TestReleaseStability$' ./tests/e2e | tee stability.log
-          grep -q -- '--- PASS: TestReleaseStability' stability.log
+          go test -json -count=1 -timeout 20m -run '^TestReleaseStability$' ./tests/e2e | tee "$RUNNER_TEMP/stability.json"
+          python3 scripts/require_tests.py "$RUNNER_TEMP/stability.json" TestReleaseStability
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: stability-pg${{ matrix.postgres }}
-          path: stability.log
+          path: ${{ runner.temp }}/stability.json
           if-no-files-found: error
 
   performance:
@@ -138,8 +175,13 @@ jobs:
           for row in rows:
               print(json.dumps(row))
               assert row.get("errors", 0) == 0 and row.get("missing", 0) == 0, row
+              assert row.get("requests", 0) > 0, row
+          scenarios = {row.get("scenario") for row in rows}
+          assert {"reads", "writes", "realtime"} <= scenarios, scenarios
+          assert all(row.get("delivered", 0) > 0 for row in rows if row["scenario"] == "realtime")
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: performance-${{ matrix.profile }}
           path: ${{ runner.temp }}/results
@@ -195,10 +237,18 @@ jobs:
             unzip -q "$archive" -d "$RUNNER_TEMP/unpacked/$name"
             unzip -Z1 "$archive" | python3 -c 'import sys; bad=[n for n in sys.stdin.read().split() if n.startswith((".env", ".git/")) or n.endswith((".pem", ".key"))]; sys.exit(f"unexpected files: {bad}" if bad else 0)'
           done
-          if grep -rlaE '/home/runner/|/Users/[a-z]|-----BEGIN [A-Z ]*PRIVATE KEY-----[^-]{100}' "$RUNNER_TEMP/unpacked"; then
-            echo "private paths or key material in the archives"
-            exit 1
-          fi
+          # grep exit status: 0 found, 1 nothing found, above 1 an error
+          forbid() {
+            local status=0
+            grep -r "$@" "$RUNNER_TEMP/unpacked" || status=$?
+            if [[ $status != 1 ]]; then
+              echo "private paths or key material in the archives, or the scan did not run (grep $status)"
+              exit 1
+            fi
+          }
+          forbid -laE '/home/runner/|/Users/[a-z]'
+          # -z matches across lines: a PEM header followed by its base64 body
+          forbid -lzaP -- '-----BEGIN [A-Z ]*PRIVATE KEY-----\r?\n[A-Za-z0-9+/=]{40}'
       - name: Installation smoke test from the linux archive
         run: |
           set -euo pipefail

@@ -64,7 +64,8 @@ class PublicationGateTests(unittest.TestCase):
                                                "conclusion": "success", "id": 77, "html_url": "run"}]}],
             "actions/runs/77/jobs?filter=latest&per_page=100": [{"jobs": [{"name": n, "conclusion": "success"} for n in CI_JOBS]}],
             self.qualification_path: [{"workflow_runs": [{"head_sha": SHA, "head_branch": "main", "event": "workflow_dispatch", "status": "completed",
-                                                          "conclusion": "success", "id": 88, "html_url": "qualification", "updated_at": NOW}]}],
+                                                          "conclusion": "success", "id": 88, "html_url": "qualification", "updated_at": NOW,
+                                                          "run_attempt": 1}]}],
             "actions/runs/88/jobs?filter=latest&per_page=100": [{"jobs": [{"name": n, "conclusion": "success"} for n in sorted(QUALIFICATION_JOBS)]}],
             "releases?per_page=100": [[]],
             f"git/matching-refs/tags/{TAG}": [{"ref": f"refs/tags/{TAG}", "object": {"type": "tag", "sha": TAG_SHA}}],
@@ -123,6 +124,11 @@ class PublicationGateTests(unittest.TestCase):
         self.replies[self.qualification_path][0]["workflow_runs"].append(
             {**self.qualification_run(), "id": 89, "conclusion": "failure"})
         with self.assertRaisesRegex(VersionAlignmentError, "latest release qualification run"):
+            self.check()
+
+    def test_rerun_until_green_does_not_qualify(self):
+        self.qualification_run()["run_attempt"] = 2
+        with self.assertRaisesRegex(VersionAlignmentError, "re-run does not qualify"):
             self.check()
 
     def test_failed_qualification_run_does_not_qualify(self):

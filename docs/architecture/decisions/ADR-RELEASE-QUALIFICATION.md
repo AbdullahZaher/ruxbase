@@ -40,6 +40,21 @@ The benchmarks are the bounded workloads of `bench/run.sh` on a shared CI
 runner. They detect failures and gross regressions. They are not comparable with
 other hosts or platforms and support no performance claim.
 
+A run qualifies only on its first attempt; after a failure a new run is
+dispatched.
+
+The limits of this evidence:
+
+- The secret scan covers the commits after `d3698dee`, the base of the earlier
+  repository audit, not the whole history.
+- Checksums, SBOMs, archive inspection and the installation smoke test apply to a
+  snapshot build of the commit, not to the published files. The smoke test runs
+  the linux amd64 binary only. Signatures are checked at publication.
+- License files are checked by `ci.yml` (archive contents and linked Go
+  modules). There is no license compatibility review.
+- The dashboard is built and audited; there is no UI interaction test here.
+- The benchmarks take minutes, well inside the 30 to 45 minutes allowed.
+
 Independent agent certification and the owner's publication authorization are
 unchanged.
 
@@ -50,3 +65,6 @@ unchanged.
   or a soak. Production remains **NO-GO** until separately authorized.
 - A longer soak remains available as an optional engineering diagnostic
   (`bench/soak/`). It is not a publication condition.
+- `bench/soak/README.md` and `bench/stress/README.md` still describe the soak as
+  mandatory. Those statements are superseded by this record; they are left as
+  written because a change under `bench/` starts a load measurement.
