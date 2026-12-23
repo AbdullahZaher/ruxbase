@@ -627,9 +627,12 @@ func (f *FileField) deleteFilesByNamesList(ctx context.Context, app App, record 
 		return nil, nil // nothing to delete
 	}
 
-	err := f.validateRecordForFilesOP(app, record)
-	if err != nil {
-		return filenames, err
+	// ruxbase: no validateRecordForFilesOP query here. A failed insert aborts
+	// the PostgreSQL transaction and the query would block the cleanup of the
+	// operation's own uploads. The callers validate the record before they
+	// upload (processFilesToUpload) or delete older files (processFilesToDelete).
+	if record.Id == "" {
+		return filenames, errors.New("the record doesn't have an id")
 	}
 
 	fsys, err := app.NewFilesystem()

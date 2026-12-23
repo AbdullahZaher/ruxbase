@@ -77,3 +77,62 @@ func TestFileFieldRejectsFileOperationsForUnusableRecordID(t *testing.T) {
 		})
 	}
 }
+
+// A failed insert aborts a PostgreSQL transaction, so the cleanup of the
+// uploaded files must not depend on a query in it.
+func TestFileFieldCleansUploadsOfFailedCreateInTransaction(t *testing.T) {
+	t.Parallel()
+
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+
+	collection := core.NewBaseCollection("uploads_in_tx")
+	collection.Fields.Add(&core.TextField{Name: "title"}, &core.FileField{Name: "file"})
+	collection.AddIndex("idx_uploads_in_tx_title", true, "title", "")
+	if err := app.Save(collection); err != nil {
+		t.Fatal(err)
+	}
+
+	existing := core.NewRecord(collection)
+	existing.Set("title", "taken")
+	if err := app.Save(existing); err != nil {
+		t.Fatal(err)
+	}
+
+	file, err := filesystem.NewFileFromBytes([]byte("test"), "new.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = app.RunInTransaction(func(txApp core.App) error {
+		record := core.NewRecord(collection)
+		record.Set("title", "taken")
+		record.Set("file", file)
+		return txApp.SaveNoValidate(record)
+	})
+	if err == nil {
+		t.Fatal("expected the save to fail")
+	}
+	if strings.Contains(err.Error(), "id: ") {
+		t.Fatalf("expected only the original error, got %v", err)
+	}
+
+	fsys, err := app.NewFilesystem()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fsys.Close()
+
+	objects, err := fsys.List("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, object := range objects {
+		if strings.Contains(object.Key, file.Name) {
+			t.Fatalf("expected the uploaded file to be removed, found %q", object.Key)
+		}
+	}
+}
