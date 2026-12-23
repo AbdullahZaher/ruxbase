@@ -39,6 +39,7 @@ func (app *BaseApp) ReservedReadApp() (App, error) {
 	clone := *root
 	clone.concurrentDB = db
 	clone.nonconcurrentDB = db
+	clone.dataDB = db // lookups that bypass the builders (eg. a collection cache miss)
 
 	return &clone, nil
 }
