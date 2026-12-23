@@ -1,0 +1,224 @@
+name: release-qualification
+
+# Bounded qualification of an exact release candidate (ADR-RELEASE-QUALIFICATION.md).
+# Dispatch it on main at the candidate commit. scripts/release_publication_gate.py
+# requires every job of the latest run for that commit to pass. Functional checks
+# (build, vet, lint, PG17/18 suites, RLS, SDK, dashboard) come from ci.yml.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: '1.27.5'
+  # throwaway credentials of the CI containers only
+  PGPASSWORD: ci-superuser
+  APP_PASSWORD: ci-ruxbase-app
+  RUXBASE_TEST_URL: postgres://ruxbase_app:ci-ruxbase-app@localhost:5432/ruxbase_test?sslmode=disable
+
+jobs:
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Start Postgres
+        run: scripts/ci-postgres.sh 18
+      - name: Realtime, cluster and subscription tests with the race detector
+        run: |
+          go test -race -count=1 -timeout 45m -run 'Realtime|Cluster|Forward|Subscri|Client|Broker' \
+            ./apis ./core/cluster ./tools/subscriptions ./tests/e2e
+
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ['17', '18']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Start Postgres ${{ matrix.postgres }}
+        run: scripts/ci-postgres.sh ${{ matrix.postgres }} client-tools
+      - name: Interruption, reconnection, delivery, migration, upgrade and backup tests
+        run: |
+          go test -count=1 -timeout 30m -v \
+            -run 'Backup|Restore|Upgrade|Migration|Failover|Reconnect|Recovery|Resilience|Durab|Interrupt|ReleaseBlockers|CoreSelfHosted' \
+            ./tests/e2e ./migrations | tee recovery.log
+          grep -q -- '--- PASS' recovery.log
+
+  stability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ['17', '18']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Start Postgres ${{ matrix.postgres }}
+        run: scripts/ci-postgres.sh ${{ matrix.postgres }}
+      - name: Twelve minute stability validation
+        env:
+          RUXBASE_STABILITY_DURATION: 12m
+        run: |
+          set -o pipefail
+          go test -count=1 -timeout 20m -v -run '^TestReleaseStability$' ./tests/e2e | tee stability.log
+          grep -q -- '--- PASS: TestReleaseStability' stability.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stability-pg${{ matrix.postgres }}
+          path: stability.log
+          if-no-files-found: error
+
+  performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: quick
+            duration: 8s
+            concurrency: '8'
+            runs: '1'
+            records: '1000'
+            clients: '20'
+            events: '20'
+            rate: '5'
+          - profile: standard
+            duration: 20s
+            concurrency: '50'
+            runs: '3'
+            records: '10000'
+            clients: '500'
+            events: '200'
+            rate: '20'
+    name: performance (${{ matrix.profile }})
+    env:
+      BENCH_TARGETS: ruxbase
+      BENCH_DURATION: ${{ matrix.duration }}
+      BENCH_CONCURRENCY: ${{ matrix.concurrency }}
+      BENCH_RUNS: ${{ matrix.runs }}
+      BENCH_RECORDS: ${{ matrix.records }}
+      BENCH_CLIENTS: ${{ matrix.clients }}
+      BENCH_EVENTS: ${{ matrix.events }}
+      BENCH_RATE: ${{ matrix.rate }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Run the bounded workload
+        run: |
+          echo "BENCH_RESULTS_DIR=$RUNNER_TEMP/results" >> "$GITHUB_ENV"
+          BENCH_RESULTS_DIR="$RUNNER_TEMP/results" bash bench/run.sh
+      - name: Require a complete, error free workload
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          rows = [json.loads(line)
+                  for path in Path(os.environ["BENCH_RESULTS_DIR"]).glob("*.jsonl")
+                  if not path.name.endswith(".resources.jsonl")
+                  for line in path.read_text().splitlines() if line.strip()]
+          assert rows, "no measurement"
+          for row in rows:
+              print(json.dumps(row))
+              assert row.get("errors", 0) == 0 and row.get("missing", 0) == 0, row
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: performance-${{ matrix.profile }}
+          path: ${{ runner.temp }}/results
+          if-no-files-found: error
+
+  supply-chain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # commits already covered by the full repository audit end here
+      AUDITED_BASE: d3698dee
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Secret scan of the commits since the repository audit
+        run: |
+          set -euo pipefail
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          GITLEAKS="$RUNNER_TEMP/gitleaks" bash scripts/secret_scan.sh "$AUDITED_BASE..HEAD"
+      - name: Dependency audit
+        run: |
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+          (cd ui && npm ci --ignore-scripts && npm audit --audit-level=high)
+          (cd website && npm ci --ignore-scripts && npm audit --omit=dev --audit-level=high)
+      - name: Build the release archives
+        run: |
+          export RUXBASE_SNAPSHOT_VERSION=$(python3 scripts/version_alignment_gate.py --snapshot-version)
+          docker run --rm -v "$PWD:/src" -w /src -e GOTOOLCHAIN="$(go env GOVERSION)" -e GOFLAGS=-buildvcs=false -e RUXBASE_SNAPSHOT_VERSION \
+            goreleaser/goreleaser:v2.12.7@sha256:a2a47c0dda85f8d40eaaa5b9765bf76c69addb6060666f8a51441410d9b008e9 \
+            release --snapshot --clean --skip=before,sbom,sign
+          sudo chown -R "$(id -u):$(id -g)" .builds
+      - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        id: syft
+      - name: Checksums, SBOMs, archive integrity and binary inspection
+        run: |
+          set -euo pipefail
+          (cd .builds && sha256sum --check --strict checksums.txt)
+          mkdir -p "$RUNNER_TEMP/sbom" "$RUNNER_TEMP/unpacked"
+          for archive in .builds/*.zip; do
+            unzip -tq "$archive"
+            name=$(basename "$archive" .zip)
+            "${{ steps.syft.outputs.cmd }}" scan "file:$archive" -o "spdx-json=$RUNNER_TEMP/sbom/$name.spdx.json"
+            unzip -q "$archive" -d "$RUNNER_TEMP/unpacked/$name"
+            unzip -Z1 "$archive" | python3 -c 'import sys; bad=[n for n in sys.stdin.read().split() if n.startswith((".env", ".git/")) or n.endswith((".pem", ".key"))]; sys.exit(f"unexpected files: {bad}" if bad else 0)'
+          done
+          if grep -rlaE '/home/runner/|/Users/[a-z]|-----BEGIN [A-Z ]*PRIVATE KEY-----[^-]{100}' "$RUNNER_TEMP/unpacked"; then
+            echo "private paths or key material in the archives"
+            exit 1
+          fi
+      - name: Installation smoke test from the linux archive
+        run: |
+          set -euo pipefail
+          scripts/ci-postgres.sh 17
+          cd "$RUNNER_TEMP"/unpacked/ruxbase_*_linux_amd64
+          export DATABASE_URL="postgres://ruxbase_app:$APP_PASSWORD@localhost:5432/ruxbase?sslmode=disable"
+          email=smoke@example.invalid password=$(openssl rand -hex 16)
+          ./ruxbase superuser upsert "$email" "$password"
+          ./ruxbase serve --http=127.0.0.1:8090 > serve.log 2>&1 &
+          server=$!
+          trap 'kill $server' EXIT
+          for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8090/api/health && break; sleep 1; done
+          curl -fsS -H 'Content-Type: application/json' \
+            -d "{\"identity\":\"$email\",\"password\":\"$password\"}" \
+            http://127.0.0.1:8090/api/collections/_superusers/auth-with-password | jq -e '.token | length > 0'
+          curl -fsS -o /dev/null http://127.0.0.1:8090/_/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: supply-chain
+          path: |
+            .builds/checksums.txt
+            ${{ runner.temp }}/sbom
+          if-no-files-found: error

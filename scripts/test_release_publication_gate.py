@@ -5,7 +5,7 @@ import hashlib
 import json
 import unittest
 
-from release_publication_gate import CI_JOBS, MAINTAINER_ID, REPO, verify_publication
+from release_publication_gate import CI_JOBS, MAINTAINER_ID, QUALIFICATION_JOBS, REPO, verify_publication
 from version_alignment_gate import VersionAlignmentError
 
 TAG, SHA, TREE = "v0.42.3", "1" * 40, "2" * 40
@@ -33,6 +33,8 @@ class PublicationGateTests(unittest.TestCase):
                     "body": json.dumps({**expected, **body})}
 
         self.ci_path = f"actions/workflows/ci.yml/runs?head_sha={SHA}&branch=main&event=push&per_page=100"
+        self.qualification_path = (f"actions/workflows/release-qualification.yml/runs?head_sha={SHA}"
+                                   "&branch=main&event=workflow_dispatch&per_page=100")
         self.replies = {
             "": {"full_name": CANONICAL, "owner": {"id": ORGANIZATION_ID, "type": "Organization"}},
             "git/ref/heads/main": {"object": {"sha": SHA}},
@@ -47,7 +49,7 @@ class PublicationGateTests(unittest.TestCase):
                                               "evidence": "report", "agent": {"name": "A11", "model": "m", "session_id": "s"},
                                               "participated_in_implementation": False, "read_only": True,
                                               "report_path": REPORT_PATH, "report_sha256": hashlib.sha256(REPORT).hexdigest()}),
-            "issues/comments/12": comment(MAINTAINER_ID, {"kind": "PUBLICATION_AUTHORIZATION", "decision": "GO", "staging_evidence": "staging report"}),
+            "issues/comments/12": comment(MAINTAINER_ID, {"kind": "PUBLICATION_AUTHORIZATION", "decision": "GO", "qualification_run": 88}),
             # owner authorization strictly after the certification record
             f"git/commits/{SHA}": {"tree": {"sha": TREE}},
             f"git/commits/{PR_HEAD}": {"tree": {"sha": TREE}},
@@ -61,6 +63,9 @@ class PublicationGateTests(unittest.TestCase):
             self.ci_path: [{"workflow_runs": [{"head_sha": SHA, "head_branch": "main", "event": "push", "status": "completed",
                                                "conclusion": "success", "id": 77, "html_url": "run"}]}],
             "actions/runs/77/jobs?filter=latest&per_page=100": [{"jobs": [{"name": n, "conclusion": "success"} for n in CI_JOBS]}],
+            self.qualification_path: [{"workflow_runs": [{"head_sha": SHA, "head_branch": "main", "event": "workflow_dispatch", "status": "completed",
+                                                          "conclusion": "success", "id": 88, "html_url": "qualification", "updated_at": NOW}]}],
+            "actions/runs/88/jobs?filter=latest&per_page=100": [{"jobs": [{"name": n, "conclusion": "success"} for n in sorted(QUALIFICATION_JOBS)]}],
             "releases?per_page=100": [[]],
             f"git/matching-refs/tags/{TAG}": [{"ref": f"refs/tags/{TAG}", "object": {"type": "tag", "sha": TAG_SHA}}],
             f"git/tags/{TAG_SHA}": {"tag": TAG, "object": {"sha": SHA, "type": "commit"}, "verification": {"verified": True}},
@@ -96,6 +101,47 @@ class PublicationGateTests(unittest.TestCase):
     def test_owner_authorization_is_only_the_owners_decision(self):
         self.replies["issues/comments/12"]["user"]["id"] = 2
         with self.assertRaisesRegex(VersionAlignmentError, "unexpected author for PUBLICATION_AUTHORIZATION"):
+            self.check()
+
+    def qualification_run(self):
+        return self.replies[self.qualification_path][0]["workflow_runs"][0]
+
+    def test_report_names_the_verified_qualification_run(self):
+        self.assertEqual(self.check()["qualification_run"], "qualification")
+
+    def test_free_text_staging_evidence_no_longer_qualifies(self):
+        self.set_comment(12, qualification_run=None, staging_evidence="soak report")
+        with self.assertRaisesRegex(VersionAlignmentError, "qualification run"):
+            self.check()
+
+    def test_qualification_must_have_run_for_the_exact_candidate(self):
+        self.qualification_run()["head_sha"] = "f" * 40
+        with self.assertRaisesRegex(VersionAlignmentError, "no release qualification run"):
+            self.check()
+
+    def test_authorization_must_name_the_latest_qualification_run(self):
+        self.replies[self.qualification_path][0]["workflow_runs"].append(
+            {**self.qualification_run(), "id": 89, "conclusion": "failure"})
+        with self.assertRaisesRegex(VersionAlignmentError, "latest release qualification run"):
+            self.check()
+
+    def test_failed_qualification_run_does_not_qualify(self):
+        self.qualification_run()["conclusion"] = "failure"
+        with self.assertRaisesRegex(VersionAlignmentError, "did not pass"):
+            self.check()
+
+    def test_every_qualification_job_must_exist_and_pass(self):
+        jobs = self.replies["actions/runs/88/jobs?filter=latest&per_page=100"][0]["jobs"]
+        jobs[0]["conclusion"] = "skipped"
+        with self.assertRaisesRegex(VersionAlignmentError, "qualification jobs"):
+            self.check()
+        jobs.pop(0)
+        with self.assertRaisesRegex(VersionAlignmentError, "qualification jobs"):
+            self.check()
+
+    def test_authorization_must_follow_qualification(self):
+        self.qualification_run()["updated_at"] = "2026-11-30T01:00:00Z"
+        with self.assertRaisesRegex(VersionAlignmentError, "after the qualification run"):
             self.check()
 
     def test_certification_and_authorization_are_separate_records(self):

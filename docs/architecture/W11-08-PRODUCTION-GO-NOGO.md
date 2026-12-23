@@ -1,5 +1,9 @@
 # W11-08: Production GO / NO-GO Decision Package
 
+> **SUPERSEDED_BY_OWNER_POLICY (2026-12-23):** the 168-hour staging soak is no longer a
+> publication or production condition. See [the release qualification decision](decisions/ADR-RELEASE-QUALIFICATION.md).
+> The text below is kept as the historical record; no soak is marked as passed.
+
 **Document:** `docs/architecture/W11-08-PRODUCTION-GO-NOGO.md`  
 **Requirement ID:** `W11-08 / P0 / GATE`  
 **Repository:** `AbdullahZaher/ruxbase`  

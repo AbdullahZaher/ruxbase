@@ -24,6 +24,13 @@ CI_JOBS = {
     "lint", "ui", "build", "dev (ubuntu-latest)", "dev (windows-latest)", "dev (macos-latest)",
     "release-snapshot", "sdk", "test (17)", "test (18)",
 }
+# Bounded release qualification (ADR-RELEASE-QUALIFICATION.md). Functional checks are the CI_JOBS
+# above; these cover race, recovery, stability, performance and supply chain on the exact commit.
+QUALIFICATION_WORKFLOW = "release-qualification.yml"
+QUALIFICATION_JOBS = {
+    "race", "recovery (17)", "recovery (18)", "stability (17)", "stability (18)",
+    "performance (quick)", "performance (standard)", "supply-chain",
+}
 
 
 def github(path, *, paginate=False, settings=False):
@@ -35,6 +42,25 @@ def github(path, *, paginate=False, settings=False):
     if paginate:
         args += ["--paginate", "--slurp"]
     return json.loads(subprocess.check_output(args, text=True, timeout=60, env=env))
+
+
+def verify_qualification(api, sha, approval):
+    """The named run is GitHub's latest qualification of this exact commit and every gate job passed."""
+    pages = api(f"actions/workflows/{QUALIFICATION_WORKFLOW}/runs?head_sha={sha}&branch=main&event=workflow_dispatch&per_page=100",
+                paginate=True)
+    runs = [run for page in pages for run in page["workflow_runs"]
+            if run["head_sha"] == sha and run["event"] == "workflow_dispatch" and run["head_branch"] == "main"]
+    require(runs, "no release qualification run for the exact candidate")
+    run = max(runs, key=lambda item: item["id"])
+    require(run["id"] == json.loads(approval["body"])["qualification_run"],
+            "owner authorization must name the latest release qualification run of the candidate")
+    require(run["status"] == "completed" and run["conclusion"] == "success", "release qualification run did not pass")
+    require(approval["created_at"] > run["updated_at"], "publication authorization must be recorded after the qualification run")
+    pages = api(f"actions/runs/{run['id']}/jobs?filter=latest&per_page=100", paginate=True)
+    jobs = [job for page in pages for job in page["jobs"]]
+    require(QUALIFICATION_JOBS <= {job["name"] for job in jobs} and all(job["conclusion"] == "success" for job in jobs),
+            "required qualification jobs are missing, skipped or unsuccessful")
+    return run
 
 
 def verify_publication(api, manifest, tag, sha, tree, certification, authorization, agent_app_slug, agent_app_id, *, pre_tag=False):
@@ -75,8 +101,8 @@ def verify_publication(api, manifest, tag, sha, tree, certification, authorizati
             require(isinstance(body["report_sha256"], str) and len(body["report_sha256"]) == 64,
                     "agent certification must pin its technical report checksum")
         else:
-            require(body["decision"] == "GO" and isinstance(body["staging_evidence"], str) and body["staging_evidence"].strip(),
-                    "owner authorization must explicitly approve publication and reference staging evidence")
+            require(body["decision"] == "GO" and type(body.get("qualification_run")) is int,
+                    "owner authorization must explicitly approve publication and name the qualification run")
             if manifest["ruxbase_maintenance_revision"]:
                 require(body.get("maintenance_adr_approved") is True, "owner must expressly approve ADR-0002 for maintenance publication")
     require(approval["created_at"] > cert["created_at"], "publication authorization must follow independent certification")
@@ -129,6 +155,8 @@ def verify_publication(api, manifest, tag, sha, tree, certification, authorizati
     require((CI_JOBS | contexts) <= job_names
             and all(job["conclusion"] == "success" for job in jobs), "required CI jobs are missing, skipped or unsuccessful")
 
+    qualification = verify_qualification(api, sha, approval)
+
     releases = api("releases?per_page=100", paginate=True)
     require(not any(release["tag_name"] == tag for page in releases for release in page), "release identity already exists (including drafts)")
     # Use tuple ordering rather than GitHub's latest heuristic or SemVer
@@ -150,7 +178,7 @@ def verify_publication(api, manifest, tag, sha, tree, certification, authorizati
                 and signed["verification"]["verified"] is True, "release tag must be signed, verified and name the exact candidate")
     return {**expected, "upstream_version": manifest["integrated_version"],
             "base_version": manifest["ruxbase_base_version"], "maintenance_revision": manifest["ruxbase_maintenance_revision"],
-            "ledger": manifest["ledger_path"], "ci_run": run["html_url"], "certification": cert["html_url"],
+            "ledger": manifest["ledger_path"], "ci_run": run["html_url"], "qualification_run": qualification["html_url"], "certification": cert["html_url"],
             "publication_authorization": approval["html_url"], "tag_object": ref["object"]["sha"] if ref else None}
 
 

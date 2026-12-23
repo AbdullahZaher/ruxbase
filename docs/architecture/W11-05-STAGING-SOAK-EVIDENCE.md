@@ -1,5 +1,9 @@
 # W11-05: 168-Hour Continuous Staging Soak Evidence & Status Ledger
 
+> **SUPERSEDED_BY_OWNER_POLICY (2026-12-23):** the 168-hour staging soak is no longer a
+> publication or production condition. See [the release qualification decision](decisions/ADR-RELEASE-QUALIFICATION.md).
+> The text below is kept as the historical record; no soak is marked as passed.
+
 **Document:** `docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md`  
 **Requirement ID:** `W11-05 / P1 / GATE`  
 **Status:** **`PENDING_STAGING_EVIDENCE`** (`PILOT_BLOCKED_PENDING_ISOLATED_STAGING`)  
