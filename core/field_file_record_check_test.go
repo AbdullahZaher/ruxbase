@@ -1,9 +1,12 @@
 package core_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
+	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
 	"github.com/AbdullahZaher/ruxbase/tools/filesystem"
@@ -134,5 +137,60 @@ func TestFileFieldCleansUploadsOfFailedCreateInTransaction(t *testing.T) {
 		if strings.Contains(object.Key, file.Name) {
 			t.Fatalf("expected the uploaded file to be removed, found %q", object.Key)
 		}
+	}
+}
+
+// The cleanup after a rolled back nested transaction runs while the outer
+// transaction still holds its connection, so it must not need another one.
+func TestFileFieldNestedRollbackCleanupNeedsNoConnection(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+
+	collection, err := app.FindCollectionByNameOrId("demo1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := filesystem.NewFileFromBytes([]byte("test"), "new.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, builder := range []dbx.Builder{app.ConcurrentDB(), app.NonconcurrentDB()} {
+		db, ok := builder.(*dbx.DB)
+		if !ok {
+			t.Fatalf("expected *dbx.DB, got %T", builder)
+		}
+		db.DB().SetMaxOpenConns(1)
+	}
+
+	rollback := errors.New("rollback")
+	done := make(chan error, 1)
+	go func() {
+		done <- app.RunInTransaction(func(txApp core.App) error {
+			nested := txApp.RunInTransaction(func(nestedApp core.App) error {
+				record := core.NewRecord(collection)
+				record.Set("file_one", file)
+				if err := nestedApp.Save(record); err != nil {
+					return err
+				}
+				return rollback
+			})
+			if !errors.Is(nested, rollback) {
+				return nested
+			}
+			return nil
+		})
+	}()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the cleanup waits for a second connection")
 	}
 }

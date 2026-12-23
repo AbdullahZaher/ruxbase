@@ -462,6 +462,20 @@ func (f *FileField) validateRecordForFilesOP(app App, record *Record) error {
 		return nil
 	}
 
+	if err := f.validateRecordIdFormat(record); err != nil {
+		return err
+	}
+
+	err := validators.UniqueId(app.DB(), record.TableName())(record.Id)
+	if err != nil {
+		return validation.Errors{FieldNameId: err}
+	}
+
+	return nil
+}
+
+// ruxbase: the part of validateRecordForFilesOP that needs no database query.
+func (f *FileField) validateRecordIdFormat(record *Record) error {
 	if record.Id == "" {
 		return validation.Errors{FieldNameId: validation.NewError("validation_missing_id", "The record id is missing.")}
 	}
@@ -476,41 +490,36 @@ func (f *FileField) validateRecordForFilesOP(app App, record *Record) error {
 		return validation.Errors{FieldNameId: err}
 	}
 
-	err = validators.UniqueId(app.DB(), record.TableName())(record.Id)
-	if err != nil {
-		return validation.Errors{FieldNameId: err}
-	}
-
 	return nil
 }
 
+// ruxbase: no database query or transaction here. This also runs after a
+// rolled back nested transaction while the outer one holds its pooled
+// connection, and it only ever removes an empty directory.
 func (f *FileField) deleteEmptyRecordDir(app App, record *Record) error {
-	return app.RunInTransaction(func(txApp App) error {
-		err := f.validateRecordForFilesOP(txApp, record)
-		if err != nil {
-			return err
-		}
+	if err := f.validateRecordIdFormat(record); err != nil {
+		return err
+	}
 
-		fsys, err := txApp.NewFilesystem()
-		if err != nil {
-			return err
-		}
-		defer fsys.Close()
-		fsys.SetContext(context.Background()) // to ensure that it always run
+	fsys, err := app.NewFilesystem()
+	if err != nil {
+		return err
+	}
+	defer fsys.Close()
+	fsys.SetContext(context.Background()) // to ensure that it always run
 
-		dir := record.BaseFilesPath()
+	dir := record.BaseFilesPath()
 
-		if !fsys.IsEmptyDir(dir) {
-			return nil // no-op
-		}
+	if !fsys.IsEmptyDir(dir) {
+		return nil // no-op
+	}
 
-		err = fsys.Delete(dir)
-		if err != nil && !errors.Is(err, filesystem.ErrNotFound) {
-			return err
-		}
+	err = fsys.Delete(dir)
+	if err != nil && !errors.Is(err, filesystem.ErrNotFound) {
+		return err
+	}
 
-		return nil
-	})
+	return nil
 }
 
 func (f *FileField) rememberFilesToDelete(app App, record *Record, oldValue any) {
