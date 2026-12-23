@@ -21,7 +21,7 @@ REPO = "ruxbase/ruxbase"
 MAINTAINER_ID = 29790195
 AGENT_CERTIFICATION_CONTEXT = "agent-certification"
 CI_JOBS = {
-    "lint", "ui", "build", "dev (ubuntu-latest)", "dev (windows-latest)", "dev (macos-latest)",
+    "lint", "ui", "build", "dev (ubuntu-latest)", "dev (windows-latest)",
     "release-snapshot", "sdk", "test (17)", "test (18)",
 }
 # Bounded release qualification (ADR-RELEASE-QUALIFICATION.md). Functional checks are the CI_JOBS

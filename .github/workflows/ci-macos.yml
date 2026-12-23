@@ -1,0 +1,28 @@
+# The embedded PostgreSQL dev mode on macOS. Kept apart from ci.yml so that
+# hosted macOS runner capacity cannot block a release: the publication preflight
+# reads ci.yml only.
+name: ci-macos
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'wave/**']
+
+permissions:
+  contents: read
+
+jobs:
+  dev:
+    name: dev (macos-latest)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+
+      - name: Test the embedded Postgres
+        env:
+          RUXBASE_TEST_EMBEDDED: '1'
+        run: go test -count=1 -v -run "TestDevPostgres|TestShouldUseDevPostgres|TestResetDevPostgres" .
