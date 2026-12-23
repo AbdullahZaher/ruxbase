@@ -726,9 +726,9 @@ func TestRealtimeRelease_DeleteRecreateDelete(t *testing.T) {
 			took := time.Since(start)
 			xDone()
 			wg.Wait()
-			events := stream.waitFor(t, 12*time.Second, func(e []rtEvent) bool { return len(e) >= 7 })
+			stream.waitFor(t, 12*time.Second, func(e []rtEvent) bool { return len(e) >= 7 })
 			time.Sleep(1500 * time.Millisecond)
-			events = stream.snapshot()
+			events := stream.snapshot()
 
 			var got []string
 			for _, e := range events {

@@ -754,8 +754,7 @@ func TestRealtimeObserver_ReplayAndLiveProvenanceTenantIsolationAndWriterReconci
 	for _, c := range o.Replay[0].Candidates {
 		disp[c.RecordID] = c.Disposition
 	}
-	// Another tenant's row is outside the replay scope, so it is not even a candidate.
-	if _, considered := disp[b1]; considered || disp[a1] != apis.RealtimeDispositionSent || disp[a2] != apis.RealtimeDispositionSent {
+	if disp[a1] != apis.RealtimeDispositionSent || disp[a2] != apis.RealtimeDispositionSent || disp[b1] != apis.RealtimeDispositionSkippedAuth {
 		t.Fatalf("replay dispositions wrong (tenant isolation): %+v", disp)
 	}
 

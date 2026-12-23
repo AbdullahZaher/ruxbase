@@ -1944,14 +1944,18 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		return
 	}
 
-	var events []realtimeReplayStoredEvent
-	err = app.ConcurrentDB().
-		Select("id", "created", "commit_xid::text AS [[xid_text]]", "op", "collection_id", "record_id", "coalesce([[snapshot]]::text, '') AS [[snapshot]]").
-		From(realtimeEventsTable).
-		Where(dbx.And(replayLower, upper, dbx.In("collection_id", colIds...), tenantScope)).
-		OrderBy(replayOrder...).
-		Limit(realtimeMaxReplayEvents + 1).
-		All(&events)
+	replayRows := func(scope dbx.Expression, limit int64) (rows []realtimeReplayStoredEvent, err error) {
+		err = app.ConcurrentDB().
+			Select("id", "created", "commit_xid::text AS [[xid_text]]", "op", "collection_id", "record_id", "coalesce([[snapshot]]::text, '') AS [[snapshot]]").
+			From(realtimeEventsTable).
+			Where(dbx.And(replayLower, upper, dbx.In("collection_id", colIds...), scope)).
+			OrderBy(replayOrder...).
+			Limit(limit).
+			All(&rows)
+		return rows, err
+	}
+
+	events, err := replayRows(tenantScope, realtimeMaxReplayEvents+1)
 	if err != nil {
 		app.Logger().Warn("Failed to query replay events", slog.String("error", err.Error()))
 		unavailable()
@@ -1970,10 +1974,20 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		return
 	}
 
+	// ruxbase: the qualification evidence accounts for every journal row of the window, including
+	// the out of scope ones (they stay unsent and finish as unauthorized)
+	if win != nil {
+		considered, err := replayRows(dbx.NewExp("TRUE"), -1)
+		if err != nil {
+			unavailable()
+			return
+		}
+		win.candidates(considered)
+	}
+
 	if len(events) == 0 {
 		return
 	}
-	win.candidates(events)
 
 	loadedRecords, loadErr := realtimeBatchLoadRecords(app, subscribedCols, events)
 	if loadErr != nil {
