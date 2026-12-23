@@ -4,6 +4,8 @@ The first public release of Ruxbase. Upstream PocketBase changes are listed in t
 
 - Security: fixed outdated collection access rules remaining in effect after a change
   ([GHSA-wx6v-3q45-8q4w](https://github.com/ruxbase/ruxbase/security/advisories/GHSA-wx6v-3q45-8q4w), High).
+- Security: ported the file handling fix of PocketBase v0.43.2, with its v0.43.3 correction.
+  File operations of a new record now require a valid and unused record id.
 - Updated `golang.org/x/net` to v0.64.0 (GO-2026-7051); release binaries are built with Go 1.27.5
   without build-machine paths and ship third-party license texts.
 
