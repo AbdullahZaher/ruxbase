@@ -1,0 +1,261 @@
+{
+ "schema_version": 1,
+ "kind": "A11_AGENT_CERTIFICATION",
+ "pr": 109,
+ "role": "primary",
+ "candidate": {
+  "commit": "2195114262a19120e9596a2bf2084ed6d8721ddc",
+  "tree": "ba488b8caf188a3f2fbf3842fedfae5adb15ba2b",
+  "base": "8b0de17f7c9a3e40a410df3e7b9bef1120b50663"
+ },
+ "agent": {
+  "name": "A11",
+  "model": "claude-sonnet-5-6",
+  "session_id": "a11-primary-pr109-21951142-20261223",
+  "invoked_at": "2026-12-23T12:04:34Z"
+ },
+ "independence": {
+  "participated_in_implementation": false,
+  "read_only": true,
+  "implementer_session_ids": [
+   "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+  ]
+ },
+ "scope": {
+  "critical": true,
+  "description": "release qualification workflow, publication gate, release policy documents"
+ },
+ "inspected_files": [
+  ".github/workflows/release-qualification.yml",
+  ".github/workflows/release.yaml",
+  "MASTER-CHECKLIST.md",
+  "MASTER-ROADMAP.md",
+  "docs/architecture/FINAL-INDEPENDENT-CERTIFICATION.md",
+  "docs/architecture/FINAL-RELEASE-REQUIREMENTS-MATRIX.md",
+  "docs/architecture/FINAL-SECURITY-AND-RELIABILITY-ASSESSMENT.md",
+  "docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md",
+  "docs/architecture/W11-08-PRODUCTION-GO-NOGO.md",
+  "docs/architecture/WAVE11-SOAK-AND-PARITY-PLAN.md",
+  "docs/architecture/decisions/ADR-RELEASE-QUALIFICATION.md",
+  "docs/releases/RELEASE-PROCESS.md",
+  "scripts/ci-postgres.sh",
+  "scripts/release_publication_gate.py",
+  "scripts/require_tests.py",
+  "scripts/test_release_publication_gate.py",
+  "scripts/test_release_qualification.py",
+  "tests/e2e/release_stability_test.go"
+ ],
+ "evidence": [
+  {
+   "ref": "certification/pr-109/A11-primary.md",
+   "sha256": "a590db289843758ac740e235b2cd4cf223d08e7ce5c3ae3ed32041ea28e8cbe7"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:.github/workflows/release-qualification.yml",
+   "sha256": "a4aa29259a64a0a61f95b45cf4e6a8b34d2e814184d5cac66576875529816a3e"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:.github/workflows/release.yaml",
+   "sha256": "f3f7eb71acc818750360f47db25ef5291feeb7aab8bbb1e992f116849d3df2a1"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:MASTER-CHECKLIST.md",
+   "sha256": "918e1871d8e0ebee08568d0e1c6e5f969c7052825645827ca0a7461ed24ef565"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:MASTER-ROADMAP.md",
+   "sha256": "ca20586349d88c8b18d8fa4617cee28ff73441ffae60872a3526fe31c407e497"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:docs/architecture/FINAL-INDEPENDENT-CERTIFICATION.md",
+   "sha256": "8980c8be2f98e18f0f1bfa3296e522921baf144284616f67502bedf14e6403fc"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:docs/architecture/FINAL-RELEASE-REQUIREMENTS-MATRIX.md",
+   "sha256": "e5a63f0ab228eab1a09ca8a0ea8ab08b4976ecb2bbeb8e4ee01e3c401f526b18"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:docs/architecture/FINAL-SECURITY-AND-RELIABILITY-ASSESSMENT.md",
+   "sha256": "2a3fa8f703979785d99d2575ec7071a3aa4e8f3c655b5065b0b6d4a0aa9a96ff"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md",
+   "sha256": "a24f9856c3350a4f7d994a1c61337e19560b3e73f73edfca89ed1e08c682226c"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:docs/architecture/W11-08-PRODUCTION-GO-NOGO.md",
+   "sha256": "67670ee40c168be6cf6e9089faaa544c9223300920113062a7dc11bc8708aba7"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:docs/architecture/WAVE11-SOAK-AND-PARITY-PLAN.md",
+   "sha256": "534857e310ed8013383e903086ad4d8f97fdcb48a60c124abae486a3f02eeda5"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:docs/architecture/decisions/ADR-RELEASE-QUALIFICATION.md",
+   "sha256": "4ee0ed910e4ab461dfd0d429a2370777c584b12ea08208c4a58e9dad67149500"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:docs/releases/RELEASE-PROCESS.md",
+   "sha256": "accdbdad307632c61a1595f7aef9d691746e16d8593e4189ed74e683b1577307"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:scripts/ci-postgres.sh",
+   "sha256": "a70059090a0e366f016677fe2badc9b4c4bcecea4e79206adf915ac68de9e584"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:scripts/release_publication_gate.py",
+   "sha256": "7a31a1245ed02a0866d5dc2e498d2ca11e95440fc7da3cdc3668332e25bc4650"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:scripts/require_tests.py",
+   "sha256": "97c5ed8dca296b02efb783bbddc35cf1867974687f9208d550d074541bf43408"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:scripts/test_release_publication_gate.py",
+   "sha256": "3cada95171abef8e5703a97e7edc72c883d928a48d576eab62fbd14ceddd1a34"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:scripts/test_release_qualification.py",
+   "sha256": "a73b3b543316210f88037fbe40be6ad3b3a654cd6fb43c04df0c0db80b95f243"
+  },
+  {
+   "ref": "git:2195114262a19120e9596a2bf2084ed6d8721ddc:tests/e2e/release_stability_test.go",
+   "sha256": "0e90a769bda3bcf3f22d7cd6d1f18df66075c78f1981da90865647f51e59b79d"
+  }
+ ],
+ "tests_executed": [
+  {
+   "command": "python3 -m unittest discover -s scripts -p 'test_release*.py'",
+   "outcome": "pass"
+  },
+  {
+   "command": "python3 scripts/check_release_evidence.py && node scripts/check-documentation-status.mjs && front matter parse && git diff --check && go vet ./tests/e2e",
+   "outcome": "pass"
+  },
+  {
+   "command": "go test -json -race -run 'Realtime|Cluster|Forward|Subscri|Client|Broker' ./apis ./core/cluster ./tools/subscriptions ./tests/e2e + require_tests.py (PostgreSQL 18)",
+   "outcome": "pass"
+  },
+  {
+   "command": "recovery job command + require_tests.py (PostgreSQL 17)",
+   "outcome": "pass"
+  },
+  {
+   "command": "recovery job command + require_tests.py (PostgreSQL 18)",
+   "outcome": "pass"
+  },
+  {
+   "command": "RUXBASE_STABILITY_DURATION=12m go test -json -run '^TestReleaseStability$' ./tests/e2e + require_tests.py (PostgreSQL 17)",
+   "outcome": "pass"
+  },
+  {
+   "command": "instrumented copy, 6 minute run: guest streams still open at the end",
+   "outcome": "fail",
+   "finding": "A11P-109-09"
+  },
+  {
+   "command": "archive path and private key patterns under GNU grep 3.11 on linux/windows binaries and synthetic keys",
+   "outcome": "pass"
+  },
+  {
+   "command": "bash scripts/secret_scan.sh d3698dee..HEAD",
+   "outcome": "pass"
+  },
+  {
+   "command": "python3 -m unittest discover -s scripts -p 'test_*.py' (same result at base)",
+   "outcome": "fail",
+   "finding": "A11P-109-10"
+  },
+  {
+   "command": "bench/run.sh (quick and standard)",
+   "outcome": "not_run",
+   "reason": "benchmark campaigns excluded from this review"
+  },
+  {
+   "command": "goreleaser snapshot, checksums and SBOM generation",
+   "outcome": "not_run",
+   "reason": "tools not installed locally; reviewed statically"
+  },
+  {
+   "command": "npm audit for ui and website",
+   "outcome": "not_run",
+   "reason": "dependencies were not installed for this review"
+  }
+ ],
+ "findings": [
+  {
+   "id": "A11P-109-01",
+   "severity": "critical",
+   "mandatory": true,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-109-02",
+   "severity": "medium",
+   "mandatory": true,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-109-03",
+   "severity": "medium",
+   "mandatory": true,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-109-04",
+   "severity": "medium",
+   "mandatory": false,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-109-05",
+   "severity": "low",
+   "mandatory": false,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-109-06",
+   "severity": "low",
+   "mandatory": false,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-109-07",
+   "severity": "low",
+   "mandatory": false,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-109-08",
+   "severity": "low",
+   "mandatory": false,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-109-09",
+   "severity": "low",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-109-10",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  }
+ ],
+ "limitations": [
+  "The workflow has never run on GitHub and I did not dispatch it. Runner behaviour was reviewed statically; the first run may still expose environment problems, which would stop the job and block publication.",
+  "Not run: stability on PostgreSQL 18, the benchmarks and their assertions, the goreleaser snapshot, checksum and SBOM generation, and `npm audit`.",
+  "Local runs were on a different operating system and architecture than the runner, and the stability run shared the machine with other test runs.",
+  "The physical crash tests of realtime capture are skipped by every workflow; this predates the pull request.",
+  "I found no committed record of the repository audit that the secret scan base refers to.",
+  "GitHub repository settings, rulesets and the live pull request were not inspected.",
+  "This review does not certify production readiness or long-duration stability."
+ ],
+ "verdict": "PASS",
+ "report": {
+  "path": "certification/pr-109/A11-primary.md",
+  "sha256": "a590db289843758ac740e235b2cd4cf223d08e7ce5c3ae3ed32041ea28e8cbe7"
+ }
+}

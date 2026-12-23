@@ -1,0 +1,291 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 109,
+  "role": "secondary",
+  "candidate": {
+    "commit": "2195114262a19120e9596a2bf2084ed6d8721ddc",
+    "tree": "ba488b8caf188a3f2fbf3842fedfae5adb15ba2b",
+    "base": "8b0de17f7c9a3e40a410df3e7b9bef1120b50663"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr109-21951142-20261223T120434Z",
+    "invoked_at": "2026-12-23T12:04:34Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "publication gate, release qualification workflow, evidence checks, stability test and release policy records"
+  },
+  "inspected_files": [
+    ".github/workflows/release-qualification.yml",
+    ".github/workflows/release.yaml",
+    "MASTER-CHECKLIST.md",
+    "MASTER-ROADMAP.md",
+    "docs/architecture/FINAL-INDEPENDENT-CERTIFICATION.md",
+    "docs/architecture/FINAL-RELEASE-REQUIREMENTS-MATRIX.md",
+    "docs/architecture/FINAL-SECURITY-AND-RELIABILITY-ASSESSMENT.md",
+    "docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md",
+    "docs/architecture/W11-08-PRODUCTION-GO-NOGO.md",
+    "docs/architecture/WAVE11-SOAK-AND-PARITY-PLAN.md",
+    "docs/architecture/decisions/ADR-RELEASE-QUALIFICATION.md",
+    "docs/releases/RELEASE-PROCESS.md",
+    "scripts/ci-postgres.sh",
+    "scripts/release_publication_gate.py",
+    "scripts/require_tests.py",
+    "scripts/test_release_publication_gate.py",
+    "scripts/test_release_qualification.py",
+    "tests/e2e/release_stability_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-109/A11-secondary.md",
+      "sha256": "e906aeea17a9bbe5d0149dcc7ad60645c230b69b9ada2d180e1b66473ddffd01"
+    },
+    {
+      "ref": "a11-secondary-logs/bench.log",
+      "sha256": "33c0323e5c976a003acd81906de937d3b9304a839aabd298410fbeb282578cef"
+    },
+    {
+      "ref": "a11-secondary-logs/fault-A-replay-leak.diff",
+      "sha256": "97fba0cd2c33105f5e44b07723a38b91bc03072deac59f853a5c71a3b52ecec2"
+    },
+    {
+      "ref": "a11-secondary-logs/fault-B-duplicates.diff",
+      "sha256": "37e1fc9f248f4d5185f864db5f84ff42b8782a844e780b88aa85e04180064ced"
+    },
+    {
+      "ref": "a11-secondary-logs/mutA.log",
+      "sha256": "3b33a228793debd089bdb0649522507665c03903efa5ae3897c8408666e3c669"
+    },
+    {
+      "ref": "a11-secondary-logs/mutA800.log",
+      "sha256": "84eb6978c86d59326293418262c59a3e7a2aab5837408f65d49fd3e8a16e7c6d"
+    },
+    {
+      "ref": "a11-secondary-logs/mutB.log",
+      "sha256": "86e7e66a4eb26262764fe40acd141b255235cfeabe846e1dd6310f8badbf4ca3"
+    },
+    {
+      "ref": "a11-secondary-logs/mutB2s.log",
+      "sha256": "4a45aba8b3d9e12dc9192799c5359af8cf714e04991f70cbed98444b304de431"
+    },
+    {
+      "ref": "a11-secondary-logs/perf-neg.py",
+      "sha256": "90afcac50940b97a3c9c5ed32e43faaff8f59fa9311fc03d4d94c00650306d0c"
+    },
+    {
+      "ref": "a11-secondary-logs/race-repeat-base.log",
+      "sha256": "492a052f0bcdcc37832ee2c4f89129d691329a1ef3fd2c98ca5760b53ff6a655"
+    },
+    {
+      "ref": "a11-secondary-logs/race-repeat-candidate.log",
+      "sha256": "6fef434ad1240b019d9d80c71c1448e494e71e6f1d7255e73bd44a5c80610425"
+    },
+    {
+      "ref": "a11-secondary-logs/race-run1.json",
+      "sha256": "0ff4040ee3a831141fcf6fd0b2c2b27de4f3c3563b78d8b03f311f6866b34492"
+    },
+    {
+      "ref": "a11-secondary-logs/race-run2.json",
+      "sha256": "79f6db4223f60b18cc62fdabb280625ba5d25dc2a1381f3ef0a98ca5ce039d35"
+    },
+    {
+      "ref": "a11-secondary-logs/race2.status",
+      "sha256": "d1e14e7a19b31d61f23dfc6e57dd03a4e34d02413f84d4c5fc6f664f8d06174d"
+    },
+    {
+      "ref": "a11-secondary-logs/recovery-pg17.json",
+      "sha256": "1f4c530e62425d0ec4b39da24d676ba8acad1eb68f611b6de4a4349ebdedf7c7"
+    },
+    {
+      "ref": "a11-secondary-logs/recovery-pg18.json",
+      "sha256": "0e7ebb5fb1eb961ff87e97f8f708403cadea592bfa76ce7fd42ef6cd6786701f"
+    },
+    {
+      "ref": "a11-secondary-logs/stability-12m.json",
+      "sha256": "89592d64c155bef6acda544cae0179088c76a8ffaed10cfdccb2d93318d89108"
+    },
+    {
+      "ref": "a11-secondary-logs/v2.sh",
+      "sha256": "af64f8a5cdcb04f046195aec1a9b9b950fff19b2be2e9b49d2d876557f3bfb18"
+    },
+    {
+      "ref": "a11-secondary-logs/variants.sh",
+      "sha256": "20dec667d7b6052c8b613a9709c60133983e5402b67abffb81e750eb3d4e2db9"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_release*.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "workflow recovery step text with require_tests.py (PG17 and PG18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "workflow race step text (PG18), first run: data race report in existing code",
+      "outcome": "fail",
+      "finding": "R13"
+    },
+    {
+      "command": "workflow race step text with require_tests.py (PG18), second run",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race -count=20 -run '^TestRealtimeRelease_ConcurrentDuplicateDeletesLeaveNoKey$' ./apis on candidate and base: 19 of 20 passed on each, confirming the race is not introduced here",
+      "outcome": "pass"
+    },
+    {
+      "command": "TestReleaseStability 12m, GOMAXPROCS=2 (PG18), with require_tests.py and guest stream instrumentation",
+      "outcome": "pass"
+    },
+    {
+      "command": "fault A 200ms and fault B 300ms and 2s in private copies: stability test went red as required",
+      "outcome": "pass"
+    },
+    {
+      "command": "fault A 800ms: reproduction of the R12 observation limit",
+      "outcome": "pass"
+    },
+    {
+      "command": "GNU grep key and path scan on key variants and rebuilt archives",
+      "outcome": "pass"
+    },
+    {
+      "command": "benchmark assertion on synthetic rows and on a tiny bench/run.sh ruxbase run (mechanics only)",
+      "outcome": "pass"
+    },
+    {
+      "command": "check_release_evidence.py and check-documentation-status.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "goreleaser snapshot and syft SBOM",
+      "outcome": "not_run",
+      "reason": "images and tools not present and not downloaded"
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Recovery jobs pipe go test into tee without pipefail, so test failures do not fail the job."
+    },
+    {
+      "id": "R2",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Stability test passes while records of another tenant are delivered on resume after the expected events."
+    },
+    {
+      "id": "R3",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Stability test passes while every event is delivered twice."
+    },
+    {
+      "id": "R4",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Private key inspection pattern cannot match a normal multi-line PEM key."
+    },
+    {
+      "id": "R5",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Banner inserted inside MASTER-CHECKLIST.md front matter breaks its YAML."
+    },
+    {
+      "id": "R6",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Artifacts are not uploaded when a job does not pass; recovery log never uploaded."
+    },
+    {
+      "id": "R7",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Performance check does not require requests, deliveries or all scenarios."
+    },
+    {
+      "id": "R8",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Stability test lacks guest subscriber, cross-tenant create and spoofed tenant cases."
+    },
+    {
+      "id": "R9",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Older text still calls the soak mandatory."
+    },
+    {
+      "id": "R10",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Keys written on one line or JSON escaped are not matched by the new PEM pattern."
+    },
+    {
+      "id": "R11",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Guest streams are closed after five idle minutes and checkExact ignores closed streams."
+    },
+    {
+      "id": "R12",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The resumed stream is observed for only 500 ms; an 800 ms delayed replay leak passed."
+    },
+    {
+      "id": "R13",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Intermittent data race in existing realtime delete delivery, present on the base commit too."
+    },
+    {
+      "id": "R14",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "require_tests.py matches test names without the package."
+    }
+  ],
+  "limitations": [
+    "No GitHub runner execution.",
+    "goreleaser and syft not run.",
+    "Install smoke test, secret scan and dependency audit were run in round 1 and not repeated.",
+    "Benchmark run used substitute images and emulation; no performance statement.",
+    "User-visible impact of R13 not investigated beyond the existing test.",
+    "No soak run or claimed."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-109/A11-secondary.md",
+    "sha256": "e906aeea17a9bbe5d0149dcc7ad60645c230b69b9ada2d180e1b66473ddffd01"
+  }
+}

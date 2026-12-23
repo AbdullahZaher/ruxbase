@@ -1,5 +1,9 @@
 # Final Independent Engineering Certification Report (Agent 11)
 
+> **`SUPERSEDED_BY_OWNER_POLICY` (2026-12-23):** the 168-hour staging soak (`W11-05`) named
+> below is no longer a release condition. It was not executed or passed. The text is kept as
+> a historical record; see the [decision](decisions/ADR-RELEASE-QUALIFICATION.md).
+
 **Document:** `docs/architecture/FINAL-INDEPENDENT-CERTIFICATION.md`  
 **Repository:** `AbdullahZaher/ruxbase`  
 **Release Qualification Branch:** `release/final-qualification-20261122`  
