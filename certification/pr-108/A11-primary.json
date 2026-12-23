@@ -1,0 +1,223 @@
+{
+ "schema_version": 1,
+ "kind": "A11_AGENT_CERTIFICATION",
+ "pr": 108,
+ "role": "primary",
+ "candidate": {
+  "commit": "b7fc530c7bdfea0615b2061620a53102125828e0",
+  "tree": "4ff97f1577819303b9e2c3356cd7d8479ab5c5c4",
+  "base": "a620494ba0d8bce92a026c97d07d568bdac3e084"
+ },
+ "agent": {
+  "name": "A11",
+  "model": "claude-sonnet-5-6",
+  "session_id": "a11-primary-pr108-b7fc530c-20261223",
+  "invoked_at": "2026-12-23T09:19:26Z"
+ },
+ "independence": {
+  "participated_in_implementation": false,
+  "read_only": true,
+  "implementer_session_ids": [
+   "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+  ]
+ },
+ "scope": {
+  "critical": true,
+  "description": "realtime delivery, delete events, cross-node resume forwarding, tenant scoping of replay, errors from subscriber filters and rules"
+ },
+ "inspected_files": [
+  "CHANGELOG.md",
+  "apis/cluster_forward.go",
+  "apis/realtime.go",
+  "apis/realtime_blockers_install_test.go",
+  "apis/realtime_blockers_test.go",
+  "apis/realtime_cluster.go",
+  "apis/realtime_frontier.go",
+  "apis/realtime_replay_scope.go",
+  "apis/realtime_rule_error.go",
+  "docs/COMPATIBILITY.md",
+  "docs/REALTIME.md",
+  "docs/contracts/reference.json",
+  "tests/e2e/cluster_test.go"
+ ],
+ "evidence": [
+  {
+   "ref": "certification/pr-108/A11-primary.md",
+   "sha256": "94c0e30b18850d0577df96988b67896c3113752972f30b6d3cecf559b3a91de1"
+  },
+  {
+   "ref": "git:b7fc530c7bdfea0615b2061620a53102125828e0:CHANGELOG.md",
+   "sha256": "d4b75ce750d19142640c11a7fd9813fb10e3039bd4486a3564b8769070dc8609"
+  },
+  {
+   "ref": "git:b7fc530c7bdfea0615b2061620a53102125828e0:apis/cluster_forward.go",
+   "sha256": "9246ff273dbf5a5e4e71d37455efe99d2668a05f3c21a68f0d6d34a577bd6f2f"
+  },
+  {
+   "ref": "git:b7fc530c7bdfea0615b2061620a53102125828e0:apis/realtime.go",
+   "sha256": "762d1c546b4fe58c920ff908100eeb2c59e231c4259bb935578f89962a803f50"
+  },
+  {
+   "ref": "git:b7fc530c7bdfea0615b2061620a53102125828e0:apis/realtime_blockers_install_test.go",
+   "sha256": "4cfb81946bbe9b1ca7ca36df30cf8bc498d757794ef9ad7044bc6397d9ef66b0"
+  },
+  {
+   "ref": "git:b7fc530c7bdfea0615b2061620a53102125828e0:apis/realtime_blockers_test.go",
+   "sha256": "8d200562450e8302b2baac14026ba8657829ec390284fb509c204cc80437b0ff"
+  },
+  {
+   "ref": "git:b7fc530c7bdfea0615b2061620a53102125828e0:apis/realtime_cluster.go",
+   "sha256": "19a9e5709b7e812c2e9492fc1e726578c494f407225ca479ed0129a7e5484eca"
+  },
+  {
+   "ref": "git:b7fc530c7bdfea0615b2061620a53102125828e0:apis/realtime_frontier.go",
+   "sha256": "953585424e373abff1eebe6ccef2396705fc5a7e7acca67bde6480e923aa7151"
+  },
+  {
+   "ref": "git:b7fc530c7bdfea0615b2061620a53102125828e0:apis/realtime_replay_scope.go",
+   "sha256": "2c6bd26d28f5ebbceb46c08d5ed21627b57852fc58fb99c9ecd7fc01116a0f93"
+  },
+  {
+   "ref": "git:b7fc530c7bdfea0615b2061620a53102125828e0:apis/realtime_rule_error.go",
+   "sha256": "9a2b6e3230d5ed1c5f4c8cc02391d85068afdc9d4a9642465169b71c83410c79"
+  },
+  {
+   "ref": "git:b7fc530c7bdfea0615b2061620a53102125828e0:docs/COMPATIBILITY.md",
+   "sha256": "4dba79b9e649173aab3bf7a76b60f8425e9d1ee306a09ff05966143acd912dea"
+  },
+  {
+   "ref": "git:b7fc530c7bdfea0615b2061620a53102125828e0:docs/REALTIME.md",
+   "sha256": "220af54b0381d46d0eeecf0feda4e0c090df295670ca0c95bbf7b8b66b2307b3"
+  },
+  {
+   "ref": "git:b7fc530c7bdfea0615b2061620a53102125828e0:docs/contracts/reference.json",
+   "sha256": "1945091275ba095fe5264c9e11a9e58a2d8b4b9bf1e1c6fc3ecc0656993be046"
+  },
+  {
+   "ref": "git:b7fc530c7bdfea0615b2061620a53102125828e0:tests/e2e/cluster_test.go",
+   "sha256": "e1f519161fe426679c3787d76539313fda8f579a043c6614f812a573a1680cff"
+  }
+ ],
+ "tests_executed": [
+  {
+   "command": "go build ./... && go vet -structtag=false ./...",
+   "outcome": "pass"
+  },
+  {
+   "command": "golangci-lint run -c ./golangci.yml ./...",
+   "outcome": "pass"
+  },
+  {
+   "command": "./scripts/check-sql-patterns.sh && node scripts/check-documentation-status.mjs",
+   "outcome": "pass"
+  },
+  {
+   "command": "go test -p 1 -count=1 ./apis/... ./tests/e2e/... ./core/... (PG17)",
+   "outcome": "pass"
+  },
+  {
+   "command": "go test -p 1 -count=1 ./apis/... ./tests/e2e/... ./core/... (PG18)",
+   "outcome": "pass"
+  },
+  {
+   "command": "go test -race -count=1 ./apis/ -run 'TestRealtimeRelease|Forward|Replay|Resume|RealtimeRecordDelete|Cascade' (PG18)",
+   "outcome": "pass"
+  },
+  {
+   "command": "probe: resume without tenant tables replays missed records (PG17, PG18)",
+   "outcome": "pass"
+  },
+  {
+   "command": "probe: no delete entry stays on clients after record and plain-model deletes, hooks, errors and concurrent deletes (PG17, PG18)",
+   "outcome": "pass"
+  },
+  {
+   "command": "probe: id reuse, multi-valued tenant_id replay and text tenant isolation (PG17, PG18)",
+   "outcome": "pass"
+  },
+  {
+   "command": "probe: 24203 generated subscription filters leave no unclassified SQL error (PG17, PG18)",
+   "outcome": "pass"
+  },
+  {
+   "command": "probe: subscriber joining between two deletes of one id in one transaction receives both (PG17, PG18)",
+   "outcome": "fail",
+   "finding": "A11-108-04"
+  },
+  {
+   "command": "make test-accept, SDK suite, soak verifier, cluster scripts, load runs, website build",
+   "outcome": "not_run",
+   "reason": "outside the time and environment of this review"
+  }
+ ],
+ "findings": [
+  {
+   "id": "A11-108-01",
+   "severity": "high",
+   "mandatory": true,
+   "status": "resolved",
+   "summary": "Resume without tenant tables now replays."
+  },
+  {
+   "id": "A11-108-02",
+   "severity": "high",
+   "mandatory": true,
+   "status": "resolved",
+   "summary": "Plain-model deletes no longer lose a later delete or leave entries on clients."
+  },
+  {
+   "id": "A11-108-03",
+   "severity": "medium",
+   "mandatory": true,
+   "status": "resolved",
+   "summary": "Multi-valued tenant_id records are replayed."
+  },
+  {
+   "id": "A11-108-04",
+   "severity": "low",
+   "mandatory": false,
+   "status": "open",
+   "summary": "A subscriber joining between two deletes of one id in one transaction receives one (also on the base)."
+  },
+  {
+   "id": "A11-108-05",
+   "severity": "low",
+   "mandatory": false,
+   "status": "open",
+   "summary": "Value and type errors from causes other than subscriber input are silent non-matches (code reading)."
+  },
+  {
+   "id": "A11-108-06",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open",
+   "summary": "Per-delete cost and write waits from enrich hooks were not measured."
+  },
+  {
+   "id": "A11-108-07",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open",
+   "summary": "Non-string tenant values count toward the replay window; a delete hook without Next can make a later delete carry older data. Both as on the base."
+  },
+  {
+   "id": "A11-108-08",
+   "severity": "low",
+   "mandatory": false,
+   "status": "open",
+   "summary": "Plain-model deletes now run in a transaction while clients are connected: late hooks see it and transient lock errors are not retried."
+  }
+ ],
+ "limitations": [
+  "Agent review by the same model family as other agents on this project; not a human or external audit.",
+  "SDK suite, make test-accept parity, soak verifier, multi-process cluster scripts, qualification, load, timing and website build were not run.",
+  "The race detector ran once, on PG18, on selected tests.",
+  "Another verification run was using the same database servers during the tests.",
+  "A11-108-05 and the retry remark in A11-108-08 rest on code reading."
+ ],
+ "verdict": "PASS",
+ "report": {
+  "path": "certification/pr-108/A11-primary.md",
+  "sha256": "94c0e30b18850d0577df96988b67896c3113752972f30b6d3cecf559b3a91de1"
+ }
+}

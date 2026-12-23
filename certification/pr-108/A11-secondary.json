@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 108,
+  "role": "secondary",
+  "candidate": {
+    "commit": "b7fc530c7bdfea0615b2061620a53102125828e0",
+    "tree": "4ff97f1577819303b9e2c3356cd7d8479ab5c5c4",
+    "base": "a620494ba0d8bce92a026c97d07d568bdac3e084"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr108-b7fc530c-20261223T091926Z",
+    "invoked_at": "2026-12-23T09:19:26Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "realtime delivery, replay, tenant scope and cluster forwarding fixes"
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/cluster_forward.go",
+    "apis/realtime.go",
+    "apis/realtime_blockers_install_test.go",
+    "apis/realtime_blockers_test.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_replay_scope.go",
+    "apis/realtime_rule_error.go",
+    "docs/COMPATIBILITY.md",
+    "docs/REALTIME.md",
+    "docs/contracts/reference.json",
+    "tests/e2e/cluster_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-108/A11-secondary.md",
+      "sha256": "299198bfbe25ef2696462ad2cae4e20253a5fb5e4c8537e1c583d449cca58cf0"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go test -count=1 -skip Backup ./apis ./core ./core/cluster ./tools/subscriptions ./tests/e2e ./migrations (PG18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race -count=1 ./apis -run TestRealtimeRelease (PG17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "probes: resume without tenant tables, custom model delete then recreate, savepoint rollback, churn on one and two nodes, filter shapes (PG17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "probes: custom model delete modes and concurrent custom and record deletes (PG17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "two mutation runs of the custom model delete test, including the previous candidate code (PG17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "documentation reference input check and hash comparison",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./apis/... ./core/...; golangci-lint on apis",
+      "outcome": "pass"
+    },
+    {
+      "command": "backup tests",
+      "outcome": "not_run",
+      "reason": "pg_dump is not installed on the review machine; backup code is unchanged"
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Resume ends in replay_unavailable for every signed-in non-superuser without a bound tenant on deployments without tenant tables (apis/realtime_replay_scope.go)."
+    },
+    {
+      "id": "R2",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Custom model deletes: old data, lost delete and message retention are fixed."
+    },
+    {
+      "id": "R3",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The tenant predicate means the replay limit no longer bounds the rows read per resume (unmeasured)."
+    },
+    {
+      "id": "R4",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Rule error classification does not cover user-controlled auth values and silently withholds on data errors in rules that read request values."
+    },
+    {
+      "id": "R5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Seal map keyed by transaction id only and not cleared on panic; hook writes during delivery can wait up to the write bound."
+    },
+    {
+      "id": "R6",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "docs/contracts/reference.json keeps the old hashes of the two edited documents, so the documentation build check fails."
+    },
+    {
+      "id": "R7",
+      "severity": "medium",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "A custom model delete outside a transaction still leaves its prepared message on each subscribed client until disconnect."
+    },
+    {
+      "id": "R8",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Code comment on non-string tenant values is broader than the behaviour; no exposure."
+    },
+    {
+      "id": "R9",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "With clients connected, a custom model delete outside a transaction no longer retries transient database errors and returns them instead."
+    },
+    {
+      "id": "E1",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "pg_dump is not installed, so backup tests were skipped."
+    }
+  ],
+  "limitations": [
+    "R9: a probe with a one time transient error shows the missing retry.",
+    "Mixed-version cluster behaviour was assessed by code reading only.",
+    "No load, soak or performance measurement.",
+    "Backup tests were skipped; the SDK suite and website build were not run.",
+    "The replication realtime source was not probed beyond the existing tests."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-108/A11-secondary.md",
+    "sha256": "299198bfbe25ef2696462ad2cae4e20253a5fb5e4c8537e1c583d449cca58cf0"
+  }
+}
