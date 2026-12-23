@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 113,
+  "role": "secondary",
+  "candidate": {
+    "commit": "daf265fa69f528dd154904fac4b40d4f3630cb41",
+    "tree": "e2a9e415ad238efbdbd0cee035137a2743c97cb6",
+    "base": "82bb56b297b4bde452805cc7a461c137863b09bb"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr113-daf265fa-20261223T172903Z",
+    "invoked_at": "2026-12-23T17:29:03Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "backport of the PocketBase v0.43.2 file handling security fix and the v0.43.3 correction"
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "core/field_file.go",
+    "core/field_file_record_check_test.go",
+    "core/field_file_test.go",
+    "docs/releases/v0.43.1.md",
+    "tools/filesystem/filesystem.go",
+    "upstream/pocketbase.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-113/A11-secondary.md",
+      "sha256": "2c68fcc9504fb88e856f3ad399fb43707d01586a6e676d2ba45161dc68df0f30"
+    },
+    {
+      "ref": "a11-secondary-logs/new-tests-against-round1.log",
+      "sha256": "72fb660a5786fb1dffb7c5e77761e64da2a745898bb399669e83eb7f0961cfc9"
+    },
+    {
+      "ref": "a11-secondary-logs/probe-base-pg17.log",
+      "sha256": "e978d91aa03915d174a82480778e618293fa7fe24fc14ec9caf5f0cb3014deb4"
+    },
+    {
+      "ref": "a11-secondary-logs/probe-base-pg18.log",
+      "sha256": "5081507a1db9d38a2424a97fe17bb8d25f9fb41368013a54abf9dcc8c1708661"
+    },
+    {
+      "ref": "a11-secondary-logs/probe-cand-pg17.log",
+      "sha256": "6942b3dd9f64efe45f5c5b061a87835ff9927af127d5526185e22ce275a59275"
+    },
+    {
+      "ref": "a11-secondary-logs/probe-cand-pg18.log",
+      "sha256": "004b71b2df4d64c163a75e2f198facff8c3cad0d12aad0ed213176139d77fbcd"
+    },
+    {
+      "ref": "a11-secondary-logs/skipval-base-pg17.log",
+      "sha256": "14fff8c06b59882c517a99011076701b7cd8bab9fee616822e7879c58809511d"
+    },
+    {
+      "ref": "a11-secondary-logs/skipval-base-pg18.log",
+      "sha256": "e083e2b8cd98513da5362889764527438c7526ddc1a390b7b455985e6d4b8f9b"
+    },
+    {
+      "ref": "a11-secondary-logs/skipval-cand-pg17.log",
+      "sha256": "f1fb037420b42248f4728e34d05ba8ba4f3ddfaa92f8636bb4e688828a6b53f4"
+    },
+    {
+      "ref": "a11-secondary-logs/skipval-cand-pg18.log",
+      "sha256": "b2d695b4e221a9bf0ad5d14c78188d5119f9b1e0168dba9ceee506270eda3262"
+    },
+    {
+      "ref": "a11-secondary-logs/targeted-pg17.log",
+      "sha256": "dc9b246bd46cb067da117d0d1c583df1a15111d72e9cf3280d99e777dcf84264"
+    },
+    {
+      "ref": "a11-secondary-logs/targeted-pg18-server-unavailable.log",
+      "sha256": "e8cb983a478d3bf3160e21345254df576fd461c255cd6802e832398ca5bda5d4"
+    },
+    {
+      "ref": "a11-secondary-logs/txflows-cand-pg17-repeat.log",
+      "sha256": "f7ae6823f6967f68f8b263baa7734c34d4cbb825f3000c5c86421ce1c3d8f90e"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "probes on base and candidate with validation skipped, existing and malformed ids and identical file names, PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "probes for API attack cases, failed creates in transactions, concurrent same id, hooks, rollback and single connection nested rollback, PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 ./tools/filesystem",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --verify-upstream",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 ./core ./apis (file field, record and batch tests)",
+      "outcome": "not_run",
+      "reason": "local disk nearly full and database servers unavailable before completion"
+    },
+    {
+      "command": "new regression tests against the round 1 code",
+      "outcome": "not_run",
+      "reason": "database servers unavailable"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "failed creates inside a transaction left uploaded files in storage"
+    },
+    {
+      "id": "F2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "the commit ledger does not list the backport"
+    },
+    {
+      "id": "F3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "release wording is slightly broader than the cleanup behavior"
+    }
+  ],
+  "limitations": [
+    "The new repository tests and the targeted core and apis tests were not run successfully in this round.",
+    "Full suites, lint and SDK tests were not run.",
+    "Only local file storage was exercised, not S3.",
+    "Strict row level security mode and tenant scoped requests were not probed."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-113/A11-secondary.md",
+    "sha256": "2c68fcc9504fb88e856f3ad399fb43707d01586a6e676d2ba45161dc68df0f30"
+  }
+}
