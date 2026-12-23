@@ -652,6 +652,10 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 		}
 	}
 	loaded, loadErr := f.loadRecords(cols, remote)
+	var repeated map[realtimeDeleteTarget]bool
+	if loadErr == nil {
+		repeated, loadErr = realtimeRepeatedDeletes(db, ready)
+	}
 	if f.holdUnreadable(loadErr) {
 		for id, op := range ops { // the rows are retried: give their local context back
 			f.restoreLocal(id, op)
@@ -667,7 +671,7 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	// half-delivered batch.
 	deliveries := make([]realtimeClientDelivery, 0, len(ready))
 	for _, ev := range ready {
-		if d := f.prepare(ev, ops[ev.Id], cols, loaded, collectionErrors[ev.CollectionId], loadErr); d.commit != nil {
+		if d := f.prepare(ev, ops[ev.Id], cols, loaded, collectionErrors[ev.CollectionId], loadErr, repeated[realtimeDeleteTargetOf(ev)]); d.commit != nil {
 			deliveries = append(deliveries, d)
 		}
 	}
@@ -744,7 +748,7 @@ func (f *realtimeFrontier) loadRecords(cols map[string]*core.Collection, events 
 // deliver). A row that cannot be delivered because the database failed is
 // recorded as a replay gap so a later reconnect from an older cursor requires a
 // resync instead of silently skipping it.
-func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLocalOp, cols map[string]*core.Collection, loaded map[string]map[string]*core.Record, collectionErr, loadErr error) realtimeClientDelivery {
+func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLocalOp, cols map[string]*core.Collection, loaded map[string]map[string]*core.Record, collectionErr, loadErr error, repeatedDelete bool) realtimeClientDelivery {
 	col := cols[ev.CollectionId]
 	cursor := ev.cursor()
 	order := ev.key()
@@ -836,6 +840,15 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 			dry := realtimeDryCacheDelivery(f.app, op.deleteKey, cursor, orderPtr)
 			if !haveSnapshot {
 				return dry
+			}
+			if repeatedDelete {
+				return realtimeClientDelivery{
+					prepare: snapshot.prepare,
+					commit: func(client subscriptions.Client, frames []realtimeFrame) {
+						snapshot.commit(client, frames)
+						realtimeTakeDryCache(client, op.deleteKey)
+					},
+				}
 			}
 			return realtimeClientDelivery{
 				prepare: func(client subscriptions.Client) []realtimeFrame {
