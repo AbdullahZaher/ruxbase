@@ -67,6 +67,12 @@ Every new stable PocketBase release executes this controlled pipeline:
 14. **Verify Post-Merge** CI on `main`, record `last_merged_upstream_version` = `vX.Y.Z`, and validate candidate provenance (`scripts/generate-rc-provenance.sh`).
 15. **Publish** only after the owner's separate release authorization (`W11-08` / `UPSYNC-42`), owner authorization (`UPSYNC-31`), passing CI checks and the [bounded release qualification](../architecture/decisions/ADR-RELEASE-QUALIFICATION.md) of the exact commit. Follow the runbook below; a tag push never publishes.
 
+### When the official upstream endpoint is unavailable
+
+`scripts/version_alignment_gate.py --verify-upstream`, used by CI and the publication preflight, reads the pinned tags and the ledger range from the official Git endpoint. Its answer is authoritative: a mismatch fails.
+
+Only when a fetch from it fails, the gate requires the Go module proxy (`proxy.golang.org`) to attest that each pinned tag named the pinned commit when it read it from that same endpoint, then fetches those commit IDs from the upstream project's GitHub repository. Commit, tree, ancestry and range checks are the same. The gate prints a notice when it takes this path. It cannot see a tag that upstream moved after the proxy recorded it.
+
 ### Publication preflight and immutable delivery
 
 1. After the sync PR merges and passes CI, use a protected release-preparation PR for the merged/certified upstream state, release notes and rebuilt dashboard. Clear the completed integration's in-progress lock. Set `release_qualification_status: "qualified_for_release"` only to prepare the exact release artifact identity. It does **not** grant publication or claim that anything has been published. Leave `published_*` unchanged.
