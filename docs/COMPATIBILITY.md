@@ -265,6 +265,12 @@ instance:
 In cluster mode (`RUXBASE_CLUSTER=true`) the realtime client ids start with the
 id of their node (`<node>_<random>`, with the same length of 40 characters).
 
+In cluster mode a realtime subscription request that is forwarded to the node
+holding the connection fails with `503` when that node does not answer within
+15 seconds (see [REALTIME.md](REALTIME.md#limitations)). PocketBase has no
+cluster mode, and earlier Ruxbase versions answered `404` ("Missing or invalid
+client id.") after 5 seconds in this case.
+
 ## Health
 
 `GET /api/health` returns the same response as PocketBase, and for the

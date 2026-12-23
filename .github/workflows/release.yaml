@@ -102,7 +102,7 @@ jobs:
           cp "docs/releases/$GORELEASER_CURRENT_TAG.md" "$RUNNER_TEMP/release-notes.md"
           {
             printf '\n### Publication evidence\n\n'
-            jq -r '"- Release commit: `\(.commit)`\n- Release tree: `\(.tree)`\n- Exact-candidate CI: \(.ci_run)\n- Independent certification: \(.certification)\n- Publication authorization: \(.publication_authorization)"' "$report"
+            jq -r '"- Release commit: `\(.commit)`\n- Release tree: `\(.tree)`\n- Exact-candidate CI: \(.ci_run)\n- Bounded release qualification: \(.qualification_run)\n- Independent certification: \(.certification)\n- Publication authorization: \(.publication_authorization)"' "$report"
           } >> "$RUNNER_TEMP/release-notes.md"
 
       - name: Build and vet

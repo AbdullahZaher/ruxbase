@@ -39,13 +39,14 @@ Each instance opens:
 | Connections                                                                       | Default  | Setting                                                       |
 | --------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------- |
 | Main pool                                                                         | up to 20 | `RUXBASE_DB_MAX_CONNS` (or `ruxbase.Config.DataMaxOpenConns`) |
+| Delete access checks (opened on demand while clients are subscribed)              | up to 4  |                                                               |
 | Logs pool                                                                         | up to 5  | `core.BaseAppConfig.AuxMaxOpenConns`                          |
 | Cluster LISTEN                                                                    | 1        |                                                               |
 | Realtime replication (only the leader with `RUXBASE_REALTIME_SOURCE=replication`) | 2        |                                                               |
 
 The total for all instances must fit in the server `max_connections` (100 by
 default, shared with the other clients and minus the reserved ones). For example
-3 instances use up to 3 × (20 + 5 + 1) + 2 = 80 connections.
+3 instances use up to 3 × (20 + 4 + 5 + 1) + 2 = 92 connections.
 
 The idle connections are closed after 3 minutes and each connection is closed
 after 30 minutes (`RUXBASE_DB_CONN_MAX_LIFETIME`, a Go duration like `1h`, `0`

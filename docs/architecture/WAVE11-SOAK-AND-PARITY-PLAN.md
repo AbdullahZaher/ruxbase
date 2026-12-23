@@ -1,5 +1,9 @@
 # Wave 11: 168-Hour Soak Plan & Matched Supabase Self-Hosted Parity Protocol
 
+> **SUPERSEDED_BY_OWNER_POLICY (2026-12-23):** the 168-hour staging soak is no longer a
+> publication or production condition. See [the release qualification decision](decisions/ADR-RELEASE-QUALIFICATION.md).
+> The text below is kept as the historical record; no soak is marked as passed.
+
 **Document:** `docs/architecture/WAVE11-SOAK-AND-PARITY-PLAN.md`  
 **Target Wave:** Wave 11 — Independent Certification & Release (`W11-05`, `W11-06`)  
 

@@ -1,4 +1,5 @@
 ---
+
 document_id: RUXBASE-MASTER-CHECKLIST
 version: 1.0
 status: candidate-progress-ledger
@@ -6,6 +7,9 @@ last_reviewed: 2026-11-21
 roadmap: MASTER-ROADMAP.md
 agent_protocol: docs/roadmap/AI-EXECUTION-PROTOCOL.md
 ---
+
+> **Release policy (2026-12-23):** wherever this ledger names the 168-hour soak as a pending
+> gate, it is superseded by [bounded release qualification](docs/architecture/decisions/ADR-RELEASE-QUALIFICATION.md).
 
 # Ruxbase — Master Engineering Checklist (Wave 00–11)
 
@@ -29,7 +33,7 @@ agent_protocol: docs/roadmap/AI-EXECUTION-PROTOCOL.md
 **Checklist accounting:** 125 of 127 unique requirement IDs are checked:
 113 of 115 Wave 00–11 items and 12 of 12 mandatory journeys. Two distinct
 IDs remain unchecked (`W11-05`, `W11-08`), representing two types of operational/human
-release gates (168-hour staging soak and human release authorization).
+release gates (168-hour staging soak, now `SUPERSEDED_BY_OWNER_POLICY`, and human release authorization).
 These are counts of checklist entries, not completed independent releases;
 do not combine IDs when counting checkboxes.
 
@@ -40,7 +44,7 @@ do not combine IDs when counting checkboxes.
 | Branch governance | **HISTORICAL: `1` APPROVAL REQUIRED, VERIFIED ON PR #63; superseded by the [Solo Maintainer & Agent-Based Certification Policy](docs/roadmap/SOLO-MAINTAINER-CERTIFICATION.md) once its ruleset migration is recorded** | ruleset `27761929` active with PR requirement, ten required checks, `bypass_actors: []`, and `required_approving_review_count: 1`. Collaborator reviewer `vibress` accepted invitation and submitted independent `APPROVED` review (`4618163276`) on [PR #63](https://github.com/ruxbase/ruxbase/pull/63), closing [issue #36](https://github.com/ruxbase/ruxbase/issues/36). |
 | Wave 01 / M01 Scope A | **CLOSED / CERTIFIED RESTRICTED** | [Issue #9](https://github.com/ruxbase/ruxbase/issues/9), [PR #30](https://github.com/ruxbase/ruxbase/pull/30), [CI #44820224648](https://github.com/ruxbase/ruxbase/actions/runs/44820224648) |
 | Waves 01–11 Engineering Scope | **IMPLEMENTED, MERGED TO MAIN & AUDITED** | Merged through [PR #51](https://github.com/ruxbase/ruxbase/pull/51)–[PR #62](https://github.com/ruxbase/ruxbase/pull/62); see `docs/architecture/FINAL-RELEASE-REQUIREMENTS-MATRIX.md` and `FINAL-INTEGRATED-ENGINEERING-VERIFICATION.md`. |
-| Overall production release | **NO-GO (`ENGINEERING_COMPLETE_RELEASE_GATES_PENDING`)** | Engineering, matched benchmark, and deployment qualification complete; blocked on 168-hour staging soak (`W11-05`) and human owner release authorization (`W11-08`). |
+| Overall production release | **NO-GO (`ENGINEERING_COMPLETE_RELEASE_GATES_PENDING`)** | Engineering, matched benchmark, and deployment qualification complete; blocked on human owner release authorization (`W11-08`); the 168-hour soak (`W11-05`) is `SUPERSEDED_BY_OWNER_POLICY`, not executed. |
 | Developer Experience documentation/tooling | **ENGINEERING COMPLETE & INTEGRATED IN WAVE 04** | [PR #32](https://github.com/ruxbase/ruxbase/pull/32), [PR #35](https://github.com/ruxbase/ruxbase/pull/35), and [PR #55](https://github.com/ruxbase/ruxbase/pull/55) merged; seven post-merge workflows and docs deployment succeeded. |
 
 ### Evidence register — update when a checkbox changes
@@ -284,7 +288,7 @@ relative path. The server embeds all of `ui/dist` through `ui/embed.go`.
 - [x] **W11-02 / P0 / GATE** — Independent source/security/authorization/database architecture audit; zero unresolved P0 findings. **Evidence:** `docs/architecture/WAVE11-AUDIT.md`, `WAVE05-AUDIT.md`..`WAVE10-AUDIT.md`, `core.CheckReleaseBlockers`.
 - [x] **W11-03 / P0 / GATE** — All declared core user journeys proven in disposable PG17/18 and supported self-hosted OS configurations. **Evidence:** `tests/e2e/release_journeys_test.go` (`TestRelease_CoreSelfHostedIntegratedJourney`), full CI `test (17)`, `test (18)`, `dev (ubuntu/macos/windows)`.
 - [x] **W11-04 / P0 / GATE** — Restore/upgrade/failover drills and repeatable HA/RPO/RTO evidence only for claimed profiles. **Evidence:** `tests/e2e/backup_test.go`, `tests/e2e/ops_reliability_test.go`, `tests/e2e/realtime_failover_test.go`, `docs/architecture/WAVE08-PRODUCTION-RELIABILITY-AND-OPERATIONS.md`.
-- [ ] **W11-05 / P1 / GATE** — Complete 168-hour soak plan/execution and documented anomaly disposition. **Remaining:** Plan authored in `docs/architecture/WAVE11-SOAK-AND-PARITY-PLAN.md`; full 168-hour wall-clock staging execution requires external pre-GA staging window.
+- [ ] **W11-05 / P1 / GATE** — `SUPERSEDED_BY_OWNER_POLICY` 2026-12-23 ([decision](docs/architecture/decisions/ADR-RELEASE-QUALIFICATION.md)); not executed, not passed. Complete 168-hour soak plan/execution and documented anomaly disposition. **Remaining:** Plan authored in `docs/architecture/WAVE11-SOAK-AND-PARITY-PLAN.md`; full 168-hour wall-clock staging execution requires external pre-GA staging window.
 - [x] **W11-06 / P1 / GATE** — Fair matched Supabase Self-Hosted measurements and publicly auditable raw resource/results artifacts. **Evidence:** `docs/architecture/W11-06-MATCHED-SUPABASE-BENCHMARK.md`, `docs/BENCHMARKS.md`, `bench/results/20261122-122216-matched-supabase.*`, `bench/results/20261122-124102-matched-supabase-tuned.*`; verified live side-by-side on cgroup v2 Linux host under matched 5.00 CPUs / 6.00 GiB RAM against official Supabase Self-Hosted v0.8.4 (Envoy `api-gw`, 11 containers).
 - [x] **W11-07 / P1 / GATE** — Compatibility, security supply chain, license, docs and operational runbooks approved. **Evidence:** `scripts/generate-rc-provenance.sh`, `docs-build-candidate`, `docs-foundation`, `docs/COMPATIBILITY.md`, `docs/OPERATIONS.md`.
 - [ ] **W11-08 / P0 / GATE** — Maintainer/human release authorization, reviewed immutable tag and verified distribution artifacts; production GO only if explicitly granted. **Remaining:** Requires explicit human maintainer approval & signed immutable tag (Agents never self-issue production GO).
@@ -331,7 +335,7 @@ A wave may add relevant journeys earlier, but release readiness requires the ful
 2. Operational release gates status:
    - `W11-06` / `W00-08` / `JOURNEY-11`: VERIFIED. Side-by-side matched benchmark comparison completed against official Supabase Self-Hosted (`self-hosted/v0.8.4`) under matched 5.00 CPUs / 6.00 GiB RAM (`docs/architecture/W11-06-MATCHED-SUPABASE-BENCHMARK.md`).
    - `W01-M01-08`: VERIFIED. Target deployment privilege manifests, operator tooling, negative DDL denial, and live recovery rehearsal completed (`docs/architecture/W01-M01-08-DEPLOYMENT-QUALIFICATION.md`).
-   - `W11-05`: 168-hour continuous unattended staging soak (`docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md`). Pending completion of 168 wall-clock hours on authorized staging infrastructure.
+   - `W11-05` (`SUPERSEDED_BY_OWNER_POLICY`, not a condition): 168-hour continuous unattended staging soak (`docs/architecture/W11-05-STAGING-SOAK-EVIDENCE.md`). Never executed.
 3. Obtain explicit human maintainer release authorization (`W11-08`) and a signed immutable release tag per `docs/architecture/W11-08-PRODUCTION-GO-NOGO.md` and `docs/releases/RELEASE-PROCESS.md`.
 4. Update the evidence register after each reviewed merge. Never backfill hypothetical completion or edit the upstream/release status to match a desired narrative.
 
@@ -350,7 +354,7 @@ See the [machine-readable per-ID registry](upstream/requirements-v0.42.3.json) f
 - [x] **UPSYNC-21**..**UPSYNC-24** — Port Admin UI updates (`dprint` removal, `shablon`, fonts, JS SDK `0.29.0`) preserving Ruxbase branding/Studio, and validate PocketBase `v0.42.3` golden parity (`0` unaccepted differences). **Evidence:** `ui/dist/`, `tests/sdk/js/`, `tests/golden/pocketbase-v0.42.3-tests.txt`.
 - [x] **UPSYNC-25**..**UPSYNC-27** — Implement the automated BugStage release monitor workflow and unit tests. **Evidence:** `scripts/upstream_monitor.py`, `.github/workflows/upstream-pocketbase-monitor.yml`, `scripts/test_upstream_monitor.py`.
 - [ ] **UPSYNC-28**..**UPSYNC-30** — Requalify the final candidate. Historical evidence covers live PostgreSQL 17 & 18 suites, `RUXBASE_RLS_STRICT=true`, upgrade/restore rehearsal, security scans, and Baseline A vs Candidate B Docker benchmark. **Evidence:** `docs/audits/POCKETBASE-V0.42.3-INTEGRATION-REPORT.md`.
-- [ ] **UPSYNC-31** — Obtain required owner/reviewer authorization on the exact PR candidate under Ruleset `#27761929` or its successor. The 168-hour staging soak remains separate (`W11-05`).
+- [ ] **UPSYNC-31** — Obtain required owner/reviewer authorization on the exact PR candidate under Ruleset `#27761929` or its successor. The former 168-hour staging soak (`W11-05`) is superseded by owner policy.
 - [x] **UPSYNC-32** — Complete the authorized protected merge to `main` and verify the exact post-merge result (PR #70 merged at `84964b37`, `main` `91e0bf77`). This is separate from independent certification (`UPSYNC-41`) and maintainer release authorization (`W11-08`).
 - [x] **UPSYNC-33** — Adopt permanent 1:1 upstream-aligned base versioning policy in governance specs (`AGENTS.md`, `MASTER-ROADMAP.md`, `docs/COMPATIBILITY.md`, `docs/releases/RELEASE-PROCESS.md`, `W11-08-PRODUCTION-GO-NOGO.md`).
 - [x] **UPSYNC-34** — Align the current **candidate target** with PocketBase `v0.42.3`; keep discovered, evaluated, integrated, reviewed, certified, merged and published states distinct in `upstream/pocketbase.json`.
@@ -361,4 +365,4 @@ See the [machine-readable per-ID registry](upstream/requirements-v0.42.3.json) f
 - [ ] **UPSYNC-39** — Publish 9-ecosystem maintenance revision ADR (`docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md`) and obtain explicit maintainer authorization for `-rN` adoption. **Implemented:** ADR authored & tuple comparator fixed; **Remaining:** Explicit human maintainer ADR signoff before first `-rN` tag.
 - [ ] **UPSYNC-40** — Verify release immutability and provenance. Official upstream identity and ledger can be verified now; production evidence requires repository immutable-release configuration, a signed tag, signed artifact provenance and verified GitHub Release attestation.
 - [ ] **UPSYNC-41** — Obtain independent A11 version-alignment certification on the exact frozen release commit and tree; earlier reports do not certify a new SHA.
-- [ ] **UPSYNC-42** — Verify separately authorized publication of the aligned tag and artifacts after the `W11-05` staging soak, `W11-08` maintainer authorization, `UPSYNC-31`, `UPSYNC-32`, `UPSYNC-36`, `UPSYNC-40` and `UPSYNC-41` prepublication checks. Require `UPSYNC-39` for maintenance revisions only. Agents never issue release tags or production GO.
+- [ ] **UPSYNC-42** — Verify separately authorized publication of the aligned tag and artifacts after the bounded release qualification, `W11-08` maintainer authorization, `UPSYNC-31`, `UPSYNC-32`, `UPSYNC-36`, `UPSYNC-40` and `UPSYNC-41` prepublication checks. Require `UPSYNC-39` for maintenance revisions only. Agents never issue release tags or production GO.

@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 110,
+  "role": "secondary",
+  "candidate": {
+    "commit": "66c4fd5d67bd39d53d7a88461e614208eb70c4ad",
+    "tree": "6fee92d17b85599a75bab6b8263a4dd8a3233fca",
+    "base": "447d518faf08d2fbd894cdc2d0ce6181a95a855c"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr110-66c4fd5d-20261223T124844Z",
+    "invoked_at": "2026-12-23T12:48:44Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "realtime delete delivery concurrency, release stability test and release workflow key scan"
+  },
+  "inspected_files": [
+    ".github/workflows/release-qualification.yml",
+    "CHANGELOG.md",
+    "apis/realtime.go",
+    "apis/realtime_drycache.go",
+    "apis/realtime_drycache_internal_test.go",
+    "docs/contracts/reference.json",
+    "tests/e2e/release_stability_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-110/A11-secondary.md",
+      "sha256": "7144031756a91b3913268183aa244367525696acaeeb762dbc0a89e36d909e95"
+    },
+    {
+      "ref": "a11-secondary-logs/build.sh",
+      "sha256": "32523cfc1b947ecddeec929245af5f402b7c04f86c18730d2370c5b345b8f34c"
+    },
+    {
+      "ref": "a11-secondary-logs/docs.log",
+      "sha256": "b8126b219b903f85d8a7aea4899d83de1e668f355542c7ccc1d2100e6de00a0d"
+    },
+    {
+      "ref": "a11-secondary-logs/fx.py",
+      "sha256": "4079f6935c5137d123e34069c296077c5880fe106ee1ba8f8b067eabd805a26c"
+    },
+    {
+      "ref": "a11-secondary-logs/lint.log",
+      "sha256": "a6b82b67ae7fa28163bed8c7279611facd91a96f664fe255d83bb0b1ed41a4c1"
+    },
+    {
+      "ref": "a11-secondary-logs/p80-base.log",
+      "sha256": "7f2d666c20d97adda2603e5e7056c35db52c56c265ed0cf62ebabd032fc3159e"
+    },
+    {
+      "ref": "a11-secondary-logs/p80-cand.log",
+      "sha256": "2968ac19ed55cff7da5032c6839ee37eb97effa3d71871f2ae5387b7e9e0aaeb"
+    },
+    {
+      "ref": "a11-secondary-logs/probe-base.log",
+      "sha256": "f0e80bd8214ea9f60a6ee79de380a7b1b06af68466ed9cb877927e1fe91b345c"
+    },
+    {
+      "ref": "a11-secondary-logs/probe12.log",
+      "sha256": "c3fcce0721a9b7e39de081a9e321e16ca68e6dbb0230bcff671df277d046c527"
+    },
+    {
+      "ref": "a11-secondary-logs/probe30-base.log",
+      "sha256": "d1bddfaccb0d60177be92f4de905b07f1b6c664ea1fda5aec962057155906a6a"
+    },
+    {
+      "ref": "a11-secondary-logs/probe30-cand.log",
+      "sha256": "9d52e51bd728a3996841aa01039d3daf0c091e6521c12e8c81e0bff75eda371a"
+    },
+    {
+      "ref": "a11-secondary-logs/probe_a11_test.go",
+      "sha256": "10599eed9b2e5577da9cd80c3fa0c0650c0ce5b7285524e03e3c12b1f71a9368"
+    },
+    {
+      "ref": "a11-secondary-logs/race-base-dup.log",
+      "sha256": "7b88405c62dc4f3866185770a5b6b46b0ef92e812e05ff2470d7c45c427ff845"
+    },
+    {
+      "ref": "a11-secondary-logs/race-cand-dup.log",
+      "sha256": "5e3dd3a91e1697f57066f6f0c578c2e943fe530c1539f346c76ad97b39a55689"
+    },
+    {
+      "ref": "a11-secondary-logs/race-cand.log",
+      "sha256": "bb70bf4c9d9d98c52e5bd7cae170800e7fbaa2283070fc80fa1a1ce491daa0d0"
+    },
+    {
+      "ref": "a11-secondary-logs/race-e2e.log",
+      "sha256": "66a2f83d99d205a4d2443ccaa757a9bd9e848f4df119838374642b23761fa4e1"
+    },
+    {
+      "ref": "a11-secondary-logs/repro-base.log",
+      "sha256": "6174bb63714a6c148bf320593704cac3f1403375dfbc35a8e21ab0768462defd"
+    },
+    {
+      "ref": "a11-secondary-logs/repro-cand.log",
+      "sha256": "ca6bb2de3eb5ed283cbde2d9e6a0cf8a17128f86a58f23b731b63c85cbfdcefe"
+    },
+    {
+      "ref": "a11-secondary-logs/scan.log",
+      "sha256": "f13bbbce9f483b081b6f44742f9e9206b952f7b72e675f494ca56849eea47a6e"
+    },
+    {
+      "ref": "a11-secondary-logs/scan.sh",
+      "sha256": "7ae7d5259685790e363fbbd026f27bbdb9b3d9480d1b29b259d059d3da6652a1"
+    },
+    {
+      "ref": "a11-secondary-logs/seal_a11_test.go",
+      "sha256": "23ae94627acb1c10f31a9630296d7e6897b6195c0495a47f25ad2dadb274a18e"
+    },
+    {
+      "ref": "a11-secondary-logs/stability.json",
+      "sha256": "5399f1754159dcbff73c06e85eef5123767736ea93a4ce22d66ec143826a6943"
+    },
+    {
+      "ref": "a11-secondary-logs/veto_a11_test.go",
+      "sha256": "863bd65a716c05d96f145f8562e1744ecae6ce50edf87564c274ae25b2301e08"
+    },
+    {
+      "ref": "a11-secondary-logs/which.py",
+      "sha256": "6c65d52c6c2e57f333c638a82630a07801f4eea00f00cb94a4cb23ebb57fad4b"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go test -race -count=3 delete, cascade, batch and custom model delete tests ./apis (PG17, candidate)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race -count=30 -run TestRealtimeRelease_ConcurrentDuplicateDeletesLeaveNoKey ./apis (PG17, candidate)",
+      "outcome": "pass"
+    },
+    {
+      "command": "same duplicate delete test, -race -count=30, base control",
+      "outcome": "fail",
+      "finding": "F4"
+    },
+    {
+      "command": "go test -race -count=5 cross-node and reconnect delete tests ./tests/e2e (PG18, candidate)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own stress probe under -race, repeated, candidate: no race reports; delivery observations in F1",
+      "outcome": "pass"
+    },
+    {
+      "command": "own stress probe under -race, repeated, base control",
+      "outcome": "fail",
+      "finding": "F4"
+    },
+    {
+      "command": "own deterministic reproductions of F1 on base and candidate: identical behaviour (observation probes)",
+      "outcome": "pass"
+    },
+    {
+      "command": "new unit test run against a copy without the append lock: reports lost messages as required",
+      "outcome": "pass"
+    },
+    {
+      "command": "RUXBASE_STABILITY_DURATION=12m TestReleaseStability with scripts/require_tests.py (PG18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet, golangci-lint, gofmt on apis and tests/e2e; check-documentation-status.mjs; contract hash",
+      "outcome": "pass"
+    },
+    {
+      "command": "old and new key scan under GNU grep on fixtures and release-flag builds of all nine targets",
+      "outcome": "pass"
+    },
+    {
+      "command": "goreleaser snapshot and SBOM generation",
+      "outcome": "not_run",
+      "reason": "not run locally; binaries built directly with the release flags"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Pre-existing: a delete event can be lost when one transaction deletes, recreates and deletes an id again and a subscriber's prepared messages cover only one delete; identical on base."
+    },
+    {
+      "id": "F2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Key scan still misses some encodings (as before); theoretical false positive not observed on release builds."
+    },
+    {
+      "id": "F3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Unit test covers appends only; global lock not measured; guest streams observed for one cycle."
+    },
+    {
+      "id": "F4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Base control runs report the data race that the candidate removes."
+    }
+  ],
+  "limitations": [
+    "No GitHub runner execution.",
+    "goreleaser and SBOM generation not run.",
+    "Stability run on one PostgreSQL version on a loaded machine.",
+    "Frequency of F1 under real traffic is unknown.",
+    "Custom subscription client implementations not exercised."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-110/A11-secondary.md",
+    "sha256": "7144031756a91b3913268183aa244367525696acaeeb762dbc0a89e36d909e95"
+  }
+}

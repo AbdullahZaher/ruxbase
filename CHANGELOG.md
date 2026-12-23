@@ -7,6 +7,27 @@ The first public release of Ruxbase. Upstream PocketBase changes are listed in t
 - Updated `golang.org/x/net` to v0.64.0 (GO-2026-7051); release binaries are built with Go 1.27.5
   without build-machine paths and ship third-party license texts.
 
+- Realtime: a record write made by a hook during live delivery no longer deadlocks the node, and a slow delivery no longer delays writes beyond the two second bound.
+
+- Realtime: deleting, recreating and deleting one record id again no longer loses the second delete event.
+
+- Realtime: a delete inside a transaction no longer queries on the transaction
+  connection for several subscribers at once.
+
+- Realtime: many simultaneous deletes with subscribed clients could use up every
+  database connection and stall the server. The access checks of a delete now use up
+  to 4 additional connections per instance and time out after 10 seconds, after
+  which the affected clients reconnect.
+
+- Realtime: a transaction that deletes a record id, creates it again and deletes it
+  again now announces both deletes to the subscribers its rules allow.
+
+- Realtime: concurrent deletes of one record id no longer race on a subscriber's prepared messages.
+
+- Realtime: a resume subscription forwarded to another node now waits for the replay, and answers 503 instead of an unknown client 404 when it times out.
+
+- Realtime: other tenants' records, and subscription filters or request values that cannot be evaluated, no longer force a client to resynchronize.
+
 - Synchronized upstream PocketBase fixes and features from `v0.40.6` through
   `v0.42.3` (`ganigeorgiev.com/pocketbase/pocketbase`):
   - **Security & API:** Added `rejectUnknownToken` global middleware returning

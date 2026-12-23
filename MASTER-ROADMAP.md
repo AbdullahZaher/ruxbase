@@ -207,7 +207,7 @@ Compare pinned **official self-hosted releases**, with equal CPU/RAM limits, dat
 | Durability | No loss of acknowledged work within stated guarantees | Declare idempotency/replay model |
 | HA availability | 99.99% *aspirational* for a qualified HA deployment | Not a Lite or single-node guarantee |
 | Recovery | RPO < 1 min, RTO < 5 min *aspirational* for qualified HA | Fault model, backup/PITR and measurement required |
-| Soak | 168-hour final stability exercise | Exact workloads, clocks and failure metrics recorded |
+| Stability | Bounded release qualification ([decision](docs/architecture/decisions/ADR-RELEASE-QUALIFICATION.md)); the 168-hour soak is `SUPERSEDED_BY_OWNER_POLICY` | Exact workloads, clocks and failure metrics recorded |
 | Upgrade | Supported major-version upgrade and restore rehearsed | No undocumented destructive migration |
 
 **Comparison exclusions:** do not score against Supabase Cloud-only management, commercial services or provider SLOs. Likewise, do not count unimplemented Ruxbase targets as delivered.
