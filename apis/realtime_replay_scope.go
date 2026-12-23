@@ -31,7 +31,8 @@ func realtimeReplayTenantScope(app core.App, client subscriptions.Client) (dbx.E
 			SELECT m.tenant_id FROM public._tenant_memberships m
 			JOIN public._tenants t ON t.id = m.tenant_id
 			WHERE m.user_id = {:user} AND m.status = 'active' AND t.status = 'active'
-		`).Bind(dbx.Params{"user": auth.Id}).Column(&tenants); err != nil {
+		`).Bind(dbx.Params{"user": auth.Id}).Column(&tenants); err != nil && !realtimeMissingRelation(err) {
+			// without the tenant tables nobody has a membership, as in live delivery
 			return nil, err
 		}
 	}
@@ -44,8 +45,11 @@ func realtimeReplayTenantScope(app core.App, client subscriptions.Client) (dbx.E
 		allowed = append(allowed, "{:"+name+"}")
 	}
 
+	// only a single string value names a tenant; live delivery treats anything
+	// else (such as a multi valued field) as no tenant
+	value := "[[snapshot]]->'" + core.TenantIdField + "'"
 	return dbx.NewExp(
-		"coalesce([[snapshot]]->>'"+core.TenantIdField+"', '') IN ("+strings.Join(allowed, ", ")+")",
+		"(jsonb_typeof("+value+") IS DISTINCT FROM 'string' OR [[snapshot]]->>'"+core.TenantIdField+"' IN ("+strings.Join(allowed, ", ")+"))",
 		params,
 	), nil
 }

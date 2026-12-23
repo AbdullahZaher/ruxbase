@@ -584,12 +584,17 @@ func bindRealtimeEvents(app core.App) {
 	// ruxbase: name the pre-authorized delete messages after the deleting transaction (its xid is stored
 	// with the journal row), so that a later delete of a recreated record id can neither join nor consume
 	// an earlier one that the release loop has not delivered yet.
-	app.OnRecordDeleteExecute().Bind(&hook.Handler[*core.RecordEvent]{
-		Func: func(e *core.RecordEvent) error {
+	// Bound on the model hook so that deletes through custom models are covered too.
+	app.OnModelDeleteExecute().Bind(&hook.Handler[*core.ModelEvent]{
+		Func: func(e *core.ModelEvent) error {
 			if err := e.Next(); err != nil {
 				return err
 			}
 			if realtimeFromReplication(e.App) || e.App.SubscriptionsBroker().TotalClients() == 0 {
+				return nil
+			}
+			collection := realtimeResolveRecordCollection(e.App, e.Model)
+			if collection == nil {
 				return nil
 			}
 
@@ -597,14 +602,14 @@ func bindRealtimeEvents(app core.App) {
 			if err := e.App.NonconcurrentDB().NewQuery("SELECT pg_current_xact_id()::text").Row(&xid); err != nil {
 				return err
 			}
-			key := getDryCacheKey("delete", e.Record)
+			key := "delete/" + collection.Name + "/" + fmt.Sprint(e.Model.PK())
 			sealed := key + "/" + xid
 			if !realtimeSealDryCacheKey(app, key, sealed) {
 				return nil // no client holds pre-authorized messages
 			}
 			if tx := e.App.TxInfo(); tx != nil {
 				seals, loaded := realtimeSealsOfTx(xid)
-				seals.add(e.Record.Collection().Id+"/"+e.Record.Id, sealed)
+				seals.add(collection.Id+"/"+fmt.Sprint(e.Model.PK()), sealed)
 				if !loaded {
 					tx.OnComplete(func(txErr error) error {
 						realtimeSealedByTx.Delete(xid)
