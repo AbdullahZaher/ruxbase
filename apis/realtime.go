@@ -587,39 +587,25 @@ func bindRealtimeEvents(app core.App) {
 	// Bound on the model hook so that deletes through custom models are covered too.
 	app.OnModelDeleteExecute().Bind(&hook.Handler[*core.ModelEvent]{
 		Func: func(e *core.ModelEvent) error {
-			if err := e.Next(); err != nil {
-				return err
-			}
 			if realtimeFromReplication(e.App) || e.App.SubscriptionsBroker().TotalClients() == 0 {
-				return nil
+				return e.Next()
 			}
 			collection := realtimeResolveRecordCollection(e.App, e.Model)
 			if collection == nil {
-				return nil
+				return e.Next()
+			}
+			if e.App.TxInfo() != nil {
+				return realtimeDeleteAndSeal(app, e, collection)
 			}
 
-			var xid string
-			if err := e.App.NonconcurrentDB().NewQuery("SELECT pg_current_xact_id()::text").Row(&xid); err != nil {
-				return err
-			}
-			key := "delete/" + collection.Name + "/" + fmt.Sprint(e.Model.PK())
-			sealed := key + "/" + xid
-			if !realtimeSealDryCacheKey(app, key, sealed) {
-				return nil // no client holds pre-authorized messages
-			}
-			if tx := e.App.TxInfo(); tx != nil {
-				seals, loaded := realtimeSealsOfTx(xid)
-				seals.add(collection.Id+"/"+fmt.Sprint(e.Model.PK()), sealed)
-				if !loaded {
-					tx.OnComplete(func(txErr error) error {
-						realtimeSealedByTx.Delete(xid)
-						realtimeFinishSealedDeletes(app, seals.all(), xid, txErr)
-						return nil
-					})
-				}
-			}
-
-			return nil
+			// A custom model delete has no transaction of its own: open one, so that the row
+			// removal, its journal row and the sealed messages share one transaction id.
+			original := e.App
+			defer func() { e.App = original }()
+			return original.RunInTransaction(func(tx core.App) error {
+				e.App = tx
+				return realtimeDeleteAndSeal(app, e, collection)
+			})
 		},
 		Priority: 999, // inside the delete transaction, right around the row removal
 	})
@@ -1427,6 +1413,36 @@ func realtimeBuildRecordMessage(
 }
 
 // realtimeBroadcastDryCacheKey broadcasts the dry cached key related messages.
+// realtimeDeleteAndSeal removes the row (inside the caller's transaction) and moves the
+// pre-authorized messages of the delete to that transaction.
+func realtimeDeleteAndSeal(app core.App, e *core.ModelEvent, collection *core.Collection) error {
+	if err := e.Next(); err != nil {
+		return err
+	}
+
+	var xid string
+	if err := e.App.NonconcurrentDB().NewQuery("SELECT pg_current_xact_id()::text").Row(&xid); err != nil {
+		return err
+	}
+	key := "delete/" + collection.Name + "/" + fmt.Sprint(e.Model.PK())
+	sealed := key + "/" + xid
+	if !realtimeSealDryCacheKey(app, key, sealed) {
+		return nil // no client holds pre-authorized messages
+	}
+
+	seals, loaded := realtimeSealsOfTx(xid)
+	seals.add(collection.Id+"/"+fmt.Sprint(e.Model.PK()), sealed)
+	if !loaded {
+		e.App.TxInfo().OnComplete(func(txErr error) error {
+			realtimeSealedByTx.Delete(xid)
+			realtimeFinishSealedDeletes(app, seals.all(), xid, txErr)
+			return nil
+		})
+	}
+
+	return nil
+}
+
 // ruxbase: the per-client release is realtimeDryCacheDelivery, shared with the ordered release loop.
 func realtimeBroadcastDryCacheKey(app core.App, key, cursor string) error {
 	return realtimeFanOut(app, []realtimeClientDelivery{realtimeDryCacheDelivery(app, key, cursor, nil)}, false)

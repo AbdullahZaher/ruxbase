@@ -4,6 +4,8 @@
 package apis_test
 
 import (
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -92,8 +94,11 @@ func TestRealtimeRelease_CustomModelDeleteKeepsLaterDeletes(t *testing.T) {
 	time.Sleep(time.Second)
 
 	for _, client := range node.app.SubscriptionsBroker().Clients() {
-		if pending := client.Get("delete/" + col.Name + "/" + id); pending != nil {
-			t.Errorf("a prepared delete stayed on the client: %T", pending)
+		// the sealed keys carry a transaction id, so every stored key is checked
+		for _, key := range reflect.ValueOf(client).Elem().FieldByName("store").MapKeys() {
+			if strings.HasPrefix(key.String(), "delete/") {
+				t.Errorf("a prepared delete stayed on the client: %s", key.String())
+			}
 		}
 	}
 

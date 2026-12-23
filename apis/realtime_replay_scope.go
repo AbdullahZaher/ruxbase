@@ -45,8 +45,8 @@ func realtimeReplayTenantScope(app core.App, client subscriptions.Client) (dbx.E
 		allowed = append(allowed, "{:"+name+"}")
 	}
 
-	// only a single string value names a tenant; live delivery treats anything
-	// else (such as a multi valued field) as no tenant
+	// only rows with a single string value are filtered; rows with other value
+	// types (such as a multi valued field) are kept and authorized one by one
 	value := "[[snapshot]]->'" + core.TenantIdField + "'"
 	return dbx.NewExp(
 		"(jsonb_typeof("+value+") IS DISTINCT FROM 'string' OR [[snapshot]]->>'"+core.TenantIdField+"' IN ("+strings.Join(allowed, ", ")+"))",
