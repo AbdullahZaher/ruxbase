@@ -1,6 +1,7 @@
 package core
 
 import (
+	"database/sql"
 	"errors"
 	"sync"
 	"time"
@@ -18,7 +19,9 @@ const reservedReadConns = 4
 
 type reservedPool struct {
 	mu sync.Mutex
-	db *dbx.DB
+	// connect opens the pool the same way as the main one; set when the app database opens
+	connect func() (*sql.DB, error)
+	db      *dbx.DB
 }
 
 // ReservedReadApp returns a view of the app whose data queries run on the reserved pool.
@@ -28,7 +31,7 @@ func (app *BaseApp) ReservedReadApp() (App, error) {
 		return nil, errors.New("the app database is not open")
 	}
 
-	db, err := root.reserved.open(root.config)
+	db, err := root.reserved.open(root.config.ConnMaxLifetime)
 	if err != nil {
 		return nil, err
 	}
@@ -40,25 +43,34 @@ func (app *BaseApp) ReservedReadApp() (App, error) {
 	return &clone, nil
 }
 
-func (p *reservedPool) open(config *BaseAppConfig) (*dbx.DB, error) {
+func (p *reservedPool) setConnector(connect func() (*sql.DB, error)) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.connect = connect
+}
+
+func (p *reservedPool) open(maxLifetime time.Duration) (*dbx.DB, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
 	if p.db != nil {
 		return p.db, nil
 	}
+	if p.connect == nil {
+		return nil, errors.New("the app database is not open")
+	}
 
-	db, err := config.DBConnect(config.DatabaseURL)
+	conn, err := p.connect()
 	if err != nil {
 		return nil, err
 	}
-	db.DB().SetMaxOpenConns(reservedReadConns)
-	db.DB().SetMaxIdleConns(reservedReadConns)
-	db.DB().SetConnMaxIdleTime(3 * time.Minute)
-	db.DB().SetConnMaxLifetime(config.ConnMaxLifetime)
-	p.db = db
+	conn.SetMaxOpenConns(reservedReadConns)
+	conn.SetMaxIdleConns(reservedReadConns)
+	conn.SetConnMaxIdleTime(3 * time.Minute)
+	conn.SetConnMaxLifetime(maxLifetime)
+	p.db = dbx.NewFromDB(conn, "pgx")
 
-	return db, nil
+	return p.db, nil
 }
 
 func (p *reservedPool) close() error {

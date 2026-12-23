@@ -75,6 +75,9 @@ func (app *BaseApp) CloseDBPool() error {
 		*db = nil
 	}
 	app.dataDB = nil
+	if err := app.reserved.close(); err != nil {
+		errs = append(errs, err)
+	}
 
 	return errors.Join(errs...)
 }

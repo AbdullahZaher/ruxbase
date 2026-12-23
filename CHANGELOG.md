@@ -6,7 +6,8 @@
 
 - Realtime: many simultaneous deletes with subscribed clients could use up every
   database connection and stall the server. The access checks of a delete now use up
-  to 4 additional connections per instance.
+  to 4 additional connections per instance and time out after 10 seconds, after
+  which the affected clients reconnect.
 
 - Realtime: a transaction that deletes a record id, creates it again and deletes it
   again now announces both deletes to the subscribers its rules allow.

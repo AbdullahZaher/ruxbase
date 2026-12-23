@@ -1816,6 +1816,16 @@ func (app *BaseApp) initDataDB() error {
 	app.nonconcurrentDB = db
 	app.dataDB = db
 
+	// ruxbase: see db_reserved.go
+	url := app.config.DatabaseURL
+	app.reserved.setConnector(func() (*sql.DB, error) {
+		reserved, err := app.config.DBConnect(url)
+		if err != nil {
+			return nil, err
+		}
+		return reserved.DB(), nil
+	})
+
 	return nil
 }
 

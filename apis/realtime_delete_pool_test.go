@@ -8,12 +8,24 @@ import (
 	"time"
 
 	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tests"
 )
 
 // More simultaneous deletes than pool connections must all finish: a delete
 // that runs inside a transaction may not wait for a second connection forever.
 func TestRealtimeRelease_ConcurrentDeletesDoNotExhaustThePool(t *testing.T) {
-	node := rtNodes(t, 1, false)[0]
+	for name, wrap := range map[string]func(*tests.TestApp) core.App{
+		"test app": func(app *tests.TestApp) core.App { return app },
+		// like ruxbase.PocketBase, which embeds only the core.App interface
+		"embedded interface": func(app *tests.TestApp) core.App { return struct{ core.App }{app} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			rtConcurrentDeletes(t, rtNodesServing(t, 1, false, wrap)[0])
+		})
+	}
+}
+
+func rtConcurrentDeletes(t *testing.T, node rtNode) {
 	app := node.app
 	rule := "@request.auth.id != ''"
 	col := rtCollection(t, app, "rt_pool", rule)
@@ -72,4 +84,52 @@ func TestRealtimeRelease_ConcurrentDeletesDoNotExhaustThePool(t *testing.T) {
 	t.Logf("%d deletes took %s", deletes, time.Since(began))
 
 	stream.waitFor(t, 10*time.Second, func(e []rtEvent) bool { return len(e) >= deletes })
+}
+
+// A schema change that queues behind a transaction with deletes may not hang it.
+func TestRealtimeRelease_DeleteBehindQueuedSchemaChangeFinishes(t *testing.T) {
+	node := rtNodes(t, 1, false)[0]
+	app := node.app
+	col := rtCollection(t, app, "rt_ddl", "title != ''")
+	first := rtSave(t, app, col, map[string]any{"title": "one"})
+	second := rtSave(t, app, col, map[string]any{"title": "two"})
+	stream := rtConnect(t, node.url, "")
+	if st, body, _ := rtSubscribe(t, node.url, stream.clientID, "", "", col.Name+"/*"); st != 204 {
+		t.Fatalf("subscribe: %d %s", st, body)
+	}
+	schema := make(chan error, 1)
+	done := make(chan error, 1)
+	go func() {
+		done <- app.RunInTransaction(func(tx core.App) error {
+			if err := rtDelete(tx, col, first.Id); err != nil {
+				return err
+			}
+			go func() {
+				// direct SQL has no lock timeout of its own
+				_, err := app.NonconcurrentDB().NewQuery("ALTER TABLE rt_ddl ADD COLUMN extra text").Execute()
+				schema <- err
+			}()
+			time.Sleep(2 * time.Second) // let the schema change queue behind this transaction
+			return rtDelete(tx, col, second.Id)
+		})
+	}()
+
+	for _, result := range []chan error{done, schema} {
+		select {
+		case err := <-result:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(45 * time.Second):
+			t.Fatal("the transaction and the schema change did not finish")
+		}
+	}
+}
+
+func rtDelete(tx core.App, col *core.Collection, id string) error {
+	record, err := tx.FindRecordById(col.Name, id)
+	if err != nil {
+		return err
+	}
+	return tx.Delete(record)
 }

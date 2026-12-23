@@ -68,6 +68,10 @@ func (app *BaseApp) bootstrapPrepared() (err error) {
 	mainDB.SetConnMaxIdleTime(3 * time.Minute)
 	mainDB.SetConnMaxLifetime(app.config.ConnMaxLifetime)
 
+	app.reserved.setConnector(func() (*sql.DB, error) {
+		return pgrolecheck.OpenGuardedPool(app.config.DatabaseURL, app.config.PreparedRuntimeRole, "public")
+	})
+
 	auxDB, err := pgrolecheck.OpenGuardedPool(logsURL, app.config.PreparedRuntimeRole, AuxSchema)
 	if err != nil {
 		return err
@@ -236,6 +240,9 @@ func (app *BaseApp) clearPreparedBootstrap() error {
 				errs = append(errs, err)
 			}
 		}
+	}
+	if err := app.reserved.close(); err != nil {
+		errs = append(errs, err)
 	}
 	app.dataDB = nil
 	app.concurrentDB = nil

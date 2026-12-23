@@ -623,7 +623,9 @@ func bindRealtimeEvents(app core.App) {
 				// note: use the outside scoped app instance for the access checks so that the API rules
 				// are performed out of the delete transaction ensuring that they would still work even if
 				// a cascade-deleted record's API rule relies on an already deleted parent record
-				err := realtimeBroadcastRecord(e.App, "delete", record, true, "", realtimeDeleteCheckApp(app, e.App))
+				checkApp, done := realtimeDeleteCheckApp(app, e.App)
+				defer done()
+				err := realtimeBroadcastRecord(e.App, "delete", record, true, "", checkApp)
 				if err != nil {
 					app.Logger().Debug(
 						"Failed to dry cache record delete",
@@ -661,19 +663,27 @@ func bindRealtimeEvents(app core.App) {
 	})
 }
 
-// ruxbase: realtimeDeleteCheckApp returns the app of the access checks of a delete: outside of its
-// transaction, and from the reserved pool when the delete already holds a connection.
-func realtimeDeleteCheckApp(app, eventApp core.App) core.App {
-	source, ok := app.(interface{ ReservedReadApp() (core.App, error) })
+// realtimeDeleteCheckTimeout bounds the access checks of a delete that runs in a transaction: they can
+// queue behind a lock that waits for that same transaction, which the database cannot detect. A check
+// that times out disconnects its client, which then resumes from its last event.
+const realtimeDeleteCheckTimeout = 10 * time.Second
+
+// ruxbase: realtimeDeleteCheckApp returns the app of the access checks of a delete and its release
+// function. They run outside of the delete transaction and, when the delete already holds a connection,
+// on the reserved pool. The transaction app is asked for it because the app the hooks were bound with
+// can hide the method (ruxbase.PocketBase embeds only the core.App interface).
+func realtimeDeleteCheckApp(app, eventApp core.App) (core.App, func()) {
+	source, ok := eventApp.(interface{ ReservedReadApp() (core.App, error) })
 	if eventApp.TxInfo() == nil || !ok {
-		return app
+		return app, func() {}
 	}
 	reserved, err := source.ReservedReadApp()
 	if err != nil {
 		app.Logger().Warn("Failed to open the reserved connections", slog.String("error", err.Error()))
-		return app
+		return app, func() {}
 	}
-	return reserved
+	ctx, cancel := context.WithTimeout(reserved.Context(), realtimeDeleteCheckTimeout)
+	return reserved.WithContext(ctx), cancel
 }
 
 // resolveRecord converts *if possible* the provided model interface to a Record.
