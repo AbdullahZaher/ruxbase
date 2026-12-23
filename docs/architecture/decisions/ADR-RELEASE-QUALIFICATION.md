@@ -68,3 +68,7 @@ unchanged.
 - `bench/soak/README.md` and `bench/stress/README.md` still describe the soak as
   mandatory. Those statements are superseded by this record; they are left as
   written because a change under `bench/` starts a load measurement.
+
+## Amendment 2026-12-23: macOS dev mode check
+
+By owner decision, `dev (macos-latest)` moved from `ci.yml` to `ci-macos.yml` and is no longer required for publication: GitHub did not assign a hosted macOS runner to the release commit in repeated attempts. It still runs on pull requests and pushes. It covers only the embedded PostgreSQL dev mode; the macOS archives are built by `release-snapshot`.
