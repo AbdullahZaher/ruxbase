@@ -1,5 +1,13 @@
 ## v0.43.1
 
+- Realtime: a record write made by a hook during live delivery no longer deadlocks the node, and a slow delivery no longer delays writes beyond the two second bound.
+
+- Realtime: deleting, recreating and deleting one record id again no longer loses the second delete event.
+
+- Realtime: a resume subscription forwarded to another node now waits for the replay, and answers 503 instead of an unknown client 404 when it times out.
+
+- Realtime: other tenants' records, and subscription filters or request values that cannot be evaluated, no longer force a client to resynchronize.
+
 - Disallow expand of hidden `relation` fields for non-superusers.
     This was reported as security issue by LLM bot but it is treated as regular bug fix because it has little to no implications _(we already require the user to satisfy the View API rule of the related collection on expand enriching)_.
     The new extra checks simply prevent exposing that X is related to Y via hidden `relation` field for the case when the user has access to both records.
