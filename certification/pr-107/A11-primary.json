@@ -1,0 +1,195 @@
+{
+ "schema_version": 1,
+ "kind": "A11_AGENT_CERTIFICATION",
+ "pr": 107,
+ "role": "primary",
+ "candidate": {
+  "commit": "1613195ede317b7366db52f601fca89ed47d31ff",
+  "tree": "4783c9ecc8281d21abd84217c3139ade79953480",
+  "base": "88d92d9d6ca34e3bd87973165821e807eb8b1230"
+ },
+ "agent": {
+  "name": "A11",
+  "model": "claude-sonnet-5-6",
+  "session_id": "a11-primary-pr107-1613195e-20261223-r2",
+  "invoked_at": "2026-12-23T15:56:12Z"
+ },
+ "independence": {
+  "participated_in_implementation": false,
+  "read_only": true,
+  "implementer_session_ids": [
+   "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+  ]
+ },
+ "scope": {
+  "critical": true,
+  "description": "release preparation for v0.43.1: notes, changelog, licenses, version metadata, tests and dashboard build"
+ },
+ "inspected_files": [
+  "CHANGELOG.md",
+  "NOTICE.md",
+  "THIRD-PARTY-LICENSES/go/github.com/dlclark/regexp2/v2@v2.9.1/ATTRIB",
+  "THIRD-PARTY-LICENSES/go/github.com/dlclark/regexp2/v2@v2.9.1/internal/unicodegen/UNICODE-LICENSE.txt",
+  "docs/releases/v0.43.1.md",
+  "scripts/collect_third_party_licenses.py",
+  "scripts/test_third_party_licenses.py",
+  "scripts/test_upstream_monitor.py",
+  "scripts/test_version_alignment_gate.py",
+  "ui/dist/assets/index-DZ5oxN3w.js",
+  "ui/dist/assets/index-Djcq32Sx.js",
+  "ui/dist/assets/pageConfirmEmailChange-DW3vJMWn.js",
+  "ui/dist/assets/pageConfirmEmailChange-GnJs0ZDq.js",
+  "ui/dist/assets/pageConfirmPasswordReset-D9-OXYVa.js",
+  "ui/dist/assets/pageConfirmPasswordReset-DmkIV3CN.js",
+  "ui/dist/assets/pageConfirmVerification-6aJd8Ikd.js",
+  "ui/dist/assets/pageConfirmVerification-B2mdmvno.js",
+  "ui/dist/assets/pageInstaller-2jDtp8Jk.js",
+  "ui/dist/assets/pageInstaller-CG5V0gil.js",
+  "ui/dist/index.html",
+  "upstream/pocketbase.json"
+ ],
+ "evidence": [
+  {
+   "ref": "certification/pr-107/A11-primary.md",
+   "sha256": "c5d5013cc91c6e2bf9852197e3a3c95540af497d35dca5d1145c20845317826f"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:CHANGELOG.md",
+   "sha256": "02c11cc5c203d766dfa2ee915aae94ea18ef0d641f2262fff16e631ed045f61a"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:NOTICE.md",
+   "sha256": "e3e147d5014c5e67c0dd8b0797a45e76da4e12cd318d8b871427725c40a67857"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:THIRD-PARTY-LICENSES/go/github.com/dlclark/regexp2/v2@v2.9.1/ATTRIB",
+   "sha256": "8db174fc98abc02f154c20ffdacdfbd37528ef25e0f098e20a2c21defd76329a"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:THIRD-PARTY-LICENSES/go/github.com/dlclark/regexp2/v2@v2.9.1/internal/unicodegen/UNICODE-LICENSE.txt",
+   "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:docs/releases/v0.43.1.md",
+   "sha256": "b2b05e583816bb37b0024d8060fab1ea514ddaf4ddbc53fde3bf918be249e4a4"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:scripts/collect_third_party_licenses.py",
+   "sha256": "ad3be310e0796fb5c90cf1b70bfca45f3bee20c053be74f19f81fa23544d5ceb"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:scripts/test_third_party_licenses.py",
+   "sha256": "b0e51f184a51647c40ac01ccb7e3b964ce4c51266ecb0185fa900578150ab6de"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:scripts/test_upstream_monitor.py",
+   "sha256": "cba3e404e127331a1a2bd9d52cef4a743d18f2dec7d36c0551be0e6c64453843"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:scripts/test_version_alignment_gate.py",
+   "sha256": "673bc414aeee052d0a37c76147a691b541f21ff4ca7c863a687d2ebad0d4cd98"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:ui/dist/assets/index-DZ5oxN3w.js",
+   "sha256": "04c467520422aecec36e579dfa2bcf16e12c3960dd9561451485a859a90efb05"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:ui/dist/assets/pageConfirmEmailChange-DW3vJMWn.js",
+   "sha256": "2147e0bab5560fdacaf61b1d1edd8897eba0796e37697c0579b656f8c3942d44"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:ui/dist/assets/pageConfirmPasswordReset-D9-OXYVa.js",
+   "sha256": "737deb3dc43c49ca3fad9ec18acfc8c82c41562c323dd65cc9e62f76a6e4bd82"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:ui/dist/assets/pageConfirmVerification-6aJd8Ikd.js",
+   "sha256": "5b69a9c5001599e5aefb67089095b6949adf8ab1247518f9a03c5683125a064c"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:ui/dist/assets/pageInstaller-2jDtp8Jk.js",
+   "sha256": "2dbbaa860c467a428d620549b2907759d6599679c47c3213edae57b6f20cdfb1"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:ui/dist/index.html",
+   "sha256": "a042857fab1a5acb2ee595919d053a9349410bb6d9f3b409f34fc78956ae97d8"
+  },
+  {
+   "ref": "git:1613195ede317b7366db52f601fca89ed47d31ff:upstream/pocketbase.json",
+   "sha256": "223d613ef7d9d4ba35d66e40f180ae80bb5061f23cea7fb8dcabd780688568bf"
+  }
+ ],
+ "tests_executed": [
+  {
+   "command": "[round 1, inputs unchanged except release notes] python3 -B scripts/version_alignment_gate.py --verify-upstream",
+   "outcome": "pass"
+  },
+  {
+   "command": "python3 -B scripts/version_alignment_gate.py and unit tests of the version alignment and publication gates",
+   "outcome": "pass"
+  },
+  {
+   "command": "[round 1, inputs unchanged] go build ./... and version_alignment_gate.py --server --importer on built binaries",
+   "outcome": "pass"
+  },
+  {
+   "command": "[round 1, inputs unchanged] unit tests of scripts/test_*.py except the VPS runner",
+   "outcome": "pass"
+  },
+  {
+   "command": "[round 1, inputs unchanged] python3 -B scripts/collect_third_party_licenses.py && git status",
+   "outcome": "pass"
+  },
+  {
+   "command": "[round 1, inputs unchanged] npm --prefix ui ci && npm --prefix ui run build && git status",
+   "outcome": "pass"
+  },
+  {
+   "command": "[round 1, inputs unchanged] python3 -B scripts/test_audit10_vps_runner.py",
+   "outcome": "fail",
+   "finding": "A11P-107-04"
+  },
+  {
+   "command": "full test suite",
+   "outcome": "not_run",
+   "reason": "targeted review by instruction"
+  }
+ ],
+ "findings": [
+  {
+   "id": "A11P-107-01",
+   "severity": "low",
+   "mandatory": false,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-107-02",
+   "severity": "info",
+   "mandatory": false,
+   "status": "resolved"
+  },
+  {
+   "id": "A11P-107-03",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-107-04",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  }
+ ],
+ "limitations": [
+  "The full Go test suite, lint, SDK suite and database backed realtime tests were not run.",
+  "Licenses were collected with Go 1.27.0, not the pinned 1.27.5.",
+  "The release workflow, signing and SBOM generation were not executed.",
+  "No license compatibility review and no dashboard interaction test.",
+  "This review does not certify production readiness."
+ ],
+ "verdict": "PASS",
+ "report": {
+  "path": "certification/pr-107/A11-primary.md",
+  "sha256": "c5d5013cc91c6e2bf9852197e3a3c95540af497d35dca5d1145c20845317826f"
+ }
+}

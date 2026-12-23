@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 107,
+  "role": "secondary",
+  "candidate": {
+    "commit": "1613195ede317b7366db52f601fca89ed47d31ff",
+    "tree": "4783c9ecc8281d21abd84217c3139ade79953480",
+    "base": "88d92d9d6ca34e3bd87973165821e807eb8b1230"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr107-1613195e-20261223T155612Z",
+    "invoked_at": "2026-12-23T15:56:12Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "release preparation for v0.43.1: release artifacts, licenses, first install, public instructions and publication gate"
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "NOTICE.md",
+    "THIRD-PARTY-LICENSES/go/github.com/dlclark/regexp2/v2@v2.9.1/ATTRIB",
+    "THIRD-PARTY-LICENSES/go/github.com/dlclark/regexp2/v2@v2.9.1/internal/unicodegen/UNICODE-LICENSE.txt",
+    "docs/releases/v0.43.1.md",
+    "scripts/collect_third_party_licenses.py",
+    "scripts/test_third_party_licenses.py",
+    "scripts/test_upstream_monitor.py",
+    "scripts/test_version_alignment_gate.py",
+    "ui/dist/assets/index-DZ5oxN3w.js",
+    "ui/dist/assets/index-Djcq32Sx.js",
+    "ui/dist/assets/pageConfirmEmailChange-DW3vJMWn.js",
+    "ui/dist/assets/pageConfirmEmailChange-GnJs0ZDq.js",
+    "ui/dist/assets/pageConfirmPasswordReset-D9-OXYVa.js",
+    "ui/dist/assets/pageConfirmPasswordReset-DmkIV3CN.js",
+    "ui/dist/assets/pageConfirmVerification-6aJd8Ikd.js",
+    "ui/dist/assets/pageConfirmVerification-B2mdmvno.js",
+    "ui/dist/assets/pageInstaller-2jDtp8Jk.js",
+    "ui/dist/assets/pageInstaller-CG5V0gil.js",
+    "ui/dist/index.html",
+    "upstream/pocketbase.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-107/A11-secondary.md",
+      "sha256": "c6ff7d11b0eb0cd995ac05c139b60ace58e516bef19d1b39410fc76ebc59fbfe"
+    },
+    {
+      "ref": "a11-secondary-logs/alignment.log",
+      "sha256": "ec7b76fa98e1357227daa21feb2bc63bfb6574fa28cbed201d4dea61fd70c02d"
+    },
+    {
+      "ref": "a11-secondary-logs/archives-scan.log",
+      "sha256": "48e9218830a103b42a9a0dfa0433f0575095995078c9d1ccdbe034593250b63d"
+    },
+    {
+      "ref": "a11-secondary-logs/backup-cause.log",
+      "sha256": "270de857f0f2d2c5aa8bfb11ca203f972802683a53879047894c9cc6285ce1c0"
+    },
+    {
+      "ref": "a11-secondary-logs/build.log",
+      "sha256": "ad5bf613bafab305030fec7ee97d2dd19285806400bf84903d0d1d6c5e7f8de6"
+    },
+    {
+      "ref": "a11-secondary-logs/build.sh.txt",
+      "sha256": "e038c9437ff46d9e181d80562338e5a63b2d3649780dfbc76fa0277e5d97ad98"
+    },
+    {
+      "ref": "a11-secondary-logs/pack.py.txt",
+      "sha256": "8f279b13517a939c35278eaa25e742a9ded8b8db361ae44a66794130733a0337"
+    },
+    {
+      "ref": "a11-secondary-logs/round2-delta.log",
+      "sha256": "650167702a7a6d87b7983f1b724b8a864bc5cfde736bafc1939d5d539f01da6d"
+    },
+    {
+      "ref": "a11-secondary-logs/scan.py.txt",
+      "sha256": "9e0efa3aa1c98bd95f35afee3276bd847f596ee3bf62929d75cd2bbd3df3a7d1"
+    },
+    {
+      "ref": "a11-secondary-logs/script-tests.log",
+      "sha256": "20e9d71d8ffa11fa69b932844b8ec3d4f54c7fd759164d565bc5137af8033821"
+    },
+    {
+      "ref": "a11-secondary-logs/smoke.log",
+      "sha256": "aeb98efa7b3131199cd5a38d53a6037a1f9766dd95c03872461fef8457d70257"
+    },
+    {
+      "ref": "a11-secondary-logs/smoke.sh.txt",
+      "sha256": "8fe56858b693d4944715e4432d80e2d9893709d20982429efefcef53073e26c9"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "version_alignment_gate.py --verify-upstream and test_version_alignment_gate.py on 1613195e",
+      "outcome": "pass"
+    },
+    {
+      "command": "release note statements checked against code, realtime guide and configuration on 1613195e",
+      "outcome": "pass"
+    },
+    {
+      "command": "release-flag builds of 9 server and 6 importer targets with go1.27.5 (on 58107a8a; carried over, delta is release notes only)",
+      "outcome": "pass"
+    },
+    {
+      "command": "archive assembly from .goreleaser.yaml file lists, license coverage and private data scan (on 58107a8a; carried over, delta is release notes only)",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/collect_third_party_licenses.py leaves the tree unchanged (on 58107a8a; carried over, delta is release notes only)",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest for ten release, license, version and certification script test files (on 58107a8a; carried over, delta is release notes only)",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --verify-upstream; go mod tidy -diff (on 58107a8a; carried over, delta is release notes only)",
+      "outcome": "pass"
+    },
+    {
+      "command": "fresh install smoke from the macOS arm64 archive, PostgreSQL 17 and 18, excluding backup creation (on 58107a8a; carried over, delta is release notes only)",
+      "outcome": "pass"
+    },
+    {
+      "command": "backup creation through the API on a host without pg_dump and pg_restore (on 58107a8a; carried over, delta is release notes only)",
+      "outcome": "fail",
+      "finding": "N1"
+    },
+    {
+      "command": "goreleaser, syft and cosign release steps",
+      "outcome": "not_run",
+      "reason": "tools not available on the review host"
+    },
+    {
+      "command": "full test suite and lint",
+      "outcome": "not_run",
+      "reason": "outside this review; CI covers it"
+    }
+  ],
+  "findings": [
+    {
+      "id": "N1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Binary installs need pg_dump and pg_restore for backups; release notes now say so."
+    },
+    {
+      "id": "N2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Release environment has no settings token secret yet; owner step, preflight fails closed."
+    },
+    {
+      "id": "N3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Release notes now state that macOS and Windows binaries have no OS code signature or notarization."
+    },
+    {
+      "id": "N4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Security policy still calls v1.0.0 and v1.1.0 tags although the public repository has none; release notes are corrected."
+    }
+  ],
+  "limitations": [
+    "goreleaser, syft and cosign were not run; archives reproduce the configuration.",
+    "Only the macOS arm64 server binary was executed.",
+    "Docker Compose quickstart and go get were not run.",
+    "No restore test and no role without role creation rights.",
+    "No full suite, lint or load run.",
+    "Artifact and install checks ran on 58107a8a and were not repeated; CI results for 1613195e were not checked."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-107/A11-secondary.md",
+    "sha256": "c6ff7d11b0eb0cd995ac05c139b60ace58e516bef19d1b39410fc76ebc59fbfe"
+  }
+}
