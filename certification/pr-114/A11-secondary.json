@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 114,
+  "role": "secondary",
+  "candidate": {
+    "commit": "d93810729859225058cc13d14360d6bbae4775e1",
+    "tree": "0c0c500c2e91d446f6192c3d85826a0e22c8c60e",
+    "base": "e1c73be2193ac3fa3095481982087c7ba3a3da1d"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr114-d9381072-20261223T194652Z",
+    "invoked_at": "2026-12-23T19:46:52Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "move the macOS dev mode job out of ci.yml and the publication job list"
+  },
+  "inspected_files": [
+    ".github/workflows/ci-macos.yml",
+    ".github/workflows/ci.yml",
+    "docs/architecture/decisions/ADR-RELEASE-QUALIFICATION.md",
+    "scripts/release_publication_gate.py"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-114/A11-secondary.md",
+      "sha256": "2a68d7acd34cbc2afbda986df6f8e7090422b2af265e83a3bf85f0d1106db823"
+    },
+    {
+      "ref": "a11-secondary-logs/release-tests.log",
+      "sha256": "09a9c6eac125c58793ba54c23771c421a26c8203f6d18250cec66d94c5286f11"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_release*.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest test_release_publication_gate test_agent_certification_gate",
+      "outcome": "pass"
+    },
+    {
+      "command": "compare ci.yml job names, publication job list and required checks on main",
+      "outcome": "pass"
+    }
+  ],
+  "findings": [
+    {
+      "id": "M1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "migration record still says the release preflight requires the macOS job"
+    },
+    {
+      "id": "M2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "no release check executes code on macOS after this change"
+    }
+  ],
+  "limitations": [
+    "CI results of the candidate were not awaited.",
+    "The publication preflight was not run end to end.",
+    "The owner decision was not verified independently.",
+    "Go tests were not run; no Go code changed."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-114/A11-secondary.md",
+    "sha256": "2a68d7acd34cbc2afbda986df6f8e7090422b2af265e83a3bf85f0d1106db823"
+  }
+}

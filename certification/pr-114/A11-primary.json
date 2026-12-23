@@ -1,0 +1,101 @@
+{
+ "schema_version": 1,
+ "kind": "A11_AGENT_CERTIFICATION",
+ "pr": 114,
+ "role": "primary",
+ "candidate": {
+  "commit": "d93810729859225058cc13d14360d6bbae4775e1",
+  "tree": "0c0c500c2e91d446f6192c3d85826a0e22c8c60e",
+  "base": "e1c73be2193ac3fa3095481982087c7ba3a3da1d"
+ },
+ "agent": {
+  "name": "A11",
+  "model": "claude-sonnet-5-6",
+  "session_id": "a11-primary-pr114-d9381072-20261223",
+  "invoked_at": "2026-12-23T19:46:52Z"
+ },
+ "independence": {
+  "participated_in_implementation": false,
+  "read_only": true,
+  "implementer_session_ids": [
+   "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+  ]
+ },
+ "scope": {
+  "critical": true,
+  "description": "macOS dev mode job leaves the release CI run and the publication gate job list"
+ },
+ "inspected_files": [
+  ".github/workflows/ci-macos.yml",
+  ".github/workflows/ci.yml",
+  "docs/architecture/decisions/ADR-RELEASE-QUALIFICATION.md",
+  "scripts/release_publication_gate.py"
+ ],
+ "evidence": [
+  {
+   "ref": "certification/pr-114/A11-primary.md",
+   "sha256": "77a7690d951eefe106c9c98ee160948a8f728f38f2af8d39a6ec72fdf63fd3b6"
+  },
+  {
+   "ref": "git:d93810729859225058cc13d14360d6bbae4775e1:.github/workflows/ci-macos.yml",
+   "sha256": "c75a0f42de84ecd60a876736a47a8fa69361e8b2edf50c8bfa8c81958d07cc5a"
+  },
+  {
+   "ref": "git:d93810729859225058cc13d14360d6bbae4775e1:.github/workflows/ci.yml",
+   "sha256": "e99159740cc77fd8ea3e405e524fea555ee6e7cbf4b49f7eabb0fafc8ac427c5"
+  },
+  {
+   "ref": "git:d93810729859225058cc13d14360d6bbae4775e1:docs/architecture/decisions/ADR-RELEASE-QUALIFICATION.md",
+   "sha256": "2a4f2c3ecd5a83834d20098d96643d5ab6450f86d3a6317c6ff39338eb068aa9"
+  },
+  {
+   "ref": "git:d93810729859225058cc13d14360d6bbae4775e1:scripts/release_publication_gate.py",
+   "sha256": "f933eed5a79163b737132de05150e3b9f76cf034010cac6cd60588053390cbf0"
+  }
+ ],
+ "tests_executed": [
+  {
+   "command": "python3 -m unittest discover -p 'test_release*.py' in scripts",
+   "outcome": "pass"
+  },
+  {
+   "command": "comparison of ci.yml job names with CI_JOBS",
+   "outcome": "pass"
+  },
+  {
+   "command": "read of the main ruleset, its previous version and the CI attempt records of the base commit",
+   "outcome": "pass"
+  },
+  {
+   "command": "publication preflight and macOS job",
+   "outcome": "not_run",
+   "reason": "need owner authorization and a hosted macOS runner"
+  }
+ ],
+ "findings": [
+  {
+   "id": "A11P-114-01",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-114-02",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  }
+ ],
+ "limitations": [
+  "The new workflow had not completed a run.",
+  "Other CI jobs of the pull request were still running.",
+  "The publication preflight was not executed.",
+  "Snapshot archives were not downloaded.",
+  "This review does not certify production readiness."
+ ],
+ "verdict": "PASS",
+ "report": {
+  "path": "certification/pr-114/A11-primary.md",
+  "sha256": "77a7690d951eefe106c9c98ee160948a8f728f38f2af8d39a6ec72fdf63fd3b6"
+ }
+}
