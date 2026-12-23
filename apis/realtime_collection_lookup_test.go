@@ -61,7 +61,7 @@ func TestRealtimeReleaseNeedsNoCollectionLookup(t *testing.T) {
 	f := &realtimeFrontier{app: app}
 	d := f.prepare(
 		realtimeReplayStoredEvent{Op: "create", CollectionId: items.Id, RecordId: record.Id},
-		op, map[string]*core.Collection{items.Id: items}, nil, nil, nil,
+		op, map[string]*core.Collection{items.Id: items}, nil, nil, nil, false,
 	)
 	if d.commit == nil {
 		t.Fatal("the released event was dropped")

@@ -1266,3 +1266,108 @@ func TestRealtimeRelease_RequestValueRuleErrorIsNotAGap(t *testing.T) {
 		t.Errorf("replayed=%d resync=%q", records, resync)
 	}
 }
+
+// A transaction that deletes one record id twice must announce the final delete
+// even to a subscriber that holds prepared messages for only one of the two.
+func TestRealtimeRelease_SubscribeBetweenTransactionDeletes(t *testing.T) {
+	node := rtNodes(t, 1, false)[0]
+	app := node.app
+	col := rtCollection(t, app, "rt_late", "")
+	early := rtConnect(t, node.url, "")
+	if st, body, _ := rtSubscribe(t, node.url, early.clientID, "", "", col.Name+"/*"); st != 204 {
+		t.Fatalf("subscribe: %d %s", st, body)
+	}
+	rec := rtSave(t, app, col, map[string]any{"title": "one"})
+	early.waitFor(t, 5*time.Second, func(e []rtEvent) bool { return len(e) >= 1 })
+
+	late := rtConnect(t, node.url, "")
+	err := app.RunInTransaction(func(tx core.App) error {
+		return rtDeleteRecreateDelete(tx, col, rec.Id, func() error {
+			st, body, _ := rtSubscribe(t, node.url, late.clientID, "", "", col.Name+"/*")
+			if st != 204 {
+				return fmt.Errorf("subscribe: %d %s", st, body)
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rtExpectActions(t, early, "create:one,delete:one,create:two,delete:two")
+	rtExpectActions(t, late, "delete:one,create:two,delete:two")
+}
+
+// A failing delete of the same id drops the messages prepared for the delete
+// that is still running; the transaction must announce both of its deletes.
+func TestRealtimeRelease_FailedDeleteBetweenTransactionDeletes(t *testing.T) {
+	node := rtNodes(t, 1, false)[0]
+	app := node.app
+	col := rtCollection(t, app, "rt_veto", "")
+	stream := rtConnect(t, node.url, "")
+	if st, body, _ := rtSubscribe(t, node.url, stream.clientID, "", "", col.Name+"/*"); st != 204 {
+		t.Fatalf("subscribe: %d %s", st, body)
+	}
+	rec := rtSave(t, app, col, map[string]any{"title": "one"})
+	stream.waitFor(t, 5*time.Second, func(e []rtEvent) bool { return len(e) >= 1 })
+
+	stale, err := app.FindRecordById(col.Name, rec.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var deletes int
+	app.OnRecordDeleteExecute(col.Name).BindFunc(func(e *core.RecordEvent) error {
+		if e.Record == stale {
+			return errors.New("vetoed")
+		}
+		if deletes++; deletes == 2 {
+			done := make(chan error, 1)
+			go func() { done <- app.Delete(stale) }()
+			if err := <-done; err == nil {
+				return errors.New("the stale delete was not rejected")
+			}
+		}
+		return e.Next()
+	})
+	err = app.RunInTransaction(func(tx core.App) error {
+		return rtDeleteRecreateDelete(tx, col, rec.Id, nil)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rtExpectActions(t, stream, "create:one,delete:one,create:two,delete:two")
+}
+
+func rtDeleteRecreateDelete(tx core.App, col *core.Collection, id string, beforeLast func() error) error {
+	old, err := tx.FindRecordById(col.Name, id)
+	if err != nil {
+		return err
+	}
+	if err := tx.Delete(old); err != nil {
+		return err
+	}
+	again := core.NewRecord(col)
+	again.Id = id
+	again.Set("title", "two")
+	if err := tx.Save(again); err != nil {
+		return err
+	}
+	if beforeLast != nil {
+		if err := beforeLast(); err != nil {
+			return err
+		}
+	}
+	return tx.Delete(again)
+}
+
+// rtExpectActions waits for the wanted "action:title" list and then for any extra event.
+func rtExpectActions(t *testing.T, stream *rtStream, want string) {
+	t.Helper()
+	n := strings.Count(want, ",") + 1
+	stream.waitFor(t, 8*time.Second, func(e []rtEvent) bool { return len(e) >= n })
+	time.Sleep(time.Second)
+	if got := rtActions(stream.snapshot()); got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}

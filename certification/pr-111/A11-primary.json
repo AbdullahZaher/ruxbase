@@ -1,0 +1,130 @@
+{
+ "schema_version": 1,
+ "kind": "A11_AGENT_CERTIFICATION",
+ "pr": 111,
+ "role": "primary",
+ "candidate": {
+  "commit": "dc3a561f9bef720d72b6c1b3aae803cfadd27b13",
+  "tree": "8c95e6094a70c55558b89364b55e9ba347b17de9",
+  "base": "cbd900a8369b58e58437c8bf6b72c8b14c9d8ce8"
+ },
+ "agent": {
+  "name": "A11",
+  "model": "claude-sonnet-5-6",
+  "session_id": "a11-primary-pr111-dc3a561f-20261223",
+  "invoked_at": "2026-12-23T13:47:49Z"
+ },
+ "independence": {
+  "participated_in_implementation": false,
+  "read_only": true,
+  "implementer_session_ids": [
+   "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+  ]
+ },
+ "scope": {
+  "critical": true,
+  "description": "realtime delivery of repeated deletes of one record id in one transaction, journal query and authorization path"
+ },
+ "inspected_files": [
+  "CHANGELOG.md",
+  "apis/realtime_blockers_test.go",
+  "apis/realtime_collection_lookup_test.go",
+  "apis/realtime_frontier.go",
+  "apis/realtime_repeated_delete.go"
+ ],
+ "evidence": [
+  {
+   "ref": "certification/pr-111/A11-primary.md",
+   "sha256": "85d54c989e31a5c2a6112d316743425ff707db1de4423c0e48bfbc07fe65836b"
+  },
+  {
+   "ref": "git:dc3a561f9bef720d72b6c1b3aae803cfadd27b13:CHANGELOG.md",
+   "sha256": "f4c96f30c22b9efc88bd456fa6b1e5f847053da8957294d646c11f474cb41607"
+  },
+  {
+   "ref": "git:dc3a561f9bef720d72b6c1b3aae803cfadd27b13:apis/realtime_blockers_test.go",
+   "sha256": "9f13a75fb9a3e373d10e0aab07523189877fec4c6b7c4ee732b9ceecafe092ca"
+  },
+  {
+   "ref": "git:dc3a561f9bef720d72b6c1b3aae803cfadd27b13:apis/realtime_collection_lookup_test.go",
+   "sha256": "1bb3f61cd1077f10bb1842fb1454dd6361b1c4f5a3405486f84b404045ff563c"
+  },
+  {
+   "ref": "git:dc3a561f9bef720d72b6c1b3aae803cfadd27b13:apis/realtime_frontier.go",
+   "sha256": "22eb4bb387de8f1aee847763f9a5067a8e67cc1e95314de458bbab5d4aa70348"
+  },
+  {
+   "ref": "git:dc3a561f9bef720d72b6c1b3aae803cfadd27b13:apis/realtime_repeated_delete.go",
+   "sha256": "4841ed840270fc92bfa40d6522c3d01bc815d7ff572d8566464c61b9bc55f79f"
+  }
+ ],
+ "tests_executed": [
+  {
+   "command": "go test -race -count=3 -run 'Delete|DryCache|Seal|Recreat|Tombstone|ReleaseNeedsNoCollectionLookup' ./apis (PostgreSQL 17)",
+   "outcome": "pass"
+  },
+  {
+   "command": "go test -race -count=3 -run 'Delete|DryCache|Seal|Recreat|Tombstone|ReleaseNeedsNoCollectionLookup' ./apis (PostgreSQL 18)",
+   "outcome": "pass"
+  },
+  {
+   "command": "mutation check: new branch disabled, the two new tests and the batch split probe failed as expected (PostgreSQL 17)",
+   "outcome": "pass"
+  },
+  {
+   "command": "reviewer probes: batch split with two nodes, and query plan with 200000 delete rows (PostgreSQL 17 and 18)",
+   "outcome": "pass"
+  },
+  {
+   "command": "reviewer probe: the new query forced to fail six times, then the two new tests (PostgreSQL 17)",
+   "outcome": "pass"
+  },
+  {
+   "command": "go vet -structtag=false ./apis && gofmt -l apis && golangci-lint run --new-from-rev=cbd900a8 ./apis/...",
+   "outcome": "pass"
+  },
+  {
+   "command": "full test suite",
+   "outcome": "not_run",
+   "reason": "targeted review; full verification is run separately"
+  }
+ ],
+ "findings": [
+  {
+   "id": "A11P-111-01",
+   "severity": "low",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-111-02",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-111-03",
+   "severity": "low",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-111-04",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  }
+ ],
+ "limitations": [
+  "The full test suite, the SDK suite and long stability runs were not run by this reviewer.",
+  "Auth and tenant-scoped collections were reviewed by reading the code only.",
+  "End-to-end delivery of a very large cascade delete was not benchmarked.",
+  "Other test runs shared the machine.",
+  "This review does not certify production readiness."
+ ],
+ "verdict": "PASS",
+ "report": {
+  "path": "certification/pr-111/A11-primary.md",
+  "sha256": "85d54c989e31a5c2a6112d316743425ff707db1de4423c0e48bfbc07fe65836b"
+ }
+}
