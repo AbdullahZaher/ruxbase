@@ -385,7 +385,12 @@ func TestClusterRateLimit(t *testing.T) {
 
 	deadline := time.Now().Add(2 * time.Second)
 	for _, node := range nodes[1:] {
-		for !node.app.Settings().RateLimits.Enabled {
+		// Clone locks the settings, which the cluster reload writes concurrently
+		enabled := func() bool {
+			current, err := node.app.Settings().Clone()
+			return err == nil && current.RateLimits.Enabled
+		}
+		for !enabled() {
 			if time.Now().After(deadline) {
 				t.Fatal("Expected the rate limit settings to be reloaded by the other nodes")
 			}
