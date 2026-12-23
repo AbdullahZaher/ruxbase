@@ -208,7 +208,7 @@ func bindRealtimeClusterEvents(app core.App) {
 				}
 				if op == "delete" && !anchor.key().after(frontier.position()) {
 					// A fast release may have used the durable snapshot already.
-					_ = realtimeUnsetDryCacheKey(app, getDryCacheKey("delete", e.Model))
+					_ = realtimeUnsetDryCacheKey(app, getDryCacheKey("delete", e.Model)+"/"+anchor.Xid) // ruxbase
 				}
 				if app.Cluster().Enabled() {
 					notify(clusterTopicRealtimeRecord, "journal|"+anchor.Id)
@@ -217,7 +217,7 @@ func bindRealtimeClusterEvents(app core.App) {
 				if !anchor.key().after(frontier.position()) {
 					frontier.takeLocal(anchor.Id)
 					if op == "delete" {
-						_ = realtimeUnsetDryCacheKey(app, getDryCacheKey("delete", e.Model))
+						_ = realtimeUnsetDryCacheKey(app, getDryCacheKey("delete", e.Model)+"/"+anchor.Xid) // ruxbase
 					}
 				}
 			} else {
@@ -473,6 +473,9 @@ func realtimeCheckRecordSnapshotAccess(
 
 	if *accessRule != "" {
 		if allowed, err := realtimeSnapshotMatches(app, record, snapshot, requestInfo, *accessRule, true); err != nil || !allowed {
+			if realtimeClientValueRuleError(app, accessRule, err) {
+				return false, nil // ruxbase
+			}
 			return false, err
 		}
 	}
@@ -491,7 +494,13 @@ func realtimeSnapshotMatchesFilter(app core.App, record *core.Record, snapshot s
 		return false, nil
 	}
 
-	return realtimeSnapshotMatches(app, record, snapshot, requestInfo, filter, false)
+	ok, err := realtimeSnapshotMatches(app, record, snapshot, requestInfo, filter, false)
+	if err != nil && realtimeFilterEvaluationError(err) {
+		realtimeFilterFailure(app, err) // ruxbase
+		return false, nil
+	}
+
+	return ok, err
 }
 
 func realtimeSnapshotMatches(

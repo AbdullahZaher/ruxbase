@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"runtime"
 	"runtime/debug"
@@ -271,9 +272,10 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 				return e.InternalServerError("", marshalErr)
 			}
 
-			forwardErr := forwardRequest(e, nodeId, body, "application/json")
+			forwardErr := forwardRequestWithin(e, nodeId, body, "application/json", forwardSubscribeTimeout) // ruxbase
 			if errors.Is(forwardErr, errForwardTimeout) {
-				return e.NotFoundError("Missing or invalid client id.", forwardErr)
+				// ruxbase: the owning node is alive and may still be replaying; this is not an unknown client
+				return e.Error(http.StatusServiceUnavailable, "The node holding this connection did not answer in time, reconnect and subscribe again.", forwardErr)
 			}
 
 			return forwardErr
@@ -578,6 +580,35 @@ func bindRealtimeEvents(app core.App) {
 
 	// ruxbase: post-commit record fan-out is owned by bindRealtimeClusterEvents
 	// so journaling and local/remote delivery cannot run in independent hooks.
+
+	// ruxbase: name the pre-authorized delete messages after the deleting transaction (its xid is stored
+	// with the journal row), so that a later delete of a recreated record id can neither join nor consume
+	// an earlier one that the release loop has not delivered yet.
+	// Bound on the model hook so that deletes through custom models are covered too.
+	app.OnModelDeleteExecute().Bind(&hook.Handler[*core.ModelEvent]{
+		Func: func(e *core.ModelEvent) error {
+			if realtimeFromReplication(e.App) || e.App.SubscriptionsBroker().TotalClients() == 0 {
+				return e.Next()
+			}
+			collection := realtimeResolveRecordCollection(e.App, e.Model)
+			if collection == nil {
+				return e.Next()
+			}
+			if e.App.TxInfo() != nil {
+				return realtimeDeleteAndSeal(app, e, collection)
+			}
+
+			// A custom model delete has no transaction of its own: open one, so that the row
+			// removal, its journal row and the sealed messages share one transaction id.
+			original := e.App
+			defer func() { e.App = original }()
+			return original.RunInTransaction(func(tx core.App) error {
+				e.App = tx
+				return realtimeDeleteAndSeal(app, e, collection)
+			})
+		},
+		Priority: 999, // inside the delete transaction, right around the row removal
+	})
 
 	// delete: dry cache
 	app.OnModelDelete().Bind(&hook.Handler[*core.ModelEvent]{
@@ -1382,6 +1413,36 @@ func realtimeBuildRecordMessage(
 }
 
 // realtimeBroadcastDryCacheKey broadcasts the dry cached key related messages.
+// realtimeDeleteAndSeal removes the row (inside the caller's transaction) and moves the
+// pre-authorized messages of the delete to that transaction.
+func realtimeDeleteAndSeal(app core.App, e *core.ModelEvent, collection *core.Collection) error {
+	if err := e.Next(); err != nil {
+		return err
+	}
+
+	var xid string
+	if err := e.App.NonconcurrentDB().NewQuery("SELECT pg_current_xact_id()::text").Row(&xid); err != nil {
+		return err
+	}
+	key := "delete/" + collection.Name + "/" + fmt.Sprint(e.Model.PK())
+	sealed := key + "/" + xid
+	if !realtimeSealDryCacheKey(app, key, sealed) {
+		return nil // no client holds pre-authorized messages
+	}
+
+	seals, loaded := realtimeSealsOfTx(xid)
+	seals.add(collection.Id+"/"+fmt.Sprint(e.Model.PK()), sealed)
+	if !loaded {
+		e.App.TxInfo().OnComplete(func(txErr error) error {
+			realtimeSealedByTx.Delete(xid)
+			realtimeFinishSealedDeletes(app, seals.all(), xid, txErr)
+			return nil
+		})
+	}
+
+	return nil
+}
+
 // ruxbase: the per-client release is realtimeDryCacheDelivery, shared with the ordered release loop.
 func realtimeBroadcastDryCacheKey(app core.App, key, cursor string) error {
 	return realtimeFanOut(app, []realtimeClientDelivery{realtimeDryCacheDelivery(app, key, cursor, nil)}, false)
@@ -1392,6 +1453,9 @@ func realtimeDryCacheDelivery(app core.App, key, cursor string, order *realtimeJ
 	return realtimeClientDelivery{commit: func(client subscriptions.Client, _ []realtimeFrame) {
 		messages, ok := client.Get(key).([]realtimePendingDelivery)
 		if !ok {
+			if _, collided := client.Get(key).(realtimeSealCollision); collided {
+				client.Unset(key) // ruxbase: the marker has done its work once a release row has seen it
+			}
 			return
 		}
 
@@ -1410,6 +1474,88 @@ func realtimeDryCacheDelivery(app core.App, key, cursor string, order *realtimeJ
 			}
 		}
 	}}
+}
+
+// ruxbase: realtimeSealDryCacheKey moves the pre-authorized messages of a delete to their transaction
+// key. Two deletes of one id in the same transaction cannot be told apart, so both are then served from
+// their journal snapshots.
+func realtimeSealDryCacheKey(app core.App, key, sealed string) bool {
+	touched := false
+	for _, chunk := range app.SubscriptionsBroker().ChunkedClients(clientsChunkSize) {
+		for _, client := range chunk {
+			pending := client.Get(key)
+			if pending == nil {
+				continue
+			}
+			touched = true
+			client.Unset(key)
+			if client.Get(sealed) != nil {
+				client.Set(sealed, realtimeSealCollision{})
+				continue
+			}
+			client.Set(sealed, pending)
+		}
+	}
+	return touched
+}
+
+// realtimeSealCollision marks a transaction that deleted one record id more than once. It is not a
+// pending delivery, so the deletes of that transaction are served from their journal snapshots.
+type realtimeSealCollision struct{}
+
+// realtimeSealedByTx holds, per deleting transaction (by xid), the sealed keys it created, so that one
+// query settles all deletes of a transaction (a cascade can delete thousands of records).
+var realtimeSealedByTx sync.Map
+
+type realtimeTxSeals struct {
+	mu     sync.Mutex
+	sealed map[string]string // collection id + "/" + record id -> sealed key
+}
+
+// realtimeSealsOfTx returns the seals of a transaction and whether they already existed.
+func realtimeSealsOfTx(xid string) (*realtimeTxSeals, bool) {
+	entry, loaded := realtimeSealedByTx.LoadOrStore(xid, &realtimeTxSeals{sealed: map[string]string{}})
+	return entry.(*realtimeTxSeals), loaded
+}
+
+func (s *realtimeTxSeals) add(record, sealed string) {
+	s.mu.Lock()
+	s.sealed[record] = sealed
+	s.mu.Unlock()
+}
+
+func (s *realtimeTxSeals) all() map[string]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.sealed)
+}
+
+// realtimeFinishSealedDeletes settles the sealed messages of a finished transaction. After a rollback
+// they are removed. After a commit, the ones whose delete wrote no journal row (it removed no row, so
+// no release will consume them) are removed. A failed lookup keeps them: an unused entry is better
+// than a lost delete.
+func realtimeFinishSealedDeletes(app core.App, sealed map[string]string, xid string, txErr error) {
+	if txErr == nil {
+		ctx, cancel := context.WithTimeout(context.Background(), realtimeJournalInsertTimeout)
+		defer cancel()
+		var rows []struct {
+			CollectionId string `db:"collection_id"`
+			RecordId     string `db:"record_id"`
+		}
+		err := app.DB().NewQuery(`
+			SELECT [[collection_id]], [[record_id]] FROM {{_realtime_events}}
+			WHERE [[commit_xid]] = {:xid}::text::xid8 AND [[op]] = 'delete'
+		`).Bind(dbx.Params{"xid": xid}).WithContext(ctx).All(&rows)
+		if err != nil {
+			return
+		}
+		for _, row := range rows {
+			delete(sealed, row.CollectionId+"/"+row.RecordId)
+		}
+	}
+	for _, key := range sealed {
+		_ = realtimeUnsetDryCacheKey(app, key)
+	}
 }
 
 // realtimeUnsetDryCacheKey removes the dry cached key related messages.
@@ -1469,6 +1615,9 @@ func realtimeCheckRecordAccess(
 	// ---
 	ok, accessErr := app.CanAccessRecord(record, requestInfo, accessRule)
 	if accessErr != nil && !errors.Is(accessErr, sql.ErrNoRows) {
+		if realtimeClientValueRuleError(app, accessRule, accessErr) {
+			return false, nil // ruxbase
+		}
 		return false, accessErr
 	}
 	if !ok {
@@ -1508,10 +1657,31 @@ func realtimeCheckRecordAccess(
 
 	err = q.Limit(1).Row(&exists)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		if realtimeFilterEvaluationError(err) {
+			realtimeFilterFailure(app, err) // ruxbase
+			return false, nil
+		}
 		return false, err
 	}
 
 	return err == nil && exists > 0, nil
+}
+
+// ruxbase: realtimeFilterEvaluationError reports a value or type error raised by the subscriber's own
+// filter. It is not a database failure, so it must not record a collection-wide replay gap that makes
+// every other resuming client resynchronize.
+func realtimeFilterEvaluationError(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && (strings.HasPrefix(pgErr.Code, "22") || pgErr.Code == "42883" || pgErr.Code == "42804")
+}
+
+// ruxbase: realtimeFilterFailure keeps a filter that cannot be evaluated visible without recording a gap.
+func realtimeFilterFailure(app core.App, err error) {
+	app.Cluster().WarnLimited(
+		"realtimeFilterError",
+		"A realtime subscription filter could not be evaluated, so the event does not match it",
+		slog.String("error", err.Error()),
+	)
 }
 
 // realtimeAccessFailure keeps a database failure during an access check from looking like a plain
@@ -1787,14 +1957,26 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		replayOrder = realtimeJournalOrder
 	}
 
-	var events []realtimeReplayStoredEvent
-	err := app.ConcurrentDB().
-		Select("id", "created", "commit_xid::text AS [[xid_text]]", "op", "collection_id", "record_id", "coalesce([[snapshot]]::text, '') AS [[snapshot]]").
-		From(realtimeEventsTable).
-		Where(dbx.And(replayLower, upper, dbx.In("collection_id", colIds...))).
-		OrderBy(replayOrder...).
-		Limit(realtimeMaxReplayEvents + 1).
-		All(&events)
+	// ruxbase: other tenants' rows must neither count against the window nor be checked
+	tenantScope, err := realtimeReplayTenantScope(app, client)
+	if err != nil {
+		app.Logger().Warn("Failed to resolve the replay tenant scope", slog.String("error", err.Error()))
+		unavailable()
+		return
+	}
+
+	replayRows := func(scope dbx.Expression, limit int64) (rows []realtimeReplayStoredEvent, err error) {
+		err = app.ConcurrentDB().
+			Select("id", "created", "commit_xid::text AS [[xid_text]]", "op", "collection_id", "record_id", "coalesce([[snapshot]]::text, '') AS [[snapshot]]").
+			From(realtimeEventsTable).
+			Where(dbx.And(replayLower, upper, dbx.In("collection_id", colIds...), scope)).
+			OrderBy(replayOrder...).
+			Limit(limit).
+			All(&rows)
+		return rows, err
+	}
+
+	events, err := replayRows(tenantScope, realtimeMaxReplayEvents+1)
 	if err != nil {
 		app.Logger().Warn("Failed to query replay events", slog.String("error", err.Error()))
 		unavailable()
@@ -1813,10 +1995,20 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 		return
 	}
 
+	// ruxbase: the qualification evidence accounts for every journal row of the window, including
+	// the out of scope ones (they stay unsent and finish as unauthorized)
+	if win != nil {
+		considered, err := replayRows(dbx.NewExp("TRUE"), -1)
+		if err != nil {
+			unavailable()
+			return
+		}
+		win.candidates(considered)
+	}
+
 	if len(events) == 0 {
 		return
 	}
-	win.candidates(events)
 
 	loadedRecords, loadErr := realtimeBatchLoadRecords(app, subscribedCols, events)
 	if loadErr != nil {

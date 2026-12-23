@@ -75,7 +75,10 @@ type realtimeFrontierRow struct {
 type realtimeFrontier struct {
 	app core.App
 
-	mu       sync.Mutex // serializes fan-out; guards pos, posText and advanced
+	mu sync.Mutex // guards pos, posText and advanced
+	// ruxbase: held for a whole fan-out batch; writers never take it, so their
+	// bounded wait for a release is not extended by a slow delivery.
+	batchMu  sync.Mutex
 	pos      realtimeJournalKey
 	posText  RealtimeJournalPosition // pos as the qualification observer renders it
 	advanced chan struct{}
@@ -659,9 +662,9 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	t3 := time.Now()
 
 	// Prepare in journal order, then fan the whole batch out at once: clients are
-	// processed in parallel and each one sees the rows in order. The mutex is held
-	// until the batch is done so that a position read (a replay fence or the
-	// observer boundary) never lands inside a half-delivered batch.
+	// processed in parallel and each one sees the rows in order. batchMu is held
+	// until the batch is done so that the observer boundary never lands inside a
+	// half-delivered batch.
 	deliveries := make([]realtimeClientDelivery, 0, len(ready))
 	for _, ev := range ready {
 		if d := f.prepare(ev, ops[ev.Id], cols, loaded, collectionErrors[ev.CollectionId], loadErr); d.commit != nil {
@@ -676,7 +679,8 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 	}
 	last := ready[len(ready)-1]
 	t4 := time.Now()
-	f.mu.Lock()
+	f.batchMu.Lock()
+	defer f.batchMu.Unlock()
 	if readErr != nil || loadErr != nil {
 		// The retry budget expired. prepare recorded the affected replay gaps.
 		// Never let an existing connection advance past a batch we could not
@@ -690,6 +694,7 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 		f.app.Logger().Debug("Realtime fan-out failed", slog.String("error", err.Error()))
 	}
 	f.stats.fanoutNs.Add(int64(time.Since(t4)))
+	f.mu.Lock()
 	f.pos = last.key()
 	f.readFailSince = time.Time{} // next batch gets its own bounded retry budget
 	f.posText = RealtimeJournalPosition{Created: lastText, ID: last.Id, Xid: last.Xid}
@@ -812,7 +817,7 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 		// Derive its key from the durable event, so journal release cannot
 		// outrun a separate post-commit metadata registration.
 		if op == nil {
-			op = &realtimeLocalOp{deleteKey: "delete/" + col.Name + "/" + ev.RecordId}
+			op = &realtimeLocalOp{deleteKey: "delete/" + col.Name + "/" + ev.RecordId + "/" + ev.Xid} // ruxbase
 		}
 		var snapshot realtimeClientDelivery
 		haveSnapshot := false
@@ -845,6 +850,7 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 						return
 					}
 					snapshot.commit(client, frames)
+					dry.commit(client, nil) // ruxbase: drops the marker of a transaction that deleted the id twice
 				},
 			}
 		}
@@ -1051,6 +1057,8 @@ func realtimeJournalHorizon(db dbx.Builder) (string, error) {
 // fan-out in progress has finished. The qualification observer uses it as the
 // bind and close boundary: rows after it have not been owed to a connection yet.
 func (f *realtimeFrontier) releasedPosition() RealtimeJournalPosition {
+	f.batchMu.Lock() // ruxbase: never inside a half-delivered batch
+	defer f.batchMu.Unlock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.posText.ID == "" {

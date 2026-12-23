@@ -41,6 +41,10 @@ const (
 
 	// forwardTimeout is the max time to wait for the response of the client node.
 	forwardTimeout = 5 * time.Second
+
+	// ruxbase: a realtime subscribe replays the missed events before it answers, so
+	// the node that received it must wait at least as long as the replay gate holds.
+	forwardSubscribeTimeout = realtimeGateMaxHold + forwardTimeout
 )
 
 var errForwardTimeout = errors.New("the forwarded request timed out")
@@ -60,6 +64,7 @@ type forwardedRequest struct {
 	Headers    map[string][]string `json:"headers"`
 	Body       []byte              `json:"body"`
 	RemoteAddr string              `json:"remoteAddr"`
+	WaitMillis int64               `json:"waitMillis,omitempty"` // ruxbase: how long the sender waits
 }
 
 type forwardedResponse struct {
@@ -108,6 +113,12 @@ func shouldForwardToClientNode(e *core.RequestEvent, clientId string) (string, b
 // forwardRequest forwards the current request (with the provided body)
 // to the specified node and writes its response.
 func forwardRequest(e *core.RequestEvent, nodeId string, body []byte, contentType string) error {
+	return forwardRequestWithin(e, nodeId, body, contentType, forwardTimeout)
+}
+
+// ruxbase: forwardRequestWithin is forwardRequest with a caller-chosen wait, also
+// applied to the execution on the target node.
+func forwardRequestWithin(e *core.RequestEvent, nodeId string, body []byte, contentType string, timeout time.Duration) error {
 	headers := e.Request.Header.Clone()
 	if contentType != "" {
 		headers.Set("Content-Type", contentType)
@@ -120,6 +131,7 @@ func forwardRequest(e *core.RequestEvent, nodeId string, body []byte, contentTyp
 		Headers:    headers,
 		Body:       body,
 		RemoteAddr: e.Request.RemoteAddr,
+		WaitMillis: timeout.Milliseconds(),
 	}
 
 	rawReq, err := json.Marshal(req)
@@ -144,7 +156,7 @@ func forwardRequest(e *core.RequestEvent, nodeId string, body []byte, contentTyp
 
 	select {
 	case <-wait:
-	case <-time.After(forwardTimeout):
+	case <-time.After(timeout):
 		_ = e.App.Cluster().KV().Delete(forwardKVPrefix + "req_" + reqId)
 		return errForwardTimeout
 	case <-e.Request.Context().Done():
@@ -298,7 +310,7 @@ func executeForwardedRequest(getMux func() (http.Handler, error), rawReq string)
 		return nil, err
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), forwardTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), max(time.Duration(req.WaitMillis)*time.Millisecond, forwardTimeout))
 	defer cancel()
 
 	ctx = context.WithValue(ctx, forwardedContextKey{}, true)
