@@ -623,7 +623,7 @@ func bindRealtimeEvents(app core.App) {
 				// note: use the outside scoped app instance for the access checks so that the API rules
 				// are performed out of the delete transaction ensuring that they would still work even if
 				// a cascade-deleted record's API rule relies on an already deleted parent record
-				err := realtimeBroadcastRecord(e.App, "delete", record, true, "", app)
+				err := realtimeBroadcastRecord(e.App, "delete", record, true, "", realtimeDeleteCheckApp(app, e.App))
 				if err != nil {
 					app.Logger().Debug(
 						"Failed to dry cache record delete",
@@ -659,6 +659,21 @@ func bindRealtimeEvents(app core.App) {
 		},
 		Priority: -99,
 	})
+}
+
+// ruxbase: realtimeDeleteCheckApp returns the app of the access checks of a delete: outside of its
+// transaction, and from the reserved pool when the delete already holds a connection.
+func realtimeDeleteCheckApp(app, eventApp core.App) core.App {
+	source, ok := app.(interface{ ReservedReadApp() (core.App, error) })
+	if eventApp.TxInfo() == nil || !ok {
+		return app
+	}
+	reserved, err := source.ReservedReadApp()
+	if err != nil {
+		app.Logger().Warn("Failed to open the reserved connections", slog.String("error", err.Error()))
+		return app
+	}
+	return reserved
 }
 
 // resolveRecord converts *if possible* the provided model interface to a Record.
