@@ -329,7 +329,7 @@ type BaseApp struct {
 	// ruxbase: see collection_cache.go
 	collectionsOrder *collectionsCacheOrder // shared with the transaction app clones
 	mainTx           *mainTxState           // set only in a main database transaction
-	reserved         *reservedPool // ruxbase
+	reserved         *reservedPool          // ruxbase
 }
 
 // NewBaseApp creates and returns a new BaseApp instance
