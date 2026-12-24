@@ -297,3 +297,54 @@ jobs:
             .builds/checksums.txt
             ${{ runner.temp }}/sbom
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-archives
+          path: .builds/ruxbase*_windows_amd64.zip
+          if-no-files-found: error
+
+  # the released Windows archive on a real Windows host
+  windows-runtime:
+    needs: supply-chain
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-archives
+          path: ${{ runner.temp }}/archives
+      - name: Embedded database, upgrade, restore and import
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          work=$(cygpath -u "$RUNNER_TEMP")
+          for archive in "$work"/archives/*.zip; do unzip -oq "$archive" -d "$work/candidate"; done
+          "$work/candidate/ruxbase-import.exe" -version
+          python scripts/runtime_smoke.py --server "$work/candidate/ruxbase.exe" --dev
+
+          previous=$(jq -er .published_ruxbase_version upstream/pocketbase.json)
+          archive="ruxbase_${previous#v}_windows_amd64.zip"
+          gh release download "$previous" -R "$GITHUB_REPOSITORY" -p "$archive" -D "$work/previous"
+          gh release verify-asset "$previous" "$work/previous/$archive" -R "$GITHUB_REPOSITORY"
+          unzip -oq "$work/previous/$archive" ruxbase.exe -d "$work/previous"
+
+          # the PostgreSQL preinstalled on the runner image (its service is disabled)
+          powershell -NoProfile -Command "Get-Service postgresql* | Set-Service -StartupType Manual -PassThru | Start-Service"
+          pgbin=$(cygpath -u "$PGBIN")
+          sql() { PGPASSWORD=root "$pgbin/psql.exe" -h localhost -U postgres -v ON_ERROR_STOP=1 "$@"; }
+          sql -c "CREATE ROLE ruxbase_app LOGIN CREATEDB CREATEROLE NOSUPERUSER NOBYPASSRLS PASSWORD '$APP_PASSWORD'"
+          for db in smoke smoke_restore smoke_import; do
+            sql -c "CREATE DATABASE $db OWNER ruxbase_app"
+            sql -d "$db" -c "CREATE EXTENSION pgcrypto"
+          done
+          url() { echo "postgres://ruxbase_app:$APP_PASSWORD@localhost:5432/$1?sslmode=disable"; }
+          RUXBASE_PG_DUMP="$PGBIN\\pg_dump.exe" RUXBASE_PG_RESTORE="$PGBIN\\pg_restore.exe" \
+            python scripts/runtime_smoke.py --server "$work/candidate/ruxbase.exe" --database-url "$(url smoke)" \
+            --upgrade-from "$work/previous/ruxbase.exe" --restore-database-url "$(url smoke_restore)" \
+            --importer "$work/candidate/ruxbase-import.exe" --import-database-url "$(url smoke_import)" \
+            --pb-data tests/data
