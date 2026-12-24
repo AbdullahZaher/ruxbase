@@ -326,7 +326,8 @@ jobs:
         run: |
           set -euo pipefail
           work=$(cygpath -u "$RUNNER_TEMP")
-          for archive in "$work"/archives/*.zip; do unzip -oq "$archive" -d "$work/candidate"; done
+          # Git Bash on the runner has no unzip
+          for archive in "$work"/archives/*.zip; do python -m zipfile -e "$archive" "$work/candidate"; done
           "$work/candidate/ruxbase-import.exe" -version
           python scripts/runtime_smoke.py --server "$work/candidate/ruxbase.exe" --dev
 
@@ -334,7 +335,7 @@ jobs:
           archive="ruxbase_${previous#v}_windows_amd64.zip"
           gh release download "$previous" -R "$GITHUB_REPOSITORY" -p "$archive" -D "$work/previous"
           gh release verify-asset "$previous" "$work/previous/$archive" -R "$GITHUB_REPOSITORY"
-          unzip -oq "$work/previous/$archive" ruxbase.exe -d "$work/previous"
+          python -m zipfile -e "$work/previous/$archive" "$work/previous"
 
           # the PostgreSQL preinstalled on the runner image (its service is disabled)
           powershell -NoProfile -Command "Get-Service postgresql* | Set-Service -StartupType Manual -PassThru | Start-Service"
