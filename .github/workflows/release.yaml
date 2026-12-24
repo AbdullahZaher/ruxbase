@@ -56,6 +56,9 @@ jobs:
           mode=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
             python3 scripts/release_state.py "$RELEASE_TAG")
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          if [ "$mode" = verify ]; then
+            echo "::notice::$RELEASE_TAG is already published: verification only. The certification and authorization inputs are not evaluated."
+          fi
 
       - name: Verify publication authorization and upstream alignment
         if: steps.state.outputs.mode == 'publish'

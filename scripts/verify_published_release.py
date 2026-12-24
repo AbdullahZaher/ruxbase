@@ -19,6 +19,10 @@ NOT_YET_ATTESTED = "no attestations"
 ISSUER = "https://token.actions.githubusercontent.com"
 METADATA = {"checksums.txt", "checksums.txt.sigstore.json",
             "release-provenance.json", "release-provenance.json.sigstore.json"}
+# the archives .goreleaser.yaml builds
+SERVER_PLATFORMS = ("linux_amd64", "linux_arm64", "linux_armv7", "linux_ppc64le", "linux_s390x",
+                    "darwin_amd64", "darwin_arm64", "windows_amd64", "windows_arm64")
+IMPORT_PLATFORMS = ("linux_amd64", "linux_arm64", "darwin_amd64", "darwin_arm64", "windows_amd64", "windows_arm64")
 
 
 def execute(command):
@@ -47,13 +51,21 @@ def verify_attestation(run, command, sleep=time.sleep):
     raise ValueError(f"{' '.join(command[:4])} failed: {result.stderr.strip()}")
 
 
-def verify_checksums(directory):
+def expected_archives(tag):
+    version = tag.removeprefix("v")
+    return ([f"ruxbase_{version}_{platform}.zip" for platform in SERVER_PLATFORMS]
+            + [f"ruxbase-import_{version}_{platform}.zip" for platform in IMPORT_PLATFORMS])
+
+
+def verify_checksums(directory, tag):
     listed = {}
     for line in (directory / "checksums.txt").read_text().splitlines():
         digest, name = line.split()
         listed[name] = digest
+    expected = {name + suffix for name in expected_archives(tag) for suffix in ("", ".sbom.json")}
+    require(set(listed) == expected, "signed checksums do not list the expected archives and SBOMs")
     present = {path.name for path in directory.iterdir()}
-    require(listed and present == set(listed) | METADATA, "release assets differ from the signed checksums")
+    require(present == set(listed) | METADATA, "release assets differ from the signed checksums")
     for name, digest in listed.items():
         require(hashlib.sha256((directory / name).read_bytes()).hexdigest() == digest,
                 f"checksum mismatch: {name}")
@@ -69,7 +81,7 @@ def verify_release(run, tag, repository, directory, sleep=time.sleep):
     checked(run, ["gh", "release", "download", tag, "--repo", repository, "--dir", str(directory)])
     files = sorted(directory.iterdir())
     verify_assets([release["assets"]], files)
-    verify_checksums(directory)
+    verify_checksums(directory, tag)
 
     identity = f"https://github.com/{repository}/.github/workflows/release.yaml@refs/heads/main"
     for name in ("checksums.txt", "release-provenance.json"):

@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from release_state import release_state
-from verify_published_release import ATTEMPTS, verify_attestation, verify_release
+from verify_published_release import ATTEMPTS, expected_archives, verify_attestation, verify_release
 
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = (ROOT / ".github/workflows/release.yaml").read_text()
@@ -84,7 +84,8 @@ class FakeGitHub:
     """A published release served through the commands the verifier runs."""
 
     def __init__(self):
-        files = {"ruxbase_9.9.9_linux_amd64.zip": b"zip", "ruxbase_9.9.9_linux_amd64.zip.sbom.json": b"sbom"}
+        files = {name + suffix: (name + suffix).encode()
+                 for name in expected_archives(TAG) for suffix in ("", ".sbom.json")}
         self.files = dict(files)
         self.files["checksums.txt"] = "".join(
             f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in files.items()).encode()
@@ -97,6 +98,14 @@ class FakeGitHub:
             for name, data in self.files.items()]}
         self.served = dict(self.files)
         self.commands = []
+
+    def drop(self, name):
+        del self.served[name]
+        self.served["checksums.txt"] = b"".join(
+            line for line in self.served["checksums.txt"].splitlines(True) if line.split()[1].decode() != name)
+        self.release["assets"] = [asset for asset in self.release["assets"] if asset["name"] != name]
+        for asset in self.release["assets"]:
+            asset["digest"] = "sha256:" + hashlib.sha256(self.served[asset["name"]]).hexdigest()
 
     def __call__(self, command):
         self.commands.append(command)
@@ -133,6 +142,41 @@ class VerificationOnlyTests(unittest.TestCase):
         github.served["ruxbase_9.9.9_linux_amd64.zip"] = b"other"
         with self.assertRaises(ValueError):
             self.verify(github)
+
+    def test_signed_checksums_without_every_platform_are_rejected(self):
+        for missing in ("ruxbase_9.9.9_windows_arm64.zip", "ruxbase_9.9.9_linux_s390x.zip.sbom.json"):
+            github = FakeGitHub()
+            github.drop(missing)
+            with self.subTest(missing), self.assertRaisesRegex(ValueError, "expected"):
+                self.verify(github)
+
+    def test_the_archive_set_matches_the_build_configuration(self):
+        names = expected_archives("v0.43.1")
+        self.assertEqual((len(names), len([n for n in names if n.startswith("ruxbase-import_")])), (15, 6))
+        self.assertIn("ruxbase_0.43.1_linux_armv7.zip", names)
+
+    def test_a_failed_signature_is_rejected_and_the_identity_is_pinned(self):
+        github = FakeGitHub()
+        self.verify(github)
+        identity = f"https://github.com/{REPO}/.github/workflows/release.yaml@refs/heads/main"
+        for command in (c for c in github.commands if c[0] == "cosign"):
+            self.assertEqual(command[command.index("--certificate-identity") + 1], identity)
+            self.assertEqual(command[command.index("--certificate-oidc-issuer") + 1],
+                             "https://token.actions.githubusercontent.com")
+
+        def unsigned(command):
+            if command[0] == "cosign":
+                return done(command, 1, err="no matching signatures")
+            return github(command)
+        with self.assertRaisesRegex(ValueError, "cosign"), tempfile.TemporaryDirectory() as directory:
+            verify_release(unsigned, TAG, REPO, Path(directory), sleep=lambda _: None)
+
+    def test_a_draft_or_mutable_release_is_rejected(self):
+        for field, value in (("draft", True), ("immutable", False)):
+            github = FakeGitHub()
+            github.release[field] = value
+            with self.subTest(field), self.assertRaisesRegex(ValueError, "immutable"):
+                self.verify(github)
 
     def test_an_asset_outside_the_checksums_is_rejected(self):
         github = FakeGitHub()
@@ -171,11 +215,15 @@ class WorkflowTests(unittest.TestCase):
         gate = next(step for step in steps(preflight) if "release_publication_gate.py" in step)
         self.assertIn("if: steps.state.outputs.mode == 'publish'", gate)
         self.assertIn("if: needs.preflight.outputs.mode == 'publish'", jobs()["publish"])
+        self.assertNotIn("|| true", WORKFLOW)
+        self.assertNotIn("continue-on-error", WORKFLOW)
 
     def test_verification_is_a_separate_read_only_job(self):
         verify = jobs()["verify"]
         self.assertIn("needs: [preflight, publish]", verify)
+        self.assertIn("needs.preflight.result == 'success'", verify)
         self.assertIn("needs.publish.result == 'skipped'", verify)
+        self.assertIn("    permissions:\n      contents: read\n    steps:", verify)
         self.assertIn("verify_published_release.py", verify)
         self.assertNotIn("contents: write", verify)
         self.assertNotIn("id-token", verify)
