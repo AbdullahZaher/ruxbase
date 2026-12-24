@@ -7,6 +7,8 @@ PocketBase v0.43.2 and v0.43.3 already shipped in Ruxbase v0.43.1.
   from other instances. Other clients still cannot.
 - `record.GetUnsavedFiles(field)` always returns a list, also for JS hooks.
 - Updated `golang.org/x/crypto`, `image`, `net`, `sys` and `text`.
+- Realtime: when another instance cannot load the stored copy of a deleted record, clients
+  now resynchronize on reconnect instead of silently missing the delete.
 
 ## Ruxbase v0.43.1
 

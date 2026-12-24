@@ -825,13 +825,15 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 		}
 		var snapshot realtimeClientDelivery
 		haveSnapshot := false
+		var snapshotErr error
 		if ev.Snapshot != "" {
-			d, err := realtimeDeletedSnapshotDelivery(f.app, col, ev.Snapshot, cursor, orderPtr)
-			if err != nil {
-				f.app.Logger().Debug("Failed to prepare the deleted snapshot", slog.String("error", err.Error()))
-			} else {
-				snapshot, haveSnapshot = d, true
-			}
+			snapshot, snapshotErr = realtimeDeletedSnapshotDelivery(f.app, col, ev.Snapshot, cursor, orderPtr)
+			haveSnapshot = snapshotErr == nil
+		}
+		// Without the snapshot, clients that have no prepared messages miss the
+		// delete: make them resynchronize when they resume.
+		if !haveSnapshot {
+			gap("snapshot", snapshotErr)
 		}
 		if op != nil && op.deleteKey != "" {
 			// The origin node authorized these messages before the delete for the clients it had then.
@@ -868,7 +870,6 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 			}
 		}
 		if !haveSnapshot {
-			gap("snapshot", nil)
 			return realtimeClientDelivery{}
 		}
 		return snapshot
