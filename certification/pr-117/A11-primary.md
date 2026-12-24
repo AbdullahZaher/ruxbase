@@ -6,7 +6,7 @@ Base: ab1a2568944e40c7b9f6287780848e65b7cc979c
 
 ## Scope
 
-Port of PocketBase v0.43.3 with its ledger, golden test list, manifest, dependencies and dashboard bundles; a replay gap for delete events whose stored snapshot cannot be used; scripts/runtime_smoke.py with CI and qualification jobs, including windows-runtime added to the publication gate; and a css-what override for the website. The change is critical (workflows, scripts, module files). 51 files differ from the base.
+Port of PocketBase v0.43.3 with its ledger, golden test list, manifest, dependencies and dashboard bundles; a replay gap for delete events whose stored snapshot cannot be used; scripts/runtime_smoke.py with CI and qualification jobs, including windows-runtime added to the publication gate; and a css-what override for the website. The change is critical (workflows, scripts, module files). 67 paths differ from the base with rename detection off.
 
 The candidate moved twice during the review (bc109108, then b1ba738d, then 5c4f691c). Both later steps change only .github/workflows/release-qualification.yml, which was compared line by line. Go, script, dashboard and website results gathered on the earlier commits therefore apply to the candidate. The review was first requested on bc109108, starting 2026-12-24T05:52:08Z. The request for the candidate was received at 2026-12-24T06:08:55Z, which is the invocation time recorded in the JSON record.
 
@@ -20,6 +20,7 @@ The candidate moved twice during the review (bc109108, then b1ba738d, then 5c4f6
 - Gates: the publication gate adds windows-runtime and removes nothing. Test changes follow the new manifest state and do not drop assertions about publication.
 - Workflows and secrets: workflow permission stays contents read, checkouts do not persist credentials, database passwords are disposable CI literals, and the published archives are checked with gh release verify-asset before use.
 - Runtime jobs: the qualification run for the candidate passed supply-chain and windows-runtime (seed, restart, upgrade from the published release, restore and import on a Windows host). The Linux recovery smoke stages passed.
+- Removed and renamed-away paths (16): the licence and patent files of the five golang.org/x modules are replaced by those of the new versions, identical in text to the old ones and to the module sources. The five replaced dashboard bundles differ from their successors only in file hashes and the version label, and nothing in the built dashboard refers to an old name. The new golden test list keeps every entry of the removed one and adds one.
 - Release notes: no database migration is added since v0.43.1, confirmed by diff.
 - Dashboard bundles rebuild identically from source. The website builds with the override and the production dependency audit reports no vulnerability. Module checksums verify and the third-party licence files match the collector output.
 

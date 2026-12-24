@@ -30,14 +30,24 @@
     ".github/workflows/release-qualification.yml",
     "CHANGELOG.md",
     "Makefile",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.60.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.60.0/PATENTS",
     "THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.62.0/LICENSE",
     "THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.62.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.48.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.48.0/PATENTS",
     "THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.49.0/LICENSE",
     "THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.49.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.64.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.64.0/PATENTS",
     "THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.65.0/LICENSE",
     "THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.65.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.50.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.50.0/PATENTS",
     "THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.51.0/LICENSE",
     "THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.51.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.44.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.44.0/PATENTS",
     "THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.45.0/LICENSE",
     "THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.45.0/PATENTS",
     "UPSTREAM.lock.json",
@@ -66,11 +76,17 @@
     "scripts/test_upstream_monitor.py",
     "scripts/test_version_alignment_gate.py",
     "tests/cmd/parity/main.go",
+    "tests/golden/pocketbase-v0.43.1-tests.txt",
     "tests/golden/pocketbase-v0.43.3-tests.txt",
     "ui/dist/assets/index-BLZDrRUz.js",
+    "ui/dist/assets/index-DZ5oxN3w.js",
     "ui/dist/assets/pageConfirmEmailChange-DToldQpC.js",
+    "ui/dist/assets/pageConfirmEmailChange-DW3vJMWn.js",
+    "ui/dist/assets/pageConfirmPasswordReset-D9-OXYVa.js",
     "ui/dist/assets/pageConfirmPasswordReset-iTY7euRM.js",
+    "ui/dist/assets/pageConfirmVerification-6aJd8Ikd.js",
     "ui/dist/assets/pageConfirmVerification-DywRuZgT.js",
+    "ui/dist/assets/pageInstaller-2jDtp8Jk.js",
     "ui/dist/assets/pageInstaller-BPNAZ_nt.js",
     "ui/dist/index.html",
     "upstream/ledger/v0.40.6-to-v0.43.3.json",
@@ -81,7 +97,7 @@
   "evidence": [
     {
       "ref": "certification/pr-117/A11-primary.md",
-      "sha256": "f2c6b3988af1bb68e625d820f7e7c1910c4ff39576eb8779e3a0390908515194"
+      "sha256": "b938b9398e5e1575245552be2ee838f7ab25166db1b13fb2f1edb82aac46f3f2"
     },
     {
       "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:.github/workflows/ci.yml",
@@ -380,6 +396,6 @@
   "verdict": "PASS",
   "report": {
     "path": "certification/pr-117/A11-primary.md",
-    "sha256": "f2c6b3988af1bb68e625d820f7e7c1910c4ff39576eb8779e3a0390908515194"
+    "sha256": "b938b9398e5e1575245552be2ee838f7ab25166db1b13fb2f1edb82aac46f3f2"
   }
 }

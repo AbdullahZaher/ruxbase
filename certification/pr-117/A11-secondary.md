@@ -19,6 +19,7 @@ Port of PocketBase v0.43.2 and v0.43.3, a realtime replay gap fix, the runtime s
 - Runtime script: ran seed, upgrade from a v0.43.1 build, dump and restore, and import on PostgreSQL 17 and 18, with a PocketBase v0.43.3 source and with the repository test data. All passed. Failures raise and return a non zero exit.
 - Publication gate: every qualification job must succeed, so a skipped or failed windows-runtime job blocks publication. The job name matches. Downloads of the previous release are checked with gh release verify-asset.
 - Dependencies: go mod verify and go mod tidy diff are clean, license folders are exact renames matching the new versions.
+- Removed paths: all 16 are replaced by a renamed file. The ten license and patent files are byte identical under the new version folders. The golden list differs in its two header lines and one added test. The five dashboard chunks differ only in the version label and in the hashed chunk names they import, and index.html points at the new entry chunk. Old names remain only in earlier certification records.
 
 ## Tests
 

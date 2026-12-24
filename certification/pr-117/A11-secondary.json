@@ -30,14 +30,24 @@
     ".github/workflows/release-qualification.yml",
     "CHANGELOG.md",
     "Makefile",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.60.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.60.0/PATENTS",
     "THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.62.0/LICENSE",
     "THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.62.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.48.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.48.0/PATENTS",
     "THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.49.0/LICENSE",
     "THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.49.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.64.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.64.0/PATENTS",
     "THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.65.0/LICENSE",
     "THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.65.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.50.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.50.0/PATENTS",
     "THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.51.0/LICENSE",
     "THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.51.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.44.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.44.0/PATENTS",
     "THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.45.0/LICENSE",
     "THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.45.0/PATENTS",
     "UPSTREAM.lock.json",
@@ -66,11 +76,17 @@
     "scripts/test_upstream_monitor.py",
     "scripts/test_version_alignment_gate.py",
     "tests/cmd/parity/main.go",
+    "tests/golden/pocketbase-v0.43.1-tests.txt",
     "tests/golden/pocketbase-v0.43.3-tests.txt",
     "ui/dist/assets/index-BLZDrRUz.js",
+    "ui/dist/assets/index-DZ5oxN3w.js",
     "ui/dist/assets/pageConfirmEmailChange-DToldQpC.js",
+    "ui/dist/assets/pageConfirmEmailChange-DW3vJMWn.js",
+    "ui/dist/assets/pageConfirmPasswordReset-D9-OXYVa.js",
     "ui/dist/assets/pageConfirmPasswordReset-iTY7euRM.js",
+    "ui/dist/assets/pageConfirmVerification-6aJd8Ikd.js",
     "ui/dist/assets/pageConfirmVerification-DywRuZgT.js",
+    "ui/dist/assets/pageInstaller-2jDtp8Jk.js",
     "ui/dist/assets/pageInstaller-BPNAZ_nt.js",
     "ui/dist/index.html",
     "upstream/ledger/v0.40.6-to-v0.43.3.json",
@@ -98,6 +114,10 @@
     {
       "ref": "a11-secondary-logs/recovery17-ci.log",
       "sha256": "ff2eb6afcec08827220615eeac21094598cd8307ebe271307474906fb9cd3ff1"
+    },
+    {
+      "ref": "a11-secondary-logs/removed-paths.log",
+      "sha256": "82ba3aab752054db4139357cc67f96549e6cf16794ba9c763a77d8dec3ad6e64"
     },
     {
       "ref": "a11-secondary-logs/smoke-pg17-pbdata.log",
@@ -226,6 +246,6 @@
   "verdict": "PASS",
   "report": {
     "path": "certification/pr-117/A11-secondary.md",
-    "sha256": "042a8573c42720f82bf62ce77984a3559722d1bdf99fba4f577e2fc514f585e4"
+    "sha256": "8f8740013cb6021b211b68bfba64c437b9d0cc7ce18718491285a7dc7b456a12"
   }
 }
