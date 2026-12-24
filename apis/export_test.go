@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/core/cluster"
 )
 
 // RealtimeJournalHorizons exports realtimeJournalHorizons for the tests.
@@ -57,6 +58,51 @@ func RealtimeCurrentEndPosition(app core.App) (RealtimeJournalPosition, error) {
 // without prepared messages of it does, for the tests.
 func RealtimeReleaseDeletedRow(app core.App, collection *core.Collection, recordId, snapshot string) error {
 	event := realtimeReplayStoredEvent{Op: "delete", CollectionId: collection.Id, RecordId: recordId, Snapshot: snapshot}
+	event.Id, event.Xid = "rt.test", "1"
+	cols := map[string]*core.Collection{collection.Id: collection}
+	delivery := (&realtimeFrontier{app: app}).prepare(event, nil, cols, nil, nil, nil, false)
+	if delivery.commit == nil {
+		return nil
+	}
+	return realtimeFanOut(app, []realtimeClientDelivery{delivery}, false)
+}
+
+// RealtimeHandleClusterRecordMessage delivers a record message of another node, for the tests.
+var RealtimeHandleClusterRecordMessage = realtimeHandleClusterRecordMessage
+
+// RealtimeBroadcastReplication delivers replication events the way the replication source does.
+func RealtimeBroadcastReplication(app core.App, events ...*cluster.RealtimeEvent) error {
+	records, err := realtimeReplicationEventsRecords(app, events)
+	if err != nil {
+		return err
+	}
+	for _, event := range events {
+		if err := realtimeBroadcastReplicationEvent(app, event, records); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// RealtimeReleaseStoredRow releases a journal row that carries no captured version, for the tests.
+func RealtimeReleaseStoredRow(app core.App, collection *core.Collection, op, recordId string) error {
+	event := realtimeReplayStoredEvent{Op: op, CollectionId: collection.Id, RecordId: recordId}
+	event.Id, event.Xid = "rt.test", "1"
+	cols := map[string]*core.Collection{collection.Id: collection}
+	loaded, err := realtimeBatchLoadRecords(app, cols, []realtimeReplayStoredEvent{event})
+	if err != nil {
+		return err
+	}
+	delivery := (&realtimeFrontier{app: app}).prepare(event, nil, cols, loaded, nil, nil, false)
+	if delivery.commit == nil {
+		return nil
+	}
+	return realtimeFanOut(app, []realtimeClientDelivery{delivery}, false)
+}
+
+// RealtimeReleaseCapturedRow releases a journal row carrying the captured version, for the tests.
+func RealtimeReleaseCapturedRow(app core.App, collection *core.Collection, op, recordId, snapshot string) error {
+	event := realtimeReplayStoredEvent{Op: op, CollectionId: collection.Id, RecordId: recordId, Snapshot: snapshot}
 	event.Id, event.Xid = "rt.test", "1"
 	cols := map[string]*core.Collection{collection.Id: collection}
 	delivery := (&realtimeFrontier{app: app}).prepare(event, nil, cols, nil, nil, nil, false)

@@ -4,12 +4,14 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tools/search"
 	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
 )
 
@@ -721,10 +723,10 @@ func SetRealtimeFrontierReadFault(app core.App, fn func() error) {
 	}
 }
 
-func (f *realtimeFrontier) loadRecords(cols map[string]*core.Collection, events []realtimeReplayStoredEvent) (map[string]map[string]*core.Record, error) {
+func (f *realtimeFrontier) loadRecords(cols map[string]*core.Collection, events []realtimeReplayStoredEvent) (map[string]map[string]realtimeStoredRecord, error) {
 	var err error
 	for attempt := 1; attempt <= 4; attempt++ {
-		var loaded map[string]map[string]*core.Record
+		var loaded map[string]map[string]realtimeStoredRecord
 		err = nil
 		if fault := f.readFault.Load(); fault != nil && len(events) > 0 {
 			err = (*fault)()
@@ -744,11 +746,85 @@ func (f *realtimeFrontier) loadRecords(cols map[string]*core.Collection, events 
 	return nil, err
 }
 
+// ruxbase: realtimeContentAccessCheck extends an access check of the current row to the content that
+// is sent: when the row differs from the captured snapshot, the snapshot has to pass the rules too.
+// The row is compared after every check, because it can change between two subscribers of one event.
+func realtimeContentAccessCheck(app core.App, snapshot string, current realtimeAccessCheck) realtimeAccessCheck {
+	return func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
+		allowed, err := current(record, requestInfo, rule)
+		if err != nil || !allowed || snapshot == "" || realtimeAllowsAnyContent(record, requestInfo, rule) {
+			return allowed, err
+		}
+		// judge the content that is sent, the row may have changed since it was read
+		allowed, err = realtimeCheckRecordSnapshotAccess(app, record, snapshot, requestInfo, rule)
+		if err == nil && (allowed || !realtimeUsesBackRelation(requestInfo, rule)) {
+			return allowed, nil
+		}
+		// back relations do not resolve against a snapshot: an unchanged row was
+		// already authorized above
+		if stored, storedErr := realtimeRecordSnapshot(app, record.Collection(), record.Id); storedErr == nil && stored == snapshot {
+			return true, nil
+		}
+		return allowed, err
+	}
+}
+
+// ruxbase: realtimeAllowsAnyContent reports whether no content of the record can be excluded for the
+// subscriber, so that checking the current row is enough.
+func realtimeAllowsAnyContent(record *core.Record, requestInfo *core.RequestInfo, rule *string) bool {
+	if requestInfo.HasSuperuserAuth() {
+		return true
+	}
+	return rule != nil && *rule == "" && requestInfo.Query[search.FilterQueryParam] == "" &&
+		!record.Collection().IsTenantScoped()
+}
+
+func realtimeUsesBackRelation(requestInfo *core.RequestInfo, rule *string) bool {
+	const marker = "_via_"
+	return (rule != nil && strings.Contains(*rule, marker)) || strings.Contains(requestInfo.Query[search.FilterQueryParam], marker)
+}
+
+// ruxbase: realtimeStoredRecord is a record together with the stored row it was
+// built from, so that the content can be authorized exactly as it is sent.
+type realtimeStoredRecord struct {
+	record   *core.Record
+	snapshot string
+}
+
+// realtimeStoredRecords loads the current rows of the ids (missing rows are omitted).
+func realtimeStoredRecords(app core.App, collection *core.Collection, ids []string) (map[string]realtimeStoredRecord, error) {
+	values := make([]any, len(ids))
+	for i, id := range ids {
+		values[i] = id
+	}
+	var rows []struct {
+		Id       string `db:"id"`
+		Snapshot string `db:"snapshot"`
+	}
+	err := app.ConcurrentDB().
+		Select("t.id", "to_jsonb([[t]].*)::text AS [[snapshot]]").
+		From(collection.Name + " t").
+		Where(dbx.In("t.id", values...)).
+		All(&rows)
+	if err != nil {
+		return nil, err
+	}
+	records := make(map[string]realtimeStoredRecord, len(rows))
+	for _, row := range rows {
+		record, err := realtimeCapturedRecord(collection, row.Snapshot)
+		if err != nil {
+			return nil, err
+		}
+		records[row.Id] = realtimeStoredRecord{record: record, snapshot: row.Snapshot}
+	}
+	return records, nil
+}
+
 // prepare returns the delivery of one released row (nil when there is nothing to
 // deliver). A row that cannot be delivered because the database failed is
 // recorded as a replay gap so a later reconnect from an older cursor requires a
 // resync instead of silently skipping it.
-func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLocalOp, cols map[string]*core.Collection, loaded map[string]map[string]*core.Record, collectionErr, loadErr error, repeatedDelete bool) realtimeClientDelivery {
+func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLocalOp, cols map[string]*core.Collection, loaded map[string]map[string]realtimeStoredRecord, collectionErr, loadErr error, repeatedDelete bool) realtimeClientDelivery {
 	col := cols[ev.CollectionId]
 	cursor := ev.cursor()
 	order := ev.key()
@@ -784,7 +860,12 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 				gap("load", loadErr)
 				return realtimeClientDelivery{}
 			}
-			rec = loaded[col.Id][ev.RecordId]
+			stored := loaded[col.Id][ev.RecordId]
+			rec = stored.record
+			if ev.Snapshot == "" {
+				// ruxbase: authorize the loaded row, not the one found at delivery
+				ev.Snapshot = stored.snapshot
+			}
 		}
 		if ev.Snapshot != "" && !haveLocalSnapshot {
 			// Preserve each mutation's payload across writer loss. Authorization
@@ -806,9 +887,9 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 		}
 		// ruxbase: col was loaded for this batch, no further lookup is needed
 		rec = realtimeBindRecord(rec, col)
-		d, err := realtimeBoundRecordDeliverer(f.app, ev.Op, getDryCacheKey(ev.Op, rec), rec, true, false, func(r *core.Record, info *core.RequestInfo, rule *string) (bool, error) {
+		d, err := realtimeBoundRecordDeliverer(f.app, ev.Op, getDryCacheKey(ev.Op, rec), rec, true, false, realtimeContentAccessCheck(f.app, ev.Snapshot, func(r *core.Record, info *core.RequestInfo, rule *string) (bool, error) {
 			return realtimeCheckRecordAccess(f.app, r, info, rule)
-		}, cursor, orderPtr)
+		}), cursor, orderPtr)
 		if err != nil {
 			f.app.Logger().Debug("Failed to prepare record mutation", slog.String("operation", ev.Op), slog.String("id", rec.Id), slog.String("error", err.Error()))
 		}
