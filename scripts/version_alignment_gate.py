@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import hashlib
 import json
 import re
 import subprocess
@@ -21,6 +22,16 @@ UPSTREAM_MODULE = "ganigeorgiev.com/pocketbase/pocketbase"
 # Used only while UPSTREAM_GIT is unavailable, see verify_official_range.
 UPSTREAM_OBJECT_MIRROR = "https://github.com/pocketbase/pocketbase"
 MODULE_PROXY = "https://proxy.golang.org"
+# Commits of two releases that were cloned from UPSTREAM_GIT while it was up and
+# that the mirror never received (upstream/evidence/v0.43.3-provenance.md).
+# No other version may be added without a new owner decision.
+PRESERVED_OBJECTS = {
+    "bundle": Path(__file__).resolve().parent.parent / "upstream/objects/pocketbase-v0.43.1-v0.43.3.bundle",
+    "sha256": "226f5a704601f85aa08a121ca8bce8b8fcc26ee1a2259d3c081ebe9c328db32f",
+    "prerequisite": "8e44a21343687c926bc03aadf19e64cf2065ad5d",
+    "tags": {"v0.43.2": "e8c0117a0cd66d425b7a3d29764fa0ca3c550c6a",
+             "v0.43.3": "4149fda8c52905f09fdfc8e8265aa56c3f057016"},
+}
 ARCHIVE_TAGS = {"v1.0.0", "v1.1.0"}
 CLASSIFICATIONS = {
     "DIRECT_IMPORT", "ADAPTED_IMPORT", "NOT_APPLICABLE", "DEPENDENCY_UPDATE",
@@ -82,7 +93,24 @@ def is_listable(repository):
     return True
 
 
-def verify_official_range(manifest, commits, *, canonical=UPSTREAM_GIT, mirror=UPSTREAM_OBJECT_MIRROR, origin=module_origin):
+def fetch_with_preserved(mirror, depth, manifest, preserved):
+    """Fetch the older history from the mirror and the target from the preserved bundle."""
+    baseline, target = manifest["ancestry_baseline_version"], manifest["integrated_version"]
+    bundle = Path(preserved["bundle"])
+    require(hashlib.sha256(bundle.read_bytes()).hexdigest() == preserved["sha256"], "preserved bundle differs from its pinned hash")
+    tmp = fetch_upstream(mirror, depth, [f"{manifest['known_tags'][baseline]['commit']}:refs/tags/{baseline}",
+                                         f"{preserved['prerequisite']}:refs/preserved/prerequisite"])
+    try:
+        git(tmp.name, "-c", "fetch.fsckObjects=true", "fetch", "--quiet", "--no-tags", str(bundle),
+            f"refs/tags/{target}:refs/tags/{target}")
+    except BaseException:
+        tmp.cleanup()
+        raise
+    return tmp
+
+
+def verify_official_range(manifest, commits, *, canonical=UPSTREAM_GIT, mirror=UPSTREAM_OBJECT_MIRROR, origin=module_origin,
+                          preserved=PRESERVED_OBJECTS):
     """Verify the pinned tags and the complete commit range. Never update local tags.
 
     The official endpoint is authoritative: whatever it answers is what counts.
@@ -90,6 +118,8 @@ def verify_official_range(manifest, commits, *, canonical=UPSTREAM_GIT, mirror=U
     its tag by the Go module proxy, as read from that same endpoint, and the
     content-addressed objects are fetched by commit ID from the mirror. The
     fallback cannot see a tag moved upstream after the proxy recorded it.
+    If the mirror lacks the target commit and it is one of PRESERVED_OBJECTS,
+    that commit and its history come from the pinned bundle in this repository.
     """
     target = manifest["integrated_version"]
     baseline = manifest["ancestry_baseline_version"]
@@ -110,7 +140,14 @@ def verify_official_range(manifest, commits, *, canonical=UPSTREAM_GIT, mirror=U
             record = origin(tag)
             require(isinstance(record, dict) and record.get("Version") == tag and record.get("Origin") == expected,
                     f"the Go module proxy does not attest the pinned {tag} commit")
-        fetched = fetch_upstream(mirror, depth, [f"{manifest['known_tags'][tag]['commit']}:refs/tags/{tag}" for tag in set(tags)])
+        try:
+            fetched = fetch_upstream(mirror, depth, [f"{manifest['known_tags'][tag]['commit']}:refs/tags/{tag}" for tag in set(tags)])
+        except subprocess.CalledProcessError:
+            if preserved["tags"].get(target) != manifest["known_tags"][target]["commit"]:
+                raise
+            source = "module-proxy+preserved-objects"
+            print(f"Version alignment: {mirror} lacks {target}, using the preserved bundle", file=sys.stderr)
+            fetched = fetch_with_preserved(mirror, depth, manifest, preserved)
 
     with fetched as tmp:
         for tag in tags:
