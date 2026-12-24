@@ -298,10 +298,13 @@ jobs:
             ${{ runner.temp }}/sbom
           if-no-files-found: error
 
+      # .builds is a hidden directory, which upload-artifact skips
+      - name: Collect the Windows archives
+        run: mkdir "$RUNNER_TEMP/windows" && cp .builds/ruxbase*_windows_amd64.zip "$RUNNER_TEMP/windows/"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-archives
-          path: .builds/ruxbase*_windows_amd64.zip
+          path: ${{ runner.temp }}/windows/*.zip
           if-no-files-found: error
 
   # the released Windows archive on a real Windows host
