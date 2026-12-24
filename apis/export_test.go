@@ -52,3 +52,16 @@ func RealtimeCurrentEndPosition(app core.App) (RealtimeJournalPosition, error) {
 	_, pos, err := (&realtimeFrontier{app: app}).currentEndPosition()
 	return pos, err
 }
+
+// RealtimeReleaseDeletedRow releases a journal delete row the way an instance
+// without prepared messages of it does, for the tests.
+func RealtimeReleaseDeletedRow(app core.App, collection *core.Collection, recordId, snapshot string) error {
+	event := realtimeReplayStoredEvent{Op: "delete", CollectionId: collection.Id, RecordId: recordId, Snapshot: snapshot}
+	event.Id, event.Xid = "rt.test", "1"
+	cols := map[string]*core.Collection{collection.Id: collection}
+	delivery := (&realtimeFrontier{app: app}).prepare(event, nil, cols, nil, nil, nil, false)
+	if delivery.commit == nil {
+		return nil
+	}
+	return realtimeFanOut(app, []realtimeClientDelivery{delivery}, false)
+}

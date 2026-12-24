@@ -29,6 +29,7 @@ Publication requires, for the exact release commit:
 | Twelve minute two node stability run: reads, writes, deletes, denied requests, realtime resumes; no crash, stall, unauthorized or cross tenant result, lost event or unbounded growth | `stability (17)`, `stability (18)` |
 | One bounded Quick and one bounded Standard benchmark with no errors or missing events | `performance (quick)`, `performance (standard)` |
 | Secret scan, dependency audit, archive and binary inspection, checksums, SBOMs, installation smoke test | `supply-chain` |
+| Windows release archive: embedded database, upgrade from the published release, dump/restore and SQLite import | `windows-runtime` |
 
 `scripts/release_publication_gate.py` reads the qualification run from GitHub. It
 requires the latest run for the exact commit to have passed every job, and the

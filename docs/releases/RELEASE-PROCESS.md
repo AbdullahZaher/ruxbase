@@ -110,6 +110,8 @@ Only when the endpoint cannot even be listed, the gate requires the Go module pr
 
 The owner has selected [agent-based certification](../roadmap/SOLO-MAINTAINER-CERTIFICATION.md). The preflight (`scripts/release_publication_gate.py`) no longer requires a separate auditor GitHub account; it requires an A11 agent certification record, a separate later owner authorization, a passing `agent-certification` status from the owner's certification App on the release-preparation PR head whose tree equals the release tree, a committed A11 report matching the record's checksum, and a `main` ruleset that requires that status with up-to-date branches. Historical releases and their human-review evidence remain unchanged.
 
+If the mirror also lacks the target commit, the gate reads it from the hash-pinned bundle in `upstream/objects/`. This is limited to v0.43.2 and v0.43.3; see `upstream/evidence/v0.43.3-provenance.md`.
+
 ## 4. Independent Maintenance & Hotfix Workflow (`vX.Y.Z-rN`)
 
 Ruxbase MUST ship urgent fixes immediately without waiting for PocketBase when addressing:

@@ -1,5 +1,5 @@
-# Passing tests of PocketBase v0.43.1 (commit 8e44a21) on SQLite.
-# go test -json -count=1 ./... with go1.27.0 darwin/arm64, 2026-12-13: 5141 results.
+# Passing tests of PocketBase v0.43.3 (commit 4149fda8) on SQLite.
+# go test -json -count=1 ./... with go1.27.5 darwin/arm64, 2026-12-24: 5147 results.
 # Format: <package relative to the module root>	<test/subtest>. Reference list for the compatibility checks.
 # Run dependent parts of the names are normalized: 0x?, time.Date(?), ext:?, boundary=?, _?.txt and <datetime>.
 .	TestNew
@@ -1853,6 +1853,7 @@
 ./core	TestFileFieldColumnType/multiple
 ./core	TestFileFieldColumnType/single
 ./core	TestFileFieldColumnType/single_(zero)
+./core	TestFileFieldCreateRecordWithManyFileFields
 ./core	TestFileFieldDriverValue
 ./core	TestFileFieldDriverValue/0_<nil>_false
 ./core	TestFileFieldDriverValue/10_123_true

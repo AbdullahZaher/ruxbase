@@ -19,8 +19,8 @@ class VersionAlignmentGateTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.manifest_path = self.root / "upstream/pocketbase.json"
         for rel in (
-            "upstream/pocketbase.json", "upstream/ledger/v0.40.6-to-v0.43.1.json", "UPSTREAM.lock.json",
-            "tests/golden/pocketbase-v0.43.1-tests.txt", "docs/COMPATIBILITY.md",
+            "upstream/pocketbase.json", "upstream/ledger/v0.40.6-to-v0.43.3.json", "UPSTREAM.lock.json",
+            "tests/golden/pocketbase-v0.43.3-tests.txt", "docs/COMPATIBILITY.md",
         ):
             dst = self.root / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -29,7 +29,8 @@ class VersionAlignmentGateTests(unittest.TestCase):
         self.base = self.manifest["ruxbase_base_version"]
         # every scenario starts from an unprepared candidate, whatever state the checkout is in
         self.update_manifest(release_qualification_status="candidate_pending_human_approval",
-                             last_certified_upstream_version=None, last_merged_upstream_version="v0.42.3")
+                             last_certified_upstream_version=None, last_merged_upstream_version="v0.42.3",
+                             published_ruxbase_version=None, published_upstream_baseline=None)
         assets = self.root / "ui/dist/assets"
         assets.mkdir(parents=True)
         self.bundle = assets / "index-test.js"

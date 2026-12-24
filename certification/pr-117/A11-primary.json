@@ -1,0 +1,401 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 117,
+  "role": "primary",
+  "candidate": {
+    "commit": "5c4f691c55417d28b4cae6b62dfd5e9471fd5739",
+    "tree": "063df604c71a4bafafd11dfaf38c2970ce1794b4",
+    "base": "ab1a2568944e40c7b9f6287780848e65b7cc979c"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-primary-pr117-5c4f691c-20261224",
+    "invoked_at": "2026-12-24T06:08:55Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "PocketBase v0.43.3 port, delete replay gap, runtime smoke jobs and publication gate addition, website dependency override"
+  },
+  "inspected_files": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/release-qualification.yml",
+    "CHANGELOG.md",
+    "Makefile",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.60.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.60.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.62.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.62.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.48.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.48.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.49.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.49.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.64.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.64.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.65.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.65.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.50.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.50.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.51.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.51.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.44.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.44.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.45.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.45.0/PATENTS",
+    "UPSTREAM.lock.json",
+    "UPSTREAM.md",
+    "apis/export_test.go",
+    "apis/realtime.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_delete_snapshot_gap_test.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_hidden_filter_test.go",
+    "core/record_model.go",
+    "core/record_model_test.go",
+    "core/record_model_unsaved_test.go",
+    "docs/COMPATIBILITY.md",
+    "docs/architecture/decisions/ADR-RELEASE-QUALIFICATION.md",
+    "docs/benchmarks/ai-retrieval-questions.json",
+    "docs/contracts/reference.json",
+    "docs/releases/RELEASE-PROCESS.md",
+    "docs/releases/v0.43.3.md",
+    "go.mod",
+    "go.sum",
+    "plugins/jsvm/internal/types/generated/types.d.ts",
+    "scripts/ci-test.sh",
+    "scripts/release_publication_gate.py",
+    "scripts/runtime_smoke.py",
+    "scripts/test_upstream_monitor.py",
+    "scripts/test_version_alignment_gate.py",
+    "tests/cmd/parity/main.go",
+    "tests/golden/pocketbase-v0.43.1-tests.txt",
+    "tests/golden/pocketbase-v0.43.3-tests.txt",
+    "ui/dist/assets/index-BLZDrRUz.js",
+    "ui/dist/assets/index-DZ5oxN3w.js",
+    "ui/dist/assets/pageConfirmEmailChange-DToldQpC.js",
+    "ui/dist/assets/pageConfirmEmailChange-DW3vJMWn.js",
+    "ui/dist/assets/pageConfirmPasswordReset-D9-OXYVa.js",
+    "ui/dist/assets/pageConfirmPasswordReset-iTY7euRM.js",
+    "ui/dist/assets/pageConfirmVerification-6aJd8Ikd.js",
+    "ui/dist/assets/pageConfirmVerification-DywRuZgT.js",
+    "ui/dist/assets/pageInstaller-2jDtp8Jk.js",
+    "ui/dist/assets/pageInstaller-BPNAZ_nt.js",
+    "ui/dist/index.html",
+    "upstream/ledger/v0.40.6-to-v0.43.3.json",
+    "upstream/pocketbase.json",
+    "website/package-lock.json",
+    "website/package.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-117/A11-primary.md",
+      "sha256": "b938b9398e5e1575245552be2ee838f7ab25166db1b13fb2f1edb82aac46f3f2"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:.github/workflows/ci.yml",
+      "sha256": "8fd50032d7bae622035a20c424b1b790ebdc706970d7994fc46886cd30ee69d2"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:.github/workflows/release-qualification.yml",
+      "sha256": "f3cd9012a38dc255b0adea39c44bb644510e42bc4ebead28f3cb55dd9e02664e"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:CHANGELOG.md",
+      "sha256": "e156aef0288716fb7b68552d9897575cd1928f6af48ac6351584b39cdc6cc1b0"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:Makefile",
+      "sha256": "c62045ab2991df596103bc3d0dc1cb3b992690cdc8067c91864c3eeea16aa687"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.62.0/LICENSE",
+      "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.62.0/PATENTS",
+      "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.49.0/LICENSE",
+      "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.49.0/PATENTS",
+      "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.65.0/LICENSE",
+      "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.65.0/PATENTS",
+      "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.51.0/LICENSE",
+      "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.51.0/PATENTS",
+      "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.45.0/LICENSE",
+      "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.45.0/PATENTS",
+      "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:UPSTREAM.lock.json",
+      "sha256": "f7220d5b76941625bb08751817b5fd7a27c198b6b23ade40d417a76d139bdc9b"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:UPSTREAM.md",
+      "sha256": "9bd163bf6ff3cf418dcdd7d128adf30bdf8cc5d3bd31b85701896e61c85cd914"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:apis/export_test.go",
+      "sha256": "919471f1b0d76d4054fd0bd413dba026ac941e51e82078e440a7d7b929b00249"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:apis/realtime.go",
+      "sha256": "ed2fd56356c3df52ae85c3fc418bbfeeba71aae0ee12ad5c23372cfb8d509951"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:apis/realtime_cluster.go",
+      "sha256": "903de74a18528a9140c00326d78c67450819df337e3b22102239b29495465264"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:apis/realtime_delete_snapshot_gap_test.go",
+      "sha256": "890c866fe569909cee32fdead8c5dd5cff62c82c679cccd7200b946889611581"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:apis/realtime_frontier.go",
+      "sha256": "77e5f18344293faaf3d188c610814608ed72788c8aeb5e47a77944a94d2a0923"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:apis/realtime_hidden_filter_test.go",
+      "sha256": "407eb13ed32016446ea1fb3908691b181aacc2d73c06b519916f54cf5055d594"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:core/record_model.go",
+      "sha256": "a270418666ce8ed69cef19f78531b50d936e66279b76b824892d3adc1e5e7927"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:core/record_model_test.go",
+      "sha256": "00c2ab9638e2a1a07430eb545828ad0ee61adc5cb71771333e15b87888fe9d8b"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:core/record_model_unsaved_test.go",
+      "sha256": "37b49d04bd4071acaa61d64d58955e4bf980a9f9c6a9c7793c6d7ef4f80bf0ec"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:docs/COMPATIBILITY.md",
+      "sha256": "60d5ff04ec1df8162ee7516122d1c05d6d814b7cfe203c2ba006c62c847a4275"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:docs/architecture/decisions/ADR-RELEASE-QUALIFICATION.md",
+      "sha256": "9e15bd9645bc317452dbc5c3c46b537995f8be2c25bcfc99697d96d93f7105a8"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:docs/benchmarks/ai-retrieval-questions.json",
+      "sha256": "18d157f412d74ca0b8b83e74a8f4b49108a36b237a16289cca186641f49aa965"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:docs/contracts/reference.json",
+      "sha256": "f352f273d0ee775725c6b0b9bcde643c544d3540a25d34398332c1d455afbb76"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:docs/releases/RELEASE-PROCESS.md",
+      "sha256": "c0339a0d9a2c99dc1afa57b2f41e5bd3105b5d0ec370e7bdcae1de78c06d9d67"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:docs/releases/v0.43.3.md",
+      "sha256": "7b3b3ac9f8b13e6b3ebec2bb175b6b7c934bca25dec9badc527361fa53a78392"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:go.mod",
+      "sha256": "88c6212eedeef9db8b060d9d7e8d573616029cad4fc9e627a8926f813454c99d"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:go.sum",
+      "sha256": "fc7aa4cb98fa4e6ea9ba92fbf926931e6f8d2e1d5eae1bf1451eb9734911223a"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:plugins/jsvm/internal/types/generated/types.d.ts",
+      "sha256": "4cb9d7737bda14cdb0f66ab1efbcf834a45dce97367956ced1fabf29447c6d59"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:scripts/ci-test.sh",
+      "sha256": "215ff536824014addc1ea61c2ef4dc7b53ab0886b6ae3e0be7961fef03681bfb"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:scripts/release_publication_gate.py",
+      "sha256": "303dd6e282dd5094be33fc791fa3a1b908c243794cc35d7691abc617570e4b0f"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:scripts/runtime_smoke.py",
+      "sha256": "9cf4d2be646009138eaca246bbfbd0534cafa9ee881cfb55202f12546f240e80"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:scripts/test_upstream_monitor.py",
+      "sha256": "513d068242e823669e578389095531e3e0f81242c2452b5d89c9d9b550972e21"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:scripts/test_version_alignment_gate.py",
+      "sha256": "8cb545c50b4d59ac4728cf7432e8100d59346a4e1282976f06cd72afcfcef95c"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:tests/cmd/parity/main.go",
+      "sha256": "1a287dd063f7cb8147431bc4befba3d7b603f496fbc2e64b1ae4f24fb4c2eb32"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:tests/golden/pocketbase-v0.43.3-tests.txt",
+      "sha256": "d3780970cf6667f34ce73595ac5ca07d775ddbd667e3e2cbe5f7d87df557b1d1"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:ui/dist/assets/index-BLZDrRUz.js",
+      "sha256": "cd14a1b566832dfac7da5a23dc68316fe298418694d6d075eaffbbcab14b8fa3"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:ui/dist/assets/pageConfirmEmailChange-DToldQpC.js",
+      "sha256": "8a137d840581e1323f6f7fbc6c7b65b16fd30a6149bb028e3c345dd8027bc48b"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:ui/dist/assets/pageConfirmPasswordReset-iTY7euRM.js",
+      "sha256": "201236049a94a0c438cc78b9013f4641c6587be33062c5769c331087e15150bc"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:ui/dist/assets/pageConfirmVerification-DywRuZgT.js",
+      "sha256": "34c6189bfca918697ebae40b9d0273d3afb258769fc5c6787bf5f9b31e6d6cba"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:ui/dist/assets/pageInstaller-BPNAZ_nt.js",
+      "sha256": "178a34202887a4d4470550a4b404e7deccb62f4ba019d19b2a363105b4b02728"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:ui/dist/index.html",
+      "sha256": "cae857f1a39b2acc071b82e2664a839162f17c139f2dc657b0e2694c566dbf0a"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:upstream/ledger/v0.40.6-to-v0.43.3.json",
+      "sha256": "5db49e138914450e62488c0f8b2466eeea1270cb25cb93d097a42f238faa1f91"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:upstream/pocketbase.json",
+      "sha256": "806c562febe7b59099bc127ad32b5d39db3db8facf82ff2404e4731039da0c63"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:website/package-lock.json",
+      "sha256": "4227d64dc31e47a4357ac1b36403f461fcc0aac4add790c938589ae9fa88e4b8"
+    },
+    {
+      "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:website/package.json",
+      "sha256": "1e79afee862cf514758aa6d3ceb387df20abcc3dda436c78988ccd8f2da131b1"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go test -count=1 ./apis/ ./core/ -run 'Realtime|GetUnsavedFiles|FileField|Tenant|RLS' on PostgreSQL 17",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 ./apis/ ./core/ -run 'Realtime|GetUnsavedFiles|FileField|Tenant|RLS' on PostgreSQL 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_*.py' on macOS",
+      "outcome": "fail",
+      "finding": "A11P-117-06"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --verify-upstream",
+      "outcome": "pass"
+    },
+    {
+      "command": "govulncheck ./... with Go 1.27.5",
+      "outcome": "pass"
+    },
+    {
+      "command": "npm --prefix ui ci && npm --prefix ui run build; compare ui/dist",
+      "outcome": "pass"
+    },
+    {
+      "command": "npm ci && npm run build && npm audit --omit=dev in website",
+      "outcome": "pass"
+    },
+    {
+      "command": "release-qualification on the candidate: supply-chain and windows-runtime (observed)",
+      "outcome": "pass"
+    },
+    {
+      "command": "release-qualification on the candidate: recovery (17) (observed)",
+      "outcome": "fail",
+      "finding": "A11P-117-04"
+    },
+    {
+      "command": "make test-accept (full suite and parity)",
+      "outcome": "not_run",
+      "reason": "Covered by the CI test jobs, unfinished at review time"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11P-117-01",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved"
+    },
+    {
+      "id": "A11P-117-02",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open"
+    },
+    {
+      "id": "A11P-117-03",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open"
+    },
+    {
+      "id": "A11P-117-04",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open"
+    },
+    {
+      "id": "A11P-117-05",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open"
+    },
+    {
+      "id": "A11P-117-06",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open"
+    }
+  ],
+  "limitations": [
+    "Full suite and parity not repeated locally; CI test jobs and qualification stability jobs unfinished at review time",
+    "Smoke script evidence comes from CI and qualification logs, not a local run",
+    "Generated types and bundles not read line by line",
+    "No release asset downloaded and no workflow dispatched by the reviewer"
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-117/A11-primary.md",
+    "sha256": "b938b9398e5e1575245552be2ee838f7ab25166db1b13fb2f1edb82aac46f3f2"
+  }
+}

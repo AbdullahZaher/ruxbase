@@ -332,7 +332,7 @@ class UpstreamMonitorTests(unittest.TestCase):
         self.assertEqual(state["schema_version"], 2)
         self.assertEqual(state["version_policy"], "upstream-aligned-pocketbase")
         self.assertEqual(state["integrated_version"], state["ruxbase_base_version"])
-        self.assertIsNone(state["published_ruxbase_version"])
+        self.assertRegex(state["published_ruxbase_version"], r"^v\d+\.\d+\.\d+(-r\d+)?$")
         self.assertIn(state["last_certified_upstream_version"], {None, state["integrated_version"]})
         self.assertIn(state["last_merged_upstream_version"], {state["integrated_version"], "v0.42.3"})
 

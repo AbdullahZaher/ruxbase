@@ -1121,11 +1121,11 @@ func TestRecordGetUnsavedFiles(t *testing.T) {
 	}{
 		{
 			"",
-			"null",
+			"[]", // ruxbase: PocketBase v0.43.2
 		},
 		{
 			"title",
-			"null",
+			"[]", // ruxbase: PocketBase v0.43.2
 		},
 		{
 			"files",

@@ -1,7 +1,7 @@
 # ruxbase and PocketBase (upstream)
 
 ruxbase is a fork of [PocketBase](https://ganigeorgiev.com/pocketbase/pocketbase)
-(migrated from historical `github.com/pocketbase/pocketbase`; original ancestry **v0.40.6** commit `9d281cc`, selectively synchronized through **v0.43.1** commit `8e44a21`, MIT, see [NOTICE.md](NOTICE.md)). This guide
+(migrated from historical `github.com/pocketbase/pocketbase`; original ancestry **v0.40.6** commit `9d281cc`, selectively synchronized through **v0.43.3** commit `4149fda`, MIT, see [NOTICE.md](NOTICE.md)). This guide
 lists what ruxbase changes in the PocketBase code and how to bring the changes
 of a new PocketBase version.
 
@@ -15,8 +15,8 @@ No third-party fork is a synchronization source or required runtime dependency.
 Ordinary third-party libraries remain subject to their own dependency and
 license policies.
 
-The historical Git ancestry baseline is PocketBase `v0.40.6` (`9d281ccaba65f2686eb7b0b614ccda72d1116a1b`). This synchronization candidate targets PocketBase **`v0.43.1`** (`8e44a21343687c926bc03aadf19e64cf2065ad5d`); a candidate target is not a merged or published release. See
-[`UPSTREAM.lock.json`](UPSTREAM.lock.json), [`upstream/pocketbase.json`](upstream/pocketbase.json), and [`upstream/ledger/v0.40.6-to-v0.43.1.json`](upstream/ledger/v0.40.6-to-v0.43.1.json).
+The historical Git ancestry baseline is PocketBase `v0.40.6` (`9d281ccaba65f2686eb7b0b614ccda72d1116a1b`). This synchronization candidate targets PocketBase **`v0.43.3`** (`4149fda8c52905f09fdfc8e8265aa56c3f057016`); a candidate target is not a merged or published release. See
+[`UPSTREAM.lock.json`](UPSTREAM.lock.json), [`upstream/pocketbase.json`](upstream/pocketbase.json), and [`upstream/ledger/v0.40.6-to-v0.43.3.json`](upstream/ledger/v0.40.6-to-v0.43.3.json).
 
 The repository was initialized from snapshots. The official `v0.40.6` reference is
 a Git ancestor of canonical `main` through
@@ -130,8 +130,8 @@ The main changes by area:
   `git diff upstream/v0.40.6 main -- <file>`.
 - The fixtures are `tests/data/data.pg.sql`, generated from the PocketBase test
   data (`tests/data/data.db`) by `scripts/gen-fixtures.sh`.
-- `tests/golden/pocketbase-v0.43.1-tests.txt` lists the tests that pass in
-  PocketBase v0.43.1. `go run ./tests/cmd/parity` checks that each of them
+- `tests/golden/pocketbase-v0.43.3-tests.txt` lists the tests that pass in
+  PocketBase v0.43.3. `go run ./tests/cmd/parity` checks that each of them
   passes in ruxbase, or is skipped with a `ruxbase: <reason>` message, or is
   listed with its reason in `tests/golden/parity-renamed.txt`.
 - `tests/golden/api/` has the responses of the PocketBase v0.40.6 API scenarios.
@@ -197,7 +197,7 @@ The main changes by area:
    - run the PocketBase tests of the new tag on SQLite in a Linux container
      (`go test -json -count=1 ./...`) and generate the new list of passing
      tests, with the same format and normalizations as
-     `tests/golden/pocketbase-v0.43.1-tests.txt` (see `tests/cmd/parity`);
+     `tests/golden/pocketbase-v0.43.3-tests.txt` (see `tests/cmd/parity`);
    - capture the API responses of the new tag: copy `tests/golden.go` and the
      `captureGolden` call of `tests/api.go` to a checkout of the tag, run its
      tests with `RUXBASE_GOLDEN=write` and then `RUXBASE_GOLDEN=merge` (to mask

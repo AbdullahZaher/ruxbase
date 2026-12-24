@@ -29,7 +29,7 @@ CI_JOBS = {
 QUALIFICATION_WORKFLOW = "release-qualification.yml"
 QUALIFICATION_JOBS = {
     "race", "recovery (17)", "recovery (18)", "stability (17)", "stability (18)",
-    "performance (quick)", "performance (standard)", "supply-chain",
+    "performance (quick)", "performance (standard)", "supply-chain", "windows-runtime",
 }
 
 
