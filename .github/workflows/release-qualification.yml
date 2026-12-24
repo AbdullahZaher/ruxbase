@@ -83,6 +83,30 @@ jobs:
             TestRealtime_ClusterListenReconnectUnderDisconnect \
             TestRealtime_ReconnectWithValidCursorReplaysEvents \
             TestRelease_CoreSelfHostedIntegratedJourney
+      - name: Upgrade from the published release, restore and PocketBase import
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          previous=$(jq -er .published_ruxbase_version upstream/pocketbase.json)
+          upstream=$(jq -er .integrated_version upstream/pocketbase.json)
+          archive="ruxbase_${previous#v}_linux_amd64.zip"
+          gh release download "$previous" -R "$GITHUB_REPOSITORY" -p "$archive" -D "$RUNNER_TEMP/previous"
+          gh release verify-asset "$previous" "$RUNNER_TEMP/previous/$archive" -R "$GITHUB_REPOSITORY"
+          unzip -q "$RUNNER_TEMP/previous/$archive" ruxbase -d "$RUNNER_TEMP/previous"
+          # the upstream module is verified by the Go checksum database
+          GOBIN="$RUNNER_TEMP/upstream" go install "ganigeorgiev.com/pocketbase/pocketbase/examples/base@$upstream"
+          go build -o "$RUNNER_TEMP/ruxbase" ./examples/base
+          go build -o "$RUNNER_TEMP/ruxbase-import" ./cmd/ruxbase-import
+          for db in smoke smoke_restore smoke_import; do
+            docker exec ruxbase_ci psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE $db OWNER ruxbase_app"
+            docker exec ruxbase_ci psql -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION vector; CREATE EXTENSION pgcrypto"
+          done
+          url() { echo "postgres://ruxbase_app:$APP_PASSWORD@localhost:5432/$1?sslmode=disable"; }
+          python3 scripts/runtime_smoke.py --server "$RUNNER_TEMP/ruxbase" --database-url "$(url smoke)" \
+            --upgrade-from "$RUNNER_TEMP/previous/ruxbase" --restore-database-url "$(url smoke_restore)" \
+            --importer "$RUNNER_TEMP/ruxbase-import" --import-database-url "$(url smoke_import)" \
+            --pocketbase "$RUNNER_TEMP/upstream/base"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

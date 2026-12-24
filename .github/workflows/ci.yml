@@ -108,6 +108,17 @@ jobs:
           RUXBASE_TEST_EMBEDDED: '1'
         run: go test -count=1 -v -run "TestDevPostgres|TestShouldUseDevPostgres|TestResetDevPostgres" .
 
+      # the built binaries, with the embedded Postgres
+      - name: Runtime smoke test
+        shell: bash
+        run: |
+          suffix=""
+          if [ "$RUNNER_OS" = Windows ]; then suffix=.exe; fi
+          go build -o "ruxbase$suffix" ./examples/base
+          go build -o "ruxbase-import$suffix" ./cmd/ruxbase-import
+          "./ruxbase-import$suffix" -version
+          python scripts/runtime_smoke.py --server "./ruxbase$suffix" --dev
+
   # the release archives of the two binaries (the main one without SQLite)
   release-snapshot:
     runs-on: ubuntu-latest
@@ -452,3 +463,17 @@ jobs:
             echo "the ruxbase binary must not depend on a SQLite driver"
             exit 1
           fi
+
+      # restart, dump/restore and SQLite import with the built binaries
+      - name: Binary smoke and importer integration test
+        run: |
+          for db in smoke smoke_restore smoke_import; do
+            docker exec ruxbase_ci psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE $db OWNER ruxbase_app"
+            docker exec ruxbase_ci psql -U postgres -d "$db" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION vector; CREATE EXTENSION pgcrypto"
+          done
+          go build -o "$RUNNER_TEMP/ruxbase" ./examples/base
+          go build -o "$RUNNER_TEMP/ruxbase-import" ./cmd/ruxbase-import
+          url() { echo "postgres://ruxbase_app:$APP_PASSWORD@localhost:5432/$1?sslmode=disable"; }
+          python3 scripts/runtime_smoke.py --server "$RUNNER_TEMP/ruxbase" --database-url "$(url smoke)" \
+            --restore-database-url "$(url smoke_restore)" --importer "$RUNNER_TEMP/ruxbase-import" \
+            --import-database-url "$(url smoke_import)" --pb-data tests/data
