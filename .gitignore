@@ -50,6 +50,8 @@ pg_data/
 *.dump
 *.sql.gz
 *.bundle
+# preserved upstream commits, see upstream/evidence
+!upstream/objects/*.bundle
 
 # local logs, reports and generated analysis output
 /*.log
