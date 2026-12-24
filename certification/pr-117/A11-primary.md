@@ -8,7 +8,7 @@ Base: ab1a2568944e40c7b9f6287780848e65b7cc979c
 
 Port of PocketBase v0.43.3 with its ledger, golden test list, manifest, dependencies and dashboard bundles; a replay gap for delete events whose stored snapshot cannot be used; scripts/runtime_smoke.py with CI and qualification jobs, including windows-runtime added to the publication gate; and a css-what override for the website. The change is critical (workflows, scripts, module files). 51 files differ from the base.
 
-The candidate moved twice during the review (bc109108, then b1ba738d, then 5c4f691c). Both later steps change only .github/workflows/release-qualification.yml, which was compared line by line. Go, script, dashboard and website results gathered on the earlier commits therefore apply to the candidate.
+The candidate moved twice during the review (bc109108, then b1ba738d, then 5c4f691c). Both later steps change only .github/workflows/release-qualification.yml, which was compared line by line. Go, script, dashboard and website results gathered on the earlier commits therefore apply to the candidate. The review was first requested on bc109108, starting 2026-12-24T05:52:08Z. The request for the candidate was received at 2026-12-24T06:08:55Z, which is the invocation time recorded in the JSON record.
 
 ## What was checked
 

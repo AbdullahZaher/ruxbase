@@ -12,7 +12,7 @@
     "name": "A11",
     "model": "claude-sonnet-5-6",
     "session_id": "a11-primary-pr117-5c4f691c-20261224",
-    "invoked_at": "2026-12-24T05:52:08Z"
+    "invoked_at": "2026-12-24T06:08:55Z"
   },
   "independence": {
     "participated_in_implementation": false,
@@ -81,7 +81,7 @@
   "evidence": [
     {
       "ref": "certification/pr-117/A11-primary.md",
-      "sha256": "8505f45145192e91486ef42e5fc7f313edde43ed1afcc8edf3020dff495d2615"
+      "sha256": "f2c6b3988af1bb68e625d820f7e7c1910c4ff39576eb8779e3a0390908515194"
     },
     {
       "ref": "git:5c4f691c55417d28b4cae6b62dfd5e9471fd5739:.github/workflows/ci.yml",
@@ -380,6 +380,6 @@
   "verdict": "PASS",
   "report": {
     "path": "certification/pr-117/A11-primary.md",
-    "sha256": "8505f45145192e91486ef42e5fc7f313edde43ed1afcc8edf3020dff495d2615"
+    "sha256": "f2c6b3988af1bb68e625d820f7e7c1910c4ff39576eb8779e3a0390908515194"
   }
 }
