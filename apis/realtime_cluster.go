@@ -494,7 +494,7 @@ func realtimeSnapshotMatchesFilter(app core.App, record *core.Record, snapshot s
 		return false, nil
 	}
 
-	ok, err := realtimeSnapshotMatches(app, record, snapshot, requestInfo, filter, false)
+	ok, err := realtimeSnapshotMatches(app, record, snapshot, requestInfo, filter, requestInfo.HasSuperuserAuth())
 	if err != nil && realtimeFilterEvaluationError(err) {
 		realtimeFilterFailure(app, err) // ruxbase
 		return false, nil

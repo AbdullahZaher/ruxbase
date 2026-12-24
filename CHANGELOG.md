@@ -1,3 +1,13 @@
+## Ruxbase v0.43.3
+
+Synchronized with upstream PocketBase `v0.43.3`. The file handling security fix of
+PocketBase v0.43.2 and v0.43.3 already shipped in Ruxbase v0.43.1.
+
+- Superuser realtime subscription filters can use hidden fields, also for events
+  from other instances. Other clients still cannot.
+- `record.GetUnsavedFiles(field)` always returns a list, also for JS hooks.
+- Updated `golang.org/x/crypto`, `image`, `net`, `sys` and `text`.
+
 ## Ruxbase v0.43.1
 
 The first public release of Ruxbase. Upstream PocketBase changes are listed in the sections below.

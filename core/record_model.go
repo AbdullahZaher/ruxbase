@@ -1005,7 +1005,12 @@ func (m *Record) GetUnsavedFiles(key string) []*filesystem.File {
 
 	values, _ := m.Get(key).([]*filesystem.File)
 
-	return values
+	if values != nil {
+		return values
+	}
+
+	// ruxbase: PocketBase v0.43.2, always a non-nil value for consistent APIs in the JSVM
+	return []*filesystem.File{}
 }
 
 // Deprecated: replaced with GetUnsavedFiles.

@@ -19,8 +19,8 @@ class VersionAlignmentGateTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.manifest_path = self.root / "upstream/pocketbase.json"
         for rel in (
-            "upstream/pocketbase.json", "upstream/ledger/v0.40.6-to-v0.43.1.json", "UPSTREAM.lock.json",
-            "tests/golden/pocketbase-v0.43.1-tests.txt", "docs/COMPATIBILITY.md",
+            "upstream/pocketbase.json", "upstream/ledger/v0.40.6-to-v0.43.3.json", "UPSTREAM.lock.json",
+            "tests/golden/pocketbase-v0.43.3-tests.txt", "docs/COMPATIBILITY.md",
         ):
             dst = self.root / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
