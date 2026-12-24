@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "role": "secondary",
+  "pr": 118,
+  "candidate": {
+    "commit": "e5d78ce16f6b00b456a8a6f8bce992f15bef4aca",
+    "tree": "70cb9d808899e45ed826aad8f0a0197ece53ecd3",
+    "base": "d913e75d07451a2a11cc6b553703df4965335475"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr118-e5d78ce1-20261224T184241Z",
+    "invoked_at": "2026-12-24T18:42:41Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "Access checks of realtime event delivery, with tests and documentation."
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/export_test.go",
+    "apis/realtime.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_delete_rules_test.go",
+    "apis/realtime_durability.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_loaded_rules_test.go",
+    "apis/realtime_schema_change_test.go",
+    "apis/realtime_snapshot_shape_test.go",
+    "apis/realtime_version_rules_test.go",
+    "apis/realtime_window_rules_test.go",
+    "docs/contracts/reference.json",
+    "docs/releases/v0.43.3.md"
+  ],
+  "evidence": [
+    {
+      "ref": "a11-secondary-logs/build-vet.log",
+      "sha256": "83557625cb1665baeba2c00a85952f7837b1fe468f5618d6e49d4c751dcca9b9"
+    },
+    {
+      "ref": "a11-secondary-logs/newtests_pg17.log",
+      "sha256": "f40cf3122ebed12171e876d0d7b025addc06235b19b78fb96727d3dc90bcc7f7"
+    },
+    {
+      "ref": "a11-secondary-logs/newtests_pg18.log",
+      "sha256": "6cf3c6fba7ecd9a3b7f3b93f49f1dd636a92988529da8b31d96cb01290b65847"
+    },
+    {
+      "ref": "a11-secondary-logs/revert_prev.log",
+      "sha256": "04ba9ce4046f7616450edaf4c37b466a3f910a57d59f61ed5be83eeffbb7f9e0"
+    },
+    {
+      "ref": "a11-secondary-logs/schema_probes.log",
+      "sha256": "e9e884792cf771ca5271bf37f00a2208e7e13ec7cb285aa371b694b738d4ca86"
+    },
+    {
+      "ref": "a11-secondary-logs/schema_probes_base.log",
+      "sha256": "8c0efcdc1ecd2844dfa1417508804192fc1e37799b150247de0eab55eaa8bc18"
+    },
+    {
+      "ref": "a11-secondary-logs/delta-build-vet.log",
+      "sha256": "291faaa3776255e481905f45057bf24f9ee5da348f118380e1a3ece67805702b"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "new tests of the pull request in ./apis (PostgreSQL 17 and 18, run on beddf361)",
+      "outcome": "pass"
+    },
+    {
+      "command": "tests added or changed since an earlier candidate fail on it where behavior changed (PostgreSQL 18, run on beddf361)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go build ./... ; go vet ./apis ; gofmt -l apis ; version alignment gate",
+      "outcome": "pass"
+    },
+    {
+      "command": "additional probes of uncommon column configurations (PostgreSQL 18, run on beddf361)",
+      "outcome": "fail",
+      "finding": "A11S-10"
+    },
+    {
+      "command": "full test suite, end to end and SDK tests",
+      "outcome": "not_run",
+      "reason": "verified separately"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11S-1",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "A stored row is read as a whole."
+    },
+    {
+      "id": "A11S-2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "The content that is sent is judged directly for ordinary rules."
+    },
+    {
+      "id": "A11S-3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "A stored row comparison that depends on session settings remains for some rules."
+    },
+    {
+      "id": "A11S-4",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Events that cannot be verified are signalled to the client."
+    },
+    {
+      "id": "A11S-5",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Valid collection schemas that lost events now receive them."
+    },
+    {
+      "id": "A11S-6",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "A narrower naming case remains for long relation paths."
+    },
+    {
+      "id": "A11S-7",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "A sync listing judges older entries differently; cost of the added checks not measured by this review."
+    },
+    {
+      "id": "A11S-8",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "With the optional replication source one naming case closes streams more often than needed."
+    },
+    {
+      "id": "A11S-9",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "An uncommon database column configuration now fails closed."
+    },
+    {
+      "id": "A11S-10",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "With uncommon column configurations some permitted events are not delivered or need a resynchronization."
+    }
+  ],
+  "limitations": [
+    "Database tests ran on beddf361 and were not repeated on this commit.",
+    "Performance was not measured and the figures in the release notes were not verified.",
+    "Logical replication itself was not run.",
+    "The coverage of required columns and the reuse of the prepared statement were assessed by reading the code."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-118/A11-secondary.md",
+    "sha256": "46eeab258d787a2346d2de8969d92228506ab6b56f78f710c19d63b3c8d95865"
+  }
+}

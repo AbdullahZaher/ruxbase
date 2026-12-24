@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 118,
+  "role": "primary",
+  "candidate": {
+    "commit": "e5d78ce16f6b00b456a8a6f8bce992f15bef4aca",
+    "tree": "70cb9d808899e45ed826aad8f0a0197ece53ecd3",
+    "base": "d913e75d07451a2a11cc6b553703df4965335475"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-primary-pr118-e5d78ce1-20261224",
+    "invoked_at": "2026-12-24T18:41:09Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "Realtime delivery content authorization across live, replay, cluster, replication and delete paths"
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/export_test.go",
+    "apis/realtime.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_delete_rules_test.go",
+    "apis/realtime_durability.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_loaded_rules_test.go",
+    "apis/realtime_schema_change_test.go",
+    "apis/realtime_snapshot_shape_test.go",
+    "apis/realtime_version_rules_test.go",
+    "apis/realtime_window_rules_test.go",
+    "docs/contracts/reference.json",
+    "docs/releases/v0.43.3.md"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-118/A11-primary.md",
+      "sha256": "9c38b8eacbc79c687553ac9df7b48127c6c146d22e4bcd05eb6cffaadc1dfdd6"
+    },
+    {
+      "ref": "git:e5d78ce16f6b00b456a8a6f8bce992f15bef4aca:CHANGELOG.md",
+      "sha256": "c67ddd14a7324f5162324b0c59c82a75651f8284535ace709c8e8bcdcf8f1a0b"
+    },
+    {
+      "ref": "git:e5d78ce16f6b00b456a8a6f8bce992f15bef4aca:apis/export_test.go",
+      "sha256": "966047a57b679c3fa7d08ee27bf1c4446270da6ec4377c7fa38c8acd782c21ad"
+    },
+    {
+      "ref": "git:e5d78ce16f6b00b456a8a6f8bce992f15bef4aca:apis/realtime.go",
+      "sha256": "a4d2f46f793ad4c552448fb56c100aee4b01d03d105cbdf4a4ac83cf7fc55889"
+    },
+    {
+      "ref": "git:e5d78ce16f6b00b456a8a6f8bce992f15bef4aca:apis/realtime_cluster.go",
+      "sha256": "258443999d94c5c2e2c748be7c5a95c576b1cef9f1e77aa428d77a6ab5512113"
+    },
+    {
+      "ref": "git:e5d78ce16f6b00b456a8a6f8bce992f15bef4aca:apis/realtime_delete_rules_test.go",
+      "sha256": "27c9ba690dcd97a5a557f37452a3020d9f4378913eebf44603b911b4e9a48ae3"
+    },
+    {
+      "ref": "git:e5d78ce16f6b00b456a8a6f8bce992f15bef4aca:apis/realtime_durability.go",
+      "sha256": "6ca3632012d44726afd49347c390a8940dc8cfdd809143dabac4c9e5ebcacc54"
+    },
+    {
+      "ref": "git:e5d78ce16f6b00b456a8a6f8bce992f15bef4aca:apis/realtime_frontier.go",
+      "sha256": "8dc6a8104c6ef5ffbf68413c6b55d709f1ee84b635808b4ca4cd45d1ddc35903"
+    },
+    {
+      "ref": "git:e5d78ce16f6b00b456a8a6f8bce992f15bef4aca:apis/realtime_loaded_rules_test.go",
+      "sha256": "77cbc21cbda2dd1bb36f3ff2b042424b6c544578ed5f879776b00ba8d44e9c24"
+    },
+    {
+      "ref": "git:e5d78ce16f6b00b456a8a6f8bce992f15bef4aca:apis/realtime_schema_change_test.go",
+      "sha256": "5b1b4d95604b6ac1ba662bc92343e82a723ed12e55642d923cb036067d0b2036"
+    },
+    {
+      "ref": "git:e5d78ce16f6b00b456a8a6f8bce992f15bef4aca:apis/realtime_snapshot_shape_test.go",
+      "sha256": "05bbac1971cd85c4d68383683c9517e461c0046b2260edfc77a7cad722df08ca"
+    },
+    {
+      "ref": "git:e5d78ce16f6b00b456a8a6f8bce992f15bef4aca:apis/realtime_version_rules_test.go",
+      "sha256": "1633371301b80999f8967aceac4398d55952075f620597bc1ff01df799294751"
+    },
+    {
+      "ref": "git:e5d78ce16f6b00b456a8a6f8bce992f15bef4aca:apis/realtime_window_rules_test.go",
+      "sha256": "e0f3f037aa6ae260bcc821a10d0ba0726d5364799575441ebb783f95b3b2250d"
+    },
+    {
+      "ref": "git:e5d78ce16f6b00b456a8a6f8bce992f15bef4aca:docs/contracts/reference.json",
+      "sha256": "9172218531c9a937263594ccb3f421a16e077f14ff36f62a034a2dda65674b3a"
+    },
+    {
+      "ref": "git:e5d78ce16f6b00b456a8a6f8bce992f15bef4aca:docs/releases/v0.43.3.md",
+      "sha256": "d3bbd272d9ee29b51c87d84505a6698cb317a7c6bf61775ebcab03086a09dc3a"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go test -count=1 ./apis -run 'Realtime|Sync' (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 ./apis -run 'Realtime|Sync' (PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./apis, gofmt -l apis, scripts/check-sql-patterns.sh",
+      "outcome": "pass"
+    },
+    {
+      "command": "full repository suite, parity, SDK, strict RLS and race runs",
+      "outcome": "not_run",
+      "reason": "outside the bounded scope of this review; verification of the candidate runs separately"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11P-118-01",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "Evaluation of earlier record versions failed for some name lengths"
+    },
+    {
+      "id": "A11P-118-02",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Queued events across concurrent schema changes"
+    },
+    {
+      "id": "A11P-118-03",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Separate statements for unchanged rows under back relation rules"
+    },
+    {
+      "id": "A11P-118-04",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "Evaluation cost grows with record size and subscriber count"
+    },
+    {
+      "id": "A11P-118-05",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "Permitted delete events with the replication source for collections with search columns"
+    },
+    {
+      "id": "A11P-118-06",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Long field names"
+    },
+    {
+      "id": "A11P-118-07",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Resynchronization after a field change"
+    },
+    {
+      "id": "A11P-118-08",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "Rules over one kind of database-computed column and captured rows"
+    },
+    {
+      "id": "A11P-118-09",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Streams closed or resynchronization required more widely than needed"
+    },
+    {
+      "id": "A11P-118-10",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "Replication deletes withheld when rule or filter text contains a search column name"
+    },
+    {
+      "id": "A11P-118-11",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "Events withheld for rules over computed columns that are never captured"
+    },
+    {
+      "id": "A11P-118-12",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Captured rows are matched to columns by name"
+    }
+  ],
+  "limitations": [
+    "The full repository suite, the PocketBase parity comparison, the JavaScript SDK suite and the strict row level security runs were not executed by this review.",
+    "The reviewer probes, including those of the replication source and of computed columns, ran on beddf361 and earlier candidates, not on this one.",
+    "Multiple instances were not run as separate processes.",
+    "Performance and memory were not measured, and the figures in the release note were not checked.",
+    "The race detector was not run on this candidate."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-118/A11-primary.md",
+    "sha256": "9c38b8eacbc79c687553ac9df7b48127c6c146d22e4bcd05eb6cffaadc1dfdd6"
+  }
+}
