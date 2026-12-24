@@ -1,0 +1,127 @@
+{
+ "schema_version": 1,
+ "kind": "A11_AGENT_CERTIFICATION",
+ "pr": 115,
+ "role": "primary",
+ "candidate": {
+  "commit": "7d813f8ba781cbf8efac2898547ba92b95763c8f",
+  "tree": "5826908ac86b940047080b51e89a2d6cae8afb7a",
+  "base": "3362ae8d6e35b65d12337f7325137ac95e5c6408"
+ },
+ "agent": {
+  "name": "A11",
+  "model": "claude-sonnet-5-6",
+  "session_id": "a11-primary-pr115-7d813f8b-20261224-r2",
+  "invoked_at": "2026-12-24T04:00:09Z"
+ },
+ "independence": {
+  "participated_in_implementation": false,
+  "read_only": true,
+  "implementer_session_ids": [
+   "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+  ]
+ },
+ "scope": {
+  "critical": true,
+  "description": "release workflow recovery: attestation retry, existing release detection, verification only path"
+ },
+ "inspected_files": [
+  ".github/workflows/release.yaml",
+  "docs/releases/RELEASE-PROCESS.md",
+  "scripts/release_state.py",
+  "scripts/test_release_recovery.py",
+  "scripts/verify_published_release.py"
+ ],
+ "evidence": [
+  {
+   "ref": "certification/pr-115/A11-primary.md",
+   "sha256": "4641e7b8b68600fd3b267035f9361b1d90e3ffa60e3d4037c1974499dac12372"
+  },
+  {
+   "ref": "git:7d813f8ba781cbf8efac2898547ba92b95763c8f:.github/workflows/release.yaml",
+   "sha256": "9b1f99c173973822fbbb2b358e9a0c13273def93a4d982ce1f387d4cb60c90e4"
+  },
+  {
+   "ref": "git:7d813f8ba781cbf8efac2898547ba92b95763c8f:docs/releases/RELEASE-PROCESS.md",
+   "sha256": "f9b112f6508e2a04c143b49f523732f06de3d12053ca563fdbbc429045723a4f"
+  },
+  {
+   "ref": "git:7d813f8ba781cbf8efac2898547ba92b95763c8f:scripts/release_state.py",
+   "sha256": "6ece0add9d3e8183353799568653b89b0661f67c6033765537cedde570d2d6ff"
+  },
+  {
+   "ref": "git:7d813f8ba781cbf8efac2898547ba92b95763c8f:scripts/test_release_recovery.py",
+   "sha256": "8d55cea366b933db04d1c76da3fcfa3c0daa258106ddc44b4d61fdd0c04fdffb"
+  },
+  {
+   "ref": "git:7d813f8ba781cbf8efac2898547ba92b95763c8f:scripts/verify_published_release.py",
+   "sha256": "8fa5b5ef989b397e7ff0eefdff8719550126fa0c3a9d4b77b5a5a26806635447"
+  }
+ ],
+ "tests_executed": [
+  {
+   "command": "python3 -m unittest discover -p 'test_release*.py' in scripts",
+   "outcome": "pass"
+  },
+  {
+   "command": "expected asset names compared with the published release asset names",
+   "outcome": "pass"
+  },
+  {
+   "command": "[round 1] release_state.py on the live release listing",
+   "outcome": "pass"
+  },
+  {
+   "command": "[round 1] gh release verify of the published release",
+   "outcome": "pass"
+  },
+  {
+   "command": "verify_published_release.py end to end and release workflow run",
+   "outcome": "not_run",
+   "reason": "cosign is not installed on the review host and no workflow may be dispatched"
+  }
+ ],
+ "findings": [
+  {
+   "id": "A11P-115-01",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-115-02",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-115-03",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-115-04",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-115-05",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  }
+ ],
+ "limitations": [
+  "No workflow run was made for this candidate.",
+  "The signature checks of the new verification script were not run.",
+  "Rerun artifact behaviour was not tested.",
+  "This review does not certify production readiness."
+ ],
+ "verdict": "PASS",
+ "report": {
+  "path": "certification/pr-115/A11-primary.md",
+  "sha256": "4641e7b8b68600fd3b267035f9361b1d90e3ffa60e3d4037c1974499dac12372"
+ }
+}

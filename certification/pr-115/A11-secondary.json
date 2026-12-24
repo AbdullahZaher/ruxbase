@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 115,
+  "role": "secondary",
+  "candidate": {
+    "commit": "7d813f8ba781cbf8efac2898547ba92b95763c8f",
+    "tree": "5826908ac86b940047080b51e89a2d6cae8afb7a",
+    "base": "3362ae8d6e35b65d12337f7325137ac95e5c6408"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr115-7d813f8b-20261224T040009Z",
+    "invoked_at": "2026-12-24T04:00:09Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "release workflow recovery: existing release detection, verification-only mode, attestation retries"
+  },
+  "inspected_files": [
+    ".github/workflows/release.yaml",
+    "docs/releases/RELEASE-PROCESS.md",
+    "scripts/release_state.py",
+    "scripts/test_release_recovery.py",
+    "scripts/verify_published_release.py"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-115/A11-secondary.md",
+      "sha256": "3e008ae792fe8ce27c57df28f2beecef957598dd784d2d0072f149f69880b0e1"
+    },
+    {
+      "ref": "a11-secondary-logs/mutation-probes.log",
+      "sha256": "7704fd4414fa8d61639c9e5b253e1a74d9efd2135148073ab196821187aa8af6"
+    },
+    {
+      "ref": "a11-secondary-logs/release-tests.log",
+      "sha256": "37a7b5f9fea4267c14325f501b133a4c4024342eb0721e5bccb99eaa894bf534"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_release*.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "mutation probes on a private copy",
+      "outcome": "pass"
+    },
+    {
+      "command": "expected asset set compared with the published v0.43.1 release metadata",
+      "outcome": "pass"
+    }
+  ],
+  "findings": [
+    {
+      "id": "P1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "verifier does not tie the signed asset set to the tag version or the expected platforms"
+    },
+    {
+      "id": "P2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "several verifier and workflow protections are not pinned by tests"
+    },
+    {
+      "id": "P3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "drafts are refused in publish, not in preflight"
+    },
+    {
+      "id": "P4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "verification-only runs ignore the record inputs and end green"
+    },
+    {
+      "id": "P5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "platform lists are not compared with the build configuration"
+    }
+  ],
+  "limitations": [
+    "No workflow was dispatched; the new jobs have not run on GitHub.",
+    "The verifier was not run end to end against the published release.",
+    "Draft visibility was not tested with a read-only token.",
+    "CI results were not checked; Go tests were not run."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-115/A11-secondary.md",
+    "sha256": "3e008ae792fe8ce27c57df28f2beecef957598dd784d2d0072f149f69880b0e1"
+  }
+}
