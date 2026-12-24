@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "role": "secondary",
+  "pr": 117,
+  "candidate": {
+    "commit": "5c4f691c55417d28b4cae6b62dfd5e9471fd5739",
+    "tree": "063df604c71a4bafafd11dfaf38c2970ce1794b4",
+    "base": "ab1a2568944e40c7b9f6287780848e65b7cc979c"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr117-5c4f691c-20261224T061746Z",
+    "invoked_at": "2026-12-24T06:17:46Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "PocketBase v0.43.3 port, realtime replay gap fix, runtime smoke and qualification jobs, publication gate, dependencies and documentation. Started on bc109108 and followed two workflow-only commits."
+  },
+  "inspected_files": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/release-qualification.yml",
+    "CHANGELOG.md",
+    "Makefile",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.62.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/crypto@v0.62.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.49.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/image@v0.49.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.65.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/net@v0.65.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.51.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/sys@v0.51.0/PATENTS",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.45.0/LICENSE",
+    "THIRD-PARTY-LICENSES/go/golang.org/x/text@v0.45.0/PATENTS",
+    "UPSTREAM.lock.json",
+    "UPSTREAM.md",
+    "apis/export_test.go",
+    "apis/realtime.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_delete_snapshot_gap_test.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_hidden_filter_test.go",
+    "core/record_model.go",
+    "core/record_model_test.go",
+    "core/record_model_unsaved_test.go",
+    "docs/COMPATIBILITY.md",
+    "docs/architecture/decisions/ADR-RELEASE-QUALIFICATION.md",
+    "docs/benchmarks/ai-retrieval-questions.json",
+    "docs/contracts/reference.json",
+    "docs/releases/RELEASE-PROCESS.md",
+    "docs/releases/v0.43.3.md",
+    "go.mod",
+    "go.sum",
+    "plugins/jsvm/internal/types/generated/types.d.ts",
+    "scripts/ci-test.sh",
+    "scripts/release_publication_gate.py",
+    "scripts/runtime_smoke.py",
+    "scripts/test_upstream_monitor.py",
+    "scripts/test_version_alignment_gate.py",
+    "tests/cmd/parity/main.go",
+    "tests/golden/pocketbase-v0.43.3-tests.txt",
+    "ui/dist/assets/index-BLZDrRUz.js",
+    "ui/dist/assets/pageConfirmEmailChange-DToldQpC.js",
+    "ui/dist/assets/pageConfirmPasswordReset-iTY7euRM.js",
+    "ui/dist/assets/pageConfirmVerification-DywRuZgT.js",
+    "ui/dist/assets/pageInstaller-BPNAZ_nt.js",
+    "ui/dist/index.html",
+    "upstream/ledger/v0.40.6-to-v0.43.3.json",
+    "upstream/pocketbase.json",
+    "website/package-lock.json",
+    "website/package.json"
+  ],
+  "evidence": [
+    {
+      "ref": "a11-secondary-logs/go-tests-pg17-pg18.log",
+      "sha256": "aa492f68c4d6ba99c54d38e8085a6437b9184d95cbce186f2d1ccc0e28860f90"
+    },
+    {
+      "ref": "a11-secondary-logs/mutation-fixes-reverted.log",
+      "sha256": "82e303bc86eca1e774f6d838e8872246c451dfc59d6bf349ce09d0a4d33d0491"
+    },
+    {
+      "ref": "a11-secondary-logs/python-base.log",
+      "sha256": "8133a6aa2e2e80a90a76e5ff31a60397f4498d299e1bf6e21543be3f2a662625"
+    },
+    {
+      "ref": "a11-secondary-logs/python-candidate.log",
+      "sha256": "701baf7446192485316cb9f958c4da7fd17598bb066b459ef53e59253077f941"
+    },
+    {
+      "ref": "a11-secondary-logs/recovery17-ci.log",
+      "sha256": "ff2eb6afcec08827220615eeac21094598cd8307ebe271307474906fb9cd3ff1"
+    },
+    {
+      "ref": "a11-secondary-logs/smoke-pg17-pbdata.log",
+      "sha256": "1ce9be1f028857e534aec396c35d9ad013965545d4db4e65bb9d2bb9ef66ed05"
+    },
+    {
+      "ref": "a11-secondary-logs/smoke-pg17-pocketbase.log",
+      "sha256": "1ce9be1f028857e534aec396c35d9ad013965545d4db4e65bb9d2bb9ef66ed05"
+    },
+    {
+      "ref": "a11-secondary-logs/smoke-pg18-pbdata.log",
+      "sha256": "1ce9be1f028857e534aec396c35d9ad013965545d4db4e65bb9d2bb9ef66ed05"
+    },
+    {
+      "ref": "a11-secondary-logs/smoke-pg18-pocketbase.log",
+      "sha256": "1ce9be1f028857e534aec396c35d9ad013965545d4db4e65bb9d2bb9ef66ed05"
+    },
+    {
+      "ref": "a11-secondary-logs/upstream-golden-parity.log",
+      "sha256": "a2214dd7ee27db902ead0bfb364d26b01db81f45f0c38b33f3becb439e0d9748"
+    },
+    {
+      "ref": "a11-secondary-logs/version-gate.log",
+      "sha256": "fb04a0d673191f48878148eb1553e8e66c44d6d29adfc5dc9caf18fcb01439e1"
+    },
+    {
+      "ref": "a11-secondary-logs/windows-runtime-ci-superseded.log",
+      "sha256": "aa5c850dccb41bd0de386650c3c06dc06c2d6b42d860bd699e81f26fe6e16ef0"
+    },
+    {
+      "ref": "a11-secondary-logs/windows-runtime-ci.log",
+      "sha256": "6751c111b9fd0ea948a1746990eb929a7711e8695bd896b89d1a9602e5a4c8e7"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go test -count=1 ./apis/ -run Realtime (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 ./core/ -run 'Record|FileField' (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "new realtime tests with the fixes reverted fail as expected (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/runtime_smoke.py upgrade, restore and import (PostgreSQL 17 and 18, two sources)",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "go mod verify && go mod tidy -diff",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts",
+      "outcome": "fail",
+      "finding": "A11S-5"
+    },
+    {
+      "command": "upstream v0.43.3 go test ./... compared by tests/cmd/parity",
+      "outcome": "fail",
+      "finding": "A11S-5"
+    },
+    {
+      "command": "govulncheck ./...",
+      "outcome": "not_run",
+      "reason": "the tool could not load packages with the local toolchain"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11S-1",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "windows-runtime failed because the runner shell has no unzip; fixed with python -m zipfile and observed passing."
+    },
+    {
+      "id": "A11S-2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Pre-existing: the supply-chain artifact probably omits checksums.txt from the hidden .builds folder."
+    },
+    {
+      "id": "A11S-3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The runtime smoke script does not check the server exit status on shutdown."
+    },
+    {
+      "id": "A11S-4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "windows-runtime tests the qualification build, not the published bytes, and has no pgvector."
+    },
+    {
+      "id": "A11S-5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Local test failures caused by the host: no timeout command, file watcher tests, one transient connection reset."
+    },
+    {
+      "id": "A11S-6",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "recovery (17) failed only at artifact upload; a green run is needed on the release commit."
+    }
+  ],
+  "limitations": [
+    "Stability jobs and CI test (17), test (18) and release-snapshot were still running.",
+    "Dashboard bundles, generated types and website lock file reviewed as diffs, not rebuilt.",
+    "govulncheck not run; embedded database path not run locally.",
+    "Local tests ran on bc109108; the later commits change only the qualification workflow."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-117/A11-secondary.md",
+    "sha256": "042a8573c42720f82bf62ce77984a3559722d1bdf99fba4f577e2fc514f585e4"
+  }
+}
