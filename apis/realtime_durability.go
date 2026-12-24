@@ -169,7 +169,7 @@ func realtimeCapturedRecord(collection *core.Collection, snapshot string) (*core
 	}
 	record := core.NewRecord(collection)
 	for _, field := range collection.Fields {
-		raw, exists := columns[field.GetName()]
+		raw, exists := columns[realtimeColumnName(field.GetName())]
 		var input any
 		if exists && string(raw) != "null" {
 			text := string(raw)

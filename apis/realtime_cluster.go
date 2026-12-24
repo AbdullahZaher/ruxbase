@@ -3,6 +3,7 @@ package apis
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -294,7 +295,7 @@ func realtimeRecordSnapshot(app core.App, collection *core.Collection, pk any) (
 	var snapshot string
 
 	err := db.NewQuery(fmt.Sprintf(
-		"SELECT to_jsonb([[t]])::text FROM {{%s}} [[t]] WHERE [[t.id]] = {:id}",
+		"SELECT to_jsonb([[t]].*)::text FROM {{%s}} [[t]] WHERE [[t.id]] = {:id}",
 		inflector.Columnify(collection.Name),
 	)).Bind(dbx.Params{"id": fmt.Sprint(pk)}).Row(&snapshot)
 
@@ -366,13 +367,15 @@ func realtimeHandleClusterRecordMessage(app core.App, payload string) error {
 			return err
 		}
 
-		record, err := app.FindRecordById(collection, recordId)
+		rows, err := realtimeStoredRecords(app, collection, []string{recordId})
 		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return nil // already deleted
-			}
 			return err
 		}
+		stored, ok := rows[recordId]
+		if !ok {
+			return nil // already deleted
+		}
+		record := stored.record
 
 		if action == "update" && collection.IsAuth() {
 			if err := realtimeUpdateClientsAuth(app, record); err != nil {
@@ -380,7 +383,7 @@ func realtimeHandleClusterRecordMessage(app core.App, payload string) error {
 			}
 		}
 
-		return realtimeBroadcastRecord(app, action, record, false, realtimeUnbackedCursor())
+		return realtimeBroadcastStoredRecord(app, action, stored, realtimeUnbackedCursor())
 	case len(parts) == 3 && parts[0] == "delete":
 		// delete|eventId|collectionName
 		return realtimeWakeFrontier(app)
@@ -423,6 +426,50 @@ func realtimeDeletedSnapshotDelivery(app core.App, collection *core.Collection, 
 	return realtimeBoundRecordDeliverer(app, "delete", getDryCacheKey("delete", record), record, true, false, canAccess, cursor, order)
 }
 
+// errRealtimeSnapshotIncomplete reports a captured row that cannot be judged: a
+// column added or renamed after the capture would otherwise read as null.
+var errRealtimeSnapshotIncomplete = errors.New("the captured record does not carry every column used by the collection")
+
+// realtimeSnapshotHasColumns reports whether the snapshot carries the value of
+// every column that the rule or filter expression may name.
+func realtimeSnapshotHasColumns(collection *core.Collection, snapshot, expression string) bool {
+	if expression == "" {
+		return true
+	}
+	var columns map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(snapshot), &columns); err != nil {
+		return false
+	}
+	expression = strings.ToLower(expression)
+	for _, field := range collection.Fields {
+		if !strings.Contains(expression, strings.ToLower(field.GetName())) {
+			continue
+		}
+		raw, ok := columns[realtimeColumnName(field.GetName())]
+		if !ok {
+			return false
+		}
+		// a virtual generated column is captured as null
+		if g, is := field.(interface{ IsGenerated() bool }); is && g.IsGenerated() && string(raw) == "null" {
+			return false
+		}
+	}
+	return true
+}
+
+// realtimeColumnName returns the column name of a field as the database stores it.
+func realtimeColumnName(field string) string {
+	const maxIdentifierBytes = 63
+	if len(field) > maxIdentifierBytes {
+		return field[:maxIdentifierBytes]
+	}
+	return field
+}
+
+// ruxbase: the name of the row in the snapshot check is chosen once, so that the
+// statement text is stable and the prepared statements are reused.
+var realtimeSnapshotName = "__pb_rt__" + security.PseudorandomString(6)
+
 // realtimeSnapshotCTE returns a "WITH" fragment that defines cteName
 // as a single row of the collection table loaded from the json snapshot.
 func realtimeSnapshotCTE(cteName string, collectionName string, snapshot string) (string, dbx.Params) {
@@ -433,7 +480,7 @@ func realtimeSnapshotCTE(cteName string, collectionName string, snapshot string)
 	// depends on the table and it is invalidated if the collection table is recreated
 	// (otherwise it fails with "cache lookup failed for type")
 	withFrom := fmt.Sprintf(
-		"WITH {{%s}} AS (SELECT (jsonb_populate_record((SELECT [[__pb_rt_row]] FROM {{%s}} [[__pb_rt_row]] WHERE FALSE), {:%s}::jsonb)).*)",
+		"WITH {{%s}} AS (SELECT (jsonb_populate_record((SELECT [[__pb_rt_via_row]] FROM {{%s}} [[__pb_rt_via_row]] WHERE FALSE), {:%s}::jsonb)).*)",
 		inflector.Columnify(cteName),
 		inflector.Columnify(collectionName),
 		param,
@@ -468,6 +515,15 @@ func realtimeCheckRecordSnapshotAccess(
 	}
 
 	if accessRule == nil {
+		return false, nil
+	}
+
+	// ruxbase: a column missing from the snapshot would be judged as null
+	if !realtimeSnapshotHasColumns(record.Collection(), snapshot, *accessRule) {
+		return false, errRealtimeSnapshotIncomplete
+	}
+	// the client's own filter affects only this client
+	if !realtimeSnapshotHasColumns(record.Collection(), snapshot, requestInfo.Query[search.FilterQueryParam]) {
 		return false, nil
 	}
 
@@ -515,10 +571,10 @@ func realtimeSnapshotMatches(
 
 	// a different name so that the collection table can be still
 	// referenced by the rule (eg. with @collection.*)
-	dummyRandomPart := "__pb_rt__" + security.PseudorandomString(6)
+	dummyRandomPart := realtimeSnapshotName
 	dummyCollection := *collection
 	dummyCollection.Id += dummyRandomPart
-	dummyCollection.Name += inflector.Columnify(dummyRandomPart)
+	dummyCollection.Name = inflector.Columnify(dummyRandomPart) // ruxbase: short, derived aliases must fit the identifier limit
 
 	withFrom, params := realtimeSnapshotCTE(dummyCollection.Name, collection.Name, snapshot)
 
@@ -614,7 +670,7 @@ func realtimeBroadcastReplicationEvents(app core.App, ids []string) ([]string, e
 
 // realtimeReplicationEventsRecords loads the current records of the create
 // and update events (keyed by "<collectionId>/<recordId>").
-func realtimeReplicationEventsRecords(app core.App, events []*cluster.RealtimeEvent) (map[string]*core.Record, error) {
+func realtimeReplicationEventsRecords(app core.App, events []*cluster.RealtimeEvent) (map[string]realtimeStoredRecord, error) {
 	byCollection := map[string][]string{}
 	for _, event := range events {
 		if event.Op != "delete" {
@@ -622,7 +678,7 @@ func realtimeReplicationEventsRecords(app core.App, events []*cluster.RealtimeEv
 		}
 	}
 
-	result := make(map[string]*core.Record, len(events))
+	result := make(map[string]realtimeStoredRecord, len(events))
 
 	for collectionId, ids := range byCollection {
 		// note: the collection id could be the table name if it was not resolved by the leader
@@ -631,20 +687,20 @@ func realtimeReplicationEventsRecords(app core.App, events []*cluster.RealtimeEv
 			return nil, err
 		}
 
-		records, err := app.FindRecordsByIds(collection, ids)
+		records, err := realtimeStoredRecords(app, collection, ids)
 		if err != nil {
 			return nil, err
 		}
 
-		for _, record := range records {
-			result[collectionId+"/"+record.Id] = record
+		for id, stored := range records {
+			result[collectionId+"/"+id] = stored
 		}
 	}
 
 	return result, nil
 }
 
-func realtimeBroadcastReplicationEvent(app core.App, event *cluster.RealtimeEvent, records map[string]*core.Record) error {
+func realtimeBroadcastReplicationEvent(app core.App, event *cluster.RealtimeEvent, records map[string]realtimeStoredRecord) error {
 	// note: the collection id could be the table name if it was not resolved by the leader
 	collection, err := realtimeFindClusterCollection(app, event.CollectionId, event.CollectionId)
 	if err != nil {
@@ -656,7 +712,8 @@ func realtimeBroadcastReplicationEvent(app core.App, event *cluster.RealtimeEven
 		return realtimeBroadcastDeletedSnapshot(app, collection, event.Snapshot, cursor)
 	}
 
-	record, ok := records[event.CollectionId+"/"+event.RecordId]
+	stored, ok := records[event.CollectionId+"/"+event.RecordId]
+	record := stored.record
 	if !ok {
 		return nil // already deleted
 	}
@@ -667,5 +724,5 @@ func realtimeBroadcastReplicationEvent(app core.App, event *cluster.RealtimeEven
 		}
 	}
 
-	return realtimeBroadcastRecord(app, event.Op, record, false, cursor)
+	return realtimeBroadcastStoredRecord(app, event.Op, stored, cursor)
 }

@@ -1,5 +1,8 @@
 ## Ruxbase v0.43.3
 
+- Security: realtime event delivery now applies the collection access rules to record
+  content more strictly. See the security advisory of this release.
+
 Synchronized with upstream PocketBase `v0.43.3`. The file handling security fix of
 PocketBase v0.43.2 and v0.43.3 already shipped in Ruxbase v0.43.1.
 
