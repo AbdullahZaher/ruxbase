@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 116,
+  "role": "secondary",
+  "candidate": {
+    "commit": "28948d51d790954d9da13d2d8e29715c6e677458",
+    "tree": "0bf6acdb126144d2f2ccec809bb5e75aad03a101",
+    "base": "829fe3328d7cfb9eec17fd026c5377708ad6c898"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr116-28948d51-20261224T044349Z",
+    "invoked_at": "2026-12-24T04:43:49Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "upstream verification from preserved commits of PocketBase v0.43.2 and v0.43.3"
+  },
+  "inspected_files": [
+    ".gitignore",
+    "scripts/test_version_alignment_preserved.py",
+    "scripts/version_alignment_gate.py",
+    "upstream/evidence/v0.43.1-source-manifest.txt",
+    "upstream/evidence/v0.43.2-source-manifest.txt",
+    "upstream/evidence/v0.43.3-provenance.md",
+    "upstream/evidence/v0.43.3-source-manifest.txt",
+    "upstream/objects/pocketbase-v0.43.1-v0.43.3.bundle"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-116/A11-secondary.md",
+      "sha256": "9b33a13246320e1e6205bcdff6633c1f00811b4d85c3eb489b2405d327cf5ada"
+    },
+    {
+      "ref": "a11-secondary-logs/gate-end-to-end.log",
+      "sha256": "fc00c2ba9a4c9f4a4fc4d6de546a7d6f5f30d83baa0219c7439988cef785829e"
+    },
+    {
+      "ref": "a11-secondary-logs/module-h1.log",
+      "sha256": "2a1986c02ecfa0f07cd56453967958a227b2e4e8a6722b518931b8ce1649f163"
+    },
+    {
+      "ref": "a11-secondary-logs/mutations.log",
+      "sha256": "395fa0abf269534fd6e380cc5fc36443bc49003b051006d0450f61f8b2c4bab5"
+    },
+    {
+      "ref": "a11-secondary-logs/version-tests.log",
+      "sha256": "731cc2f47b7084effa152e0439f1fb26b26e8cc5700771da58154362508810a9"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_version*.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "Go module h1 of the three git trees compared with sum.golang.org",
+      "outcome": "pass"
+    },
+    {
+      "command": "end-to-end gate runs with real data and negative variants",
+      "outcome": "pass"
+    },
+    {
+      "command": "mutation probes of the preserved path",
+      "outcome": "pass"
+    }
+  ],
+  "findings": [
+    {
+      "id": "Q1",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "v0.43.2 cannot currently be the target because of its proxy record"
+    },
+    {
+      "id": "Q2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "preserved path runs on any mirror fetch failure"
+    },
+    {
+      "id": "Q3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "CI does not import the real bundle"
+    },
+    {
+      "id": "Q4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "evidence manifests are not checked automatically"
+    }
+  ],
+  "limitations": [
+    "Tags moved or releases withdrawn after the proxy record cannot be detected.",
+    "Upstream commits are unsigned.",
+    "The origin of the clone behind the bundle was not checked independently.",
+    "CI results were not checked; Go tests were not run."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-116/A11-secondary.md",
+    "sha256": "9b33a13246320e1e6205bcdff6633c1f00811b4d85c3eb489b2405d327cf5ada"
+  }
+}

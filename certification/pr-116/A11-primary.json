@@ -1,0 +1,132 @@
+{
+ "schema_version": 1,
+ "kind": "A11_AGENT_CERTIFICATION",
+ "pr": 116,
+ "role": "primary",
+ "candidate": {
+  "commit": "28948d51d790954d9da13d2d8e29715c6e677458",
+  "tree": "0bf6acdb126144d2f2ccec809bb5e75aad03a101",
+  "base": "829fe3328d7cfb9eec17fd026c5377708ad6c898"
+ },
+ "agent": {
+  "name": "A11",
+  "model": "claude-sonnet-5-6",
+  "session_id": "a11-primary-pr116-28948d51-20261224",
+  "invoked_at": "2026-12-24T04:43:49Z"
+ },
+ "independence": {
+  "participated_in_implementation": false,
+  "read_only": true,
+  "implementer_session_ids": [
+   "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+  ]
+ },
+ "scope": {
+  "critical": true,
+  "description": "preserved upstream commits fallback in the version alignment gate and provenance evidence"
+ },
+ "inspected_files": [
+  ".gitignore",
+  "scripts/test_version_alignment_preserved.py",
+  "scripts/version_alignment_gate.py",
+  "upstream/evidence/v0.43.1-source-manifest.txt",
+  "upstream/evidence/v0.43.2-source-manifest.txt",
+  "upstream/evidence/v0.43.3-provenance.md",
+  "upstream/evidence/v0.43.3-source-manifest.txt",
+  "upstream/objects/pocketbase-v0.43.1-v0.43.3.bundle"
+ ],
+ "evidence": [
+  {
+   "ref": "certification/pr-116/A11-primary.md",
+   "sha256": "aaeca7845aafe1438e3e72089d0003a511d2a15b082cafff1056b2975d323e85"
+  },
+  {
+   "ref": "git:28948d51d790954d9da13d2d8e29715c6e677458:.gitignore",
+   "sha256": "7444d687f04e3c8e71c6563e5f205de5c7fe108838f1e560e2e5b6a9de781d0a"
+  },
+  {
+   "ref": "git:28948d51d790954d9da13d2d8e29715c6e677458:scripts/test_version_alignment_preserved.py",
+   "sha256": "5f3b65e2baa9e30806f51844c65ddb4c355659c8a6949d9c322f79e0cfb2f817"
+  },
+  {
+   "ref": "git:28948d51d790954d9da13d2d8e29715c6e677458:scripts/version_alignment_gate.py",
+   "sha256": "a927867727f410ac0e021f9f9e96414f6e6bafb179aca615856a94f7eb5ec24c"
+  },
+  {
+   "ref": "git:28948d51d790954d9da13d2d8e29715c6e677458:upstream/evidence/v0.43.1-source-manifest.txt",
+   "sha256": "cce659653cd8fb145e3dec5e163253918ecc58d1cd13ae58bfc2746c96613693"
+  },
+  {
+   "ref": "git:28948d51d790954d9da13d2d8e29715c6e677458:upstream/evidence/v0.43.2-source-manifest.txt",
+   "sha256": "d53bae404949099aff74b3eed55c1a6847b172e68f488790c5e54750235f9e0e"
+  },
+  {
+   "ref": "git:28948d51d790954d9da13d2d8e29715c6e677458:upstream/evidence/v0.43.3-provenance.md",
+   "sha256": "8be1cabbf13cee91a9032f76883fb66da41bbbd4becf6abae46c0c80828c9d57"
+  },
+  {
+   "ref": "git:28948d51d790954d9da13d2d8e29715c6e677458:upstream/evidence/v0.43.3-source-manifest.txt",
+   "sha256": "44650168dbdfb5a91a012818f0321613827d2462beb89cd3033cb5d89adaf539"
+  },
+  {
+   "ref": "git:28948d51d790954d9da13d2d8e29715c6e677458:upstream/objects/pocketbase-v0.43.1-v0.43.3.bundle",
+   "sha256": "226f5a704601f85aa08a121ca8bce8b8fcc26ee1a2259d3c081ebe9c328db32f"
+  }
+ ],
+ "tests_executed": [
+  {
+   "command": "git bundle verify, identity, history and fsck in an empty repository",
+   "outcome": "pass"
+  },
+  {
+   "command": "go mod download of v0.43.1 to v0.43.3 with sum.golang.org, tree rebuild and manifest comparison",
+   "outcome": "pass"
+  },
+  {
+   "command": "live verify_official_range runs with test targets and tampered inputs",
+   "outcome": "pass"
+  },
+  {
+   "command": "python3 -m unittest test_version_alignment_preserved test_version_alignment_fallback test_version_alignment_gate test_release_publication_gate",
+   "outcome": "pass"
+  }
+ ],
+ "findings": [
+  {
+   "id": "A11P-116-01",
+   "severity": "low",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-116-02",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-116-03",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  },
+  {
+   "id": "A11P-116-04",
+   "severity": "info",
+   "mandatory": false,
+   "status": "open"
+  }
+ ],
+ "limitations": [
+  "The making of the bundle cannot be observed.",
+  "A tag moved or withdrawn after the records cannot be detected.",
+  "The outage was checked on a few paths at one time.",
+  "Go tests were not run because no Go code changes.",
+  "This review does not certify production readiness."
+ ],
+ "verdict": "PASS",
+ "report": {
+  "path": "certification/pr-116/A11-primary.md",
+  "sha256": "aaeca7845aafe1438e3e72089d0003a511d2a15b082cafff1056b2975d323e85"
+ }
+}
