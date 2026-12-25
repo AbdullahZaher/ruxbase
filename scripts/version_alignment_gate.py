@@ -219,8 +219,13 @@ def validate_repo_alignment(root, *, verify_upstream=False, release_tag=None):
                 and semver(published_base)[:2] == semver(published)[:2] and semver(published_base) <= semver(published),
                 "published identity must match published upstream baseline and cannot be a historical archive tag")
         require(semver(published_base) <= semver(merged), "published upstream baseline cannot exceed merged upstream")
+        # The number no longer tells the baseline, so the record must agree with the notes of that release.
+        published_notes = root / f"docs/releases/{published}.md"
+        require(published_notes.is_file() and f"**Qualified PocketBase Upstream Baseline:** `{published_base}`"
+                in published_notes.read_text(encoding="utf-8"),
+                "published upstream baseline disagrees with the release notes of the published version")
     if status == "published":
-        require(published == display and merged == certified == integrated, "published status requires matching published, certified and merged identity")
+        require(published == display and published_base == base and merged == certified == integrated, "published status requires matching published, certified and merged identity")
 
     known = manifest["known_tags"]
     for tag in (baseline, integrated):
@@ -276,9 +281,9 @@ def validate_repo_alignment(root, *, verify_upstream=False, release_tag=None):
             require(manifest["maintenance_convention"]["adr_status"] == "accepted", "maintenance release requires ADR-0002 acceptance")
             # Numbers Ruxbase published or PocketBase is known to have released on this minor line are taken.
             line = semver(base)[:2]
-            floor = max(semver(tag)[2] for tag in (base, published, discovered) if tag and semver(tag)[:2] == line)
+            floor = max(semver(tag)[2] for tag in (base, published, discovered, *known) if tag and semver(tag)[:2] == line)
             require(semver(display)[2] == floor + 1, "maintenance release must take the smallest unused patch above "
-                    "the baseline, the published version and the discovered upstream release")
+                    "the baseline, the published version and the known upstream releases")
         notes = (root / f"docs/releases/{release_tag}.md").read_text(encoding="utf-8")
         for text in (f"**Ruxbase Release Version:** `{display}`", f"**Ruxbase Base Version:** `{base}`",
                      f"**Ruxbase Maintenance Revision:** `{revision}`", f"**Qualified PocketBase Upstream Baseline:** `{base}`",

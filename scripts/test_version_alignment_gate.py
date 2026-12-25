@@ -126,8 +126,12 @@ class VersionAlignmentGateTests(unittest.TestCase):
         self.manifest["maintenance_convention"]["adr_status"] = "accepted"
         self.update_manifest()
 
-    def publish(self, version, baseline=None):
-        self.update_manifest(published_ruxbase_version=version, published_upstream_baseline=baseline or self.base)
+    def publish(self, version, baseline=None, noted=None):
+        baseline = baseline or self.base
+        self.update_manifest(published_ruxbase_version=version, published_upstream_baseline=baseline)
+        notes = self.root / f"docs/releases/{version}.md"
+        notes.parent.mkdir(parents=True, exist_ok=True)
+        notes.write_text(f"- **Qualified PocketBase Upstream Baseline:** `{noted or baseline}` (commit)\n")
 
     def test_first_maintenance_release_takes_the_next_patch(self):
         self.prepare(self.next, 1)
@@ -190,6 +194,37 @@ class VersionAlignmentGateTests(unittest.TestCase):
         self.prepare(self.after, 2)
         validate_repo_alignment(self.root, release_tag=self.after)
 
+    def test_known_upstream_number_rejected_when_a_newer_minor_is_discovered(self):
+        self.prepare(self.next, 1)
+        self.publish(self.base)
+        self.accept_adr()
+        major, minor, _ = (int(part) for part in self.base[1:].split("."))
+        self.manifest["known_tags"][self.next] = self.manifest["known_tags"][self.base]
+        self.update_manifest(latest_discovered_upstream_version=f"v{major}.{minor + 1}.0")
+        with self.assertRaisesRegex(VersionAlignmentError, "smallest unused patch"):
+            validate_repo_alignment(self.root, release_tag=self.next)
+
+    def test_published_baseline_must_match_the_notes_of_that_release(self):
+        major, minor, patch = (int(part) for part in self.base[1:].split("."))
+        older = f"v{major}.{minor}.{patch - 1}"
+        self.update_manifest(last_merged_upstream_version=self.base)
+        self.publish(self.base, baseline=older, noted=self.base)
+        with self.assertRaisesRegex(VersionAlignmentError, "release notes of the published version"):
+            validate_repo_alignment(self.root)
+        (self.root / f"docs/releases/{self.base}.md").unlink()
+        with self.assertRaisesRegex(VersionAlignmentError, "release notes of the published version"):
+            validate_repo_alignment(self.root)
+
+    def test_published_status_requires_the_current_baseline(self):
+        major, minor, patch = (int(part) for part in self.base[1:].split("."))
+        self.prepare(self.next, 1)
+        self.publish(self.next, baseline=f"v{major}.{minor}.{patch - 1}")
+        self.update_manifest(release_qualification_status="published")
+        with self.assertRaisesRegex(VersionAlignmentError, "published status requires"):
+            validate_repo_alignment(self.root)
+        self.publish(self.next)
+        validate_repo_alignment(self.root)
+
     def test_upstream_release_reusing_a_maintenance_number_moves_up(self):
         # PocketBase later releases the number Ruxbase already published: that baseline is released one above
         root_base, base = self.base, self.next
@@ -215,6 +250,7 @@ class VersionAlignmentGateTests(unittest.TestCase):
         validate_repo_alignment(self.root, release_tag=self.after)
         # the unmodified upstream number is taken
         self.prepare(base, 0, base=base)
+        self.publish(self.next, baseline=root_base)
         with self.assertRaisesRegex(VersionAlignmentError, "does not advance"):
             validate_repo_alignment(self.root, release_tag=base)
 
@@ -225,8 +261,8 @@ class VersionAlignmentGateTests(unittest.TestCase):
         validate_repo_alignment(self.root, release_tag=self.base)
 
     def test_published_maintenance_version_records_its_real_baseline(self):
-        self.update_manifest(published_ruxbase_version=self.next, published_upstream_baseline=self.base,
-                             last_merged_upstream_version=self.base)
+        self.update_manifest(last_merged_upstream_version=self.base)
+        self.publish(self.next)
         validate_repo_alignment(self.root)
         for published, baseline in ((self.base, self.next), (self.base, "v0.42.3")):
             self.publish(published, baseline=baseline)

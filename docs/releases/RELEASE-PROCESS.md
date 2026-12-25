@@ -125,7 +125,7 @@ Procedure for a maintenance release on the qualified base `vX.Y.Z`:
 
 1. Ensure hotfix branch originates from `main` (or the qualified release commit) still aligned on `integrated_version: "vX.Y.Z"`.
 2. Keep `integrated_version`, `ruxbase_base_version`, and `UPSTREAM.lock.json` `reference_version` unchanged (`vX.Y.Z`). Never record a PocketBase version that is not integrated.
-3. Set `ruxbase_display_version` to the smallest patch above the base, the last published Ruxbase version and `latest_discovered_upstream_version` (the last two on the same minor line), and `ruxbase_maintenance_revision` to its distance from the base patch. `-rN` versions are not accepted.
+3. Set `ruxbase_display_version` to the smallest patch above the base, the last published Ruxbase version and the known PocketBase releases (`latest_discovered_upstream_version`, `known_tags`) on the same minor line, and `ruxbase_maintenance_revision` to its distance from the base patch. `-rN` versions are not accepted.
 4. The numbering is approved ([`ADR-0002`](../architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md)); each release still needs its own owner authorization, with `"maintenance_adr_approved": true`.
 5. Run applicable regression and security tests and follow the same protected merge, exact-candidate certification and publication preflight as a base release.
 6. State the actual PocketBase baseline in the release notes, and give `go get github.com/AbdullahZaher/ruxbase@<version>` upgrade instructions in security notices.

@@ -44,10 +44,10 @@ Prior to this ADR, historical pre-policy tags `v1.0.0` and `v1.1.0` were created
 
 Rules, enforced by `scripts/version_alignment_gate.py`:
 
-1. For `N > 0` the display patch is exactly one above the highest of: the base, the last published Ruxbase version and `latest_discovered_upstream_version`, the last two only on the base's `major.minor` line. A published number is never reused or skipped, and the number of a known PocketBase release is not taken.
+1. For `N > 0` the display patch is exactly one above the highest of: the base, the last published Ruxbase version, `latest_discovered_upstream_version` and the recorded `known_tags`, all but the base only on the base's `major.minor` line. A published number is never reused or skipped, and the number of a known PocketBase release is not taken.
 2. Every release is greater than the last published one in plain SemVer order, and its baseline never goes back.
 3. Release notes and metadata always state the actual baseline. A Ruxbase patch number is **not** a claim that the PocketBase release with the same number is integrated: PocketBase may later publish that number, and Ruxbase then releases that baseline one patch higher.
-4. The published record keeps both `published_ruxbase_version` and `published_upstream_baseline`; the baseline has the same `major.minor` and is not above the version.
+4. The published record keeps both `published_ruxbase_version` and `published_upstream_baseline`; the baseline has the same `major.minor`, is not above the version and equals the one stated in the release notes of that version.
 
 **Why the `-rN` suffix is withdrawn:** SemVer 2.0.0 ranks `v0.42.3-r1` *below* `v0.42.3`, so Go module resolution, dependency scanners and advisory affected-version ranges treat the fixed release as older than the vulnerable one.
 
