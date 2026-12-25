@@ -191,11 +191,15 @@ mounted data directory must be writable by it.
 
 ### Binary
 
-Release archives are provided for Linux (amd64, arm64, armv7, ppc64le, s390x), macOS and Windows (amd64, arm64). If a suitable published archive is available, download it from the [releases page](https://github.com/ruxbase/ruxbase/releases) and follow [release verification](.github/SECURITY.md#verifying-a-release). Otherwise build it from the checked-out source with `go build -o ruxbase ./examples/base`. Then run:
+Release archives are provided for Linux (amd64, arm64, armv7, ppc64le, s390x), macOS and Windows (amd64, arm64). Download the archive for your platform from the [latest release](https://github.com/ruxbase/ruxbase/releases/latest) and follow [release verification](.github/SECURITY.md#verifying-a-release), or build it from the checked-out source with `go build -o ruxbase ./examples/base`. Then run:
 
 ```sh
 DATABASE_URL="postgres://user:pass@localhost:5432/ruxbase" ./ruxbase serve
 ```
+
+To upgrade, read the release notes, take a backup, stop all instances and start
+them with the new version; mixed versions are not supported. Realtime clients
+need the [migration guide](docs/REALTIME-MIGRATION.md).
 
 The database needs the `pgcrypto` extension (and `vector` for vector
 fields). The Docker and binary commands above illustrate **development or
