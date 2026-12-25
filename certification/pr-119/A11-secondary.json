@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "role": "secondary",
+  "pr": 119,
+  "candidate": {
+    "commit": "48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a",
+    "tree": "822dcf32c198f27f519db372ef0611b90701f710",
+    "base": "f4a09a8b80982cf0c3ed2095bec09584de9ecce7"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr119-48403a55-20261225T163203Z",
+    "invoked_at": "2026-12-25T16:32:03Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "2425bc39-1073-4caf-a05d-9168f0f5ef70",
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "Maintenance release numbering: gates, monitor, tests and governance text."
+  },
+  "inspected_files": [
+    "AGENTS.md",
+    "MASTER-CHECKLIST.md",
+    "MASTER-ROADMAP.md",
+    "docs/COMPATIBILITY.md",
+    "docs/architecture/UPSTREAM-SYNCHRONIZATION.md",
+    "docs/architecture/W11-08-PRODUCTION-GO-NOGO.md",
+    "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+    "docs/contracts/reference.json",
+    "docs/releases/RELEASE-PROCESS.md",
+    "scripts/release_publication_gate.py",
+    "scripts/test_release_publication_gate.py",
+    "scripts/test_upstream_monitor.py",
+    "scripts/test_upstream_requirements.py",
+    "scripts/test_version_alignment_gate.py",
+    "scripts/upstream_monitor.py",
+    "scripts/version_alignment_gate.py",
+    "upstream/pocketbase.json",
+    "upstream/requirements-v0.42.3.json"
+  ],
+  "evidence": [
+    {
+      "ref": "a11-secondary-logs/unittests.log",
+      "sha256": "e74d031aa2eb9a221fc41448628f7d5d04dff7690a327ab01ac158812c9acaaa"
+    },
+    {
+      "ref": "a11-secondary-logs/gate-go.log",
+      "sha256": "dd687e514ff952f97f98678896a67f5512bfb20edfc83f8aaff8f213a03588f5"
+    },
+    {
+      "ref": "a11-secondary-logs/hashes.log",
+      "sha256": "e251caf9ed13a27dfde5610e12e51a3d27defcf7343bd912ff15d95800022ed3"
+    },
+    {
+      "ref": "a11-secondary-logs/mutation.log",
+      "sha256": "4f00a2af346f799853a1301b474a129ee13b178a894bd6011e6f786cff986c92"
+    },
+    {
+      "ref": "a11-secondary-logs/probe.log",
+      "sha256": "02190ac81f8ed2ce90965fa3393722e5624cadea6697b61487f705c694f9c1c6"
+    },
+    {
+      "ref": "a11-secondary-logs/probe.py",
+      "sha256": "71c9a123aeb876d42fd34ef59896467387ca37654cec8c87166c2c4bc559a1d0"
+    },
+    {
+      "ref": "git diff --no-renames f4a09a8b80982cf0c3ed2095bec09584de9ecce7 48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a",
+      "sha256": "8d11eadd7569358c870d31c8cceec81f36702154af2586bfc2d3805a28ca0a1f"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 -m unittest discover -s scripts -p test_version_alignment_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p test_version_alignment_fallback.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p test_version_alignment_preserved.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p test_release_publication_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p test_upstream_monitor.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p test_upstream_requirements.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p test_release_identity.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p test_release_qualification.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p test_release_build.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p test_agent_certification_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --verify-upstream",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 ./internal/version",
+      "outcome": "pass"
+    },
+    {
+      "command": "compare every hash in docs/contracts/reference.json with git hash-object",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./... on PostgreSQL 17 and 18, lint, SDK, end-to-end and release snapshot",
+      "outcome": "not_run",
+      "reason": "no Go, UI or build file changes; covered by required CI"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Number floor ignored known tags when a newer minor was discovered"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Monitor published baseline handling had no dedicated test"
+    },
+    {
+      "id": "F3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Recorded published version lags the newest GitHub release"
+    },
+    {
+      "id": "F4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Residual wording in roadmap, registry and compatibility page"
+    },
+    {
+      "id": "F5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Maintenance release no longer requires a published base release"
+    },
+    {
+      "id": "F6",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Only PocketBase releases recorded in the repository are counted"
+    }
+  ],
+  "limitations": [
+    "Owner approval could not be verified independently from repository data.",
+    "The upstream check covers the integrated range, not newer upstream releases.",
+    "No release was exercised end to end with a maintenance number.",
+    "Required CI was not complete at the time of review."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-119/A11-secondary.md",
+    "sha256": "7dea11f25e21f7bde533c028464b92e8c0672d6c664148ef02b85d68275d1f53"
+  }
+}
