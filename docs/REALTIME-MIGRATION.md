@@ -186,7 +186,7 @@ replaced function stays; older versions ignore the mark and do not have the fix.
   `collectionId` and `collectionName`. So does it on every server when the
   deleting transaction changed the record first and the collection has enrich
   hooks or is an auth collection. Remove records by `id` and don't rely on other
-  fields of a delete event.
+  fields of a delete event, such as `tenant_id`.
 - Hooks of a delete run outside of the deleting transaction. They should not
   write; a write stays even if the delete is rolled back.
 - Create and update events of auth collections and of collections with enrich
@@ -195,7 +195,8 @@ replaced function stays; older versions ignore the mark and do not have the fix.
 - Hook authors: read with `e.App`, hide by default, reveal only on positive
   evidence, and return errors instead of ignoring them. Don't write and don't be
   slow: hooks delay a delete while it holds its locks, up to 10 seconds
-  per check for each subscriber in turn, and then that subscriber is disconnected. Make fields that must stay
+  per check for each subscriber in turn. Then that subscriber and the remaining
+  ones of that record are disconnected. Make fields that must stay
   secret `hidden` fields, because a client filter is evaluated on stored values.
 - Virtual generated columns added directly in PostgreSQL are not captured. A
   rule or filter that reads one can require a resync. Use stored columns.

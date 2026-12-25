@@ -302,6 +302,8 @@ func TestReleaseStability(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// a server without enrich hooks: a delete keeps its tenant_id, which the tenant check below needs
+		app.OnRecordEnrich().UnbindAll()
 		node := newClusterNode(t, app)
 		apps = append(apps, app)
 		urls = append(urls, node.srv.URL)

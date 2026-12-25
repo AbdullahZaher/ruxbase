@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 121,
+  "role": "secondary",
+  "candidate": {
+    "commit": "35d01565a57a843fa8f40089d3b9d00add1ddc4f",
+    "tree": "1925f2409a70b448a5e4af32a7f1c059213561bd",
+    "base": "95bf32c303bc175d606154566eddc88ea703836a"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr121-35d01565-6e32c9bf",
+    "invoked_at": "2026-12-25T18:55:38Z"
+  },
+  "independence": {
+    "implementer_session_ids": [
+      "2425bc39-1073-4caf-a05d-9168f0f5ef70",
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ],
+    "participated_in_implementation": false,
+    "read_only": true
+  },
+  "scope": {
+    "critical": true,
+    "description": "Test setup correction for the release stability test, documentation wording, reference hash, version gate, and a survey of tests ordinary CI skips."
+  },
+  "inspected_files": [
+    "docs/REALTIME-MIGRATION.md",
+    "docs/REALTIME.md",
+    "docs/contracts/reference.json",
+    "docs/releases/v0.43.4.md",
+    "tests/e2e/release_stability_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-121/A11-secondary.md",
+      "sha256": "78125424aee248248e03c43b2c2efd14b2edde839c49f9a616299c87582f4fca"
+    },
+    {
+      "ref": "git:35d01565a57a843fa8f40089d3b9d00add1ddc4f:docs/REALTIME-MIGRATION.md",
+      "sha256": "a242d20215e7a5904e7790ade9059e683034a51f87ebcfa2f4e26a1aa81ed119"
+    },
+    {
+      "ref": "git:35d01565a57a843fa8f40089d3b9d00add1ddc4f:docs/REALTIME.md",
+      "sha256": "823f3a77bb7dd0fec17fc7beadb4e62eb4114325719d17bf2935a195f487e810"
+    },
+    {
+      "ref": "git:35d01565a57a843fa8f40089d3b9d00add1ddc4f:docs/contracts/reference.json",
+      "sha256": "90c17f1f3806d77511cf030fc5a719bd096758717937ecc651995633fa4f0ee3"
+    },
+    {
+      "ref": "git:35d01565a57a843fa8f40089d3b9d00add1ddc4f:docs/releases/v0.43.4.md",
+      "sha256": "3155baf45ed7c2c1336a9c6594c7233b312f5b6ebff32850ea77d33e44aefa5e"
+    },
+    {
+      "ref": "git:35d01565a57a843fa8f40089d3b9d00add1ddc4f:tests/e2e/release_stability_test.go",
+      "sha256": "f04f767c7651f576adabebef61c8e41297c89e02963a2744765bcd4aa7023868"
+    },
+    {
+      "ref": "log:stab-fixed.log",
+      "sha256": "bc2713cc7a4fb0c1987cf1a79cba27e767f30fc0816b25d16db4aae30d492710"
+    },
+    {
+      "ref": "log:stab-reverted.log",
+      "sha256": "6c5abf58551985a77b020eee516583b5c0f1c4c976281230e33c3cde433c32ca"
+    },
+    {
+      "ref": "log:gate.log",
+      "sha256": "951759817fa950ae36e3713bc2efbe678314734d64af47f71c99efcf05539c67"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "TestReleaseStability 30s PostgreSQL 18, candidate",
+      "outcome": "pass"
+    },
+    {
+      "command": "version alignment gate with upstream verification",
+      "outcome": "pass"
+    },
+    {
+      "command": "documentation status, reference hashes, diff check, gofmt, go vet of tests/e2e",
+      "outcome": "pass"
+    },
+    {
+      "command": "TestReleaseStability 30s PostgreSQL 18, change reverted (failure expected)",
+      "outcome": "fail",
+      "finding": "F4"
+    },
+    {
+      "command": "TestReleaseStability 12m PostgreSQL 17 and 18",
+      "outcome": "not_run",
+      "reason": "run separately; a short run was requested"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Disconnect wording after a delete check timeout corrected."
+    },
+    {
+      "id": "F2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Documentation names delete event fields such as tenant_id."
+    },
+    {
+      "id": "F3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Stability test no longer exercises delete delivery with an enrich hook; dedicated tests do."
+    },
+    {
+      "id": "F4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "The failing test outcome is the expected result of reverting the change in a temporary copy."
+    }
+  ],
+  "limitations": [
+    "Required CI results for this commit were not checked.",
+    "Full 12 minute stability runs on PostgreSQL 17 and 18 were not run or reviewed.",
+    "The 30 second run used PostgreSQL 18 only.",
+    "Upstream Git endpoint unavailable; module proxy attestation used.",
+    "Opt-in diagnostics were inspected, not run."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-121/A11-secondary.md",
+    "sha256": "78125424aee248248e03c43b2c2efd14b2edde839c49f9a616299c87582f4fca"
+  }
+}

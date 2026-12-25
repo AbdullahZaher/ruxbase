@@ -156,7 +156,8 @@ Clients reconnecting to `GET /api/realtime` may supply a `Last-Event-ID` header 
 - **Hook authors:** read with `e.App`. Hide by default and reveal only on positive
   evidence. Return errors instead of ignoring them. Don't write and don't be slow:
   hooks delay a delete while it holds its locks, up to 10 seconds per check
-  for each subscriber in turn, and then that subscriber is disconnected. Make fields that must stay secret `hidden`
+  for each subscriber in turn. Then that subscriber and the remaining ones of
+  that record are disconnected. Make fields that must stay secret `hidden`
   fields, because a client filter is evaluated on the stored values.
 
 - **Limits of the delete checks:** a rule or filter that contains a `//` comment is
