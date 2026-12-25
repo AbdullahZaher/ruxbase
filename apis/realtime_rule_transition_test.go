@@ -399,6 +399,8 @@ func TestRealtimeSubscriptionHiddenFieldFilter(t *testing.T) {
 // Only values that were loaded are exported.
 func TestRealtimeSubscriptionOmitsUnloadedFields(t *testing.T) {
 	app, _ := transitionApp(t)
+	// events of a collection with enrich hooks carry the stored record with all its fields
+	app.OnRecordEnrich().UnbindAll()
 	col := core.NewBaseCollection("transition_unloaded")
 	col.ListRule, col.ViewRule = types.Pointer(""), types.Pointer("")
 	col.Fields.Add(&core.TextField{Name: "label"})

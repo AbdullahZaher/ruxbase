@@ -623,14 +623,14 @@ func bindRealtimeEvents(app core.App) {
 				// note: use the outside scoped app instance for the access checks so that the API rules
 				// are performed out of the delete transaction ensuring that they would still work even if
 				// a cascade-deleted record's API rule relies on an already deleted parent record
-				canAccess, stored, done := realtimeDeleteAccessCheck(app, e.App, record)
+				canAccess, stored, reads, done := realtimeDeleteAccessCheck(app, e.App, record)
 				defer done()
 				// ruxbase: without a verified stored row nothing is pre-authorized; the release
 				// path evaluates the delete after the commit, as other instances do
 				if stored == nil {
 					return e.Next()
 				}
-				err := realtimeBroadcastRecordWithDecision(e.App, "delete", stored, true, canAccess, "")
+				err := realtimeBroadcastRecordWithDecision(e.App, "delete", stored, true, canAccess, "", reads)
 				if err != nil {
 					app.Logger().Debug(
 						"Failed to dry cache record delete",
@@ -675,11 +675,12 @@ func bindRealtimeEvents(app core.App) {
 const realtimeDeleteCheckTimeout = 10 * time.Second
 
 // ruxbase: realtimeDeleteAccessCheck returns the access check of a delete, the stored row to prepare
-// its messages from (see realtimeStoredForDelete) and the release function of the check.
+// its messages from (see realtimeStoredForDelete), the committed reads of its messages and the release
+// function of the check.
 // The check runs outside of the delete transaction and, when the delete already holds a connection, on
 // the reserved pool. The transaction app is asked for it because the app the hooks were bound with can
 // hide the method (ruxbase.PocketBase embeds only the core.App interface).
-func realtimeDeleteAccessCheck(app, eventApp core.App, deleted *core.Record) (realtimeAccessCheck, *core.Record, func()) {
+func realtimeDeleteAccessCheck(app, eventApp core.App, deleted *core.Record) (realtimeAccessCheck, *core.Record, realtimeReads, func()) {
 	plain := func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
 		return realtimeCheckRecordAccess(app, record, requestInfo, rule)
 	}
@@ -687,18 +688,22 @@ func realtimeDeleteAccessCheck(app, eventApp core.App, deleted *core.Record) (re
 	source, ok := eventApp.(interface{ ReservedReadApp() (core.App, error) })
 	// the subscriber has to pass the rules for the stored row and for the content read from it
 	prepare := func(readApp core.App, current realtimeAccessCheck) (realtimeAccessCheck, *core.Record) {
-		stored, snapshot := realtimeStoredForDelete(app, readApp, eventApp, deleted)
+		stored, snapshot, changed := realtimeStoredForDelete(app, readApp, eventApp, deleted)
+		if changed {
+			return realtimeChangedDeleteAccessCheck(readApp, snapshot, current), stored
+		}
 		return realtimeContentAccessCheck(readApp, snapshot, current), stored
 	}
+	outer := func(read func(core.App)) { read(app) }
 	if eventApp.TxInfo() == nil || !ok {
 		check, stored := prepare(app, plain)
-		return check, stored, func() {}
+		return check, stored, outer, func() {}
 	}
 	reserved, err := source.ReservedReadApp()
 	if err != nil {
 		app.Logger().Warn("Failed to open the reserved connections", slog.String("error", err.Error()))
 		check, stored := prepare(app, plain)
-		return check, stored, func() {}
+		return check, stored, outer, func() {}
 	}
 
 	ctx, cancel := context.WithCancel(reserved.Context())
@@ -718,7 +723,13 @@ func realtimeDeleteAccessCheck(app, eventApp core.App, deleted *core.Record) (re
 		return content(record, requestInfo, rule)
 	}
 
-	return check, stored, cancel
+	reads := func(read func(core.App)) {
+		timer := time.AfterFunc(realtimeDeleteCheckTimeout, cancel)
+		defer timer.Stop()
+		read(checkApp)
+	}
+
+	return check, stored, reads, cancel
 }
 
 // ruxbase: realtimeHasSubscribers reports whether any client is subscribed to the record.
@@ -741,39 +752,45 @@ func realtimeHasSubscribers(app, txApp core.App, record *core.Record) bool {
 // ruxbase: realtimeStoredForDelete returns the deleted row as it is stored, so that the prepared
 // messages carry only what the access rules are checked against and never unsaved or stale values
 // of the model, together with its snapshot. It returns nil when nothing can be prepared before the commit: no client is
-// subscribed (a client that subscribes during the delete is served after it), the deleting
-// transaction changed the row (the rules would read the committed state of related records), or
-// the row cannot be read.
-func realtimeStoredForDelete(app, readApp, txApp core.App, deleted *core.Record) (*core.Record, string) {
+// subscribed (a client that subscribes during the delete is served after it) or the row cannot
+// be read. changed reports that the deleting transaction wrote the row before removing it.
+func realtimeStoredForDelete(app, readApp, txApp core.App, deleted *core.Record) (stored *core.Record, snapshot string, changed bool) {
 	if !realtimeHasSubscribers(app, txApp, deleted) {
-		return nil, ""
+		return nil, "", false
 	}
 
 	collection := deleted.Collection()
 	pending, err := realtimeRecordSnapshot(txApp, collection, deleted.Id)
 	if err != nil {
-		return nil, ""
+		return nil, "", false
 	}
 	if txApp.TxInfo() != nil {
 		committed, err := realtimeRecordSnapshot(readApp, collection, deleted.Id)
-		if err != nil || committed != pending {
-			return nil, ""
+		if err != nil {
+			return nil, "", false
+		}
+		changed = committed != pending
+		if changed && realtimeSnapshotTenant(committed) != realtimeSnapshotTenant(pending) {
+			return nil, "", false
 		}
 	}
 
 	if current, _, err := realtimeCurrentCollection(txApp, collection); err == nil && current != nil {
 		collection = current
 	}
-	stored, err := realtimeCapturedRecord(collection, pending)
+	stored, err = realtimeCapturedRecord(collection, pending)
 	if err != nil {
-		return nil, ""
+		return nil, "", false
 	}
 	// fields that the model never loaded stay omitted, as for the other events
 	if unloaded := realtimeBindRecord(deleted, collection).GetRaw(realtimeUnloadedFieldsKey); unloaded != nil {
 		stored.SetRaw(realtimeUnloadedFieldsKey, unloaded)
 	}
+	if changed {
+		stored.SetRaw(realtimeChangedKey, true)
+	}
 
-	return stored, pending
+	return stored, pending, changed
 }
 
 // resolveRecord converts *if possible* the provided model interface to a Record.
@@ -839,11 +856,15 @@ type recordData struct {
 
 // realtimeBroadcastStoredRecord broadcasts a create or update of a loaded row.
 func realtimeBroadcastStoredRecord(app core.App, action string, stored realtimeStoredRecord, cursor string) error {
-	canAccess := realtimeContentAccessCheck(app, stored.snapshot, func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
+	canAccess := realtimeCommittedContentAccessCheck(app, stored.snapshot, func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
 		return realtimeCheckRecordAccess(app, record, requestInfo, rule)
 	})
 
-	return realtimeBroadcastRecordWithDecision(app, action, stored.record, false, canAccess, cursor)
+	deliver, err := realtimeStoredRecordDeliverer(app, action, stored.record, false, canAccess, cursor, nil, nil, stored.snapshot)
+	if err != nil || deliver.commit == nil {
+		return err
+	}
+	return realtimeFanOut(app, []realtimeClientDelivery{deliver}, false)
 }
 
 // realtimeBroadcastRecordWithAccessCheck is similar to realtimeBroadcastRecord
@@ -861,7 +882,7 @@ func realtimeBroadcastRecordWithAccessCheck(
 	canAccess func(record *core.Record, requestInfo *core.RequestInfo, rule *string) bool,
 	cursor string,
 ) error {
-	return realtimeBroadcastRecordWithDecision(app, action, record, dryCache, realtimeAccessFromBool(canAccess), cursor)
+	return realtimeBroadcastRecordWithDecision(app, action, record, dryCache, realtimeAccessFromBool(canAccess), cursor, nil)
 }
 
 func realtimeBroadcastRecordWithDecision(
@@ -871,8 +892,9 @@ func realtimeBroadcastRecordWithDecision(
 	dryCache bool,
 	canAccess realtimeAccessCheck,
 	cursor string,
+	reads realtimeReads,
 ) error {
-	deliver, err := realtimeRecordDeliverer(app, action, record, dryCache, canAccess, cursor, nil)
+	deliver, err := realtimeRecordDeliverer(app, action, record, dryCache, canAccess, cursor, nil, reads)
 	if err != nil || deliver.commit == nil {
 		return err
 	}
@@ -893,6 +915,7 @@ type realtimeClientDelivery struct {
 
 // realtimeFrame is a message prepared for one client and one subscription.
 type realtimeFrame struct {
+	resync string // ruxbase: see realtimePendingDelivery
 	msg    subscriptions.Message
 	auth   realtimeAuthStamp
 	tenant string
@@ -1071,6 +1094,23 @@ func realtimeRecordDeliverer(
 	canAccess realtimeAccessCheck,
 	cursor string,
 	order *realtimeJournalKey,
+	reads realtimeReads,
+) (realtimeClientDelivery, error) {
+	return realtimeStoredRecordDeliverer(app, action, record, dryCache, canAccess, cursor, order, reads, "")
+}
+
+// ruxbase: realtimeStoredRecordDeliverer is realtimeRecordDeliverer for a record
+// built from the captured snapshot of its row ("" when unknown).
+func realtimeStoredRecordDeliverer(
+	app core.App,
+	action string,
+	record *core.Record,
+	dryCache bool,
+	canAccess realtimeAccessCheck,
+	cursor string,
+	order *realtimeJournalKey,
+	reads realtimeReads,
+	snapshot string,
 ) (realtimeClientDelivery, error) {
 	collection := record.Collection()
 	if collection == nil {
@@ -1083,7 +1123,7 @@ func realtimeRecordDeliverer(
 		return realtimeUndecidedDelivery(app, record, err), nil
 	}
 
-	return realtimeBoundRecordDeliverer(app, action, getDryCacheKey(action, record), realtimeBindRecord(record, current), exists, dryCache, canAccess, cursor, order)
+	return realtimeBoundRecordDeliverer(app, action, getDryCacheKey(action, record), realtimeBindRecord(record, current), exists, dryCache, canAccess, cursor, order, realtimeJournalTransaction(order), reads, snapshot)
 }
 
 // realtimeBoundRecordDeliverer prepares everything of the broadcast that does not
@@ -1099,6 +1139,9 @@ func realtimeBoundRecordDeliverer(
 	canAccess realtimeAccessCheck,
 	cursor string,
 	order *realtimeJournalKey,
+	transaction string,
+	reads realtimeReads,
+	snapshot string,
 ) (realtimeClientDelivery, error) {
 	collection := record.Collection()
 
@@ -1155,7 +1198,12 @@ func realtimeBoundRecordDeliverer(
 			}
 
 			for sub, options := range subs {
-				clientAuth, authorized := realtimeRefreshClientAuthForTenant(app, client, recordTenant)
+				// ruxbase: a delete reads the identity of before its transaction
+				var clientAuth *core.Record
+				var authorized bool
+				reads.on(app, func(readApp core.App) {
+					clientAuth, authorized = realtimeRefreshClientAuthForTenant(readApp, client, recordTenant)
+				})
 				if !authorized {
 					continue
 				}
@@ -1175,7 +1223,15 @@ func realtimeBoundRecordDeliverer(
 					action,
 					eventId,
 					canAccess,
+					reads,
+					snapshot,
 				)
+				// ruxbase: the access to a deleted record can't be established: tell the client
+				// instead of delivering it or dropping it silently
+				if action == "delete" && errors.Is(accessErr, errRealtimeSnapshotIncomplete) {
+					frames = append(frames, realtimeFrame{msg: realtimeDeleteResync(collection, order), auth: auth, tenant: recordTenant, sub: sub, resync: collection.Id})
+					continue
+				}
 				if accessErr != nil {
 					// ruxbase: a database failure is not a denial. Withholding the event while the
 					// stream stays open would let the next event carry this client's cursor past it.
@@ -1202,9 +1258,10 @@ func realtimeBoundRecordDeliverer(
 		for i := range frames {
 			fr := &frames[i]
 			if dryCache {
-				realtimeAppendDryCache(client, dryCacheKey, realtimePendingDelivery{message: fr.msg, auth: fr.auth, tenant: fr.tenant})
-			} else if realtimeDeliveryAuthorized(app, client, fr.auth, fr.tenant, fr.sub) {
-				realtimeQueueLive(app, client, &fr.msg, fr.auth, fr.tenant)
+				realtimeAppendDryCache(client, dryCacheKey, realtimePendingDelivery{message: fr.msg, auth: fr.auth, tenant: fr.tenant, sub: fr.sub, resync: fr.resync})
+			} else if realtimeDeliveryAuthorized(app, client, fr.auth, fr.tenant, fr.sub) &&
+				(fr.resync == "" || !realtimeResyncSent(client, fr.resync, fr.sub, transaction)) {
+				realtimeQueueLive(app, client, &fr.msg, fr.auth, fr.tenant, fr.sub)
 			}
 		}
 	}
@@ -1266,6 +1323,9 @@ func realtimeBindRecord(record *core.Record, current *core.Collection) *core.Rec
 	if len(unloaded) > 0 {
 		bound.SetRaw(realtimeUnloadedFieldsKey, unloaded)
 	}
+	if changed := record.GetRaw(realtimeChangedKey); changed != nil {
+		bound.SetRaw(realtimeChangedKey, changed)
+	}
 
 	return bound
 }
@@ -1278,6 +1338,38 @@ func realtimeIsMultiple(field core.Field) bool {
 // realtimeUnloadedFieldsKey is a custom record data key (not a valid field name)
 // with the fields that have no loaded value and must not be exported.
 const realtimeUnloadedFieldsKey = "@realtimeUnloadedFields"
+
+// ruxbase: realtimeChangedKey is a custom record data key (not a valid field name)
+// marking a deleted record that its deleting transaction changed first.
+const realtimeChangedKey = "@realtimeChanged"
+
+// ruxbase: realtimeMarkChanged marks the record of a changed captured row; an
+// unreadable row counts as changed.
+func realtimeMarkChanged(record *core.Record, snapshot string) {
+	if changed, err := realtimeSnapshotModified(snapshot); changed || err != nil {
+		record.SetRaw(realtimeChangedKey, true)
+	}
+}
+
+// ruxbase: a delete sends identifiers only when its enrich hooks can't see the
+// state before it, or when the values that it would show were never committed.
+func realtimeDeleteIdentifiersOnly(app core.App, record *core.Record, reads realtimeReads) bool {
+	changed, _ := record.GetRaw(realtimeChangedKey).(bool)
+	if changed && record.Collection().IsAuth() {
+		return true
+	}
+	return (changed || reads == nil) &&
+		app.OnRecordEnrich().HasApplicableHandlersExcludingPtrs(record.HookTags())
+}
+
+// ruxbase: realtimeRecordIdentifiers is the reduced record of a delete event.
+func realtimeRecordIdentifiers(record *core.Record) map[string]any {
+	return map[string]any{
+		core.FieldNameCollectionId:   record.Collection().Id,
+		core.FieldNameCollectionName: record.Collection().Name,
+		core.FieldNameId:             record.Id,
+	}
+}
 
 // realtimeUndecidedDelivery closes the streams subscribed to a record whose
 // delivery can't be decided, the same as a failed access check.
@@ -1343,6 +1435,11 @@ type realtimePendingDelivery struct {
 	message subscriptions.Message
 	auth    realtimeAuthStamp
 	tenant  string
+	// ruxbase: the subscription that authorized the message, its name differs for
+	// a resynchronization request
+	sub string
+	// ruxbase: the collection id of a delete resynchronization request
+	resync string
 }
 
 // Read the current identity for each delivery. Do not write a fetched record
@@ -1369,7 +1466,8 @@ func realtimeRefreshClientAuthForTenant(app core.App, client subscriptions.Clien
 	current, err := app.FindRecordById(expected.collection, expected.id, filters...)
 	// A transient database error (pool pressure, a dropped connection) is retried briefly before
 	// the connection is closed, so a short blip does not turn into a reconnect storm.
-	for attempt := 1; attempt <= 3 && err != nil && !errors.Is(err, sql.ErrNoRows) && !realtimeMissingRelation(err); attempt++ {
+	// ruxbase: a canceled check can't succeed, and its delete may still hold locks.
+	for attempt := 1; attempt <= 3 && err != nil && app.Context().Err() == nil && !errors.Is(err, sql.ErrNoRows) && !realtimeMissingRelation(err); attempt++ {
 		time.Sleep(time.Duration(attempt) * 25 * time.Millisecond)
 		current, err = app.FindRecordById(expected.collection, expected.id, filters...)
 	}
@@ -1422,22 +1520,149 @@ func realtimeBuildRecordMessage(
 	action string,
 	eventId string,
 	canAccess realtimeAccessCheck,
+	reads realtimeReads,
+	snapshot string,
 ) (subscriptions.Message, bool, error) {
-	requestInfo := &core.RequestInfo{
+	requestInfo := realtimeRequestInfo(record, clientAuth, options)
+	if allowed, err := canAccess(record, requestInfo, rule); err != nil || !allowed {
+		return subscriptions.Message{}, false, err
+	}
+
+	if action == "delete" && realtimeDeleteIdentifiersOnly(app, record, reads) {
+		return realtimeEncodeMessage(app, record, realtimeRecordIdentifiers(record), action, sub, options, eventId)
+	}
+
+	var cleanRecord *core.Record
+	var err error
+	// ruxbase: the enrich hooks and the email check judge the current state, so
+	// they must not be applied to a replaced or deleted version
+	if action != "delete" && realtimeSendsCurrentContent(app, collection) {
+		cleanRecord, err = realtimeCurrentContent(app, collection, record, snapshot, clientAuth, sub, options, rule, canAccess)
+	} else {
+		cleanRecord, err = realtimeRecordContent(app, collection, record, requestInfo, sub, options, canAccess, reads)
+	}
+	if err != nil || cleanRecord == nil {
+		return subscriptions.Message{}, false, err
+	}
+
+	return realtimeEncodeMessage(app, cleanRecord, cleanRecord, action, sub, options, eventId)
+}
+
+// ruxbase: realtimeRequestInfo is the request of one subscription for the record.
+// Scoped record authorization and relation expansion use the record tenant, which
+// still requires an active verified membership.
+func realtimeRequestInfo(record, clientAuth *core.Record, options subscriptions.SubscriptionOptions) *core.RequestInfo {
+	return core.WithRecordTenant(&core.RequestInfo{
 		Context: core.RequestInfoContextRealtime,
 		Method:  "GET",
 		Query:   options.Query,
 		Headers: options.Headers,
 		Auth:    clientAuth,
-	}
+	}, record)
+}
 
-	// ruxbase: scoped record authorization and relation expansion use the
-	// record tenant, which still requires an active verified membership.
-	requestInfo = core.WithRecordTenant(requestInfo, record)
-	if allowed, err := canAccess(record, requestInfo, rule); err != nil || !allowed {
-		return subscriptions.Message{}, false, err
-	}
+// ruxbase: realtimeSendsCurrentContent reports whether the create and update
+// events of the collection carry only the stored version of a record.
+func realtimeSendsCurrentContent(app core.App, collection *core.Collection) bool {
+	return collection.IsAuth() ||
+		app.OnRecordEnrich().HasApplicableHandlersExcludingPtrs([]string{collection.Name, collection.Id})
+}
 
+// realtimeCurrentAttempts bounds the rebuilds of a record that keeps changing.
+const realtimeCurrentAttempts = 3
+
+// ruxbase: realtimeCurrentContent returns the content of the record if it is still
+// the stored version after its hooks ran, rebuilding it from the stored row
+// otherwise. It returns nil when nothing must be sent: the row is gone or excluded,
+// or keeps changing, and the event of that change follows.
+func realtimeCurrentContent(
+	app core.App,
+	collection *core.Collection,
+	record *core.Record,
+	snapshot string,
+	clientAuth *core.Record,
+	sub string,
+	options subscriptions.SubscriptionOptions,
+	rule *string,
+	canAccess realtimeAccessCheck,
+) (*core.Record, error) {
+	tenant := record.GetString(core.TenantIdField)
+	for attempt := 1; ; attempt++ {
+		requestInfo := realtimeRequestInfo(record, clientAuth, options)
+		cleanRecord, err := realtimeRecordContent(app, collection, record, requestInfo, sub, options, canAccess, nil)
+		if err != nil {
+			return nil, err
+		}
+
+		current, exists, err := realtimeStoredSnapshot(app, collection, record.Id)
+		if err == nil && !exists {
+			return nil, nil
+		}
+		if err != nil || current == snapshot {
+			return cleanRecord, err
+		}
+		if attempt == realtimeCurrentAttempts {
+			return nil, nil
+		}
+
+		record, canAccess, err = realtimeStoredContent(app, collection, current)
+		// the identity of the subscriber was resolved for the first tenant
+		if err != nil || record.GetString(core.TenantIdField) != tenant {
+			return nil, err
+		}
+		allowed, err := canAccess(record, realtimeRequestInfo(record, clientAuth, options), rule)
+		if err != nil || !allowed {
+			return nil, err
+		}
+		snapshot = current
+	}
+}
+
+// ruxbase: realtimeStoredSnapshot returns the snapshot of the stored row. The second
+// result is false if the row or its collection doesn't exist anymore.
+func realtimeStoredSnapshot(app core.App, collection *core.Collection, id string) (string, bool, error) {
+	snapshot, err := realtimeRecordSnapshot(app, collection, id)
+	// a dropped connection is retried briefly, see realtimeRefreshClientAuthForTenant
+	for attempt := 1; attempt <= 3 && err != nil && app.Context().Err() == nil && !errors.Is(err, sql.ErrNoRows) && !realtimeMissingRelation(err); attempt++ {
+		time.Sleep(time.Duration(attempt) * 25 * time.Millisecond)
+		snapshot, err = realtimeRecordSnapshot(app, collection, id)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if realtimeMissingRelation(err) {
+		// a renamed collection still has the row, only a dropped one has not
+		if _, exists, lookupErr := realtimeCurrentCollection(app, collection); lookupErr == nil && !exists {
+			return "", false, nil
+		}
+	}
+	return snapshot, err == nil, err
+}
+
+// ruxbase: realtimeStoredContent returns the record of the stored row and a new
+// access check of exactly that content.
+func realtimeStoredContent(app core.App, collection *core.Collection, snapshot string) (*core.Record, realtimeAccessCheck, error) {
+	record, err := realtimeCapturedRecord(collection, snapshot)
+	if err != nil {
+		return nil, nil, err
+	}
+	check := realtimeCommittedContentAccessCheck(app, snapshot, func(r *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
+		return realtimeCheckRecordAccess(app, r, requestInfo, rule)
+	})
+	return record, check, nil
+}
+
+// ruxbase: realtimeRecordContent returns the record as the subscriber sees it.
+func realtimeRecordContent(
+	app core.App,
+	collection *core.Collection,
+	record *core.Record,
+	requestInfo *core.RequestInfo,
+	sub string,
+	options subscriptions.SubscriptionOptions,
+	canAccess realtimeAccessCheck,
+	reads realtimeReads,
+) (*core.Record, error) {
 	// create a clean record copy without expand and unknown fields because we don't know yet
 	// which exact fields the client subscription requested or has permissions to access
 	cleanRecord := record.Fresh()
@@ -1450,12 +1675,49 @@ func realtimeBuildRecordMessage(
 		cleanRecord.Hide(unloaded...)
 	}
 
+	// ruxbase: the hooks and the expand of a delete read the state committed before
+	// it, a half done cascade must not change what they show
+	var enrichErr error
+	reads.on(app, func(readApp core.App) {
+		enrichErr = realtimeEnrichRecord(app, readApp, collection, cleanRecord, requestInfo, sub, options, canAccess)
+		// a hook may have ignored a read that failed because the check timed out
+		if enrichErr == nil && reads != nil {
+			enrichErr = readApp.Context().Err()
+		}
+	})
+	if enrichErr != nil {
+		app.Logger().Debug(
+			"[broadcastRecord] record enrich error",
+			slog.String("id", cleanRecord.Id),
+			slog.String("collectionName", cleanRecord.Collection().Name),
+			slog.String("sub", sub),
+			slog.Any("error", enrichErr),
+		)
+		// ruxbase: enrichment failure must stop delivery before a later cursor hides it.
+		return nil, enrichErr
+	}
+
+	return cleanRecord, nil
+}
+
+// ruxbase: realtimeEnrichRecord runs the enrich hooks, the expand and the email
+// visibility check of the record with readApp.
+func realtimeEnrichRecord(
+	app, readApp core.App,
+	collection *core.Collection,
+	cleanRecord *core.Record,
+	requestInfo *core.RequestInfo,
+	sub string,
+	options subscriptions.SubscriptionOptions,
+	canAccess realtimeAccessCheck,
+) error {
 	// trigger the enrich hooks
-	enrichErr := triggerRecordEnrichHooks(app, requestInfo, []*core.Record{cleanRecord}, func() error {
+	return triggerRecordEnrichHooks(readApp, requestInfo, []*core.Record{cleanRecord}, func() error {
 		// apply expand
 		rawExpand := options.Query[expandQueryParam]
 		if rawExpand != "" {
-			expandErrs := app.ExpandRecord(cleanRecord, strings.Split(rawExpand, ","), expandFetch(app, requestInfo))
+			// ruxbase: readApp is also the receiver, back relations query it
+			expandErrs := readApp.ExpandRecord(cleanRecord, strings.Split(rawExpand, ","), expandFetch(readApp, requestInfo))
 			if len(expandErrs) > 0 {
 				app.Logger().Debug(
 					"[broadcastRecord] expand errors",
@@ -1472,10 +1734,15 @@ func realtimeBuildRecordMessage(
 		// for auth owner, superuser or manager
 		// ruxbase: a failed manage-rule check must remain an undecided delivery.
 		if collection.IsAuth() {
-			manager := isSameAuth(clientAuth, cleanRecord)
+			manager := isSameAuth(requestInfo.Auth, cleanRecord)
 			if !manager {
 				var err error
 				manager, err = canAccess(cleanRecord, requestInfo, collection.ManageRule)
+				// ruxbase: it only decides the email visibility, an undecided
+				// manage rule keeps the email hidden
+				if errors.Is(err, errRealtimeSnapshotIncomplete) {
+					manager, err = false, nil
+				}
 				if err != nil {
 					return err
 				}
@@ -1487,34 +1754,35 @@ func realtimeBuildRecordMessage(
 
 		return nil
 	})
-	if enrichErr != nil {
-		app.Logger().Debug(
-			"[broadcastRecord] record enrich error",
-			slog.String("id", cleanRecord.Id),
-			slog.String("collectionName", cleanRecord.Collection().Name),
-			slog.String("sub", sub),
-			slog.Any("error", enrichErr),
-		)
-		// ruxbase: enrichment failure must stop delivery before a later cursor hides it.
-		return subscriptions.Message{}, false, enrichErr
-	}
+}
 
+// ruxbase: realtimeEncodeMessage applies the fields option to the exported record
+// and encodes the message of one subscription.
+func realtimeEncodeMessage(
+	app core.App,
+	record *core.Record,
+	exported any,
+	action string,
+	sub string,
+	options subscriptions.SubscriptionOptions,
+	eventId string,
+) (subscriptions.Message, bool, error) {
 	data := &recordData{
 		Action: action,
-		Record: cleanRecord,
+		Record: exported,
 	}
 
 	// check fields
 	rawFields := options.Query[fieldsQueryParam]
 	if rawFields != "" {
-		decoded, err := picker.Pick(cleanRecord, rawFields)
+		decoded, err := picker.Pick(exported, rawFields)
 		if err == nil {
 			data.Record = decoded
 		} else {
 			app.Logger().Debug(
 				"[broadcastRecord] pick fields error",
-				slog.String("id", cleanRecord.Id),
-				slog.String("collectionName", cleanRecord.Collection().Name),
+				slog.String("id", record.Id),
+				slog.String("collectionName", record.Collection().Name),
 				slog.String("sub", sub),
 				slog.String("fields", rawFields),
 				slog.String("error", err.Error()),
@@ -1526,8 +1794,8 @@ func realtimeBuildRecordMessage(
 	if err != nil {
 		app.Logger().Debug(
 			"[broadcastRecord] data marshal error",
-			slog.String("id", cleanRecord.Id),
-			slog.String("collectionName", cleanRecord.Collection().Name),
+			slog.String("id", record.Id),
+			slog.String("collectionName", record.Collection().Name),
 			slog.String("error", err.Error()),
 		)
 		return subscriptions.Message{}, false, nil
@@ -1585,15 +1853,18 @@ func realtimeDryCacheDelivery(app core.App, key, cursor string, order *realtimeJ
 		}
 
 		for _, pending := range messages {
-			if realtimeDeliveryAuthorized(app, client, pending.auth, pending.tenant, pending.message.Name) {
+			if realtimeDeliveryAuthorized(app, client, pending.auth, pending.tenant, pending.sub) {
+				if pending.resync != "" && realtimeResyncSent(client, pending.resync, pending.sub, realtimeJournalTransaction(order)) {
+					continue
+				}
 				// ruxbase: the delete only gets a journal position after commit.
-				if cursor != "" {
+				if cursor != "" && pending.resync == "" {
 					pending.message.Id = cursor
 				}
 				if order != nil {
 					pending.message.Order = order
 				}
-				realtimeQueueLive(app, client, &pending.message, pending.auth, pending.tenant) // ruxbase: share the replay overlap fence
+				realtimeQueueLive(app, client, &pending.message, pending.auth, pending.tenant, pending.sub) // ruxbase: share the replay overlap fence
 			}
 		}
 	}}
@@ -2165,6 +2436,7 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 
 		var rec *core.Record
 		var canAccess realtimeAccessCheck
+		var storedSnapshot string // ruxbase
 
 		if ev.Op == "delete" {
 			// Fail closed: never replay a delete event without a verifiable snapshot.
@@ -2195,8 +2467,9 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 				return
 			}
 			snapshot := ev.Snapshot
+			realtimeMarkChanged(rec, snapshot) // ruxbase
 			canAccess = func(r *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
-				return realtimeCheckRecordSnapshotAccess(app, r, snapshot, requestInfo, rule)
+				return realtimeCheckDeletedAccess(app, r, snapshot, requestInfo, rule)
 			}
 		} else {
 			stored := loadedRecords[ev.CollectionId][ev.RecordId]
@@ -2205,7 +2478,8 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 				win.disposition(ev.Id, RealtimeDispositionSkippedRecord)
 				continue
 			}
-			canAccess = realtimeContentAccessCheck(app, stored.snapshot, func(r *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
+			storedSnapshot = stored.snapshot
+			canAccess = realtimeCommittedContentAccessCheck(app, stored.snapshot, func(r *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
 				return realtimeCheckRecordAccess(app, r, requestInfo, rule)
 			})
 		}
@@ -2235,6 +2509,8 @@ func realtimeReplayCursorForClient(app core.App, client subscriptions.Client, la
 					ev.Op,
 					ev.replayCursor(exact),
 					canAccess,
+					nil,
+					storedSnapshot,
 				)
 				if errors.Is(accessErr, errRealtimeSnapshotIncomplete) {
 					// ruxbase: retrying cannot help, the client has to resynchronize

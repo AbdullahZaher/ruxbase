@@ -26,7 +26,8 @@ func TestRealtimeDeleteRulesInTransaction(t *testing.T) {
 		{"rule no longer matches", "visible = true", false, true, false},
 		{"rule still matches", "visible = true", true, true, true},
 		{"relation rule no longer matches", "project.open = true", true, false, false},
-		{"relation rule still matches", "project.open = true", true, true, true},
+		// related data can't be established for a row changed by the transaction
+		{"relation rule with a changed row", "project.open = true", true, true, false},
 		{"collection rule no longer matches", "@collection.delete_projects.open ?= true", true, false, false},
 	} {
 		t.Run(s.name, func(t *testing.T) {
@@ -176,9 +177,14 @@ func TestRealtimeDeleteRulesForLateSubscriber(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// a late subscriber can't be judged for a changed row: no content, only the
+	// request to resynchronize
 	select {
 	case message := <-client.Channel():
-		t.Fatalf("Unexpected event: %s", message.Data)
+		if message.Name != "PB_RESYNC_REQUIRED" || strings.Contains(string(message.Data), record.Id) {
+			t.Fatalf("Unexpected event: %s %s", message.Name, message.Data)
+		}
 	case <-time.After(3 * time.Second):
+		t.Fatal("Expected a resynchronization request")
 	}
 }

@@ -1272,6 +1272,14 @@ type App interface {
 	// If the optional "tags" list (Collection ids or names) is specified,
 	// then all event handlers registered via the created hook will be
 	// triggered and called only if their event data origin matches the tags.
+	//
+	// ruxbase: use e.App for reads, hide by default and return errors. Realtime delete
+	// hooks run outside of the deleting transaction. Without the state before the
+	// delete they don't run and the event carries identifiers only. Create and update
+	// events of such collections carry the current stored record. Hooks should not
+	// write or be slow: they delay a delete while it holds its locks, up to 10 seconds
+	// per check for each subscriber in turn, who is then disconnected. Make secret fields hidden,
+	// a client filter is evaluated on stored values.
 	OnRecordEnrich(tags ...string) *hook.TaggedHook[*RecordEnrichEvent]
 
 	// OnRecordValidate is a Record proxy model hook of [OnModelValidate].

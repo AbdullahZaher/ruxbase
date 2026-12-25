@@ -40,6 +40,12 @@
       "description": "Understand realtime event sources and deployment constraints."
     },
     {
+      "source": "docs/REALTIME-MIGRATION.md",
+      "target": "guides/realtime-migration.md",
+      "title": "Realtime client migration guide",
+      "description": "Update realtime clients for resynchronization requests."
+    },
+    {
       "source": "docs/SEARCH.md",
       "target": "data/full-text-search.md",
       "title": "Full-text search",

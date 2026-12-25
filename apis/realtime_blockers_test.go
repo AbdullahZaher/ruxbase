@@ -605,9 +605,13 @@ func TestRealtimeRelease_DeleteRecreateDelete(t *testing.T) {
 			node := rtNodes(t, 1, false)[0]
 			app := node.app
 			col := rtCollection(t, app, "rt_gen", "")
+			// the slow hook is on another collection: events of a collection with
+			// enrich hooks skip the versions that were already deleted
+			app.OnRecordEnrich().UnbindAll()
+			slowCol := rtCollection(t, app, "rt_slow", "")
 			started := make(chan struct{})
 			var once sync.Once
-			app.OnRecordEnrich("rt_gen").BindFunc(func(e *core.RecordEnrichEvent) error {
+			app.OnRecordEnrich(slowCol.Name).BindFunc(func(e *core.RecordEnrichEvent) error {
 				if e.Record.GetString("title") == "slow" {
 					once.Do(func() { close(started) })
 					time.Sleep(7 * time.Second)
@@ -615,7 +619,7 @@ func TestRealtimeRelease_DeleteRecreateDelete(t *testing.T) {
 				return e.Next()
 			})
 			stream := rtConnect(t, node.url, "")
-			if st, body, _ := rtSubscribe(t, node.url, stream.clientID, "", "", col.Name+"/*"); st != 204 {
+			if st, body, _ := rtSubscribe(t, node.url, stream.clientID, "", "", col.Name+"/*", slowCol.Name+"/*"); st != 204 {
 				t.Fatalf("subscribe: %d %s", st, body)
 			}
 			const id = "genrecord000001"
@@ -625,7 +629,7 @@ func TestRealtimeRelease_DeleteRecreateDelete(t *testing.T) {
 				r.Set("title", title)
 				return r
 			}
-			x := rtSave(t, app, col, map[string]any{"title": "x"})
+			x := rtSave(t, app, slowCol, map[string]any{"title": "x"})
 			gen1 := newGen("gen1")
 			if err := app.Save(gen1); err != nil {
 				t.Fatal(err)
@@ -777,6 +781,8 @@ func TestRealtimeRelease_DeleteRecreateDelete(t *testing.T) {
 func TestRealtimeRelease_DeleteWithinTransactions(t *testing.T) {
 	node := rtNodes(t, 1, false)[0]
 	app := node.app
+	// a repeated delete of an id is sent from its capture, without the counting enrich hook it has content
+	app.OnRecordEnrich().UnbindAll()
 	col := rtCollection(t, app, "rt_tx", "")
 	stream := rtConnect(t, node.url, "")
 	if st, body, _ := rtSubscribe(t, node.url, stream.clientID, "", "", col.Name+"/*"); st != 204 {
@@ -868,6 +874,8 @@ func rtActions(events []rtEvent) string {
 func TestRealtimeRelease_TripleDeleteInOneTransaction(t *testing.T) {
 	node := rtNodes(t, 1, false)[0]
 	app := node.app
+	// a repeated delete of an id is sent from its capture, without the counting enrich hook it has content
+	app.OnRecordEnrich().UnbindAll()
 	col := rtCollection(t, app, "rt_triple", "")
 	stream := rtConnect(t, node.url, "")
 	if st, body, _ := rtSubscribe(t, node.url, stream.clientID, "", "", col.Name+"/*"); st != 204 {
@@ -1278,6 +1286,8 @@ func TestRealtimeRelease_RequestValueRuleErrorIsNotAGap(t *testing.T) {
 func TestRealtimeRelease_SubscribeBetweenTransactionDeletes(t *testing.T) {
 	node := rtNodes(t, 1, false)[0]
 	app := node.app
+	// a repeated delete of an id is sent from its capture, without the counting enrich hook it has content
+	app.OnRecordEnrich().UnbindAll()
 	col := rtCollection(t, app, "rt_late", "")
 	early := rtConnect(t, node.url, "")
 	if st, body, _ := rtSubscribe(t, node.url, early.clientID, "", "", col.Name+"/*"); st != 204 {
@@ -1309,6 +1319,8 @@ func TestRealtimeRelease_SubscribeBetweenTransactionDeletes(t *testing.T) {
 func TestRealtimeRelease_FailedDeleteBetweenTransactionDeletes(t *testing.T) {
 	node := rtNodes(t, 1, false)[0]
 	app := node.app
+	// a repeated delete of an id is sent from its capture, without the counting enrich hook it has content
+	app.OnRecordEnrich().UnbindAll()
 	col := rtCollection(t, app, "rt_veto", "")
 	stream := rtConnect(t, node.url, "")
 	if st, body, _ := rtSubscribe(t, node.url, stream.clientID, "", "", col.Name+"/*"); st != 204 {

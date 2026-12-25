@@ -1,3 +1,32 @@
+## Ruxbase v0.43.4
+
+- Security: realtime delete events and delta sync fail closed: a deleted record whose access
+  can't be established is not delivered or listed, the client is asked to
+  resynchronize (`PB_RESYNC_REQUIRED` `delete_unverifiable`, or `409`). This
+  affects rules that read related data, and records changed by the deleting
+  transaction before their removal.
+- **Client action required:** reload the collection on `PB_RESYNC_REQUIRED` and on
+  every reconnect (see the
+  [Realtime client migration guide](docs/REALTIME-MIGRATION.md)).
+- Delta sync checks and lists deleted record ids from one database snapshot.
+- Expanded records, enrich hooks and the subscriber's identity of a delete event
+  are read from the state before the delete on the deleting server. Where that
+  state is not available for a collection with enrich hooks, and for records that
+  the deleting transaction changed (auth collections, or with enrich hooks), the
+  delete event has only `id`, `collectionId` and `collectionName`.
+- Create and update events of auth collections and of collections with enrich
+  hooks carry the current stored record. A version that was already replaced or
+  deleted is not sent, so several quick updates can arrive with the same content.
+  Enrich hooks should not write or be slow, and fields that must stay secret
+  should be `hidden` fields.
+- Replication source on PostgreSQL 18: tables with stored generated columns,
+  including search fields, accept updates and deletes again. Operator-prepared
+  publications need `publish_generated_columns = stored` (see docs/REALTIME.md).
+- Performance: recovers the realtime delivery throughput of signed-in subscribers
+  lost in v0.43.3.
+- Upgrade: a system migration replaces the realtime capture trigger function.
+  Upgrade all instances together, older instances ignore the new capture mark.
+
 ## Ruxbase v0.43.3
 
 - Security: realtime event delivery now applies the collection access rules to record

@@ -15,7 +15,7 @@ import (
 // RealtimeDeletedSnapshotForTest runs production delivery without a background
 // release loop, so the injected query failure has one deterministic consumer.
 func RealtimeDeletedSnapshotForTest(app core.App, col *core.Collection, snapshot, cursor string, client subscriptions.Client) error {
-	d, err := realtimeDeletedSnapshotDelivery(app, col, snapshot, cursor, nil)
+	d, err := realtimeDeletedSnapshotDelivery(app, col, snapshot, cursor, nil, "")
 	if err != nil {
 		return err
 	}
@@ -65,7 +65,7 @@ func TestRealtimeMessagePreservesManageAndEnrichmentFailures(t *testing.T) {
 					}
 					return true, nil
 				}
-				msg, ok, err := realtimeBuildRecordMessage(app, col, record, nil, col.Name+"/*", subscriptions.SubscriptionOptions{}, col.ListRule, "delete", "first-cursor", access)
+				msg, ok, err := realtimeBuildRecordMessage(app, col, record, nil, col.Name+"/*", subscriptions.SubscriptionOptions{}, col.ListRule, "delete", "first-cursor", access, func(read func(core.App)) { read(app) }, "")
 				if fail {
 					if !errors.Is(err, failure) || ok || msg.Id != "" {
 						t.Fatalf("%s failure was lost: message=%+v ok=%v error=%v", stage, msg, ok, err)
@@ -82,7 +82,7 @@ func TestRealtimeMessagePreservesManageAndEnrichmentFailures(t *testing.T) {
 func RealtimeCurrentRecordForTest(app core.App, record *core.Record, cursor string, client subscriptions.Client) error {
 	d, err := realtimeRecordDeliverer(app, "create", record, false, func(r *core.Record, info *core.RequestInfo, rule *string) (bool, error) {
 		return realtimeCheckRecordAccess(app, r, info, rule)
-	}, cursor, nil)
+	}, cursor, nil, nil)
 	if err != nil {
 		return err
 	}

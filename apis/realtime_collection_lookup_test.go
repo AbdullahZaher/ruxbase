@@ -29,7 +29,7 @@ func TestRealtimeCollectionLookupFailureStopsTheStream(t *testing.T) {
 
 	d, err := realtimeRecordDeliverer(app, "create", record, false, func(*core.Record, *core.RequestInfo, *string) (bool, error) {
 		return true, nil
-	}, "1_j.rt.lookup", nil)
+	}, "1_j.rt.lookup", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -175,6 +175,10 @@ type RequestInfo struct {
 	// ruxbase: the cached result of RequestTenantId
 	tenantKey string
 	tenantId  string
+
+	// ruxbase: when set, a rule check that queries the record also stores here
+	// the row version (xmin) that it judged.
+	RowVersionSink *string `json:"-"`
 }
 
 // HasSuperuserAuth checks whether the current RequestInfo instance

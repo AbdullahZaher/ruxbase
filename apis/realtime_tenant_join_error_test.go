@@ -3,6 +3,7 @@ package apis_test
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -186,7 +187,18 @@ func TestRealtimeSnapshotJoinedAuthorityFailureStopsLaterCursor(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if !fault.failed.Load() || !client.IsDiscarded() || len(snapshotAccessReceived(client)) != 0 {
-		t.Fatalf("snapshot authority uncertainty must stop the stream before cursor delivery: injected=%v discarded=%v", fault.failed.Load(), client.IsDiscarded())
+	// ruxbase: a rule with related data isn't evaluated for deleted records at
+	// all: the client is only asked to resynchronize, without record or cursor
+	received := 0
+	for len(client.Channel()) > 0 {
+		msg := <-client.Channel()
+		text := fmt.Sprintf("%s %s %s", msg.Name, msg.Id, msg.Data)
+		if msg.Name != "PB_RESYNC_REQUIRED" || msg.Id != "" || strings.Contains(text, "snpfirst") || strings.Contains(text, "snpsecond") {
+			t.Fatalf("unverifiable delete leaked: %s", text)
+		}
+		received++
+	}
+	if fault.failed.Load() || received == 0 {
+		t.Fatalf("expected a resynchronization request: injected=%v messages=%d", fault.failed.Load(), received)
 	}
 }

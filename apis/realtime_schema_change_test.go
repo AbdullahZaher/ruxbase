@@ -97,6 +97,8 @@ func TestRealtimeSupersededRowWithReservedLookingField(t *testing.T) {
 	t.Parallel()
 
 	app, record, client := windowApp(t)
+	// without the counting enrich hook of the test app each version keeps its content
+	app.OnRecordEnrich().UnbindAll()
 	col := record.Collection()
 	col.Fields.Add(&core.TextField{Name: "__pb_rt_row"})
 	if err := app.Save(col); err != nil {

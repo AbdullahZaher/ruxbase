@@ -105,6 +105,10 @@ func (app *BaseApp) prepareRealtimePublication() error {
 			return err
 		}
 
+		if err := publishStoredGeneratedColumns(txApp); err != nil {
+			return err
+		}
+
 		for _, c := range collections {
 			if err := setReplicaIdentityFull(txApp, c.Name); err != nil {
 				return err
@@ -126,11 +130,34 @@ func addTableToRealtimePublication(txApp App, tableName string) error {
 		return err
 	}
 
+	if err := publishStoredGeneratedColumns(txApp); err != nil {
+		return err
+	}
+
 	if err := setReplicaIdentityFull(txApp, tableName); err != nil {
 		return err
 	}
 
 	_, err = txApp.DB().NewQuery("ALTER PUBLICATION {{" + cluster.PublicationName + "}} ADD TABLE {{" + tableName + "}}").Execute()
+
+	return err
+}
+
+// publishStoredGeneratedColumns lets the publication carry the stored generated
+// columns (eg. of the search fields). Since PostgreSQL 18 they are otherwise
+// missing from the full replica identity and the updates and deletes of their
+// tables are rejected.
+func publishStoredGeneratedColumns(txApp App) error {
+	var needed bool
+	err := txApp.DB().NewQuery(`SELECT current_setting('server_version_num')::int >= 180000 AND EXISTS (
+		SELECT 1 FROM pg_catalog.pg_publication p
+		WHERE p.pubname = {:name} AND to_jsonb(p) ->> 'pubgencols' <> 's'
+	)`).Bind(dbx.Params{"name": cluster.PublicationName}).Row(&needed)
+	if err != nil || !needed {
+		return err
+	}
+
+	_, err = txApp.DB().NewQuery("ALTER PUBLICATION {{" + cluster.PublicationName + "}} SET (publish_generated_columns = stored)").Execute()
 
 	return err
 }
@@ -183,5 +210,26 @@ SELECT EXISTS (
 	if err != nil || !ready {
 		return errors.New("dedicated replication requires an operator-prepared publication")
 	}
+	app.warnUnpublishedGeneratedColumns()
 	return nil
+}
+
+// warnUnpublishedGeneratedColumns reports a publication that makes PostgreSQL 18
+// reject the updates and deletes of tables with stored generated columns. The
+// dedicated setup leaves the publication to the operator, and the events of the
+// other tables keep being delivered.
+func (app *BaseApp) warnUnpublishedGeneratedColumns() {
+	var blocked bool
+	err := app.DB().NewQuery(`SELECT current_setting('server_version_num')::int >= 180000 AND EXISTS (
+		SELECT 1 FROM pg_catalog.pg_publication p
+		JOIN pg_catalog.pg_publication_tables t ON t.pubname = p.pubname
+		JOIN pg_catalog.pg_attribute a
+		  ON a.attrelid = to_regclass(pg_catalog.format('%I.%I', t.schemaname, t.tablename))
+		 AND a.attgenerated = 's' AND NOT a.attisdropped
+		WHERE p.pubname = {:publication} AND to_jsonb(p) ->> 'pubgencols' <> 's'
+	)`).Bind(dbx.Params{"publication": cluster.PublicationName}).Row(&blocked)
+	if err == nil && blocked {
+		app.Logger().Warn("PostgreSQL rejects updates and deletes of published tables with generated columns, run: " +
+			"ALTER PUBLICATION " + cluster.PublicationName + " SET (publish_generated_columns = stored)")
+	}
 }

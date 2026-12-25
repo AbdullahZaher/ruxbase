@@ -111,3 +111,15 @@ func RealtimeReleaseCapturedRow(app core.App, collection *core.Collection, op, r
 	}
 	return realtimeFanOut(app, []realtimeClientDelivery{delivery}, false)
 }
+
+var RealtimeCheckSnapshotAccess = realtimeCheckRecordSnapshotAccess
+
+var ErrRealtimeSnapshotIncomplete = errRealtimeSnapshotIncomplete
+
+var RealtimeCommittedContentAccessCheck = realtimeCommittedContentAccessCheck
+
+var RealtimeCheckDeletedAccess = realtimeCheckDeletedAccess
+var RealtimeDeletedRuleBounds = realtimeDeletedRuleBounds
+
+// RealtimeBuildRecordMessageForTest builds the message of one subscription, for the tests.
+var RealtimeBuildRecordMessageForTest = realtimeBuildRecordMessage
