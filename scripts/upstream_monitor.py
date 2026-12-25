@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from version_alignment_gate import ARCHIVE_TAGS, DISPLAY_TAG_RE, release_order
+from version_alignment_gate import ARCHIVE_TAGS, BASE_TAG_RE, release_order
 
 SEMVER_RE = re.compile(r"^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -438,6 +438,14 @@ def extract_change_indicators(releases: list[ReleaseCandidate]) -> dict[str, lis
     }
 
 
+def expected_version(discovered: str, published: str | None) -> str:
+    """The number a release on the discovered baseline gets: ADR-0002 never reuses a published one."""
+    major, minor, patch = parse_semver(discovered)
+    if published and parse_semver(published)[:2] == (major, minor) and parse_semver(published)[2] >= patch:
+        patch = parse_semver(published)[2] + 1
+    return f"v{major}.{minor}.{patch}"
+
+
 def build_version_report(
     state: dict[str, Any],
     newer: list[ReleaseCandidate] | None = None,
@@ -447,7 +455,7 @@ def build_version_report(
     """Assemble Section 4 / Section 8 separated release-state telemetry without mutating state."""
     integrated = state["integrated_version"]
     discovered = latest.tag if latest is not None else (state.get("latest_discovered_upstream_version") or integrated)
-    expected_ruxbase = discovered
+    expected_ruxbase = expected_version(discovered, state.get("published_ruxbase_version"))
     published_ver = state.get("published_ruxbase_version") or "unreleased"
     published_baseline = state.get("published_upstream_baseline")
     reviewed = state.get("last_reviewed_upstream_version")
@@ -593,7 +601,7 @@ class GitHubIssueClient:
     def latest_aligned_release(self) -> str | None:
         tags = [release["tag_name"] for release in self._list("releases")
                 if not release["draft"] and not release["prerelease"]
-                and DISPLAY_TAG_RE.fullmatch(release["tag_name"]) and release["tag_name"] not in ARCHIVE_TAGS]
+                and BASE_TAG_RE.fullmatch(release["tag_name"]) and release["tag_name"] not in ARCHIVE_TAGS]
         return max(tags, key=release_order, default=None)
 
     def create_issue(self, title: str, body: str, labels: list[str] | None = None) -> dict[str, Any]:
@@ -649,7 +657,9 @@ def evaluate_and_sync(
         state = {**state, "publication_observation": "github",
                  "recorded_published_ruxbase_version": state.get("published_ruxbase_version"),
                  "published_ruxbase_version": observed,
-                 "published_upstream_baseline": observed.split("-", 1)[0] if observed else None}
+                 # a release number does not tell its baseline, only the reviewed record does
+                 "published_upstream_baseline": state.get("published_upstream_baseline")
+                 if observed == state.get("published_ruxbase_version") else None}
 
     if not newer:
         version_report = build_version_report(state)

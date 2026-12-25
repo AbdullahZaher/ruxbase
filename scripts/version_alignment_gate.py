@@ -15,7 +15,8 @@ import urllib.request
 from pathlib import Path
 
 BASE_TAG_RE = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
-DISPLAY_TAG_RE = re.compile(BASE_TAG_RE.pattern + r"(?:-r([1-9][0-9]*))?")
+# The "-rN" maintenance form of ADR-0002 is withdrawn: it was never published and ranks below vX.Y.Z.
+WITHDRAWN_TAG_RE = re.compile(BASE_TAG_RE.pattern + r"-r[0-9]+")
 HEX40_RE = re.compile(r"[0-9a-f]{40}")
 UPSTREAM_GIT = "https://ganigeorgiev.com/git/pocketbase/pocketbase"
 UPSTREAM_MODULE = "ganigeorgiev.com/pocketbase/pocketbase"
@@ -53,7 +54,15 @@ def git(root, *args):
 
 
 def release_order(tag):
-    return tuple(int(part or 0) for part in DISPLAY_TAG_RE.fullmatch(tag).groups())
+    return tuple(int(part) for part in BASE_TAG_RE.fullmatch(tag).groups())
+
+
+def display_version(base, revision):
+    """The baseline with its patch raised by the maintenance revision."""
+    match = BASE_TAG_RE.fullmatch(base)
+    require(match is not None, f"invalid stable upstream version: {base!r}")
+    major, minor, patch = (int(part) for part in match.groups())
+    return f"v{major}.{minor}.{patch + revision}"
 
 
 def expected_candidate_version(manifest):
@@ -187,7 +196,7 @@ def validate_repo_alignment(root, *, verify_upstream=False, release_tag=None):
     require(status in {"candidate_pending_human_approval", "merged_pending_release_authorization", "qualified_for_release", "published"}, "invalid release_qualification_status")
     require(type(revision) is int and revision >= 0, "invalid ruxbase_maintenance_revision")
     require(base == integrated, "ruxbase_base_version must match integrated_version")
-    require(display == (f"{base}-r{revision}" if revision else base), "ruxbase_display_version disagrees with base and revision")
+    require(display == display_version(base, revision), "ruxbase_display_version disagrees with base and revision")
 
     def semver(value):
         match = BASE_TAG_RE.fullmatch(value or "")
@@ -206,12 +215,17 @@ def validate_repo_alignment(root, *, verify_upstream=False, release_tag=None):
             "integration_status and in_progress_target disagree")
     require((published is None) == (published_base is None), "published version and upstream baseline must be recorded together")
     if published is not None:
-        tag_match = DISPLAY_TAG_RE.fullmatch(published)
-        require(tag_match and published not in ARCHIVE_TAGS and published.split("-", 1)[0] == published_base,
+        require(BASE_TAG_RE.fullmatch(published) and published not in ARCHIVE_TAGS
+                and semver(published_base)[:2] == semver(published)[:2] and semver(published_base) <= semver(published),
                 "published identity must match published upstream baseline and cannot be a historical archive tag")
         require(semver(published_base) <= semver(merged), "published upstream baseline cannot exceed merged upstream")
+        # The number no longer tells the baseline, so the record must agree with the notes of that release.
+        published_notes = root / f"docs/releases/{published}.md"
+        require(published_notes.is_file() and f"**Qualified PocketBase Upstream Baseline:** `{published_base}`"
+                in published_notes.read_text(encoding="utf-8"),
+                "published upstream baseline disagrees with the release notes of the published version")
     if status == "published":
-        require(published == display and merged == certified == integrated, "published status requires matching published, certified and merged identity")
+        require(published == display and published_base == base and merged == certified == integrated, "published status requires matching published, certified and merged identity")
 
     known = manifest["known_tags"]
     for tag in (baseline, integrated):
@@ -260,13 +274,16 @@ def validate_repo_alignment(root, *, verify_upstream=False, release_tag=None):
         require(status == "qualified_for_release", f"cannot prepare publication while release_qualification_status={status!r}")
         require(base == reviewed == certified == merged, "release requires integrated, reviewed, certified and merged upstream alignment")
         require(manifest["integration_status"] == "idle", "release preparation requires a closed synchronization target")
-        prior_revision = 0
         if published is not None:
-            prior_revision = int(tag_match[4] or 0)
-            require((semver(base), revision) > (semver(published_base), prior_revision), "release identity does not advance the published version")
+            require(semver(display) > semver(published) and semver(base) >= semver(published_base),
+                    "release identity does not advance the published version")
         if revision:
             require(manifest["maintenance_convention"]["adr_status"] == "accepted", "maintenance release requires ADR-0002 acceptance")
-            require(published_base == base and revision == prior_revision + 1, "maintenance revision must follow the last published revision of the same base")
+            # Numbers Ruxbase published or PocketBase is known to have released on this minor line are taken.
+            line = semver(base)[:2]
+            floor = max(semver(tag)[2] for tag in (base, published, discovered, *known) if tag and semver(tag)[:2] == line)
+            require(semver(display)[2] == floor + 1, "maintenance release must take the smallest unused patch above "
+                    "the baseline, the published version and the known upstream releases")
         notes = (root / f"docs/releases/{release_tag}.md").read_text(encoding="utf-8")
         for text in (f"**Ruxbase Release Version:** `{display}`", f"**Ruxbase Base Version:** `{base}`",
                      f"**Ruxbase Maintenance Revision:** `{revision}`", f"**Qualified PocketBase Upstream Baseline:** `{base}`",

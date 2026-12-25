@@ -350,8 +350,8 @@
     },
     {
       "id": "UPSYNC-39",
-      "requirement": "Evaluate maintenance suffix compatibility and obtain explicit owner approval before adoption",
-      "status": "PENDING_OWNER_AUTHORIZATION",
+      "requirement": "Evaluate maintenance version numbering compatibility and obtain explicit owner approval before adoption",
+      "status": "APPROVED_BY_OWNER",
       "evidence": [
         "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md"
       ]

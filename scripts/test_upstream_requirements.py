@@ -20,4 +20,4 @@ class TestUpstreamRequirements(unittest.TestCase):
         self.assertEqual(registry["separate_gates"]["maintainer_release_authorization"], "W11-08")
         self.assertEqual(requirements[30]["status"], "PENDING_OWNER_REVIEW")
         self.assertEqual(requirements[31]["status"], "VERIFIED_MERGED_TO_MAIN")
-        self.assertEqual(requirements[38]["status"], "PENDING_OWNER_AUTHORIZATION")
+        self.assertEqual(requirements[38]["status"], "APPROVED_BY_OWNER")

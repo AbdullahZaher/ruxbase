@@ -35,16 +35,15 @@
   "release_qualification_status": "qualified_for_release",
   "maintenance_convention": {
     "adr": "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
-    "adr_status": "proposed_pending_owner_authorization",
-    "format": "vX.Y.Z[-rN]",
-    "revision_prefix": "r",
+    "adr_status": "accepted",
+    "format": "vX.Y.(Z+N) for base vX.Y.Z and revision N",
     "revision_start": 1,
     "machine_fields": [
       "ruxbase_base_version",
       "ruxbase_maintenance_revision",
       "ruxbase_display_version"
     ],
-    "semver_prerelease_caveat": "Standard SemVer 2.0.0 and golang.org/x/mod/semver rank -rN before vX.Y.Z; tooling must sort by (major, minor, patch, maintenance_revision) rather than lexically or via raw SemVer prerelease precedence."
+    "numbering_caveat": "A maintenance release number can equal a PocketBase release that is not integrated; the baseline is ruxbase_base_version, never the display version. The -rN form is withdrawn because SemVer ranks it below vX.Y.Z."
   },
   "ledger_path": "upstream/ledger/v0.40.6-to-v0.43.3.json",
   "known_tags": {

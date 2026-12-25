@@ -1,6 +1,6 @@
 # Ruxbase Upstream-Aligned Release Process
 
-Authoritative operational governance for synchronizing PocketBase upstream releases, publishing aligned Ruxbase base releases (`vX.Y.Z`), shipping independent Ruxbase maintenance hotfixes (`vX.Y.Z-rN`), and handling major upstream version transitions (`0.x` -> `1.0.0`).
+Authoritative operational governance for synchronizing PocketBase upstream releases, publishing aligned Ruxbase base releases (`vX.Y.Z`), shipping independent Ruxbase maintenance patch releases, and handling major upstream version transitions (`0.x` -> `1.0.0`).
 
 Canonical machine-readable state authority: [`upstream/pocketbase.json`](../../upstream/pocketbase.json)
 Architecture decision record: [`ADR-0002: Upstream-Aligned Versioning & Maintenance Revision Convention`](../architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md)
@@ -9,14 +9,13 @@ Architecture decision record: [`ADR-0002: Upstream-Aligned Versioning & Maintena
 
 ## 1. Upstream-Aligned Versioning Policy
 
-Ruxbase maintains a strict **1:1 base version alignment** with the qualified PocketBase upstream release:
+A release of an unmodified qualified PocketBase baseline takes its number. A Ruxbase-only patch release takes the next patch number and keeps recording the real baseline (ADR-0002 §2.2):
 
-| Qualified PocketBase Release | Canonical Ruxbase Base Release | Maintenance Revisions (Independent) |
+| Integrated PocketBase Release | Base Ruxbase Release (`N = 0`) | Maintenance Releases (`N > 0`) |
 | --- | --- | --- |
-| `v0.42.3` | `v0.42.3` | `v0.42.3-r1`, `v0.42.3-r2`, ... |
-| `v0.42.4` | `v0.42.4` | `v0.42.4-r1`, ... |
-| `v0.43.0` | `v0.43.0` | `v0.43.0-r1`, ... |
-| `v1.0.0` | `v1.0.0` | `v1.0.0-r1`, ... |
+| `v0.42.3` | `v0.42.3` | `v0.42.4`, `v0.42.5`, ... |
+| `v0.42.4`, released by PocketBase after Ruxbase published `v0.42.4` | number taken | `v0.42.5` (base `v0.42.4`, `N = 1`) |
+| `v0.43.0` | `v0.43.0` | `v0.43.1`, ... |
 
 > [!IMPORTANT]
 > Version alignment identifies the **qualified upstream compatibility baseline**, NOT functional or architectural equivalence. Ruxbase remains an independent PostgreSQL 17+-native, RLS-enforcing backend platform compared only against **Supabase Self-Hosted**.
@@ -112,7 +111,7 @@ The owner has selected [agent-based certification](../roadmap/SOLO-MAINTAINER-CE
 
 If the mirror also lacks the target commit, the gate reads it from the hash-pinned bundle in `upstream/objects/`. This is limited to v0.43.2 and v0.43.3; see `upstream/evidence/v0.43.3-provenance.md`.
 
-## 4. Independent Maintenance & Hotfix Workflow (`vX.Y.Z-rN`)
+## 4. Independent Maintenance & Hotfix Workflow
 
 Ruxbase MUST ship urgent fixes immediately without waiting for PocketBase when addressing:
 
@@ -122,14 +121,14 @@ Ruxbase MUST ship urgent fixes immediately without waiting for PocketBase when a
 - Performance regressions or memory leaks
 - Container, Helm/Compose deployment, or third-party dependency CVEs (`govulncheck`, `npm audit`, Trivy)
 
-Procedure for issuing `vX.Y.Z-rN` on qualified base `vX.Y.Z`:
+Procedure for a maintenance release on the qualified base `vX.Y.Z`:
 
 1. Ensure hotfix branch originates from `main` (or the qualified release commit) still aligned on `integrated_version: "vX.Y.Z"`.
-2. Keep `integrated_version`, `ruxbase_base_version`, and `UPSTREAM.lock.json` `reference_version` unchanged (`vX.Y.Z`).
-3. Increment `ruxbase_maintenance_revision` monotonically (`0` -> `1` -> `2`), setting `ruxbase_display_version` = `vX.Y.Z-rN`.
-4. Ensure [`ADR-0002`](../architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md) is approved before cutting the first `-rN` release tag.
+2. Keep `integrated_version`, `ruxbase_base_version`, and `UPSTREAM.lock.json` `reference_version` unchanged (`vX.Y.Z`). Never record a PocketBase version that is not integrated.
+3. Set `ruxbase_display_version` to the smallest patch above the base, the last published Ruxbase version and the known PocketBase releases (`latest_discovered_upstream_version`, `known_tags`) on the same minor line, and `ruxbase_maintenance_revision` to its distance from the base patch. `-rN` versions are not accepted.
+4. The numbering is approved ([`ADR-0002`](../architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md)); each release still needs its own owner authorization, with `"maintenance_adr_approved": true`.
 5. Run applicable regression and security tests and follow the same protected merge, exact-candidate certification and publication preflight as a base release.
-6. Update all Go module security notices with explicit `go get github.com/AbdullahZaher/ruxbase@vX.Y.Z-rN` upgrade instructions per the Go MVS prerelease caveat.
+6. State the actual PocketBase baseline in the release notes, and give `go get github.com/AbdullahZaher/ruxbase@<version>` upgrade instructions in security notices.
 
 ---
 
@@ -138,9 +137,9 @@ Procedure for issuing `vX.Y.Z-rN` on qualified base `vX.Y.Z`:
 Every GitHub Release and release entry under `docs/releases/` MUST follow this structure:
 
 ```markdown
-# Ruxbase vX.Y.Z[-rN]
+# Ruxbase vX.Y.W
 
-- **Ruxbase Release Version:** `vX.Y.Z[-rN]`
+- **Ruxbase Release Version:** `vX.Y.W` (`W = Z + N`)
 - **Ruxbase Base Version:** `vX.Y.Z`
 - **Ruxbase Maintenance Revision:** `<N>` (`0` for base aligned release)
 - **Qualified PocketBase Upstream Baseline:** `vX.Y.Z` (commit `<40-hex>`, tree `<40-hex>`)
@@ -154,10 +153,10 @@ Every GitHub Release and release entry under `docs/releases/` MUST follow this s
 - Summary of `ADAPTED_IMPORT`, SQLite exclusions (`SQLITE_SPECIFIC`), Service Account/RLS guards, and intentional API differences (`docs/COMPATIBILITY.md`).
 
 ## Ruxbase-Specific Fixes (Runtime, Security, Maintenance)
-- Security vulnerabilities, RLS fixes, performance improvements, dependency patches, or infrastructure fixes delivered independently in Ruxbase (`rN` details when `rN >= 1`).
+- Security vulnerabilities, RLS fixes, performance improvements, dependency patches, or infrastructure fixes delivered independently in Ruxbase.
 
 ## Schema, Migration & Compatibility Notes
-- Clean install, schema migration upgrade guidance, PostgreSQL 17/18 compatibility, JS SDK version compatibility, and Go module explicit pin instructions (`@vX.Y.Z[-rN]`).
+- Clean install, schema migration upgrade guidance, PostgreSQL 17/18 compatibility, JS SDK version compatibility, and Go module explicit pin instructions (`@vX.Y.W`).
 - *Historical upgrade note (for first aligned release `v0.42.3`):* Pre-policy tags `v1.0.0`/`v1.1.0` targeted PocketBase `v0.40.6`; see upgrade steps for version numbering realignment.
 
 ## Verification & Certification Evidence

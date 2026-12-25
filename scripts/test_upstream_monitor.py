@@ -8,6 +8,7 @@ from pathlib import Path
 
 from upstream_monitor import (
     GitHubIssueClient,
+    build_version_report,
     MonitorError,
     SameOriginRedirect,
     default_http_get,
@@ -332,9 +333,22 @@ class UpstreamMonitorTests(unittest.TestCase):
         self.assertEqual(state["schema_version"], 2)
         self.assertEqual(state["version_policy"], "upstream-aligned-pocketbase")
         self.assertEqual(state["integrated_version"], state["ruxbase_base_version"])
-        self.assertRegex(state["published_ruxbase_version"], r"^v\d+\.\d+\.\d+(-r\d+)?$")
+        self.assertRegex(state["published_ruxbase_version"], r"^v\d+\.\d+\.\d+$")
         self.assertIn(state["last_certified_upstream_version"], {None, state["integrated_version"]})
         self.assertIn(state["last_merged_upstream_version"], {state["integrated_version"], "v0.42.3"})
+
+    def test_expected_version_skips_published_maintenance_numbers(self):
+        for published, expected in ((None, "v0.42.4"), ("v0.42.3", "v0.42.4"), ("v0.42.4", "v0.42.5"),
+                                    ("v0.42.6", "v0.42.7"), ("v0.41.9", "v0.42.4")):
+            state = {**_base_state(), "published_ruxbase_version": published,
+                     "latest_discovered_upstream_version": "v0.42.4"}
+            self.assertEqual(build_version_report(state)["expected_ruxbase_version"], expected, published)
+
+    def test_recorded_baseline_is_reported_for_the_recorded_release(self):
+        state = {**_base_state(), "published_ruxbase_version": "v0.42.4", "published_upstream_baseline": "v0.42.3"}
+        res = evaluate_and_sync(state, _http_json([_release(state["integrated_version"])]), lambda _g: {tag: entry["commit"] for tag, entry in state["known_tags"].items()},
+                                issue_client=_FakeIssueClient(published="v0.42.4"))
+        self.assertEqual(res["version_report"]["published_upstream_baseline"], "v0.42.3")
 
     def test_16_version_alignment_title_indicators_and_no_auto_bump(self):
         state = _base_state()
@@ -365,6 +379,8 @@ class UpstreamMonitorTests(unittest.TestCase):
         self.assertEqual(res["expected_ruxbase_version"], "v0.42.4")
         self.assertEqual(res["published_ruxbase_version"], "v0.42.3")
         self.assertEqual(res["version_report"]["publication_observation"], "github")
+        # the record does not cover the observed release, so its baseline is unknown
+        self.assertIsNone(res["version_report"]["published_upstream_baseline"])
         self.assertIsNone(res["version_report"]["recorded_published_ruxbase_version"])
         self.assertIsNone(state["published_ruxbase_version"])
         self.assertIn("cve-2026-9999", res["security_indicators"])

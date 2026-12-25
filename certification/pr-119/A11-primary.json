@@ -1,0 +1,201 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 119,
+  "role": "primary",
+  "candidate": {
+    "commit": "48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a",
+    "tree": "822dcf32c198f27f519db372ef0611b90701f710",
+    "base": "f4a09a8b80982cf0c3ed2095bec09584de9ecce7"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "a11-primary-pr119-48403a55-20261225",
+    "invoked_at": "2026-12-25T16:32:06Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "2425bc39-1073-4caf-a05d-9168f0f5ef70",
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "Maintenance release numbering: version gate, publication gate, upstream monitor, manifest and governance documents"
+  },
+  "inspected_files": [
+    "AGENTS.md",
+    "MASTER-CHECKLIST.md",
+    "MASTER-ROADMAP.md",
+    "docs/COMPATIBILITY.md",
+    "docs/architecture/UPSTREAM-SYNCHRONIZATION.md",
+    "docs/architecture/W11-08-PRODUCTION-GO-NOGO.md",
+    "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+    "docs/contracts/reference.json",
+    "docs/releases/RELEASE-PROCESS.md",
+    "scripts/release_publication_gate.py",
+    "scripts/test_release_publication_gate.py",
+    "scripts/test_upstream_monitor.py",
+    "scripts/test_upstream_requirements.py",
+    "scripts/test_version_alignment_gate.py",
+    "scripts/upstream_monitor.py",
+    "scripts/version_alignment_gate.py",
+    "upstream/pocketbase.json",
+    "upstream/requirements-v0.42.3.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-119/A11-primary.md",
+      "sha256": "4c9b6f3fa0b90b148d9fbd51a8a91b4ed220d428b0db07e66da16d9c41b34b76"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:AGENTS.md",
+      "sha256": "2ad956a8198c293e29056cdf3a909c0b3d127fb4f44f4fd600b129d2fa7ccacf"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:MASTER-CHECKLIST.md",
+      "sha256": "778a3ceb3afee064bea1073a1aa1011e4aa8936d27142b52a5f5fe5903e212bb"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:MASTER-ROADMAP.md",
+      "sha256": "cd15428e431404f118b3f5e82443d07d84e0b96b031cc87948aa4985db076692"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:docs/COMPATIBILITY.md",
+      "sha256": "f2d331edbd751e368e71595d51b060a4533430911b37d16c2f2a5229b2efaa3c"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:docs/architecture/UPSTREAM-SYNCHRONIZATION.md",
+      "sha256": "b758c2b32fefe00a8c1029b2f224289e2e567d2a44ab3fe5d85a9daca74ec817"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:docs/architecture/W11-08-PRODUCTION-GO-NOGO.md",
+      "sha256": "cb21bd867a12e4df0d6585e97a934c9d245ba78244802b005a6e7d1f80b026f3"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+      "sha256": "a7ba62563d955b298201b6487ec62f085b79001fef7ad9ac225f55bdf7ea70d8"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:docs/contracts/reference.json",
+      "sha256": "10454bcb64431fd51824797fbcee21e0c5341f7317e16f6df58c349f815c3a28"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:docs/releases/RELEASE-PROCESS.md",
+      "sha256": "f840780568afa8fe5468827558e421038a86750c83938034579a15d6572ba217"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:scripts/release_publication_gate.py",
+      "sha256": "e7f0e93ece317887b2f9ad8ddfa77955deb85c2d086aee001820c02a443a7e8a"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:scripts/test_release_publication_gate.py",
+      "sha256": "08f712006f4ef16e23e332df58990ac7e7de8fdf2af008b72adb2862097802c4"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:scripts/test_upstream_monitor.py",
+      "sha256": "fb96d119e88529e279a63cacfceba0a1060273a3c925a9ed18ab6612ef244a34"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:scripts/test_upstream_requirements.py",
+      "sha256": "c8c948bb85a2f0560c4da0f48377762f531f07786746cf6501a56e54229ed050"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:scripts/test_version_alignment_gate.py",
+      "sha256": "96b5ae538e36b52acbda96ba7c737681252c683c566aebb620bb01118bcb0183"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:scripts/upstream_monitor.py",
+      "sha256": "bbb9fa6a0fc562c1750cfbba973831df99d07299c0d8312fac30d5acb8df6d67"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:scripts/version_alignment_gate.py",
+      "sha256": "ef6c5e6a45fcfd42e306fff9ee826fb29f5a6847b23d89e1b7d0abfae9c6e0cd"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:upstream/pocketbase.json",
+      "sha256": "faf79bd7068e99eb95d8a15881ba09cfd53135e60311f6c31d93f8aea310190f"
+    },
+    {
+      "ref": "git:48403a55ebef9aa12fa0fcd02a9333b1bf1ef20a:upstream/requirements-v0.42.3.json",
+      "sha256": "d363d063ebe34e5b97f1383c799566e6f47be2d569604c2d5e7d386f0af51b99"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_version_alignment_gate.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_release_publication_gate.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_upstream_monitor.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_upstream_requirements.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --verify-upstream",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 ./internal/version ./plugins/update ./plugins/ghupdate",
+      "outcome": "pass"
+    },
+    {
+      "command": "43 constructed manifests against the version alignment gate",
+      "outcome": "pass"
+    },
+    {
+      "command": "full repository suite, database, SDK and release tooling runs",
+      "outcome": "not_run",
+      "reason": "outside the bounded scope of this review; required CI covers them separately"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11P-119-01",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "Version gate did not detect a wrong baseline of the published release"
+    },
+    {
+      "id": "A11P-119-02",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Known upstream numbers on an older minor line were not considered"
+    },
+    {
+      "id": "A11P-119-03",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Maintenance release does not require its base to be published first"
+    }
+  ],
+  "limitations": [
+    "The full repository suite, database tests, SDK tests and release tooling were not run by this review. Most required CI checks were still pending when it was written.",
+    "The publication gate was tested with its unit test fixtures, not with a real release preparation.",
+    "The monitor was reviewed by reading and unit tests, not run against live services.",
+    "The gate knows only the PocketBase releases that the manifest records; it does not query upstream for newer ones.",
+    "The owner approval was provided as a quotation and not verified at its source."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-119/A11-primary.md",
+    "sha256": "4c9b6f3fa0b90b148d9fbd51a8a91b4ed220d428b0db07e66da16d9c41b34b76"
+  }
+}
