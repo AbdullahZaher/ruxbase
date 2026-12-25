@@ -13,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from version_alignment_gate import ARCHIVE_TAGS, DISPLAY_TAG_RE, git, release_order, require, validate_repo_alignment
+from version_alignment_gate import ARCHIVE_TAGS, BASE_TAG_RE, WITHDRAWN_TAG_RE, git, release_order, require, validate_repo_alignment
 
 REPO = "ruxbase/ruxbase"
 # The repository belongs to an organization, which cannot author comments. Publication stays
@@ -160,11 +160,12 @@ def verify_publication(api, manifest, tag, sha, tree, certification, authorizati
 
     releases = api("releases?per_page=100", paginate=True)
     require(not any(release["tag_name"] == tag for page in releases for release in page), "release identity already exists (including drafts)")
-    # Use tuple ordering rather than GitHub's latest heuristic or SemVer
-    # prerelease precedence for independent maintenance revisions.
+    # Use tuple ordering rather than GitHub's latest heuristic.
+    require(not any(not release["draft"] and WITHDRAWN_TAG_RE.fullmatch(release["tag_name"]) for page in releases for release in page),
+            "a release uses the withdrawn -rN version form")
     aligned = [release for page in releases for release in page
                if not release["draft"] and not release["prerelease"]
-               and DISPLAY_TAG_RE.fullmatch(release["tag_name"]) and release["tag_name"] not in ARCHIVE_TAGS]
+               and BASE_TAG_RE.fullmatch(release["tag_name"]) and release["tag_name"] not in ARCHIVE_TAGS]
     require(all(release.get("immutable") is True for release in aligned), "existing aligned release is not immutable")
     last_published = max((release["tag_name"] for release in aligned), key=release_order, default=None)
     require(manifest["published_ruxbase_version"] == last_published, "last published manifest identity disagrees with GitHub release history")

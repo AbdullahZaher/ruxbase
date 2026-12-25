@@ -84,6 +84,11 @@ class PublicationGateTests(unittest.TestCase):
     def test_read_only_acceptance_of_frozen_candidate(self):
         self.assertEqual(self.check()["tag_object"], TAG_SHA)
 
+    def test_withdrawn_revision_release_blocks_publication(self):
+        self.replies["releases?per_page=100"] = [[{"tag_name": "v0.42.2-r1", "draft": False, "prerelease": False, "immutable": True}]]
+        with self.assertRaisesRegex(ValueError, "withdrawn"):
+            self.check()
+
     def test_required_ci_checks_are_not_inferred_from_success(self):
         self.replies["actions/runs/77/jobs?filter=latest&per_page=100"][0]["jobs"].pop()
         with self.assertRaisesRegex(VersionAlignmentError, "required CI jobs"):
