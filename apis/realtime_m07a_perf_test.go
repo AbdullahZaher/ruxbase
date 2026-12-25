@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -108,7 +109,7 @@ func TestPostgreSQL_M07A03_RealtimeSyncNoNPlusOneAndMemoizedIAM(t *testing.T) {
 	// to verify O(1) CTE fail-closed cross-tenant deletedIds isolation (A11 P1-A & P1-B):
 	// 1. Tenant A deleted record WITH valid snapshot -> MUST be returned
 	// 2. Tenant B deleted record WITH valid snapshot -> MUST NOT be returned to Tenant A
-	// 3. Tenant A deleted record WITHOUT snapshot -> MUST fail closed (omitted)
+	// 3. Tenant A deleted record WITHOUT snapshot -> MUST fail closed (full resync)
 	_, err = testApp.NonconcurrentDB().NewQuery(`
 		INSERT INTO _realtime_events (id, op, collection_id, record_id, source, snapshot, created)
 		VALUES
@@ -125,10 +126,22 @@ func TestPostgreSQL_M07A03_RealtimeSyncNoNPlusOneAndMemoizedIAM(t *testing.T) {
 	}
 
 	since := time.Now().UTC().Add(-4 * time.Minute).Format(time.RFC3339)
-	req := httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection=m07a_sync_items&since="+since, nil)
-	req.Header.Set("Authorization", tokA)
-	rr := httptest.NewRecorder()
-	mux.ServeHTTP(rr, req)
+	sync := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection=m07a_sync_items&since="+since, nil)
+		req.Header.Set("Authorization", tokA)
+		rr := httptest.NewRecorder()
+		mux.ServeHTTP(rr, req)
+		return rr
+	}
+
+	// ruxbase: an event without a captured row can't be silently omitted
+	if rr := sync(); rr.Code != http.StatusConflict || strings.Contains(rr.Body.String(), "rec_del") {
+		t.Fatalf("expected a full resync request, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if _, err := testApp.NonconcurrentDB().NewQuery("DELETE FROM _realtime_events WHERE id = 'del_a_nosnap'").Execute(); err != nil {
+		t.Fatal(err)
+	}
+	rr := sync()
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected 200 from /api/realtime/sync, got %d: %s", rr.Code, rr.Body.String())
 	}

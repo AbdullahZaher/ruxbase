@@ -640,9 +640,16 @@ func (app *BaseApp) CanAccessRecord(record *Record, requestInfo *RequestInfo, ac
 	}
 
 	var exists int
+	var result any = &exists
+	column := "(1)"
+	// ruxbase: report the version of the judged row together with the decision
+	if requestInfo.RowVersionSink != nil {
+		result = requestInfo.RowVersionSink
+		column = "[[" + record.Collection().Name + ".xmin]]::text"
+	}
 
 	query := app.RecordQuery(record.Collection()).
-		Select("(1)").
+		Select(column).
 		AndWhere(dbx.HashExp{record.Collection().Name + ".id": record.Id})
 
 	// parse and apply the access rule filter
@@ -657,10 +664,10 @@ func (app *BaseApp) CanAccessRecord(record *Record, requestInfo *RequestInfo, ac
 		return false, err
 	}
 
-	err = query.AndWhere(expr).Limit(1).Row(&exists)
+	err = query.AndWhere(expr).Limit(1).Row(result)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return false, err
 	}
 
-	return exists > 0, nil
+	return err == nil, nil
 }

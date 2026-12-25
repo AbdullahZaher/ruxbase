@@ -2,6 +2,7 @@ package apis_test
 
 import (
 	"net/url"
+	"strings"
 	"testing"
 
 	"ganigeorgiev.com/pocketbase/dbx"
@@ -61,13 +62,18 @@ func TestA11SnapshotJoinedAuthorityErrorStopsCursor(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got := snapshotAccessReceived(client)
-	t.Logf("positive authorization=true; joined lookup interrupted=%v; received=%v; discarded=%v", fault.failed.Load(), got, client.IsDiscarded())
-	if !fault.failed.Load() {
-		t.Fatal("fault not exercised")
+	// ruxbase: a rule with related data isn't evaluated for deleted records at
+	// all: the client is only asked to resynchronize, without record or cursor
+	received := 0
+	for len(client.Channel()) > 0 {
+		msg := <-client.Channel()
+		if msg.Name != "PB_RESYNC_REQUIRED" || msg.Id != "" || strings.Contains(string(msg.Data), "a11first") || strings.Contains(string(msg.Data), "a11second") {
+			t.Fatalf("unverifiable delete leaked: %s %s %s", msg.Name, msg.Id, msg.Data)
+		}
+		received++
 	}
-	if !client.IsDiscarded() {
-		t.Fatal("snapshot relation authorization uncertainty did not stop the stream before later cursor delivery")
+	if fault.failed.Load() || received == 0 {
+		t.Fatalf("expected a resynchronization request: injected=%v messages=%d", fault.failed.Load(), received)
 	}
 }
 

@@ -163,7 +163,24 @@ The result columns are described by Postgres:
 
 ## Realtime
 
-With the default `hooks` source the realtime events work as in PocketBase. With
+Record events differ from PocketBase where the access or the visible fields of a
+record can't be established for the content that would be sent:
+
+- A deleted record whose access can't be verified, for example because the rule
+  reads related data that the same delete removed, gives a `PB_RESYNC_REQUIRED`
+  event (code `delete_unverifiable`) instead of the delete event.
+- Some delete events have only `id`, `collectionId` and `collectionName`: those of
+  collections with enrich hooks where the state before the delete is not
+  available, and those of records that the deleting transaction changed first, in
+  auth collections and collections with enrich hooks.
+- Create and update events of auth collections and of collections with enrich
+  hooks carry the current stored record, and are skipped once it was deleted.
+- `OnRecordEnrich` hooks of a delete event run outside of the deleting transaction.
+
+Clients should remove records by `id` and reload on `PB_RESYNC_REQUIRED`, see the
+[realtime migration guide](REALTIME-MIGRATION.md).
+
+Otherwise the events of the default `hooks` source work as in PocketBase. With
 `RUXBASE_REALTIME_SOURCE=replication` (see [REALTIME.md](REALTIME.md)):
 
 - the changes made outside of the app (eg. with direct SQL) are also

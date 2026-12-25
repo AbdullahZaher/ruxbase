@@ -168,92 +168,17 @@ func realtimeDeltaSync(e *core.RequestEvent) error {
 		accessibleRecords = append(accessibleRecords, rec.PublicExport())
 	}
 
-	// Query deleted record IDs from _realtime_events in a single O(1) SQL CTE query
-	// with fail-closed snapshot, ListRule, and tenant-isolation authorization.
-	deletedIds := make([]string, 0)
+	deletedIds := []string{}
 	if !sinceTime.IsZero() {
-		tableName := inflector.Columnify(col.Name)
-		publicUnscoped := col.ListRule != nil && *col.ListRule == "" && !hasTenantField
-
-		if reqInfo.HasSuperuserAuth() || publicUnscoped {
-			var rows []struct {
-				RecordId string `db:"record_id"`
-			}
-			if err := e.App.ConcurrentDB().NewQuery(`
-				SELECT DISTINCT [[record_id]]
-				FROM {{_realtime_events}}
-				WHERE [[collection_id]] = {:colId}
-				  AND [[op]] IN ('delete', 'd')
-				  AND (coalesce(capture_expires_at - interval '5 minutes', created) >= {:since} OR (id LIKE 'rt.capture.%' AND capture_expires_at IS NULL))
-				ORDER BY [[record_id]] ASC
-				LIMIT 501
-			`).Bind(dbx.Params{
-				"colId": col.Id,
-				"since": sinceTime,
-			}).WithContext(ctx).All(&rows); err != nil {
-				return e.InternalServerError("Failed to query deleted records", err)
-			}
-			for _, row := range rows {
-				deletedIds = append(deletedIds, row.RecordId)
-			}
-		} else {
-			// Authorize snapshots before applying the result limit; otherwise unrelated
-			// tenants can fill the window and hide authorized deletions.
-			withFrom := fmt.Sprintf(
-				`WITH {{%s}} AS (
-					SELECT (jsonb_populate_record((SELECT [[__pb_rt_row]] FROM {{%s}} [[__pb_rt_row]] WHERE FALSE), [[__pb_del_ev.snapshot]])).*
-					FROM (
-						SELECT [[snapshot]]
-						FROM {{_realtime_events}}
-						WHERE [[collection_id]] = {:__syncDelColId}
-						  AND [[op]] IN ('delete', 'd')
-						  AND (coalesce(capture_expires_at - interval '5 minutes', created) >= {:__syncDelSince} OR (id LIKE 'rt.capture.%%' AND capture_expires_at IS NULL))
-						  AND [[snapshot]] IS NOT NULL
-					) [[__pb_del_ev]]
-				)`,
-				tableName,
-				tableName,
-			)
-			delQ := e.App.ConcurrentDB().
-				Select("[[" + tableName + ".id]]").
-				Distinct(true).
-				From(tableName).
-				PreFragment(withFrom).
-				OrderBy("[[" + tableName + ".id]] ASC").
-				Limit(501).
-				AndWhere(dbx.NewExp("[[" + tableName + ".id]] IS NOT NULL AND [[" + tableName + ".id]] != ''")).
-				AndBind(dbx.Params{
-					"__syncDelColId": col.Id,
-					"__syncDelSince": sinceTime,
-				})
-
-			if hasTenantField {
-				delQ.AndWhere(dbx.HashExp{tableName + "." + core.TenantIdField: activeTenant})
-			}
-
-			if col.ListRule != nil && *col.ListRule != "" {
-				delResolver := core.NewRecordFieldResolver(e.App, col, reqInfo, true)
-				expr, err := search.FilterData(*col.ListRule).BuildExpr(delResolver)
-				if err != nil {
-					return e.ForbiddenError("Failed to evaluate deletion access rule", err)
-				}
-				delQ.AndWhere(expr)
-				if err := delResolver.UpdateQuery(delQ); err != nil {
-					return e.ForbiddenError("Failed to evaluate deletion access rule", err)
-				}
-			}
-
-			var rows []struct {
-				Id string `db:"id"`
-			}
-			if err := delQ.WithContext(ctx).All(&rows); err != nil {
-				return e.InternalServerError("Failed to query authorized deletions", err)
-			}
-			for _, row := range rows {
-				if row.Id != "" {
-					deletedIds = append(deletedIds, row.Id)
-				}
-			}
+		deletedIds, err = syncDeletedIds(ctx, e.App, col, reqInfo, activeTenant, sinceTime)
+		if errors.Is(err, errRealtimeSnapshotIncomplete) {
+			return e.Error(http.StatusConflict, "Deleted records cannot be verified; full resynchronization required.", nil)
+		}
+		if errors.Is(err, errSyncDeletedRule) {
+			return e.ForbiddenError("Failed to evaluate deletion access rule", err)
+		}
+		if err != nil {
+			return e.InternalServerError("Failed to query deleted records", err)
 		}
 	}
 

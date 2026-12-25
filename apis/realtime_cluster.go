@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -394,8 +395,8 @@ func realtimeHandleClusterRecordMessage(app core.App, payload string) error {
 
 // realtimeBroadcastDeletedSnapshot broadcasts the delete event of a record
 // loaded from its snapshot (the API rules are checked against the snapshot).
-func realtimeBroadcastDeletedSnapshot(app core.App, collection *core.Collection, snapshot, cursor string) error {
-	deliver, err := realtimeDeletedSnapshotDelivery(app, collection, snapshot, cursor, nil)
+func realtimeBroadcastDeletedSnapshot(app core.App, collection *core.Collection, snapshot, cursor, transaction string) error {
+	deliver, err := realtimeDeletedSnapshotDelivery(app, collection, snapshot, cursor, nil, transaction)
 	if err != nil {
 		return err
 	}
@@ -403,7 +404,7 @@ func realtimeBroadcastDeletedSnapshot(app core.App, collection *core.Collection,
 }
 
 // realtimeDeletedSnapshotDelivery prepares the delete event of a record loaded from its snapshot.
-func realtimeDeletedSnapshotDelivery(app core.App, collection *core.Collection, snapshot, cursor string, order *realtimeJournalKey) (realtimeClientDelivery, error) {
+func realtimeDeletedSnapshotDelivery(app core.App, collection *core.Collection, snapshot, cursor string, order *realtimeJournalKey, transaction string) (realtimeClientDelivery, error) {
 	withFrom, params := realtimeSnapshotCTE(collection.Name, collection.Name, snapshot)
 
 	record := core.NewRecord(collection)
@@ -411,6 +412,7 @@ func realtimeDeletedSnapshotDelivery(app core.App, collection *core.Collection, 
 	if err != nil {
 		return realtimeClientDelivery{}, err
 	}
+	realtimeMarkChanged(record, snapshot) // ruxbase
 
 	if collection.IsAuth() {
 		if err := realtimeUnsetClientsAuthByRecordModelOrProxy(app, record); err != nil {
@@ -419,42 +421,142 @@ func realtimeDeletedSnapshotDelivery(app core.App, collection *core.Collection, 
 	}
 
 	canAccess := func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
-		return realtimeCheckRecordSnapshotAccess(app, record, snapshot, requestInfo, rule)
+		return realtimeCheckDeletedAccess(app, record, snapshot, requestInfo, rule)
 	}
 
 	// the record is built from the collection loaded by the caller
-	return realtimeBoundRecordDeliverer(app, "delete", getDryCacheKey("delete", record), record, true, false, canAccess, cursor, order)
+	return realtimeBoundRecordDeliverer(app, "delete", getDryCacheKey("delete", record), record, true, false, canAccess, cursor, order, transaction, nil, "")
 }
 
 // errRealtimeSnapshotIncomplete reports a captured row that cannot be judged: a
 // column added or renamed after the capture would otherwise read as null.
 var errRealtimeSnapshotIncomplete = errors.New("the captured record does not carry every column used by the collection")
 
+// realtimeDanglingRelation reports whether the expression reads through a
+// relation of the snapshot whose target row doesn't exist anymore (eg. removed
+// by the same cascading delete), which would be judged as null.
+func realtimeDanglingRelation(app core.App, collection *core.Collection, snapshot, expression string) (bool, error) {
+	expression = strings.ToLower(expression)
+	var columns map[string]any
+	for _, field := range collection.Fields {
+		relation, ok := field.(*core.RelationField)
+		if !ok || !strings.Contains(expression, strings.ToLower(relation.Name)+".") {
+			continue
+		}
+		if columns == nil {
+			if err := json.Unmarshal([]byte(snapshot), &columns); err != nil {
+				return false, err
+			}
+		}
+		ids := []any{}
+		switch value := columns[realtimeColumnName(relation.Name)].(type) {
+		case string:
+			if value != "" {
+				ids = append(ids, value)
+			}
+		case []any:
+			ids = value
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		target, err := app.FindCachedCollectionByNameOrId(relation.CollectionId)
+		if err != nil {
+			return false, err
+		}
+		var found int
+		err = app.ConcurrentDB().Select("count(*)").From(target.Name).Where(dbx.In("id", ids...)).Row(&found)
+		if err != nil {
+			return false, err
+		}
+		if found < len(ids) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // realtimeSnapshotHasColumns reports whether the snapshot carries the value of
 // every column that the rule or filter expression may name.
-func realtimeSnapshotHasColumns(collection *core.Collection, snapshot, expression string) bool {
+func realtimeSnapshotHasColumns(app core.App, collection *core.Collection, snapshot, expression string) (bool, error) {
 	if expression == "" {
-		return true
+		return true, nil
 	}
 	var columns map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(snapshot), &columns); err != nil {
-		return false
+		return false, nil
 	}
-	expression = strings.ToLower(expression)
-	for _, field := range collection.Fields {
-		if !strings.Contains(expression, strings.ToLower(field.GetName())) {
-			continue
-		}
-		raw, ok := columns[realtimeColumnName(field.GetName())]
+	nulls := []string{}
+	for _, column := range realtimeExpressionColumns(collection, expression) {
+		raw, ok := columns[column]
 		if !ok {
-			return false
+			return false, nil
 		}
-		// a virtual generated column is captured as null
-		if g, is := field.(interface{ IsGenerated() bool }); is && g.IsGenerated() && string(raw) == "null" {
-			return false
+		if string(raw) == "null" {
+			nulls = append(nulls, column)
 		}
 	}
-	return true
+	if len(nulls) == 0 {
+		return true, nil
+	}
+
+	// some captured nulls don't tell the value of the column
+	unreadable, err := realtimeUnreadableColumns(app, collection)
+	if err != nil {
+		return false, fmt.Errorf("failed to check the captured generated columns: %w", err)
+	}
+	for _, column := range nulls {
+		if slices.Contains(unreadable, column) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// realtimeUnreadableColumns returns the columns whose captured null can't be
+// trusted: the virtual generated columns (captured as null whatever their value)
+// and the fields marked as generated without a stored generated column. The
+// catalog is asked because the columns can be created outside the app.
+func realtimeUnreadableColumns(app core.App, collection *core.Collection) ([]string, error) {
+	var rows []struct {
+		Name      string `db:"name"`
+		Generated string `db:"generated"`
+	}
+	err := app.ConcurrentDB().NewQuery(`SELECT attname AS name, attgenerated::text AS generated
+		FROM pg_catalog.pg_attribute
+		WHERE attrelid = to_regclass({:table}) AND attnum > 0 AND NOT attisdropped`).
+		Bind(dbx.Params{"table": app.ConcurrentDB().QuoteSimpleTableName(collection.Name)}).
+		All(&rows)
+	if err != nil {
+		return nil, err
+	}
+
+	marked := []string{}
+	for _, field := range collection.Fields {
+		if g, ok := field.(interface{ IsGenerated() bool }); ok && g.IsGenerated() {
+			marked = append(marked, realtimeColumnName(field.GetName()))
+		}
+	}
+
+	result := []string{}
+	for _, row := range rows {
+		if row.Generated == "v" || (row.Generated != "s" && slices.Contains(marked, row.Name)) {
+			result = append(result, row.Name)
+		}
+	}
+	return result, nil
+}
+
+// realtimeExpressionColumns returns the columns that the expression may name.
+func realtimeExpressionColumns(collection *core.Collection, expression string) []string {
+	expression = strings.ToLower(expression)
+	result := []string{}
+	for _, field := range collection.Fields {
+		if strings.Contains(expression, strings.ToLower(field.GetName())) {
+			result = append(result, realtimeColumnName(field.GetName()))
+		}
+	}
+	return result
 }
 
 // realtimeColumnName returns the column name of a field as the database stores it.
@@ -519,12 +621,12 @@ func realtimeCheckRecordSnapshotAccess(
 	}
 
 	// ruxbase: a column missing from the snapshot would be judged as null
-	if !realtimeSnapshotHasColumns(record.Collection(), snapshot, *accessRule) {
-		return false, errRealtimeSnapshotIncomplete
+	if ok, err := realtimeSnapshotHasColumns(app, record.Collection(), snapshot, *accessRule); err != nil || !ok {
+		return false, errors.Join(errRealtimeSnapshotIncomplete, err)
 	}
 	// the client's own filter affects only this client
-	if !realtimeSnapshotHasColumns(record.Collection(), snapshot, requestInfo.Query[search.FilterQueryParam]) {
-		return false, nil
+	if ok, err := realtimeSnapshotHasColumns(app, record.Collection(), snapshot, requestInfo.Query[search.FilterQueryParam]); err != nil || !ok {
+		return false, err
 	}
 
 	if *accessRule != "" {
@@ -709,7 +811,7 @@ func realtimeBroadcastReplicationEvent(app core.App, event *cluster.RealtimeEven
 
 	cursor := (realtimeJournalAnchor{Id: event.Id, Created: event.Created}).cursor()
 	if event.Op == "delete" {
-		return realtimeBroadcastDeletedSnapshot(app, collection, event.Snapshot, cursor)
+		return realtimeBroadcastDeletedSnapshot(app, collection, event.Snapshot, cursor, realtimeReplicationTransaction(event.Id))
 	}
 
 	stored, ok := records[event.CollectionId+"/"+event.RecordId]

@@ -1,0 +1,575 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 120,
+  "role": "secondary",
+  "candidate": {
+    "commit": "091e89769597d2f43ba132a08b9166580f79677c",
+    "tree": "8e10d21e9cac96a0652cc8a2c4130754b72c7ae0",
+    "base": "e078f8be342dfa9e5bdd83b9374a228464b9d6cd"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr120-091e8976-6f1c2a9d",
+    "invoked_at": "2026-12-25T17:59:14Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "2425bc39-1073-4caf-a05d-9168f0f5ef70",
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "Realtime content authorization, system migration and v0.43.4 release metadata and documentation"
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/export_test.go",
+    "apis/realtime.go",
+    "apis/realtime_blockers_test.go",
+    "apis/realtime_changed_delete_test.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_collection_lookup_test.go",
+    "apis/realtime_committed_content_test.go",
+    "apis/realtime_current_content_test.go",
+    "apis/realtime_delete_enrich_test.go",
+    "apis/realtime_delete_reads_internal_test.go",
+    "apis/realtime_delete_reads_test.go",
+    "apis/realtime_delete_review_test.go",
+    "apis/realtime_delete_rules_test.go",
+    "apis/realtime_deleted_access.go",
+    "apis/realtime_deleted_access_test.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_frontier_test.go",
+    "apis/realtime_m07a_perf_test.go",
+    "apis/realtime_r05c_access_failure_test.go",
+    "apis/realtime_read_failure_test.go",
+    "apis/realtime_rule_bounds_test.go",
+    "apis/realtime_rule_transition_test.go",
+    "apis/realtime_schema_change_test.go",
+    "apis/realtime_single_row_fanout_test.go",
+    "apis/realtime_snapshot_access_internal_test.go",
+    "apis/realtime_snapshot_join_error_test.go",
+    "apis/realtime_snapshot_related_test.go",
+    "apis/realtime_snapshot_shape_test.go",
+    "apis/realtime_snapshot_virtual_test.go",
+    "apis/realtime_subscription_match_test.go",
+    "apis/realtime_sync.go",
+    "apis/realtime_sync_deleted.go",
+    "apis/realtime_sync_deleted_test.go",
+    "apis/realtime_tenant_join_error_test.go",
+    "bench/soak/internal/verifier/pool_evidence_runtime_test.go",
+    "core/app.go",
+    "core/cluster/replication.go",
+    "core/event_request.go",
+    "core/export_publication_test.go",
+    "core/realtime_capture.go",
+    "core/realtime_publication_test.go",
+    "core/realtime_replication.go",
+    "core/record_query.go",
+    "docs/COMPATIBILITY.md",
+    "docs/REALTIME-MIGRATION.md",
+    "docs/REALTIME.md",
+    "docs/contracts/reference.json",
+    "docs/public/manifest.json",
+    "docs/releases/v0.43.4.md",
+    "migrations/1763200000_ruxbase_realtime_capture_modified.go",
+    "migrations/realtime_capture_pending_index_test.go",
+    "migrations/realtime_hooks_lookup_index_test.go",
+    "plugins/jsvm/internal/types/generated/types.d.ts",
+    "tests/e2e/realtime_delivery_modes_test.go",
+    "tests/e2e/replication_generated_test.go",
+    "ui/dist/assets/index-BLZDrRUz.js",
+    "ui/dist/assets/index-CDaTPlU1.js",
+    "ui/dist/assets/pageConfirmEmailChange-Cog-2NMn.js",
+    "ui/dist/assets/pageConfirmEmailChange-DToldQpC.js",
+    "ui/dist/assets/pageConfirmPasswordReset-DZ0qigIJ.js",
+    "ui/dist/assets/pageConfirmPasswordReset-iTY7euRM.js",
+    "ui/dist/assets/pageConfirmVerification-DywRuZgT.js",
+    "ui/dist/assets/pageConfirmVerification-uTfFNf4c.js",
+    "ui/dist/assets/pageInstaller-BPNAZ_nt.js",
+    "ui/dist/assets/pageInstaller-Cpx4egxN.js",
+    "ui/dist/index.html",
+    "upstream/pocketbase.json",
+    "website/scripts/prepare.mjs"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-120/A11-secondary.md",
+      "sha256": "dd5d2352ff2a755eae7f7f86110f45861659ccad89cc8eb9c61112a685bfd2e2"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:CHANGELOG.md",
+      "sha256": "8cae9498c88dbec5d3169b6b891486c6c2ae88394cab699dac6c188a3ff0740e"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/export_test.go",
+      "sha256": "b1ae25a14c1fe6bd4252b56daef9f8ab9bec71b5e89fad5eeb1d77e7aabc795a"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime.go",
+      "sha256": "484e053af3e8c182a8f32fb297145b0eb682e0ac6d48c9f401e44d3d86fe4acc"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_blockers_test.go",
+      "sha256": "9f9cff83200d18ac28f01d770b35feb67c9d3c256c98dc59e64b71c1efbb11a2"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_changed_delete_test.go",
+      "sha256": "ad929b06cabe991d3c7b5873878d5aa0b371081f64b6e46dcf994e1e0eebc528"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_cluster.go",
+      "sha256": "afb740cd9b5a128c9b22f00c0ae550b34273c5e1b7c822a0a08c46f563c3cab5"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_collection_lookup_test.go",
+      "sha256": "634c4480556d72cf0b305b1cbf1c97967f5c24b19069c51c2595bb5b25bab37b"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_committed_content_test.go",
+      "sha256": "0cf1d9153ed099a6d4930e19f671fd8166e1d6f06191014d18fa95f0f6aca757"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_current_content_test.go",
+      "sha256": "6923c8aa5989ea844d4bdbf9ca9b72839ad8c4e7e08d5d2aff33498caa37b7ff"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_delete_enrich_test.go",
+      "sha256": "0e6f5ad1bdb30c2294680bde7cd420af5f310a42ae00a70cacb8cc3819d53e4b"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_delete_reads_internal_test.go",
+      "sha256": "d3bc3087d2c917ba0fb694a93cc01eb53ddb4fb2150a620ce7cedcaaae6e28d1"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_delete_reads_test.go",
+      "sha256": "401907b67b9aa2cabba0d9b0cb2adcf7d8ce733b73da5eea09d0c7284fbca84c"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_delete_review_test.go",
+      "sha256": "6910bd5208632117fa694c0b08d44ceba6f899e0b6b3ec30ac0899eb6fc90927"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_delete_rules_test.go",
+      "sha256": "c1f1d5ef673a03fc3017d4f6a35f829c0486950f6d4dbb542580f87f1ffbd968"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_deleted_access.go",
+      "sha256": "c65f2a766fbbf12d03e2a223885d529317a2922588c6d825cac5ed7af27dbdfa"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_deleted_access_test.go",
+      "sha256": "23bac97774625acf5efb521a50df7531dd30bc97a09a9e36e83d833b6cbb7c80"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_frontier.go",
+      "sha256": "d24382a0f92bc116ffeb64f01911034c5e350c9aaa54b784b66ebb2eefac9307"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_frontier_test.go",
+      "sha256": "8280efdb5eb826039f81af454ed403469a8051cc2196234542b908a5c430ff49"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_m07a_perf_test.go",
+      "sha256": "9abb5a8e2dbeeb2da786a47e450d942e6ea693e3d2169702d5d5c75669d7d050"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_r05c_access_failure_test.go",
+      "sha256": "8d2e9331fe0e97cf672c3a0f5c3da69a2759287ee077f97be8ae45400f116b0d"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_read_failure_test.go",
+      "sha256": "b43e5d530c32f44de0fd284a94a637fe1baa00d14398989da46bc83f121e656a"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_rule_bounds_test.go",
+      "sha256": "c5bc281708a7f8565e74ff80eb5686737a44fbd18c74099b1749e7be0302646b"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_rule_transition_test.go",
+      "sha256": "5750655325e161619abba535729c0040c6b03e153c6412aadeb15897a9045e5e"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_schema_change_test.go",
+      "sha256": "b5fd4ee97e9588acbfe12e4b2b3b87a85ce18f19a60b5e721ee3dd9c86836872"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_single_row_fanout_test.go",
+      "sha256": "891aa3da3a3b18fb112270b116ec77681b69f3e6901c57a2f7ff19a9b6f9dae2"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_snapshot_access_internal_test.go",
+      "sha256": "a8bb801b9b431152ac4ef86bad2fe3c48cf34220c6ed68cc7af98cc54ac8682c"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_snapshot_join_error_test.go",
+      "sha256": "a9e95190c9bf406bc2e146c87df8a0c782aabf34669ff6d6921d9a46193753a4"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_snapshot_related_test.go",
+      "sha256": "a380f46e6bee19f0a7c8a308cdcdc4ea05152a4fda4d2fd2488f08d773ed3599"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_snapshot_shape_test.go",
+      "sha256": "d5e0c2c9fd21e5a608de27038a04dbd25da3a4ce4f8f0d9953ea917d1f7eb1f3"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_snapshot_virtual_test.go",
+      "sha256": "435c0731fe7462db8718a18f744f2132ad86acb5c73f323cd5927b11938486d5"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_subscription_match_test.go",
+      "sha256": "b5445005e43429f173d7c6f4ab5e9b2a2ae14db4c1035a793f0d4523bd576f64"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_sync.go",
+      "sha256": "28799d411f8c6b3f1379977c0fac2f7290d5eff12a24f35a887e0b7bb06e60db"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_sync_deleted.go",
+      "sha256": "829394ae6b5ca3e323c8ab175ccb61f245be16d6e780e4806e939fc56bc6d006"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_sync_deleted_test.go",
+      "sha256": "dc64775de21eac4b615e41d1cd3be121be0f1b33964b48eaa344a2fc60c029ab"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:apis/realtime_tenant_join_error_test.go",
+      "sha256": "0d2efd5edc12cb03db431d061730ccc66d85a718f17390b9e61707ea1cd6f0e0"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:bench/soak/internal/verifier/pool_evidence_runtime_test.go",
+      "sha256": "b41bf9eb904902ee0af79b4b0b40108e1ef8e5cb73b5ec08f651f27e1daa22ca"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:core/app.go",
+      "sha256": "fccf7baef38a1c340cfc0a6acc474c1c5e33f677989651f2d3b71650fb8cf07d"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:core/cluster/replication.go",
+      "sha256": "19dd90269c490a44eccc799669911a3f188b2fcf8dac86bf2022c2c70556b3eb"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:core/event_request.go",
+      "sha256": "25bb1efcc0b35db9a8ee29285b00f5d17f9accc44895d4c316bc38799e93548a"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:core/export_publication_test.go",
+      "sha256": "4e53d098bbdf6115e53ef24c781cae56857cc4b7aa19e2521736d5425758f07f"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:core/realtime_capture.go",
+      "sha256": "29b447ce4cf7962a8bfb7975e37967013611bb8d4f2f8098ffb4b4e8dc878824"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:core/realtime_publication_test.go",
+      "sha256": "711ca463c49e77c7cfadb55eb146d079f7798bfe59644e36a15ef461b7a55b05"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:core/realtime_replication.go",
+      "sha256": "58bb9b2bab7071ed7db019817277da32afb40ee62d7ea696dc0db3bd63388b5a"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:core/record_query.go",
+      "sha256": "b36830f3d1cf44dd2e7944d70746d0dbc97f7ce57d655bf9e61e37e17a696d66"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:docs/COMPATIBILITY.md",
+      "sha256": "701690edc96fb80b09dcc9d5ee9178e8f42b5c43ab4ef27c8cdb03e48ae7d669"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:docs/REALTIME-MIGRATION.md",
+      "sha256": "2affb2897a43e41fc1dd14af9d79a67761364c9ab39789acaf7ec44dd486e718"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:docs/REALTIME.md",
+      "sha256": "56885c4d6baa480fcbf2aa1909c826211b4ad91f2ef840c7a48a074b01f43044"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:docs/contracts/reference.json",
+      "sha256": "d60a46f4876b4b0cfb9d541fdd2826dc19650ce2d4132cf714b3625ccecf71f5"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:docs/public/manifest.json",
+      "sha256": "c25cf335b660b56510da4ed72be2fd3fa8095b799a3187c9dc101d61fa11348e"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:docs/releases/v0.43.4.md",
+      "sha256": "ead6f894ef401ba6b9634d79430a6979b2cf15687b39c783e9832e5ca22bcc02"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:migrations/1763200000_ruxbase_realtime_capture_modified.go",
+      "sha256": "1a80b900bde095e2b9ab1fa0cb28b46d1dfe361794ae8974b9c2e5ad9b86c5a2"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:migrations/realtime_capture_pending_index_test.go",
+      "sha256": "d9cd1270b466bd5d706e7602783a7f01e38c19e8193480a3ec04483e152cafec"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:migrations/realtime_hooks_lookup_index_test.go",
+      "sha256": "8e43d4c8a56df1468630f0500bdd40b7d1f6dd40c464f736883dc93c07f24571"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:plugins/jsvm/internal/types/generated/types.d.ts",
+      "sha256": "aa8680fcef5f9483390be83fc7504a794a532ea487e2aaec8e8083c08a0b306f"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:tests/e2e/realtime_delivery_modes_test.go",
+      "sha256": "2457b6f7c2a71258ed6d1103b463a19f10a66dec91dca1295068a17cce6a4a46"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:tests/e2e/replication_generated_test.go",
+      "sha256": "77662a3dcc5ac354aeabfaa55bb2cd6f2e2d9716d615aa779f8393df941f2f3b"
+    },
+    {
+      "ref": "git:e078f8be342dfa9e5bdd83b9374a228464b9d6cd:ui/dist/assets/index-BLZDrRUz.js",
+      "sha256": "cd14a1b566832dfac7da5a23dc68316fe298418694d6d075eaffbbcab14b8fa3"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:ui/dist/assets/index-CDaTPlU1.js",
+      "sha256": "cd2b354135d1a8db76e2ce092d759a034486f8b895cdd3164a19dd39b93795bb"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:ui/dist/assets/pageConfirmEmailChange-Cog-2NMn.js",
+      "sha256": "41969fede50cce82eaaad05d04cfb3273ee1df42d6170136388ff07f295d2b88"
+    },
+    {
+      "ref": "git:e078f8be342dfa9e5bdd83b9374a228464b9d6cd:ui/dist/assets/pageConfirmEmailChange-DToldQpC.js",
+      "sha256": "8a137d840581e1323f6f7fbc6c7b65b16fd30a6149bb028e3c345dd8027bc48b"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:ui/dist/assets/pageConfirmPasswordReset-DZ0qigIJ.js",
+      "sha256": "751552b562883d5b738d9dce0350832039ceea8789cdf63755cb1e8106ee7e6f"
+    },
+    {
+      "ref": "git:e078f8be342dfa9e5bdd83b9374a228464b9d6cd:ui/dist/assets/pageConfirmPasswordReset-iTY7euRM.js",
+      "sha256": "201236049a94a0c438cc78b9013f4641c6587be33062c5769c331087e15150bc"
+    },
+    {
+      "ref": "git:e078f8be342dfa9e5bdd83b9374a228464b9d6cd:ui/dist/assets/pageConfirmVerification-DywRuZgT.js",
+      "sha256": "34c6189bfca918697ebae40b9d0273d3afb258769fc5c6787bf5f9b31e6d6cba"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:ui/dist/assets/pageConfirmVerification-uTfFNf4c.js",
+      "sha256": "1e01e9167b525d79e046a3f6277c7cf6662e674992ca5d56b5a9b24c328a4cb5"
+    },
+    {
+      "ref": "git:e078f8be342dfa9e5bdd83b9374a228464b9d6cd:ui/dist/assets/pageInstaller-BPNAZ_nt.js",
+      "sha256": "178a34202887a4d4470550a4b404e7deccb62f4ba019d19b2a363105b4b02728"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:ui/dist/assets/pageInstaller-Cpx4egxN.js",
+      "sha256": "d0441f092e564a71b0e055ae3fbbe7d3f201abda85f6d103d8f235ba985a7ee9"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:ui/dist/index.html",
+      "sha256": "cfece450bf4134223a377fa20df09af9541b6e2ca00f88e6b8b06d2b295740df"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:upstream/pocketbase.json",
+      "sha256": "d36e97ce94a1ddb7dd562caad62caab945652a931ef3ab15c32aa5b25c4ba0f1"
+    },
+    {
+      "ref": "git:091e89769597d2f43ba132a08b9166580f79677c:website/scripts/prepare.mjs",
+      "sha256": "93d55f2dd2c659932a9a762ae0d335205a8e721acb8f131d5956193ea019a88e"
+    },
+    {
+      "ref": "log:soak-fixed",
+      "sha256": "9b06800090b70185ae74ee00bae5a7bdc16538a48cbd2057972d9db05b054d20"
+    },
+    {
+      "ref": "log:soak-reverted",
+      "sha256": "27d5dcca500a2354b76695a12135398d3294224e8b9e45bfdf8e1a618498a893"
+    },
+    {
+      "ref": "log:final-pg17",
+      "sha256": "f849d7138f0f4078d5ca8c411dd8b13da21a2020fb7423a66d8918016a1f5b16"
+    },
+    {
+      "ref": "log:final-pg18",
+      "sha256": "0fee5028b556e4f5cb9350a1657921dadec69247682824278e22979cf25b94dc"
+    },
+    {
+      "ref": "log:interrupt",
+      "sha256": "3fe3be73f7fb77a36c9b791d469caa5aca38065e2b6bb9275caa3d574ec8d153"
+    },
+    {
+      "ref": "log:mut-delta",
+      "sha256": "db85949da2c81e1236302d11961db5f6a1d010daf0ec37278704bfdf4263b5d6"
+    },
+    {
+      "ref": "log:mut-syncsnap",
+      "sha256": "3882d4d9b1028f81f345767d2e4e10e49775ddf97413090dd06cf5057d99b7f5"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "PostgreSQL 18: go test -count=1 -v -run <two SSEPool evidence tests> ./bench/soak/internal/verifier",
+      "outcome": "pass"
+    },
+    {
+      "command": "PostgreSQL 18: the same two tests with the fixture change reverted in a temporary copy (they fail as expected)",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --verify-upstream",
+      "outcome": "pass"
+    },
+    {
+      "command": "node scripts/check-documentation-status.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "git hash-object comparison of the 57 hashes in docs/contracts/reference.json",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./bench/soak/internal/verifier ; gofmt -l bench/soak",
+      "outcome": "pass"
+    },
+    {
+      "command": "previous revision (differs only in a soak test fixture): go build ./... ; go vet -structtag=false ./apis ./core ; gofmt -l apis core",
+      "outcome": "pass"
+    },
+    {
+      "command": "previous revision (differs only in a soak test fixture): PostgreSQL 18: go test -count=1 -run <new and database interruption tests> ./apis ./core ./tests/e2e",
+      "outcome": "pass"
+    },
+    {
+      "command": "previous revision (differs only in a soak test fixture): PostgreSQL 17: go test -count=1 -run <new, database interruption and realtime migration tests> ./apis ./core ./tests/e2e ./migrations",
+      "outcome": "pass"
+    },
+    {
+      "command": "previous revision (differs only in a soak test fixture): PostgreSQL 18: go test -count=1 -v -run TestRealtime_DatabaseInterruptionLosesNoCommittedRow ./tests/e2e",
+      "outcome": "pass"
+    },
+    {
+      "command": "previous revision (differs only in a soak test fixture): PostgreSQL 18: three delta tests with the delta production code reverted in a temporary copy (they fail as expected)",
+      "outcome": "pass"
+    },
+    {
+      "command": "older revision, inputs unchanged: release and version Python unit tests (106)",
+      "outcome": "pass"
+    },
+    {
+      "command": "older revision: website/scripts/prepare.mjs and npm run test:foundation (32)",
+      "outcome": "pass"
+    },
+    {
+      "command": "older revision, inputs unchanged: vite build of ui in a temporary copy, byte-identical to ui/dist",
+      "outcome": "pass"
+    },
+    {
+      "command": "older revision, inputs unchanged: temporary migration upgrade, repeat and capture mark test on PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "older revision: fixes reverted one at a time in a temporary copy, new tests fail as expected",
+      "outcome": "pass"
+    },
+    {
+      "command": "complete Go suites and go test -race",
+      "outcome": "not_run",
+      "reason": "run elsewhere; this review was kept to focused tests"
+    },
+    {
+      "command": "make test-accept and scripts/sdk-test.sh",
+      "outcome": "not_run",
+      "reason": "outside the focused scope of this review"
+    },
+    {
+      "command": "required GitHub CI",
+      "outcome": "not_run",
+      "reason": "result for this commit not available to this review"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Re-read of the stored row had no retry and treated a renamed collection as a deleted row."
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "A re-read database error was turned into a silent denial."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "A failed catalog read for a client filter silently dropped the event."
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "No test depends on the single repeatable-read snapshot of delta sync."
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Present in the base: a failed re-read in the back relation fallback denies without an error."
+    },
+    {
+      "id": "F6",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Some changed tests cover less: unexercised fault injection and unbound enrich hooks."
+    },
+    {
+      "id": "F7",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Hook documentation understates which subscribers are disconnected after a delete check timeout."
+    },
+    {
+      "id": "F8",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Throughput and cascading delete performance statements were not measured."
+    },
+    {
+      "id": "F9",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Two soak verifier tests failed because their fixture bound enrich hooks."
+    },
+    {
+      "id": "F10",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Soak tools require a tenant id in delete frames and need a server without enrich hooks."
+    }
+  ],
+  "limitations": [
+    "Required CI result for this commit was not available to this review.",
+    "Complete suites, race detector, parity and SDK suites were not run by this agent.",
+    "No performance measurement was made and advisory publication was not checked.",
+    "Some checks ran on earlier revisions of the candidate, as marked in tests_executed.",
+    "Not a production qualification or publication authorization."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-120/A11-secondary.md",
+    "sha256": "dd5d2352ff2a755eae7f7f86110f45861659ccad89cc8eb9c61112a685bfd2e2"
+  }
+}

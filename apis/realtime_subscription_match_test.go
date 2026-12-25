@@ -135,7 +135,7 @@ func TestRealtimeRecordDeliveryReachesOnlyMatchingSubscriptions(t *testing.T) {
 	canAccess := func(r *core.Record, info *core.RequestInfo, rule *string) (bool, error) {
 		return realtimeCheckRecordAccess(app, r, info, rule)
 	}
-	delivery, err := realtimeRecordDeliverer(app, "create", record, false, canAccess, cursor, nil)
+	delivery, err := realtimeRecordDeliverer(app, "create", record, false, canAccess, cursor, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

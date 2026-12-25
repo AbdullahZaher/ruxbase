@@ -39,6 +39,8 @@ func TestRealtimeSupersededRowWithLongNames(t *testing.T) {
 	t.Parallel()
 
 	app, _, client := windowApp(t)
+	// without the counting enrich hook of the test app each version keeps its content
+	app.OnRecordEnrich().UnbindAll()
 	members := core.NewBaseCollection("organization_members")
 	members.Fields.Add(&core.TextField{Name: "owner"})
 	if err := app.Save(members); err != nil {
@@ -106,6 +108,8 @@ func TestRealtimeReplicationDeleteWithSearchField(t *testing.T) {
 	t.Parallel()
 
 	app, record, client := windowApp(t)
+	// without the counting enrich hook of the test app a released delete has content
+	app.OnRecordEnrich().UnbindAll()
 	col := record.Collection()
 	col.Fields.Add(&core.SearchField{Name: "found", Fields: []string{"note"}})
 	if err := app.Save(col); err != nil {

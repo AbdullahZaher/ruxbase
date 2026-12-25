@@ -11,6 +11,7 @@ import (
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tools/inflector"
 	"github.com/AbdullahZaher/ruxbase/tools/search"
 	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
 )
@@ -755,18 +756,82 @@ func realtimeContentAccessCheck(app core.App, snapshot string, current realtimeA
 		if err != nil || !allowed || snapshot == "" || realtimeAllowsAnyContent(record, requestInfo, rule) {
 			return allowed, err
 		}
-		// judge the content that is sent, the row may have changed since it was read
-		allowed, err = realtimeCheckRecordSnapshotAccess(app, record, snapshot, requestInfo, rule)
-		if err == nil && (allowed || !realtimeUsesBackRelation(requestInfo, rule)) {
-			return allowed, nil
+		return realtimeSentContentAccess(app, record, snapshot, requestInfo, rule)
+	}
+}
+
+// ruxbase: realtimeCommittedContentAccessCheck is realtimeContentAccessCheck for
+// content read after its commit. When the rule query judged the very row version
+// that holds that content, its decision is enough. A transaction can keep one
+// version number across several contents, so it must not be used inside one.
+func realtimeCommittedContentAccessCheck(app core.App, snapshot string, current realtimeAccessCheck) realtimeAccessCheck {
+	var once sync.Once
+	var sent string // the row version with the sent content
+
+	return func(record *core.Record, requestInfo *core.RequestInfo, rule *string) (bool, error) {
+		if snapshot == "" || realtimeAllowsAnyContent(record, requestInfo, rule) {
+			return current(record, requestInfo, rule)
 		}
-		// back relations do not resolve against a snapshot: an unchanged row was
-		// already authorized above
-		if stored, storedErr := realtimeRecordSnapshot(app, record.Collection(), record.Id); storedErr == nil && stored == snapshot {
+
+		once.Do(func() { sent = realtimeContentVersion(app, record.Collection(), record.Id, snapshot) })
+
+		var judged string
+		requestInfo.RowVersionSink = &judged
+		allowed, err := current(record, requestInfo, rule)
+		requestInfo.RowVersionSink = nil
+		if err != nil || !allowed {
+			return allowed, err
+		}
+		// a client filter is checked by its own query, possibly of a newer row
+		if sent != "" && judged == sent && requestInfo.Query[search.FilterQueryParam] == "" {
 			return true, nil
 		}
-		return allowed, err
+		return realtimeSentContentAccess(app, record, snapshot, requestInfo, rule)
 	}
+}
+
+// ruxbase: realtimeContentVersion returns the version of the row if it has the
+// content of the snapshot, and "" otherwise.
+func realtimeContentVersion(app core.App, collection *core.Collection, id, snapshot string) string {
+	var row struct {
+		Version  string `db:"version"`
+		Snapshot string `db:"snapshot"`
+	}
+	err := app.ConcurrentDB().
+		NewQuery("SELECT [[t.xmin]]::text AS [[version]], to_jsonb([[t]].*)::text AS [[snapshot]] FROM {{" +
+			inflector.Columnify(collection.Name) + "}} [[t]] WHERE [[t.id]] = {:id}").
+		Bind(dbx.Params{"id": id}).
+		One(&row)
+	if err != nil || row.Snapshot != snapshot {
+		return ""
+	}
+	return row.Version
+}
+
+// ruxbase: realtimeSentContentAccess judges the content that is sent, the row
+// may have changed since it was read.
+func realtimeSentContentAccess(app core.App, record *core.Record, snapshot string, requestInfo *core.RequestInfo, rule *string) (bool, error) {
+	allowed, err := realtimeCheckRecordSnapshotAccess(app, record, snapshot, requestInfo, rule)
+	if err == nil && allowed && rule != nil && !requestInfo.HasSuperuserAuth() {
+		// ruxbase: an older content that names a removed row would be judged as
+		// null; the event of that removal follows, so it is skipped
+		dangling, err := realtimeDanglingRelation(app, record.Collection(), snapshot, *rule)
+		if err != nil || !dangling {
+			return !dangling, err
+		}
+		stored, exists, err := realtimeStoredSnapshot(app, record.Collection(), record.Id)
+		return exists && stored == snapshot, err
+	}
+	if err == nil && (allowed || !realtimeUsesBackRelation(requestInfo, rule)) {
+		return allowed, nil
+	}
+	// ruxbase: see above, also for the captures that lost related data
+	// back relations do not resolve against a snapshot: an unchanged row was
+	// already authorized by the caller
+	if stored, storedErr := realtimeRecordSnapshot(app, record.Collection(), record.Id); storedErr == nil && stored == snapshot {
+		return true, nil
+	}
+	return allowed, err
 }
 
 // ruxbase: realtimeAllowsAnyContent reports whether no content of the record can be excluded for the
@@ -854,7 +919,9 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 		if op != nil {
 			rec = op.rec.Load()
 		}
-		haveLocalSnapshot := rec != nil
+		// ruxbase: current-only content is built from the captured row, the local
+		// record can differ from it
+		haveLocalSnapshot := rec != nil && !realtimeSendsCurrentContent(f.app, col)
 		if rec == nil {
 			if loadErr != nil {
 				gap("load", loadErr)
@@ -887,9 +954,13 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 		}
 		// ruxbase: col was loaded for this batch, no further lookup is needed
 		rec = realtimeBindRecord(rec, col)
-		d, err := realtimeBoundRecordDeliverer(f.app, ev.Op, getDryCacheKey(ev.Op, rec), rec, true, false, realtimeContentAccessCheck(f.app, ev.Snapshot, func(r *core.Record, info *core.RequestInfo, rule *string) (bool, error) {
+		snapshot := ev.Snapshot
+		if haveLocalSnapshot {
+			snapshot = "" // not what the record was built from
+		}
+		d, err := realtimeBoundRecordDeliverer(f.app, ev.Op, getDryCacheKey(ev.Op, rec), rec, true, false, realtimeCommittedContentAccessCheck(f.app, ev.Snapshot, func(r *core.Record, info *core.RequestInfo, rule *string) (bool, error) {
 			return realtimeCheckRecordAccess(f.app, r, info, rule)
-		}), cursor, orderPtr)
+		}), cursor, orderPtr, realtimeJournalTransaction(orderPtr), nil, snapshot)
 		if err != nil {
 			f.app.Logger().Debug("Failed to prepare record mutation", slog.String("operation", ev.Op), slog.String("id", rec.Id), slog.String("error", err.Error()))
 		}
@@ -908,7 +979,7 @@ func (f *realtimeFrontier) prepare(ev realtimeReplayStoredEvent, op *realtimeLoc
 		haveSnapshot := false
 		var snapshotErr error
 		if ev.Snapshot != "" {
-			snapshot, snapshotErr = realtimeDeletedSnapshotDelivery(f.app, col, ev.Snapshot, cursor, orderPtr)
+			snapshot, snapshotErr = realtimeDeletedSnapshotDelivery(f.app, col, ev.Snapshot, cursor, orderPtr, realtimeJournalTransaction(orderPtr))
 			haveSnapshot = snapshotErr == nil
 		}
 		// Without the snapshot, clients that have no prepared messages miss the
@@ -1035,14 +1106,14 @@ func (g *realtimeGate) flushLocked(app core.App, client subscriptions.Client) {
 		if g.coveredLocked(&h.message) {
 			continue
 		}
-		if realtimeDeliveryAuthorized(app, client, h.auth, h.tenant, h.message.Name) {
+		if realtimeDeliveryAuthorized(app, client, h.auth, h.tenant, h.sub) {
 			realtimeQueueRecord(app, client, &h.message)
 		}
 	}
 }
 
 // realtimeQueueLive queues a live frame, or holds it while the client replays.
-func realtimeQueueLive(app core.App, client subscriptions.Client, msg *subscriptions.Message, auth realtimeAuthStamp, tenant string) bool {
+func realtimeQueueLive(app core.App, client subscriptions.Client, msg *subscriptions.Message, auth realtimeAuthStamp, tenant, sub string) bool {
 	g, _ := client.Get(realtimeClientGateKey).(*realtimeGate)
 	if g == nil {
 		return realtimeQueueRecord(app, client, msg)
@@ -1065,7 +1136,7 @@ func realtimeQueueLive(app core.App, client subscriptions.Client, msg *subscript
 		client.Discard()
 		return false
 	}
-	g.held = append(g.held, realtimePendingDelivery{message: *msg, auth: auth, tenant: tenant})
+	g.held = append(g.held, realtimePendingDelivery{message: *msg, auth: auth, tenant: tenant, sub: sub})
 	return true
 }
 

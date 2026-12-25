@@ -99,7 +99,7 @@ func releaseR05CRow(t *testing.T, app *r05cApp, items *core.Collection, n int) {
 	order := realtimeJournalKey{Xid: uint64(1000 + n), Id: fmt.Sprint(n)}
 	d, err := realtimeRecordDeliverer(app, "create", rec, false, func(r *core.Record, info *core.RequestInfo, rule *string) (bool, error) {
 		return realtimeCheckRecordAccess(app, r, info, rule) // as the frontier release loop does
-	}, cursor, &order)
+	}, cursor, &order, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestRealtimeR05CDefiniteDenialKeepsTheStream(t *testing.T) {
 	order := realtimeJournalKey{Xid: 1002, Id: "2"}
 	d, err := realtimeRecordDeliverer(deny, "create", rec, false, func(r *core.Record, info *core.RequestInfo, rule *string) (bool, error) {
 		return realtimeCheckRecordAccess(deny, r, info, rule)
-	}, "1796741592302_j.rt.r05cdenied", &order)
+	}, "1796741592302_j.rt.r05cdenied", &order, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -39,7 +39,7 @@ func drain(c subscriptions.Client) []string {
 func TestRealtimeGateHoldsLiveFramesUntilReleaseInOrder(t *testing.T) {
 	app, client, g := newGateFixture(t)
 	for i := 1; i <= 3; i++ {
-		if !realtimeQueueLive(app, client, liveMsg(i), realtimeAuthStamp{}, "") {
+		if !realtimeQueueLive(app, client, liveMsg(i), realtimeAuthStamp{}, "", liveMsg(i).Name) {
 			t.Fatalf("frame %d was not accepted", i)
 		}
 	}
@@ -51,7 +51,7 @@ func TestRealtimeGateHoldsLiveFramesUntilReleaseInOrder(t *testing.T) {
 		t.Fatalf("held frames must flush in order after the replay, got %v", got)
 	}
 	// After the replay, later frames go straight to the queue, after the flushed ones.
-	realtimeQueueLive(app, client, liveMsg(4), realtimeAuthStamp{}, "")
+	realtimeQueueLive(app, client, liveMsg(4), realtimeAuthStamp{}, "", liveMsg(4).Name)
 	if got := drain(client); fmt.Sprint(got) != "[4]" {
 		t.Fatalf("got %v", got)
 	}
@@ -59,7 +59,7 @@ func TestRealtimeGateHoldsLiveFramesUntilReleaseInOrder(t *testing.T) {
 
 func TestRealtimeGateRechecksAuthorizationAtRelease(t *testing.T) {
 	app, client, g := newGateFixture(t)
-	realtimeQueueLive(app, client, liveMsg(1), realtimeAuthStamp{}, "")
+	realtimeQueueLive(app, client, liveMsg(1), realtimeAuthStamp{}, "", liveMsg(1).Name)
 	client.Unsubscribe() // the subscription (or session) is gone before the replay ends
 	g.release(app, client)
 	if got := drain(client); len(got) != 0 {
@@ -70,7 +70,7 @@ func TestRealtimeGateRechecksAuthorizationAtRelease(t *testing.T) {
 func TestRealtimeGateIsBoundedAndClosesTheClient(t *testing.T) {
 	app, client, _ := newGateFixture(t)
 	for i := 0; i <= subscriptions.DefaultChannelBufferSize; i++ {
-		realtimeQueueLive(app, client, liveMsg(i), realtimeAuthStamp{}, "")
+		realtimeQueueLive(app, client, liveMsg(i), realtimeAuthStamp{}, "", liveMsg(i).Name)
 	}
 	if !client.IsDiscarded() {
 		t.Fatal("overflowing the gate must close the client so it reconnects from its last parsed cursor")
@@ -80,13 +80,13 @@ func TestRealtimeGateIsBoundedAndClosesTheClient(t *testing.T) {
 func TestRealtimeGateAbandonsExpiredReplayWithoutAdvancingCursor(t *testing.T) {
 	for _, explicitRelease := range []bool{false, true} {
 		app, client, g := newGateFixture(t)
-		if !realtimeQueueLive(app, client, liveMsg(1), realtimeAuthStamp{}, "") {
+		if !realtimeQueueLive(app, client, liveMsg(1), realtimeAuthStamp{}, "", liveMsg(1).Name) {
 			t.Fatal("expected live row to be held while replay is in progress")
 		}
 		g.deadline = time.Now().Add(-time.Second)
 		if explicitRelease {
 			g.release(app, client)
-		} else if realtimeQueueLive(app, client, liveMsg(2), realtimeAuthStamp{}, "") {
+		} else if realtimeQueueLive(app, client, liveMsg(2), realtimeAuthStamp{}, "", liveMsg(2).Name) {
 			t.Fatal("expired replay accepted a newer live row")
 		}
 		if msg, ok := <-client.Channel(); ok || !client.IsDiscarded() {
@@ -120,12 +120,12 @@ func TestRealtimeGateDropsLiveFramesAtOrBeforeTheFenceEvenAfterRelease(t *testin
 	}
 	// A lagging node releases rows the client already has (the cursor row and
 	// older ones) after the replay; only rows after the fence are delivered.
-	realtimeQueueLive(app, client, at(1, realtimeJournalKey{Xid: 9, Created: now, Id: "rt.z"}), realtimeAuthStamp{}, "")
-	realtimeQueueLive(app, client, at(2, realtimeJournalKey{Xid: 10, Created: now, Id: "rt.b"}), realtimeAuthStamp{}, "")
-	realtimeQueueLive(app, client, at(3, realtimeJournalKey{Xid: 10, Created: now, Id: "rt.c"}), realtimeAuthStamp{}, "")
+	realtimeQueueLive(app, client, at(1, realtimeJournalKey{Xid: 9, Created: now, Id: "rt.z"}), realtimeAuthStamp{}, "", at(1, realtimeJournalKey{Xid: 9, Created: now, Id: "rt.z"}).Name)
+	realtimeQueueLive(app, client, at(2, realtimeJournalKey{Xid: 10, Created: now, Id: "rt.b"}), realtimeAuthStamp{}, "", at(2, realtimeJournalKey{Xid: 10, Created: now, Id: "rt.b"}).Name)
+	realtimeQueueLive(app, client, at(3, realtimeJournalKey{Xid: 10, Created: now, Id: "rt.c"}), realtimeAuthStamp{}, "", at(3, realtimeJournalKey{Xid: 10, Created: now, Id: "rt.c"}).Name)
 	g.release(app, client)
-	realtimeQueueLive(app, client, at(4, realtimeJournalKey{Xid: 8, Created: now, Id: "rt.a"}), realtimeAuthStamp{}, "")
-	realtimeQueueLive(app, client, at(5, realtimeJournalKey{Xid: 11, Created: now, Id: "rt.a"}), realtimeAuthStamp{}, "")
+	realtimeQueueLive(app, client, at(4, realtimeJournalKey{Xid: 8, Created: now, Id: "rt.a"}), realtimeAuthStamp{}, "", at(4, realtimeJournalKey{Xid: 8, Created: now, Id: "rt.a"}).Name)
+	realtimeQueueLive(app, client, at(5, realtimeJournalKey{Xid: 11, Created: now, Id: "rt.a"}), realtimeAuthStamp{}, "", at(5, realtimeJournalKey{Xid: 11, Created: now, Id: "rt.a"}).Name)
 	if got := drain(client); fmt.Sprint(got) != "[3 5]" {
 		t.Fatalf("only frames after the fence may follow the replay, got %v", got)
 	}

@@ -3,10 +3,10 @@
   "project": "Ruxbase",
   "version_policy": "upstream-aligned-pocketbase",
   "ruxbase_base_version": "v0.43.3",
-  "ruxbase_maintenance_revision": 0,
-  "ruxbase_display_version": "v0.43.3",
-  "published_ruxbase_version": "v0.43.1",
-  "published_upstream_baseline": "v0.43.1",
+  "ruxbase_maintenance_revision": 1,
+  "ruxbase_display_version": "v0.43.4",
+  "published_ruxbase_version": "v0.43.3",
+  "published_upstream_baseline": "v0.43.3",
   "historical_pre_policy_tags": [
     "v1.0.0",
     "v1.1.0"

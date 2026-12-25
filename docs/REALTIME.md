@@ -30,6 +30,15 @@ clients of the `hooks` instances don't receive the changes made through the
 - The publication contains all collection tables (it is kept in sync when
   collections are created). The collection tables use `REPLICA IDENTITY FULL` so
   that the deleted records events have all fields.
+- On PostgreSQL 18 the publication also has to carry the stored generated columns
+  (for example of search fields), otherwise PostgreSQL rejects the updates and
+  deletes of those tables. Ruxbase sets it on the publication that it manages.
+  For an operator-prepared publication run
+  `ALTER PUBLICATION ruxbase_rt_pub SET (publish_generated_columns = stored);`
+  (a warning is logged while it is missing).
+- Virtual generated columns are not supported with the replication source:
+  PostgreSQL can't publish them and rejects the updates and deletes of such
+  tables. Use stored generated columns.
 - For each committed change the leader stores an event in the `_realtime_events`
   table and notifies all instances, which broadcast it to their own clients with
   the same API rules checks. The deleted records are checked against their last
@@ -101,7 +110,72 @@ Clients reconnecting to `GET /api/realtime` may supply a `Last-Event-ID` header 
 - **Cursor validation & bounded replay window:** Cursors must be at most 128 bytes in `<timestamp_ms>_<suffix>` format, within the 5-minute retention window (`_realtime_events`), and not more than 5 seconds in the future. Echo the event ID unchanged; the timestamp prefix is not a replay cutoff for journal-backed IDs. New journal-backed live frames use the persisted event's ID and database timestamp on both the originating and receiving nodes. Replay resolves an exact cursor in the subscribed scope and starts after its full journal position. An absent or unverifiable anchor returns `replay_unavailable`. Legacy timestamp cursors remain supported. The timestamp prefix is the database clock and is compared with the application clock, so the two must agree well within the retention window (a larger skew makes every reconnect a `cursor_expired` or `invalid_cursor` resynchronization). Replay is batch-loaded per collection, capped at **100 events**, and ordered by the journal position (below) for exact cursors or by `(created ASC, id ASC)` for legacy timestamp cursors. A connection suppresses recent replay/live duplicates of the same journal event and topic; this does not imply exactly-once delivery.
 - **Resume frontier (hooks source):** Collection row triggers write the logged `_realtime_events` journal in the record transaction. The source mutation and recovery information commit together; a failed capture rolls the source statement back. Go/JS hooks after commit only wake discovery and wait for ordered release. A writer crash or lost acknowledgement after commit cannot remove the journal row. All collection DML paths, including SQL, bulk operations and native cascades, share capture. The journal order is `(commit_xid, created, id COLLATE "C")`: PostgreSQL `xid8` and the existing horizon fence prevent release past unresolved transactions. Captured IDs contain a padded sequence only to order operations within the same transaction; sequence allocation does not establish commit order. A per-node release loop reads the journal in order, with bounded batches; notifications only wake discovery. Standalone nodes also discover committed SQL captures without local metadata. Replay/live gates, current subscription authorization and bounded replay remain in force. Deletes retain transactional snapshots; create/update snapshots preserve mutation payloads while access is checked against current authorization state. Capture is atomic, delivery is at least once, and a reconnect can receive a repeated frame. No exactly-once delivery promise is made. Capture does not replace the replication source, which retains its existing delivery selection.
 
-- **Fail-closed resynchronization (`PB_RESYNC_REQUIRED`):** The server emits `PB_RESYNC_REQUIRED` (with codes `invalid_cursor`, `cursor_expired`, `replay_window_exceeded`, `replay_unverifiable`, or `replay_unavailable`) whenever a cursor is invalid, future-dated, expired, exceeds 100 missed events, or a deleted event lacks a verifiable snapshot (including `id` and `tenant_id` on tenant-scoped collections). A create/update in a subscribed topic whose current record is absent also requires `replay_unavailable` before any application frame in that replay window: the journal identifier alone cannot reconstruct or authorize the historical payload. This conservative check may require a baseline even when the missing record would have failed an access rule; the control carries no record identity or content. Record-specific subscriptions to unrelated records are not blocked by that missing record. Replay considers only the rows that live delivery could send to the client: rows without a tenant and rows of its bound tenant (of its active memberships when no tenant is bound; none for guests; all for superusers). Other tenants' rows neither count against the 100 event limit nor require a resynchronization. A record moved to another tenant is not announced to the old tenant, live or on resume. This is not a historical event-log guarantee.
+- **Deletes that can't be verified:** a deleted record is judged after the delete,
+  so related records that a rule reads may be gone or unset by then. Such a delete
+  is delivered only when the record and the request decide the rule. Otherwise the
+  subscriber receives `PB_RESYNC_REQUIRED` with code `delete_unverifiable` (and the
+  collection name), without any record data, once per subscription and deleting
+  transaction. This
+  happens for rules with relations, back relations, `@collection` or multi-value
+  auth relations (eg. `@request.auth.groups.id ?= project`) on instances other
+  than the deleting one, with the replication source, on replay (code
+  `replay_unverifiable`) and in delta sync (`409`), and for records that the
+  deleting transaction changed first.
+- **Required in client applications.** The PocketBase JavaScript SDK does not act
+  on `PB_RESYNC_REQUIRED` by itself, and it reconnects without `Last-Event-ID`, so
+  events sent while disconnected are not replayed. Reload the collection in both
+  cases (see the
+  [Realtime client migration guide](REALTIME-MIGRATION.md)
+  for a complete client):
+
+  ```js
+  await pb.realtime.subscribe("PB_RESYNC_REQUIRED", () => reload());
+  await pb.realtime.subscribe("PB_CONNECT", () => reload()); // also every reconnect
+  ```
+
+  Make `reload` cheap to call repeatedly (debounce it, with a random delay): one
+  delete can ask many subscribers to reload at the same moment.
+
+- **`expand` on delete events:** on the deleting server, expanded records are normally read
+  with the data committed before the delete. Elsewhere they are read with the
+  current data, also on the deleting server when it can only judge the delete after
+  the commit. Both use the view rule of the related collection.
+- **Enrich hooks on delete events:** on the deleting server, enrich hooks see the
+  data committed before the delete. Where that data is not available, such as on
+  other servers and on replay, the delete event of a collection with enrich hooks
+  has only `id`, `collectionId` and `collectionName`. So does it on every server
+  when the deleting transaction changed the record first and the collection has
+  enrich hooks or is an auth collection. Remove records by `id` and don't rely on
+  other fields of a delete event. Hooks of a delete run outside of the deleting
+  transaction: they should not write, and a write stays even if the delete is
+  rolled back.
+- **Create and update events:** events of auth collections and of collections with
+  enrich hooks carry the current stored record. A version that was already
+  replaced or deleted is not sent, so several quick updates can arrive with the
+  same content.
+- **Hook authors:** read with `e.App`. Hide by default and reveal only on positive
+  evidence. Return errors instead of ignoring them. Don't write and don't be slow:
+  hooks delay a delete while it holds its locks, up to 10 seconds per check
+  for each subscriber in turn, and then that subscriber is disconnected. Make fields that must stay secret `hidden`
+  fields, because a client filter is evaluated on the stored values.
+
+- **Limits of the delete checks:** a rule or filter that contains a `//` comment is
+  always treated as one that can't be verified. Deletes are judged with the
+  current collection rules and tenant membership, the subscriber's current auth
+  fields and the current `@now`, also on replay and in delta sync. Relaxing a rule
+  can therefore expose records deleted up to 5 minutes earlier. Hooks can change
+  *other* records in the deleting transaction. The deleting server reads the data
+  committed before the delete; elsewhere such changes are not detected. A record
+  moved to another tenant gives the previous tenant no event. A record whose
+  tenant was cleared and which was then deleted gives no live event, except to
+  superusers. Records captured before the upgrade can be judged as unchanged
+  for up to about 5 minutes after it. The resync request has no record data, but it
+  tells a subscriber that something was deleted (on a record topic, that this
+  record was), also a subscriber that couldn't read it. Where the rule mixes record
+  fields with related data, whether the request arrives can depend on those fields.
+  Upgrade all instances together.
+
+- **Fail-closed resynchronization (`PB_RESYNC_REQUIRED`):** The server emits `PB_RESYNC_REQUIRED` (with codes `invalid_cursor`, `cursor_expired`, `replay_window_exceeded`, `replay_unverifiable`, `replay_unavailable`, or `delete_unverifiable`) whenever a cursor is invalid, future-dated, expired, exceeds 100 missed events, or a deleted event lacks a verifiable snapshot (including `id` and `tenant_id` on tenant-scoped collections). A create/update in a subscribed topic whose current record is absent also requires `replay_unavailable` before any application frame in that replay window: the journal identifier alone cannot reconstruct or authorize the historical payload. This conservative check may require a baseline even when the missing record would have failed an access rule; the control carries no record identity or content. Record-specific subscriptions to unrelated records are not blocked by that missing record. Replay considers only the rows that live delivery could send to the client: rows without a tenant and rows of its bound tenant (of its active memberships when no tenant is bound; none for guests; all for superusers). Other tenants' rows neither count against the 100 event limit nor require a resynchronization. A record moved to another tenant is not announced to the old tenant, live or on resume. This is not a historical event-log guarantee.
 - **Filters and rules that cannot be evaluated:** When a subscription filter, or a collection rule that reads `@request.query` or `@request.headers`, raises a value or type error for a subscriber, the event does not match for that subscriber. It is logged and does not require other subscribers to resynchronize.
 
 ## Limitations

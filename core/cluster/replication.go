@@ -915,6 +915,9 @@ type replicationDecoder struct {
 	total   int
 	skipped int
 
+	// ruxbase: the rows written by the current transaction, keyed by relation and id
+	written map[string]struct{}
+
 	// the decoded events that are not taken yet
 	events []*RealtimeEvent
 }
@@ -938,10 +941,13 @@ func (d *replicationDecoder) decode(data []byte) (committed bool, endLSN pglogre
 		d.index = 0
 		d.total = 0
 		d.skipped = 0
+		d.written = map[string]struct{}{}
 	case *pglogrepl.InsertMessage:
 		d.add("create", m.RelationID, m.Tuple, false)
+		d.markWritten(m.RelationID, m.Tuple)
 	case *pglogrepl.UpdateMessage:
 		d.add("update", m.RelationID, m.NewTuple, false)
+		d.markWritten(m.RelationID, m.NewTuple)
 	case *pglogrepl.DeleteMessage:
 		d.add("delete", m.RelationID, m.OldTuple, true)
 	case *pglogrepl.CommitMessage:
@@ -959,6 +965,43 @@ func (d *replicationDecoder) take() []*RealtimeEvent {
 	return events
 }
 
+// markWritten remembers a row written by the current transaction, so that a
+// later delete of it is marked as not holding its committed state.
+func (d *replicationDecoder) markWritten(relationId uint32, tuple *pglogrepl.TupleData) {
+	rel, ok := d.relations[relationId]
+	if !ok || tuple == nil || d.written == nil || (d.maxEvents > 0 && d.total >= d.maxEvents) {
+		return
+	}
+	if recordId := tupleRecordId(rel, tuple); recordId != "" {
+		d.written[writtenKey(relationId, recordId)] = struct{}{}
+	}
+}
+
+func writtenKey(relationId uint32, recordId string) string {
+	return fmt.Sprintf("%d/%s", relationId, recordId)
+}
+
+func tupleRecordId(rel *pglogrepl.RelationMessage, tuple *pglogrepl.TupleData) string {
+	for i, col := range rel.Columns {
+		if col.Name == "id" && i < len(tuple.Columns) && tuple.Columns[i].DataType == pglogrepl.TupleDataTypeText {
+			return string(tuple.Columns[i].Data)
+		}
+	}
+	return ""
+}
+
+// markModified adds the modified key to the JSON object of a snapshot.
+func markModified(snapshot jsontext.Value) jsontext.Value {
+	body, ok := strings.CutSuffix(string(snapshot), "}")
+	if !ok {
+		return snapshot
+	}
+	if body != "{" {
+		body += ","
+	}
+	return jsontext.Value(body + `"@rb_modified":true}`)
+}
+
 func (d *replicationDecoder) add(op string, relationId uint32, tuple *pglogrepl.TupleData, withSnapshot bool) {
 	rel, ok := d.relations[relationId]
 	if !ok || tuple == nil {
@@ -974,21 +1017,20 @@ func (d *replicationDecoder) add(op string, relationId uint32, tuple *pglogrepl.
 		return
 	}
 
-	var recordId string
 	var snapshot jsontext.Value
 
 	if withSnapshot {
 		snapshot = tupleSnapshot(rel, tuple)
 	}
 
-	for i, col := range rel.Columns {
-		if col.Name == "id" && i < len(tuple.Columns) && tuple.Columns[i].DataType == pglogrepl.TupleDataTypeText {
-			recordId = string(tuple.Columns[i].Data)
-			break
-		}
-	}
+	recordId := tupleRecordId(rel, tuple)
 	if recordId == "" {
 		return
+	}
+
+	// ruxbase: the same mark as the capture trigger of the hooks source
+	if _, ok := d.written[writtenKey(relationId, recordId)]; ok && withSnapshot {
+		snapshot = markModified(snapshot)
 	}
 
 	collectionId := rel.RelationName

@@ -7,7 +7,7 @@ import { SITE_BASE, absolute, markdownFor, routeFor } from './site-config.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const site = join(root, 'website');
 const brand = join(root, 'assets/brand');
-const legacy = new Set(["DEV.md","COMPATIBILITY.md","CLUSTER.md","RLS.md","REALTIME.md","SEARCH.md","VECTOR.md","MCP.md","OPERATIONS.md","MIGRATING.md"]);
+const legacy = new Set(["DEV.md","COMPATIBILITY.md","CLUSTER.md","RLS.md","REALTIME.md","REALTIME-MIGRATION.md","SEARCH.md","VECTOR.md","MCP.md","OPERATIONS.md","MIGRATING.md"]);
 
 export function assertWithin(parent, child) {
   const rel = relative(parent, child);

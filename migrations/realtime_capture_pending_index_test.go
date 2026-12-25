@@ -62,11 +62,11 @@ func TestRealtimeCapturePendingIndexMigration(t *testing.T) {
 	// The migration rolls back cleanly and reapplies cleanly. The newer
 	// auth snapshot migration is rolled back first.
 	runner := core.NewMigrationsRunner(app, core.SystemMigrations)
-	if _, err := runner.Down(2); err != nil {
+	if _, err := runner.Down(3); err != nil {
 		t.Fatal(err)
 	}
 	if hasIndex() {
-		t.Fatal("expected idx__realtime_events_capture_pending to be dropped on Down(2)")
+		t.Fatal("expected idx__realtime_events_capture_pending to be dropped on Down(3)")
 	}
 	if _, err := runner.Up(); err != nil {
 		t.Fatal(err)

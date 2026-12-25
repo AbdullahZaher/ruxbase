@@ -57,6 +57,8 @@ func newPoolRuntime(t *testing.T) *poolRuntime {
 		t.Fatal(err)
 	}
 	t.Cleanup(app.Cleanup)
+	// like the soak server, no enrich hooks: a replayed delete keeps its tenant_id, which the pool requires
+	app.OnRecordEnrich().UnbindAll()
 	router, err := apis.NewRouter(app)
 	if err != nil {
 		t.Fatal(err)
