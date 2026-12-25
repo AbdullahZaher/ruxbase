@@ -306,6 +306,17 @@ jobs:
           path: ${{ runner.temp }}/sse-recovery-evidence/
           if-no-files-found: ignore
 
+      # Short run of the release stability test, which the suite below skips. The
+      # 12 minute run stays in release-qualification.yml.
+      - name: Stability smoke test
+        env:
+          RUXBASE_TEST_URL: postgres://ruxbase_app:${{ env.APP_PASSWORD }}@localhost:5432/ruxbase_test?sslmode=disable
+          RUXBASE_STABILITY_DURATION: 30s
+        run: |
+          set -o pipefail
+          go test -json -count=1 -timeout 5m -run '^TestReleaseStability$' ./tests/e2e | tee "$RUNNER_TEMP/stability-smoke.json"
+          python3 scripts/require_tests.py "$RUNNER_TEMP/stability-smoke.json" TestReleaseStability
+
       # The whole suite against RUXBASE_TEST_URL with the non-superuser role
       # ruxbase_app and the parity check with the PocketBase v0.43.3 tests.
       - name: Test

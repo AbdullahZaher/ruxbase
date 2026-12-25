@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 122,
+  "role": "primary",
+  "candidate": {
+    "commit": "aa736add14d3c8dc290bcef6603e1f28b595fe6f",
+    "tree": "199333c39023fe8871d39904ecbd7fe759dba860",
+    "base": "bccd8c5d8ec7f3373237918f81561041ae82a55a"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "a11-primary-pr122-aa736add-20261225",
+    "invoked_at": "2026-12-25T20:20:28Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "2425bc39-1073-4caf-a05d-9168f0f5ef70",
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "Published version record of v0.43.4, short stability step in CI and README upgrade guidance"
+  },
+  "inspected_files": [
+    ".github/workflows/ci.yml",
+    "README.md",
+    "upstream/pocketbase.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-122/A11-primary.md",
+      "sha256": "9dbf7c27c057cbacce6029e4aaae864e57d035753694d790e21180112e1b2a1d"
+    },
+    {
+      "ref": "git:aa736add14d3c8dc290bcef6603e1f28b595fe6f:.github/workflows/ci.yml",
+      "sha256": "9c0dc9e5d32e0eec0f1ef9572552309f70ffae0c6247fef6ae1c7cc3a469d490"
+    },
+    {
+      "ref": "git:aa736add14d3c8dc290bcef6603e1f28b595fe6f:README.md",
+      "sha256": "3560d1c6d37ae3a00177cc0ffd9bacf627fab3f89c852d6099c83650892d8faa"
+    },
+    {
+      "ref": "git:aa736add14d3c8dc290bcef6603e1f28b595fe6f:upstream/pocketbase.json",
+      "sha256": "38e1ad4bae7d11cd7ea11ed20e04ad0016640c5b3fb357980beeca6b60745d0d"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "RUXBASE_STABILITY_DURATION=30s go test -json -count=1 -timeout 5m -run '^TestReleaseStability$' ./tests/e2e (PostgreSQL 17), scripts/require_tests.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "CI step script with a skipped and with a failing test: both return an error as expected",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --verify-upstream",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest: version gate and fallbacks, publication gate, upstream monitor, release qualification, release identity, upstream inventory, certification gate",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 ./internal/version",
+      "outcome": "pass"
+    },
+    {
+      "command": "version gate with simulated manifests of the next release in a separate copy",
+      "outcome": "pass"
+    },
+    {
+      "command": "TestReleaseStability on PostgreSQL 18",
+      "outcome": "not_run",
+      "reason": "runs in required CI; this review used PostgreSQL 17"
+    },
+    {
+      "command": "complete repository, race detector, parity, SDK and dashboard build",
+      "outcome": "not_run",
+      "reason": "no product or dashboard source changes; required CI runs them"
+    },
+    {
+      "command": "release-qualification.yml",
+      "outcome": "not_run",
+      "reason": "no release is prepared by this candidate"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11P-122-01",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "The README upgrade steps are a summary without the restore check and the separate migration step"
+    },
+    {
+      "id": "A11P-122-02",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Later main branch builds report v0.43.4 until the next version is prepared"
+    }
+  ],
+  "limitations": [
+    "CI had not run on this candidate when this review was made.",
+    "The stability test was run on PostgreSQL 17 only.",
+    "The dashboard was not rebuilt.",
+    "The release qualification workflow was read, not run, and release archives were not downloaded.",
+    "The cancelled optional macOS workflow of the base commit was not investigated."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-122/A11-primary.md",
+    "sha256": "9dbf7c27c057cbacce6029e4aaae864e57d035753694d790e21180112e1b2a1d"
+  }
+}

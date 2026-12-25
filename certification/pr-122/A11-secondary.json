@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 122,
+  "role": "secondary",
+  "candidate": {
+    "commit": "aa736add14d3c8dc290bcef6603e1f28b595fe6f",
+    "tree": "199333c39023fe8871d39904ecbd7fe759dba860",
+    "base": "bccd8c5d8ec7f3373237918f81561041ae82a55a"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-sonnet-5-6",
+    "session_id": "a11-secondary-pr122-aa736add-5f36b04a",
+    "invoked_at": "2026-12-25T20:20:16Z"
+  },
+  "independence": {
+    "implementer_session_ids": [
+      "2425bc39-1073-4caf-a05d-9168f0f5ef70",
+      "local_5f0f295e-f919-4009-bf80-93e38d8d0bc0"
+    ],
+    "participated_in_implementation": false,
+    "read_only": true
+  },
+  "scope": {
+    "critical": true,
+    "description": "Publication record for v0.43.4, a short stability smoke step in CI, and README installation and upgrade text."
+  },
+  "inspected_files": [
+    ".github/workflows/ci.yml",
+    "README.md",
+    "upstream/pocketbase.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-122/A11-secondary.md",
+      "sha256": "8632a69445237c2f8adfd05341ae8a0b28059a2d081e97147005d356de1028ae"
+    },
+    {
+      "ref": "git:aa736add14d3c8dc290bcef6603e1f28b595fe6f:.github/workflows/ci.yml",
+      "sha256": "9c0dc9e5d32e0eec0f1ef9572552309f70ffae0c6247fef6ae1c7cc3a469d490"
+    },
+    {
+      "ref": "git:aa736add14d3c8dc290bcef6603e1f28b595fe6f:README.md",
+      "sha256": "3560d1c6d37ae3a00177cc0ffd9bacf627fab3f89c852d6099c83650892d8faa"
+    },
+    {
+      "ref": "git:aa736add14d3c8dc290bcef6603e1f28b595fe6f:upstream/pocketbase.json",
+      "sha256": "38e1ad4bae7d11cd7ea11ed20e04ad0016640c5b3fb357980beeca6b60745d0d"
+    },
+    {
+      "ref": "log:smoke.json",
+      "sha256": "ad6dc0777e2106e620e2d12f5e975527d856b6e30326a73c9e5e8fe561a43a7f"
+    },
+    {
+      "ref": "log:smoke-novar.json",
+      "sha256": "10935b9e649e4d1dd8c503c16402f4554dc1f9f0b741019d1c23d781ad8d9cba"
+    },
+    {
+      "ref": "log:version_gate.log",
+      "sha256": "951759817fa950ae36e3713bc2efbe678314734d64af47f71c99efcf05539c67"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 scripts/version_alignment_gate.py --verify-upstream",
+      "outcome": "pass",
+      "note": "status PASS, runtime v0.43.4, proxy attestation fallback"
+    },
+    {
+      "command": "git hash-object comparison of the 57 evidence entries of docs/contracts/reference.json",
+      "outcome": "pass",
+      "note": "no mismatch"
+    },
+    {
+      "command": "python3 -m unittest: test_version_alignment_gate, test_version_alignment_preserved, test_release_publication_gate, test_upstream_monitor, test_release_go_inventory, test_agent_certification_gate",
+      "outcome": "pass",
+      "note": "24, 17, 37, 22, 3 and 38 tests"
+    },
+    {
+      "command": "git diff --check bccd8c5d8ec7f3373237918f81561041ae82a55a aa736add14d3c8dc290bcef6603e1f28b595fe6f",
+      "outcome": "pass",
+      "note": "clean"
+    },
+    {
+      "command": "RUXBASE_STABILITY_DURATION=30s go test -json -count=1 -timeout 5m -run ^TestReleaseStability$ ./tests/e2e (PostgreSQL 18), then scripts/require_tests.py",
+      "outcome": "pass",
+      "note": "23 cycles, 667 writes, 276 denied requests, 1449 events, 23 resumes, goroutines 55 to 55"
+    },
+    {
+      "command": "same command without RUXBASE_STABILITY_DURATION, then scripts/require_tests.py",
+      "outcome": "pass",
+      "note": "negative control: test skipped, go test exit 0, require_tests.py rejected it with exit 1"
+    },
+    {
+      "command": "YAML parse of .github/workflows/ci.yml",
+      "outcome": "pass",
+      "note": "same seven jobs, permissions contents: read"
+    },
+    {
+      "command": "full suites, PostgreSQL 17, GitHub Actions run of the changed workflow",
+      "outcome": "not_run",
+      "reason": "out of scope of this bounded certification; required CI runs them on the pull request"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11S-1",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "The README upgrade summary asks for a backup but does not repeat the release notes step of verifying that the backup restores on a scratch database. It points to the release notes first, so the two do not contradict."
+    },
+    {
+      "id": "A11S-2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "The new CI step checks its log for failures and for a pass of the named test but does not run scripts/check-recovered-panics.sh on it, as several later steps of the job do. The local run had no unexpected recovered panic."
+    },
+    {
+      "id": "A11S-3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "The new step runs before the full test suite, so a smoke failure skips the later steps of that matrix job. The job still fails, which is fail-closed."
+    }
+  ],
+  "limitations": [
+    "The changed workflow was not run on GitHub Actions; it was parsed as YAML and its command was run locally. actionlint was not available.",
+    "The smoke test was run once on PostgreSQL 18 only; PostgreSQL 17 was not run.",
+    "The added job time (about a minute) is an estimate from a local run of about 39 seconds, not a CI measurement.",
+    "The upstream Git repository was unavailable; the version gate used its Go module proxy attestation fallback.",
+    "Release assets were listed, not downloaded or signature-verified. No full test suite, race detector, lint or benchmark was run."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-122/A11-secondary.md",
+    "sha256": "8632a69445237c2f8adfd05341ae8a0b28059a2d081e97147005d356de1028ae"
+  }
+}
