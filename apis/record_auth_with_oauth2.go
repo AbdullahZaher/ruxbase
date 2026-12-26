@@ -330,6 +330,8 @@ func oauth2Submit(e *core.RecordAuthWithOAuth2RequestEvent, optExternalAuth *cor
 			if e.Record.Email() == e.OAuth2User.Email && !e.Record.Verified() {
 				// mark as verified as long as it matches the OAuth2 data (even if the email is empty)
 				e.Record.SetVerified(true)
+				// ruxbase: don't overwrite the concurrent changes of the other fields
+				e.Record.IgnoreUnchangedFields(true)
 				if err := txApp.Save(e.Record); err != nil {
 					return err
 				}
@@ -381,6 +383,10 @@ func oauth2Submit(e *core.RecordAuthWithOAuth2RequestEvent, optExternalAuth *cor
 			}
 
 			if needUpdate {
+				// ruxbase: don't overwrite the concurrent changes of the other fields
+				// and don't verify an email that changed meanwhile
+				e.Record.IgnoreUnchangedFields(true)
+				requireEmail(e.Record, e.Record.Original().Email(), e.Record.Email())
 				if err := txApp.Save(e.Record); err != nil {
 					return err
 				}

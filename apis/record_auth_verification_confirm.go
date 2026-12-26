@@ -35,6 +35,7 @@ func recordConfirmVerification(e *core.RequestEvent) error {
 	}
 
 	wasVerified := record.Verified()
+	provenEmail := record.Email() // ruxbase: it matches the token claim
 
 	event := new(core.RecordConfirmVerificationRequestEvent)
 	event.RequestEvent = e
@@ -52,6 +53,10 @@ func recordConfirmVerification(e *core.RequestEvent) error {
 				e.Record.SetRandomPassword()
 			}
 
+			// ruxbase: don't overwrite the concurrent changes of the other fields
+			// and don't verify an email that changed meanwhile
+			e.Record.IgnoreUnchangedFields(true)
+			requireEmail(e.Record, provenEmail)
 			if err := e.App.Save(e.Record); err != nil {
 				return firstApiError(err, e.BadRequestError("An error occurred while saving the verified state.", err))
 			}

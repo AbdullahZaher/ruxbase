@@ -2571,3 +2571,54 @@ func (f *mockField) FindSetter(key string) core.SetterFunc {
 		return nil
 	}
 }
+
+func TestRecordIgnoreUnchangedFieldsSaveRevertSave(t *testing.T) {
+	for _, rollback := range []bool{false, true} {
+		t.Run(fmt.Sprintf("rollback=%v", rollback), func(t *testing.T) {
+			app, _ := tests.NewTestApp()
+			defer app.Cleanup()
+
+			record, err := app.FindRecordById("demo2", "0yxhwia2amd8gec")
+			if err != nil {
+				t.Fatal(err)
+			}
+			original := record.GetString("title")
+			record.IgnoreUnchangedFields(true)
+
+			record.Set("title", "changed")
+			abort := errors.New("abort")
+			err = app.RunInTransaction(func(txApp core.App) error {
+				if err := txApp.Save(record); err != nil {
+					return err
+				}
+				if rollback {
+					return abort
+				}
+				return nil
+			})
+			if err != nil && !errors.Is(err, abort) {
+				t.Fatal(err)
+			}
+
+			record.Set("title", original)
+			if rollback {
+				// the column written by the rolled back save must still be written
+				if _, err := app.DB().NewQuery("UPDATE demo2 SET title='other' WHERE id={:id}").
+					Bind(dbx.Params{"id": record.Id}).Execute(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := app.Save(record); err != nil {
+				t.Fatal(err)
+			}
+
+			stored, err := app.FindRecordById("demo2", record.Id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v := stored.GetString("title"); v != original {
+				t.Fatalf("expected the reverted title %q, got %q", original, v)
+			}
+		})
+	}
+}

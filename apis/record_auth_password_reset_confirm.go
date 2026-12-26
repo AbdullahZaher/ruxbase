@@ -44,9 +44,20 @@ func recordConfirmPasswordReset(e *core.RequestEvent) error {
 			if err == nil && authRecord.Email() == cast.ToString(payload[core.TokenClaimEmail]) {
 				// mark as verified if the email hasn't changed
 				authRecord.SetVerified(true)
+
+				// ruxbase: also not meanwhile (the password is still saved)
+				provenEmail := authRecord.Email()
+				core.SetRecordWriteGuard(authRecord, func(row, record *core.Record) error {
+					if row.Email() != provenEmail {
+						record.SetVerified(false)
+					}
+					return nil
+				})
 			}
 		}
 
+		// ruxbase: don't overwrite the concurrent changes of the other fields
+		authRecord.IgnoreUnchangedFields(true)
 		err = e.App.Save(authRecord)
 		if err != nil {
 			return firstApiError(err, e.BadRequestError("Failed to set new password.", err))

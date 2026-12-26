@@ -49,6 +49,12 @@ type Record struct {
 	exportCustomData      bool
 	ignoreEmailVisibility bool
 	ignoreUnchangedFields bool
+
+	// ruxbase: concurrency safe writes (see record_write.go)
+	patch      *recordPatch
+	written    *recordWritten // the values written by this instance
+	lastWrite  *recordWrite
+	writeGuard RecordWriteGuard
 }
 
 const systemHookIdRecord = "__pbRecordSystemHook__"
@@ -645,6 +651,8 @@ func (m *Record) Original() *Record {
 // (aka. no expand, no unknown fields and with default visibility flags).
 func (m *Record) Fresh() *Record {
 	newRecord := m.Original()
+	newRecord.written = m.written       // ruxbase
+	newRecord.writeGuard = m.writeGuard // ruxbase
 
 	// note: this will also load the Id field through m.GetRaw
 	var fieldName string
@@ -668,6 +676,9 @@ func (m *Record) Clone() *Record {
 	newRecord.exportCustomData = m.exportCustomData
 	newRecord.ignoreEmailVisibility = m.ignoreEmailVisibility
 	newRecord.ignoreUnchangedFields = m.ignoreUnchangedFields
+	newRecord.patch = m.patch           // ruxbase
+	newRecord.written = m.written       // ruxbase
+	newRecord.writeGuard = m.writeGuard // ruxbase
 	newRecord.customVisibility.Reset(m.customVisibility.GetAll())
 
 	data := m.data.GetAll()
@@ -882,6 +893,13 @@ func (m *Record) SetIfFieldExists(key string, value any) Field {
 		if ok {
 			setter := ff.FindSetter(key)
 			if setter != nil {
+				// ruxbase: remember the modifiers of a patched record
+				if m.patch != nil {
+					before := m.GetRaw(field.GetName())
+					setter(m, value)
+					m.patch = m.patch.with(m, field, key, value, before)
+					return field
+				}
 				setter(m, value)
 				return field
 			}
@@ -891,6 +909,10 @@ func (m *Record) SetIfFieldExists(key string, value any) Field {
 		if key == field.GetName() {
 			value, _ = field.PrepareValue(m, value)
 			m.SetRaw(key, value)
+			// ruxbase
+			if m.patch != nil {
+				m.patch = m.patch.with(m, field, key, value, nil)
+			}
 			return field
 		}
 	}
@@ -1126,13 +1148,14 @@ func (m *Record) DBExport(app App) (map[string]any, error) {
 	// remove exported fields that haven't changed
 	// (with exception of the id column)
 	if !m.IsNew() && m.ignoreUnchangedFields {
-		oldResult, err := m.Original().dbExport()
+		// ruxbase: compare also with the values written earlier by this instance
+		oldResult, pending, err := m.storedExport()
 		if err != nil {
 			return nil, err
 		}
 
 		for oldK, oldV := range oldResult {
-			if oldK == idColumn {
+			if oldK == idColumn || pending[oldK] {
 				continue
 			}
 			newV, ok := result[oldK]
@@ -1432,8 +1455,10 @@ func (m *Record) ReplaceModifiers(data map[string]any) map[string]any {
 	for k := range data {
 		sortedDataKeys = append(sortedDataKeys, k)
 	}
-	sort.SliceStable(sortedDataKeys, func(i int, j int) bool {
-		return len(sortedDataKeys[i]) < len(sortedDataKeys[j])
+	// ruxbase: a fixed order for the keys of the same length, as the update replays it
+	sort.Slice(sortedDataKeys, func(i int, j int) bool {
+		a, b := sortedDataKeys[i], sortedDataKeys[j]
+		return len(a) < len(b) || (len(a) == len(b) && a < b)
 	})
 
 	for _, k := range sortedDataKeys {
@@ -1489,16 +1514,21 @@ func onRecordValidate(e *RecordEvent) error {
 func onRecordSaveExecute(e *RecordEvent) error {
 	if e.Record.Collection().IsAuth() {
 		if !e.Record.IsNew() {
-			lastSavedRecord, err := e.App.FindRecordById(e.Record.Collection(), e.Record.Id)
-			if err != nil {
-				return err
-			}
+			// ruxbase: see rotateTokenKeyOfPartialSave
+			if e.Record.ignoreUnchangedFields {
+				e.Record.rotateTokenKeyOfPartialSave()
+			} else {
+				lastSavedRecord, err := e.App.FindRecordById(e.Record.Collection(), e.Record.Id)
+				if err != nil {
+					return err
+				}
 
-			// ensure that the token key is regenerated on password change or email change
-			if lastSavedRecord.TokenKey() == e.Record.TokenKey() &&
-				(lastSavedRecord.Get(FieldNamePassword) != e.Record.Get(FieldNamePassword) ||
-					lastSavedRecord.Email() != e.Record.Email()) {
-				e.Record.RefreshTokenKey()
+				// ensure that the token key is regenerated on password change or email change
+				if lastSavedRecord.TokenKey() == e.Record.TokenKey() &&
+					(lastSavedRecord.Get(FieldNamePassword) != e.Record.Get(FieldNamePassword) ||
+						lastSavedRecord.Email() != e.Record.Email()) {
+					e.Record.RefreshTokenKey()
+				}
 			}
 		}
 
@@ -1605,6 +1635,8 @@ func cascadeRecordDelete(app App, mainRecord *Record, refs map[*Collection][]Fie
 				query.AndWhere(dbx.Not(dbx.HashExp{refTableName + ".id": mainRecord.Id}))
 			}
 
+			query.OrderBy(refTableName + ".id") // ruxbase: a fixed lock order
+
 			// trigger cascade for each batchSize rel items until there is none
 			batchSize := 8000
 			refIds := make([]string, 0, batchSize)
@@ -1647,8 +1679,18 @@ func deleteRefRecords(app App, mainRecord *Record, refCollection *Collection, re
 		return errors.New("only RelationField is supported at the moment, got " + field.Type())
 	}
 
+	// ruxbase: lock each reference before reading it so that concurrent
+	// changes are not overwritten
+	lock := "FOR NO KEY UPDATE"
+	if relField.CascadeDelete {
+		lock = "FOR UPDATE"
+	}
+
 	for _, refId := range refIds {
-		refRecord, err := app.FindRecordById(refCollection, refId)
+		refRecord, err := app.FindRecordById(refCollection, refId, func(q *dbx.SelectQuery) error {
+			q.PostFragment(lock)
+			return nil
+		})
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				continue // already deleted

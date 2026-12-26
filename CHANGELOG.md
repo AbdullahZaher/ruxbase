@@ -1,5 +1,16 @@
 ## Unreleased
 
+- Fixes: concurrent record updates no longer overwrite each other. An API update
+  writes only the changed columns and applies `+`/`-` modifiers on the stored
+  value; auth confirmations and session revocation no longer save the whole record.
+  The API rules and the tenant relation check also apply to the values that the
+  modifiers produce at write time, and only a proven email is marked as verified.
+- Fixes: a record can't be saved with a reference to a record that is being
+  deleted, and cascade deletes no longer overwrite concurrent changes of the
+  related records.
+- **Status code change:** an update of a record that is deleted during the request
+  answers `404` instead of `200`. See
+  [concurrent writes](docs/COMPATIBILITY.md#concurrent-writes).
 - **Status code change:** a login token or service account key that can't be checked
   because the database lookup failed is answered with `503` instead of `401`.
 - **Status code change:** record create, update, delete and batch requests that fail
