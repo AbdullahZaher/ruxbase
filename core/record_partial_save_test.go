@@ -92,3 +92,81 @@ func TestRecordPartialSaveAfterFullSave(t *testing.T) {
 		})
 	}
 }
+
+// after a rolled back save only the columns that it changed are written again
+func TestRecordPartialSaveAfterRolledBackSaves(t *testing.T) {
+	abort := errors.New("abort")
+
+	saves := map[string]func(t *testing.T, app core.App, record *core.Record){
+		"full save": func(t *testing.T, app core.App, record *core.Record) {
+			record.IgnoreUnchangedFields(false)
+			if err := app.Save(record); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"nested rollback": func(t *testing.T, app core.App, record *core.Record) {
+			record.IgnoreUnchangedFields(true)
+			if err := app.Save(record); err != nil {
+				t.Fatal(err)
+			}
+			err := app.RunInTransaction(func(txApp core.App) error {
+				record.Set("emailVisibility", true)
+				if err := txApp.Save(record); err != nil {
+					t.Fatal(err)
+				}
+				return abort
+			})
+			if !errors.Is(err, abort) {
+				t.Fatal(err)
+			}
+		},
+	}
+
+	for name, saveInTx := range saves {
+		t.Run(name, func(t *testing.T) {
+			app, err := tests.NewTestApp()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer app.Cleanup()
+
+			record, err := app.FindAuthRecordByEmail("users", "test@example.com")
+			if err != nil {
+				t.Fatal(err)
+			}
+			record.Set("name", "rolled back")
+			err = app.RunInTransaction(func(txApp core.App) error {
+				saveInTx(t, txApp, record)
+				return abort
+			})
+			if !errors.Is(err, abort) {
+				t.Fatal(err)
+			}
+
+			other, err := app.FindRecordById("users", record.Id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			other.SetPassword("Changed!2026-abc")
+			if err := app.Save(other); err != nil {
+				t.Fatal(err)
+			}
+
+			record.IgnoreUnchangedFields(true)
+			if err := app.Save(record); err != nil {
+				t.Fatal(err)
+			}
+
+			stored, err := app.FindRecordById("users", record.Id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if stored.GetString("name") != "rolled back" {
+				t.Fatalf("expected the rolled back name to be written, got %q", stored.GetString("name"))
+			}
+			if !stored.ValidatePassword("Changed!2026-abc") {
+				t.Fatal("the later save restored the old password")
+			}
+		})
+	}
+}

@@ -184,36 +184,52 @@ func SetRecordWriteGuard(record *Record, guard RecordWriteGuard) {
 	record.writeGuard = guard
 }
 
-// recordWritten are the column values that a record instance wrote. The values
-// are never modified in place because they are shared with the record clones.
+// recordWritten are the column values that a record instance wrote. It is
+// shared with the record clones and only its transaction changes it.
 type recordWritten struct {
-	values     map[string]any
-	previous   *recordWritten // the state before a not yet committed write
+	values  map[string]any  // the last written values
+	pending map[string]bool // the columns to write even if their value is known
+
+	// set while the transaction of the write can still be rolled back
+	previous   *recordWritten
+	changed    []string // the columns that the write changed
 	rolledBack bool
 }
 
-// committed returns the state without the rolled back writes.
-func (s *recordWritten) committed() *recordWritten {
-	for s != nil && s.rolledBack {
-		s = s.previous
+// resolve returns the known values and pending columns without the rolled back
+// writes, whose changes are pending again. The results must not be modified.
+func (s *recordWritten) resolve() (map[string]any, map[string]bool) {
+	if s == nil {
+		return nil, nil
 	}
 
-	return s
+	if !s.rolledBack {
+		return s.values, s.pending
+	}
+
+	values, pending := s.previous.resolve()
+	result := make(map[string]bool, len(pending)+len(s.changed))
+	maps.Copy(result, pending)
+	for _, name := range s.changed {
+		result[name] = true
+	}
+
+	return values, result
 }
 
-// storedExport returns the column values that the instance knows to be stored:
-// the loaded ones updated with the ones that it wrote.
-func (m *Record) storedExport() (map[string]any, error) {
+// storedExport returns the column values that the instance knows to be stored
+// (the loaded ones updated with the ones that it wrote) and the columns that it
+// has to write anyway.
+func (m *Record) storedExport() (map[string]any, map[string]bool, error) {
 	result, err := m.Original().dbExport()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	if written := m.written.committed(); written != nil {
-		maps.Copy(result, written.values)
-	}
+	values, pending := m.written.resolve()
+	maps.Copy(result, values)
 
-	return result, nil
+	return result, pending, nil
 }
 
 // recordWrite describes the last database write of a record.
@@ -305,9 +321,7 @@ func (app *BaseApp) insertRecord(writeApp App, model Model, record *Record, with
 		return err
 	}
 
-	record.rememberWrite(writeApp, data, nil, nil)
-
-	return nil
+	return record.rememberWrite(writeApp, data, nil, nil)
 }
 
 // recordUpdateWrite is the state of a single record update.
@@ -346,9 +360,7 @@ func (w *recordUpdateWrite) run(writeApp App) error {
 		return err
 	}
 
-	w.apply(writeApp)
-
-	return nil
+	return w.apply(writeApp)
 }
 
 func (w *recordUpdateWrite) restore(before map[string]any) {
@@ -591,7 +603,7 @@ func (w *recordUpdateWrite) replay(txApp App) (bool, error) {
 // A partial save only edits the file fields that it writes, so that it doesn't
 // replace a list that was changed by someone else.
 func (w *recordUpdateWrite) dropRemovedFiles() ([]string, error) {
-	stored, err := w.record.storedExport()
+	stored, pending, err := w.record.storedExport()
 	if err != nil {
 		return nil, err
 	}
@@ -605,7 +617,7 @@ func (w *recordUpdateWrite) dropRemovedFiles() ([]string, error) {
 			continue
 		}
 
-		if w.record.ignoreUnchangedFields && !slices.Contains(patched, f.Name) {
+		if w.record.ignoreUnchangedFields && !pending[f.Name] && !slices.Contains(patched, f.Name) {
 			value, err := f.DriverValue(w.record)
 			if err != nil {
 				return nil, err
@@ -705,7 +717,7 @@ func allRows(query *dbx.Query) ([]dbx.NullStringMap, error) {
 
 // apply loads the stored values of the columns that weren't written and
 // remembers the replaced values of the written ones.
-func (w *recordUpdateWrite) apply(writeApp App) {
+func (w *recordUpdateWrite) apply(writeApp App) error {
 	old := map[string]any{}
 	var loaded []string // the columns that now have the stored value
 
@@ -736,33 +748,42 @@ func (w *recordUpdateWrite) apply(writeApp App) {
 		w.record.originalData = original
 	}
 
-	w.record.rememberWrite(writeApp, w.data, old, loaded)
+	return w.record.rememberWrite(writeApp, w.data, old, loaded)
 }
 
 // rememberWrite updates the state of the record after data was written with
 // writeApp. The values of the loaded columns replace the written ones.
-func (m *Record) rememberWrite(writeApp App, data, old map[string]any, loaded []string) {
-	previous := m.written.committed()
-
-	next := &recordWritten{values: map[string]any{}}
-	if previous != nil {
-		maps.Copy(next.values, previous.values)
+func (m *Record) rememberWrite(writeApp App, data, old map[string]any, loaded []string) error {
+	stored, _, err := m.storedExport()
+	if err != nil {
+		return err
 	}
+
+	values, pending := m.written.resolve()
+	next := &recordWritten{values: map[string]any{}, pending: map[string]bool{}}
+	maps.Copy(next.values, values)
+	maps.Copy(next.pending, pending)
 	for _, name := range loaded {
 		delete(next.values, name)
+		delete(next.pending, name)
 	}
 
 	columns := make(map[string]bool, len(data))
 	for name, value := range data {
-		if name != idColumn {
-			columns[name] = true
-			next.values[name] = value
+		if name == idColumn {
+			continue
+		}
+		columns[name] = true
+		next.values[name] = value
+		delete(next.pending, name)
+		if !areValuesEqual(value, stored[name]) || pending[name] {
+			next.changed = append(next.changed, name)
 		}
 	}
 
-	// the values of a rolled back transaction are written again
+	// the changes of a rolled back transaction are written again
 	if tx := writeApp.TxInfo(); tx != nil {
-		next.previous = previous
+		next.previous = m.written
 		tx.OnComplete(func(txErr error) error {
 			if txErr != nil {
 				next.rolledBack = true
@@ -777,6 +798,8 @@ func (m *Record) rememberWrite(writeApp App, data, old map[string]any, loaded []
 	m.lastWrite = &recordWrite{columns: columns, old: old}
 	m.patch = nil // the modifiers are applied
 	m.writeGuard = nil
+
+	return nil
 }
 
 // rotateTokenKeyOfPartialSave regenerates the token key on every password or

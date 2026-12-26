@@ -1149,13 +1149,13 @@ func (m *Record) DBExport(app App) (map[string]any, error) {
 	// (with exception of the id column)
 	if !m.IsNew() && m.ignoreUnchangedFields {
 		// ruxbase: compare also with the values written earlier by this instance
-		oldResult, err := m.storedExport()
+		oldResult, pending, err := m.storedExport()
 		if err != nil {
 			return nil, err
 		}
 
 		for oldK, oldV := range oldResult {
-			if oldK == idColumn {
+			if oldK == idColumn || pending[oldK] {
 				continue
 			}
 			newV, ok := result[oldK]
