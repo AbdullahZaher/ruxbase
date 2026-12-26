@@ -45,6 +45,9 @@ func TestFailedLogBatchPrintsErrorEntries(t *testing.T) {
 		slog.String("error", `Get "https://example.com/hook?key=query-secret": token `+jwt+` rx_svc_abcdefgh_keysecret postgres://u:dsn-secret@db/x`),
 		slog.Any("body", "body-secret"),
 	)
+	app.Logger().Error("upstream rejected",
+		slog.String("error", "Authorization: Basic "+"header-secret\nCookie: session=cookie-secret\nSignature=sign-secret"),
+	)
 	app.Logger().Error("POST /api/collections/a/records?token=url-secret x",
 		slog.String("type", "request"),
 		slog.String("url", "/api/collections/a/records?token=url-secret"),
@@ -62,7 +65,7 @@ func TestFailedLogBatchPrintsErrorEntries(t *testing.T) {
 			t.Errorf("expected %q in the output", expected)
 		}
 	}
-	for _, secret := range []string{"query-secret", "url-secret", "body-secret", "dsn-secret", "keysecret", jwt, "harmless info entry"} {
+	for _, secret := range []string{"query-secret", "url-secret", "body-secret", "dsn-secret", "keysecret", "header-secret", "cookie-secret", "sign-secret", jwt, "harmless info entry"} {
 		if strings.Contains(printed, secret) {
 			t.Errorf("unexpected %q in the output", secret)
 		}

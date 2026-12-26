@@ -21,11 +21,12 @@ var fallbackRedactions = []struct {
 	pattern     *regexp.Regexp
 	replacement string
 }{
-	{regexp.MustCompile(`eyJ[\w-]*\.[\w-]*\.[\w-]*`), "***"},     // JWT
-	{regexp.MustCompile(`rx_svc_\w+`), "***"},                    // service account key
-	{regexp.MustCompile(`(?i)bearer\s+\S+`), "***"},              // bearer credentials
-	{regexp.MustCompile(`(://[^/\s:@"]*):[^\s/"]*@`), "$1:***@"}, // URL password
-	{regexp.MustCompile(`\?[^\s"']+`), "?***"},                   // query string
+	{regexp.MustCompile(`eyJ[\w-]*\.[\w-]*\.[\w-]*`), "***"},                                     // JWT
+	{regexp.MustCompile(`rx_svc_\w+`), "***"},                                                    // service account key
+	{regexp.MustCompile(`(?i)(bearer|basic)\s+\S+`), "***"},                                      // authorization credentials
+	{regexp.MustCompile(`(?i)((authorization|cookie|signature)["']?\s*[=:]\s*)[^\n]+`), "$1***"}, // headers
+	{regexp.MustCompile(`(://[^/\s:@"]*):[^\s/"]*@`), "$1:***@"},                                 // URL password
+	{regexp.MustCompile(`\?[^\s"']+`), "?***"},                                                   // query string
 	{regexp.MustCompile(`(?i)(password|token|secret|key)(["']?\s*[=:]\s*)\S+`), "$1$2***"},
 	{regexp.MustCompile(`: "[^"]*"`), `: "***"`}, // values echoed by the database
 }

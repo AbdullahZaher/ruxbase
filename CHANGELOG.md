@@ -8,7 +8,7 @@
 - Files: after a commit with an unknown outcome the new files are kept and logged,
   instead of being deleted from a record that may have been stored.
 - Logs: when a log batch can't be stored, its errors are printed to stderr (bounded,
-  message and error only, with credentials and query strings removed).
+  message and error only, with common credential formats and query strings removed).
 - Operations: the `db_pool_wait` alert follows the waits since the previous check, and
   `withinServerBudget` counts the running nodes, the reserved delete-check pool and the
   reserved server connections.
