@@ -21,6 +21,8 @@
 - Backups: a failed backup leaves no partial archive or database dump in `pb_data`.
 - Restore: the old data files are deleted only after the new ones are in place. If the
   file step fails, keep the app stopped and run the restore of the same backup again.
+- Local storage: uploaded files and local backups are synced to disk before they are
+  reported as stored, which adds some time to every write.
 
 ## Ruxbase v0.43.4
 

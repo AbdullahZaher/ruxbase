@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"io"
+	"io/fs"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -104,9 +105,18 @@ func NewLocal(dirPath string) (*System, error) {
 func NewLocalWithFileMode(dirPath string, fileMode os.FileMode) (*System, error) {
 	ctx := context.Background() // default context
 
+	_, statErr := os.Stat(dirPath)
+
 	// makes sure that the directory exist
 	if err := os.MkdirAll(dirPath, os.ModePerm); err != nil {
 		return nil, err
+	}
+
+	// ruxbase: persist the entry of a newly created root directory
+	if errors.Is(statErr, fs.ErrNotExist) {
+		if err := fileblob.SyncDir(filepath.Dir(filepath.Clean(dirPath))); err != nil {
+			return nil, err
+		}
 	}
 
 	drv, err := fileblob.New(dirPath, &fileblob.Options{
