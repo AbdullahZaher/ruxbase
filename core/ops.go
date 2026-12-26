@@ -77,6 +77,8 @@ type OpsMetricsSnapshot struct {
 	Database  OpsDatabaseMetrics `json:"database"`
 	Jobs      OpsJobsMetrics     `json:"jobs"`
 	Cluster   OpsClusterMetrics  `json:"cluster"`
+	// Unavailable names the values whose query failed; their zero means unknown.
+	Unavailable []string `json:"unavailable,omitempty"`
 }
 
 // OpsAlert represents an actionable operational condition.
@@ -161,14 +163,21 @@ func CollectOpsMetrics(ctx context.Context, app App) (*OpsMetricsSnapshot, error
 		}
 	}
 
-	_ = app.DB().NewQuery("SELECT pg_database_size(current_database())").WithContext(ctx).Row(&snap.Database.SizeBytes)
-	_ = app.DB().NewQuery("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()").WithContext(ctx).Row(&snap.Database.ActiveBackends)
+	missing := func(name string, err error) {
+		if err != nil {
+			snap.Unavailable = append(snap.Unavailable, name)
+		}
+	}
+	missing("databaseSize", app.DB().NewQuery("SELECT pg_database_size(current_database())").WithContext(ctx).Row(&snap.Database.SizeBytes))
+	missing("activeBackends", app.DB().NewQuery("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()").WithContext(ctx).Row(&snap.Database.ActiveBackends))
 
 	var jobRows []struct {
 		Status string `db:"status"`
 		Count  int    `db:"cnt"`
 	}
-	if err := app.DB().NewQuery("SELECT [[status]], count(*) AS [[cnt]] FROM {{_jobs}} GROUP BY [[status]]").WithContext(ctx).All(&jobRows); err == nil {
+	err := app.DB().NewQuery("SELECT [[status]], count(*) AS [[cnt]] FROM {{_jobs}} GROUP BY [[status]]").WithContext(ctx).All(&jobRows)
+	missing("jobs", err)
+	if err == nil {
 		for _, r := range jobRows {
 			switch r.Status {
 			case JobStatusPending:
@@ -187,7 +196,9 @@ func CollectOpsMetrics(ctx context.Context, app App) (*OpsMetricsSnapshot, error
 		Status string `db:"status"`
 		Count  int    `db:"cnt"`
 	}
-	if err := app.DB().NewQuery("SELECT [[status]], count(*) AS [[cnt]] FROM {{_outbox_events}} GROUP BY [[status]]").WithContext(ctx).All(&outboxRows); err == nil {
+	err = app.DB().NewQuery("SELECT [[status]], count(*) AS [[cnt]] FROM {{_outbox_events}} GROUP BY [[status]]").WithContext(ctx).All(&outboxRows)
+	missing("outbox", err)
+	if err == nil {
 		for _, r := range outboxRows {
 			switch r.Status {
 			case OutboxStatusPending:
@@ -198,7 +209,12 @@ func CollectOpsMetrics(ctx context.Context, app App) (*OpsMetricsSnapshot, error
 		}
 	}
 
-	if slotMetrics, err := app.Cluster().SlotMetrics(ctx); err == nil && slotMetrics != nil {
+	slotMetrics, err := app.Cluster().SlotMetrics(ctx)
+	// only the replication source has a slot to measure
+	if snap.Cluster.RealtimeSource == "replication" && (err != nil || slotMetrics == nil) {
+		snap.Unavailable = append(snap.Unavailable, "retainedWAL")
+	}
+	if err == nil && slotMetrics != nil {
 		snap.Cluster.RetainedWALBytes = slotMetrics.RetainedBytes
 	}
 

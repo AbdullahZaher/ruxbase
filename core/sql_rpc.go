@@ -106,7 +106,7 @@ func (app *BaseApp) ListRPCFunctions(schema string) ([]*RPCFunction, error) {
 			COALESCE(pg_get_function_arguments(p.[[oid]]), '') AS [[arguments]],
 			COALESCE(array_to_json(p.[[proargnames]])::text, '[]') AS [[arg_names]],
 			COALESCE((
-				SELECT json_agg(format_type(t.[[oid]], null))
+				SELECT json_agg(format_type(t.[[oid]], null) ORDER BY u.[[ord]])
 				FROM unnest(p.[[proargtypes]]) WITH ORDINALITY AS u([[oid]], [[ord]])
 				JOIN {{pg_type}} t ON t.[[oid]] = u.[[oid]]
 			)::text, '[]') AS [[arg_types]],
@@ -168,7 +168,7 @@ func (app *BaseApp) IntrospectRPCFunction(name string) (*RPCFunction, error) {
 			COALESCE(pg_get_function_arguments(p.[[oid]]), '') AS [[arguments]],
 			COALESCE(array_to_json(p.[[proargnames]])::text, '[]') AS [[arg_names]],
 			COALESCE((
-				SELECT json_agg(format_type(t.[[oid]], null))
+				SELECT json_agg(format_type(t.[[oid]], null) ORDER BY u.[[ord]])
 				FROM unnest(p.[[proargtypes]]) WITH ORDINALITY AS u([[oid]], [[ord]])
 				JOIN {{pg_type}} t ON t.[[oid]] = u.[[oid]]
 			)::text, '[]') AS [[arg_types]],
