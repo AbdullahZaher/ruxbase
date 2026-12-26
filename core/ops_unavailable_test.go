@@ -88,3 +88,17 @@ func TestStudioOverviewReportsFailedCounts(t *testing.T) {
 		t.Fatalf("expected a metrics_unavailable alert, got %+v", overview.Alerts)
 	}
 }
+
+func TestCapacityBudgetDoesNotAssumeTheServerLimit(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if report, err := core.EvaluateCapacityBudget(cancelled, app); err == nil {
+		t.Fatalf("expected an error instead of an assumed limit, got %+v", report)
+	}
+}

@@ -211,8 +211,10 @@ func CollectOpsMetrics(ctx context.Context, app App) (*OpsMetricsSnapshot, error
 	}
 
 	slotMetrics, err := app.Cluster().SlotMetrics(ctx)
-	// only the replication source has a slot to measure
-	if snap.Cluster.RealtimeSource == "replication" && (err != nil || slotMetrics == nil) {
+	// The replication source must have a slot to measure. Other cluster nodes
+	// may see none, but a failed query is still unknown. A single node has no pool.
+	replication := snap.Cluster.RealtimeSource == "replication"
+	if (err != nil && (replication || snap.Cluster.Enabled)) || (replication && slotMetrics == nil) {
 		snap.Unavailable = append(snap.Unavailable, "retainedWAL")
 	}
 	if err == nil && slotMetrics != nil {
@@ -355,12 +357,14 @@ func EvaluateCapacityBudget(ctx context.Context, app App) (*CapacityBudgetReport
 	perNode := mainMax + auxMax + listenConns
 	standard3Node := (perNode * 3) + replConns
 
-	serverMax := 100
 	var maxConnsStr string
-	if err := app.DB().NewQuery("SHOW max_connections").WithContext(ctx).Row(&maxConnsStr); err == nil {
-		if parsed, convErr := strconv.Atoi(strings.TrimSpace(maxConnsStr)); convErr == nil && parsed > 0 {
-			serverMax = parsed
-		}
+	// an assumed limit could report a budget that doesn't fit as healthy
+	if err := app.DB().NewQuery("SHOW max_connections").WithContext(ctx).Row(&maxConnsStr); err != nil {
+		return nil, fmt.Errorf("failed to read max_connections: %w", err)
+	}
+	serverMax, err := strconv.Atoi(strings.TrimSpace(maxConnsStr))
+	if err != nil {
+		return nil, fmt.Errorf("unexpected max_connections %q: %w", maxConnsStr, err)
 	}
 
 	profile := "Lite (Single Node)"

@@ -320,3 +320,11 @@ grants. Nothing exploitable was found, but start the app promptly after a restor
   measured. No API or production claim.
 - **Owner mismatch:** restoring into a database whose function owner differs
   falls back to the full `auth()` check (slower). It was not tested.
+
+## SQL RPC function names
+
+A function is exposed and called by its schema and name. A name is rejected when it has
+several overloads in one schema, or exists in several schemas and no `schema` was given
+when it was exposed. An exposed function stops being callable if a later change makes its
+name ambiguous or if the registry names a schema that does not have it. To restore it,
+remove or rename the other function, or expose it again with the right `schema`.

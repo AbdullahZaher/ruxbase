@@ -137,6 +137,22 @@ func TestSQLRPC_FunctionsAreIdentifiedBySchema(t *testing.T) {
 	}
 }
 
+func TestSQLRPC_SchemaNamesThatCannotBeQuotedAreRejected(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatalf("Failed to initialize test app: %v", err)
+	}
+	defer app.Cleanup()
+	mustExec(t, app,
+		`CREATE SCHEMA "od""d"`,
+		`CREATE FUNCTION "od""d".quoted() RETURNS integer LANGUAGE sql AS 'SELECT 1'`,
+	)
+
+	if _, err := app.ExposeRPCFunction(core.ExposeFunctionOptions{FunctionName: "quoted"}); err == nil {
+		t.Fatal("a schema name that cannot be quoted safely must be rejected")
+	}
+}
+
 func mustExec(t *testing.T, app core.App, queries ...string) {
 	t.Helper()
 	for _, query := range queries {

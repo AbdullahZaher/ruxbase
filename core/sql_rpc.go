@@ -207,6 +207,10 @@ func (app *BaseApp) introspectRPCFunction(name string, schema string) (*RPCFunct
 	}
 
 	fn := functions[0]
+	// the call is schema-qualified, so the name must survive quoting and dbx
+	if strings.ContainsAny(fn.Schema, `"\{}[]`) {
+		return nil, fmt.Errorf("function %q is in a schema with an unsupported name", name)
+	}
 	parseRPCParameters(fn)
 
 	if exposure != nil && exposure.Schema == fn.Schema {
