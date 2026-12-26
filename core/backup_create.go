@@ -11,8 +11,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/AbdullahZaher/ruxbase/tools/filesystem"
@@ -21,7 +24,16 @@ import (
 	"github.com/AbdullahZaher/ruxbase/tools/store"
 )
 
+// ruxbase: test seam, called for every listed data file before it is copied
+var backupBeforeCopy func(name string)
+
+// ruxbase: the temp file of an upload in progress (see the fileblob createTemp)
+var uploadTempFileRegex = regexp.MustCompile(`\.[0-9a-f]+\.tmp$`)
+
 var errIsDir = errors.New("the specified path is a directory and not a regular file")
+
+// ruxbase: the suffix of the local storage metadata sidecar files
+const backupAttrsSuffix = ".attrs"
 
 // ruxbase: backup archives are readable only by the app's user
 const backupFileMode os.FileMode = 0o600
@@ -49,25 +61,27 @@ const backupTempDirMode os.FileMode = 0o700
 //
 // The backup works as follow:
 //
-//  1. Start listening for DELETED storage files.
-//     In case a file is being deleted while the backup is still ongoing,
-//     we directly copy it in the zip before the deletion and mark it as "excluded".
+//  1. Start listening for DELETED and OVERWRITTEN storage files.
+//     Until the backup is completed, such file is first copied in the zip
+//     and only then deleted or replaced.
 //
-//  2. Dump the main database with pg_dump, write it in the zip and mark it as "excluded".
+//  2. Dump the main database with pg_dump and write it in the zip.
 //
-//  3. Stop listening for DELETED files.
+//  3. From this point mark also all NEW storage files as "excluded".
 //
-//  4. Start listening for NEW storage files and mark all new files from this point as "excluded".
+//  4. Dump the separate logs database (if any) with pg_dump and write it in the zip.
 //
-//  5. Dump the separate logs database (if any) with pg_dump, write it in the zip and mark it as "excluded".
+//  5. Copy the rest of the pb_data files in the zip while ignoring the "excluded"
+//     and the already copied ones.
 //
-//  6. Copy the rest of the pb_data files in the zip while ignoring the "excluded" list (it should be concurrent safe).
+//  6. Stop listening for storage changes.
 //
-//  7. Stop listening for NEW storage files.
+// A file that disappears during the copy without being saved in step 1
+// fails the backup (except the temp files of the uploads).
 //
-// While there is a risk for a race condition between steps 1, 2 and 3, it is an
-// acceptable trade-off between performance and correctness because in
-// the worst case there will be some unused storage files in the backup that don't do any harm.
+// The dump and the files are not a single atomic snapshot, eg. a storage
+// object overwritten in place while pg_dump is starting could be archived
+// with a content that doesn't match its dumped metadata.
 func (app *BaseApp) CreateBackup(name string) error {
 	errActiveBackup := errors.New("try again later - another backup/restore operation has already been started")
 
@@ -122,11 +136,12 @@ func (app *BaseApp) CreateBackup(name string) error {
 		// (it needs to be inside the current pb_data to avoid "cross-device link" errors)
 		// -----------------------------------------------------------
 		tempZipPath := filepath.Join(app.DataDir(), LocalTempDirName, "pb_backup_"+security.PseudorandomString(6))
-		err := createZip(e, tempZipPath)
-		if err != nil {
+		// ruxbase: deferred before createZip so that a failure leaves no partial file
+		defer os.Remove(tempZipPath)
+
+		if err := createZip(e, tempZipPath); err != nil {
 			return err
 		}
-		defer os.Remove(tempZipPath)
 
 		// persist the backup in the backups filesystem
 		// -----------------------------------------------------------
@@ -189,42 +204,70 @@ func createZip(be *BackupEvent, tempZipPath string) error {
 		excluded.Set(normalizePathExclude(name), struct{}{})
 	}
 
-	// init deleted files tracker
+	// ruxbase: leftovers of an unfinished restore
+	rootEntries, err := os.ReadDir(be.App.DataDir())
+	if err != nil {
+		return err
+	}
+	for _, entry := range rootEntries {
+		if isRestoreWorkDir(entry.Name()) {
+			excluded.Set(normalizePathExclude(entry.Name()), struct{}{})
+		}
+	}
+
+	// copies a storage file and its attributes before it is deleted or replaced
+	preserve := func(fileKey string) {
+		// note: the zip header name allow only forward slashes
+		zipPath := path.Join(LocalStorageDirName, fileKey)
+
+		if isExcludedPath(zipPath, excluded) {
+			return
+		}
+
+		for _, name := range []string{zipPath, zipPath + backupAttrsSuffix} {
+			zipper.preserve(filepath.Join(be.App.DataDir(), filepath.FromSlash(name)), name)
+		}
+	}
+
+	// init deleted and overwritten files trackers
 	// ---------------------------------------------------------------
+	// ruxbase: both stay bound until the end of the copy
 	be.App.onFilesystemDelete().Bind(&hook.Handler[*FilesystemDeleteEvent]{
 		Id:       tempFilesHookId,
 		Priority: -99,
 		Func: func(e *FilesystemDeleteEvent) error {
-			// note: the zip header name allow only forward slashes
-			zipPath := path.Join(LocalStorageDirName, e.FileKey)
-
-			if excluded.Has(normalizePathExclude(zipPath)) || be.App.Settings().S3.Enabled {
-				return e.Next()
-			}
-
-			localPath := filepath.Join(
-				be.App.DataDir(),
-				LocalStorageDirName,
-				e.FileKey,
-			)
-
-			// copy to zip before delete
-			err := zipper.copyFileToZip(localPath, zipPath)
-			if err != nil {
-				// it is ok to ignore directories
-				if !errors.Is(err, errIsDir) {
-					be.App.Logger().Warn(
-						logPrefix+"failed to copy file in backup zip before delete",
-						slog.Any("error", err),
-						slog.String("file", e.FileKey),
-					)
-				}
-			} else {
-				// mark that it was already copied
-				excluded.Set(normalizePathExclude(zipPath), struct{}{})
+			if !be.App.Settings().S3.Enabled {
+				zipper.markRemoved(path.Join(LocalStorageDirName, e.FileKey))
+				preserve(e.FileKey)
 			}
 
 			// proceed with the normal deletion
+			return e.Next()
+		},
+	})
+
+	var dataDumped atomic.Bool
+
+	be.App.onFilesystemNewWriter().Bind(&hook.Handler[*FilesystemNewWriterEvent]{
+		Id:       tempFilesHookId,
+		Priority: -99,
+		Func: func(e *FilesystemNewWriterEvent) error {
+			if be.App.Settings().S3.Enabled {
+				return e.Next()
+			}
+
+			zipPath := path.Join(LocalStorageDirName, e.FileKey)
+
+			_, err := os.Stat(filepath.Join(be.App.DataDir(), filepath.FromSlash(zipPath)))
+			if err == nil {
+				preserve(e.FileKey)
+			} else if dataDumped.Load() {
+				// a new file that can't be part of the dump
+				// (mark for exclude even if the writer eventually fails)
+				excluded.Set(normalizePathExclude(zipPath), struct{}{})
+				excluded.Set(normalizePathExclude(zipPath+backupAttrsSuffix), struct{}{})
+			}
+
 			return e.Next()
 		},
 	})
@@ -242,13 +285,15 @@ func createZip(be *BackupEvent, tempZipPath string) error {
 	dataStartTime := time.Now()
 	tempDataDBPath := filepath.Join(localTempDir, backupDataDumpFilename)
 
+	// ruxbase: the dumps are removed also on failure
+	defer os.Remove(tempDataDBPath)
+
 	err = dumpDatabase(be.App.Context(), urls.DatabaseURL(), tempDataDBPath)
 	if err != nil {
 		return err
 	}
 
-	// eagerly stop listening for deleted files since we already have what we needed
-	be.App.onFilesystemDelete().Unbind(tempFilesHookId)
+	dataDumped.Store(true)
 
 	be.App.Logger().Debug(
 		logPrefix+backupDataDumpFilename+" dump completed",
@@ -257,29 +302,11 @@ func createZip(be *BackupEvent, tempZipPath string) error {
 
 	err = zipper.copyFileToZip(tempDataDBPath, backupDataDumpFilename)
 	if err != nil {
-		_ = os.Remove(tempDataDBPath)
 		return err
 	}
 	_ = os.Remove(tempDataDBPath)
 
 	excluded.Set(normalizePathExclude(backupDataDumpFilename), struct{}{})
-
-	// init to-be-created files tracker
-	// ---------------------------------------------------------------
-	be.App.onFilesystemNewWriter().Bind(&hook.Handler[*FilesystemNewWriterEvent]{
-		Id:       tempFilesHookId,
-		Priority: -99,
-		Func: func(e *FilesystemNewWriterEvent) error {
-			if !be.App.Settings().S3.Enabled {
-				// mark for exclude even if the writer eventually fails
-				// (all record files have random name so collisions are unlikely)
-				name := normalizePathExclude(filepath.Join(LocalStorageDirName, e.FileKey))
-				excluded.Set(name, struct{}{})
-			}
-
-			return e.Next()
-		},
-	})
 
 	// dump the separate logs database
 	// (the logs are part of the main dump when they are in the same database)
@@ -287,6 +314,8 @@ func createZip(be *BackupEvent, tempZipPath string) error {
 	if logsURL := urls.LogsDatabaseURL(); logsURL != "" && logsURL != urls.DatabaseURL() {
 		auxStartTime := time.Now()
 		tempAuxDBPath := filepath.Join(localTempDir, backupAuxDumpFilename)
+
+		defer os.Remove(tempAuxDBPath)
 
 		err = dumpDatabase(be.App.Context(), logsURL, tempAuxDBPath)
 		if err != nil {
@@ -300,7 +329,6 @@ func createZip(be *BackupEvent, tempZipPath string) error {
 
 		err = zipper.copyFileToZip(tempAuxDBPath, backupAuxDumpFilename)
 		if err != nil {
-			_ = os.Remove(tempAuxDBPath)
 			return err
 		}
 		_ = os.Remove(tempAuxDBPath)
@@ -328,6 +356,10 @@ type zipWriter struct {
 	w      *zip.Writer
 	f      *os.File
 	closed bool
+
+	written map[string]struct{} // names of the archive entries
+	removed map[string]struct{} // names of the deleted storage keys
+	failed  error               // failure to preserve a file before its change
 }
 
 func newZipWriter(zipFilePath string) (*zipWriter, error) {
@@ -343,8 +375,10 @@ func newZipWriter(zipFilePath string) (*zipWriter, error) {
 	})
 
 	return &zipWriter{
-		w: w,
-		f: f,
+		w:       w,
+		f:       f,
+		written: map[string]struct{}{},
+		removed: map[string]struct{}{},
 	}, nil
 }
 
@@ -358,7 +392,7 @@ func (z *zipWriter) close() error {
 
 	z.closed = true
 
-	return errors.Join(z.w.Close(), z.f.Close())
+	return errors.Join(z.failed, z.w.Close(), z.f.Close())
 }
 
 func (z *zipWriter) copyFileToZip(localPath string, zipPath string) error {
@@ -371,13 +405,11 @@ func (z *zipWriter) copyFileToZip(localPath string, zipPath string) error {
 		return errIsDir
 	}
 
-	h, err := zip.FileInfoHeader(info)
+	f, err := os.Open(localPath)
 	if err != nil {
 		return err
 	}
-
-	h.Name = zipPath
-	h.Method = zip.Deflate
+	defer f.Close()
 
 	z.mu.Lock()
 	defer z.mu.Unlock()
@@ -386,80 +418,154 @@ func (z *zipWriter) copyFileToZip(localPath string, zipPath string) error {
 		return errors.New("zip writer is already closed")
 	}
 
+	return z.write(info, zipPath, f)
+}
+
+// write adds a new archive entry (z.mu must be locked).
+func (z *zipWriter) write(info fs.FileInfo, name string, content io.Reader) error {
+	h, err := zip.FileInfoHeader(info)
+	if err != nil {
+		return err
+	}
+
+	h.Name = name
+	h.Method = zip.Deflate
+
 	fw, err := z.w.CreateHeader(h)
 	if err != nil {
 		return err
 	}
+	z.written[name] = struct{}{}
 
-	f, err := os.Open(localPath)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
-	_, err = io.Copy(fw, f)
+	_, err = io.Copy(fw, content)
 
 	return err
+}
+
+// preserve copies a file that is about to be changed, if not copied already.
+//
+// A failure doesn't stop the change but fails the backup on close.
+func (z *zipWriter) preserve(localPath string, zipPath string) {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+
+	if _, ok := z.written[zipPath]; ok || z.closed {
+		return
+	}
+
+	err := func() error {
+		f, err := os.Open(localPath)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+
+		info, err := f.Stat()
+		if err != nil || info.IsDir() {
+			return err
+		}
+
+		return z.write(info, zipPath, f)
+	}()
+	// ENOTDIR: a parent of the key is a file, aka. there is nothing to preserve
+	if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR) {
+		z.failed = errors.Join(z.failed, fmt.Errorf("failed to preserve %q: %w", zipPath, err))
+	}
+}
+
+func (z *zipWriter) markRemoved(zipPath string) {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+
+	z.removed[path.Clean(zipPath)] = struct{}{}
+}
+
+// hasRemovedIn reports whether the dir or something in it was deleted by the app.
+func (z *zipWriter) hasRemovedIn(dir string) bool {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+
+	for name := range z.removed {
+		if name == dir || strings.HasPrefix(name, dir+"/") {
+			return true
+		}
+	}
+
+	return false
+}
+
+// add copies a listed file, unless it was already preserved.
+func (z *zipWriter) add(fsys fs.FS, name string, d fs.DirEntry) error {
+	// open before the lock so that a slow open doesn't block the preserve calls
+	info, infoErr := d.Info()
+	f, openErr := fsys.Open(name)
+	if openErr == nil {
+		defer f.Close()
+	}
+
+	z.mu.Lock()
+	defer z.mu.Unlock()
+
+	if z.closed {
+		// note: fs.WalkDir perform direct comparison with the value
+		return fs.SkipAll
+	}
+
+	// checked under the lock because a file is preserved before it is deleted
+	if _, ok := z.written[name]; ok {
+		return nil
+	}
+
+	if err := errors.Join(infoErr, openErr); err != nil {
+		isUploadTemp := strings.HasPrefix(name, LocalStorageDirName+"/") && uploadTempFileRegex.MatchString(name)
+		if isUploadTemp && errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+
+	return z.write(info, name, f)
+}
+
+// isExcludedPath reports whether the path is inside one of the excluded prefixes.
+func isExcludedPath(name string, excludedPrefixes *store.Store[string, struct{}]) bool {
+	check := normalizePathExclude(name)
+
+	for _, prefix := range excludedPrefixes.Keys() { // refetch to avoid races
+		if strings.HasPrefix(check, prefix) {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (z *zipWriter) copyDirToZip(fsys fs.FS, excludedPrefixes *store.Store[string, struct{}]) error {
 	return fs.WalkDir(fsys, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
+			// a dir emptied and removed by the app after it was listed
+			if errors.Is(err, fs.ErrNotExist) && z.hasRemovedIn(name) {
+				return nil
+			}
 			return err
 		}
 
 		// skip excluded prefixes
-		if excludedPrefixes != nil {
-			check := normalizePathExclude(name)
-			prefixes := excludedPrefixes.Keys() // refetch to avoid races
-			for _, prefix := range prefixes {
-				if strings.HasPrefix(check, prefix) {
-					if d.IsDir() {
-						return fs.SkipDir
-					}
-					return nil
-				}
+		if excludedPrefixes != nil && isExcludedPath(name, excludedPrefixes) {
+			if d.IsDir() {
+				return fs.SkipDir
 			}
+			return nil
 		}
 
 		if d.IsDir() {
 			return nil
 		}
 
-		info, err := d.Info()
-		if err != nil {
-			return err
+		if backupBeforeCopy != nil {
+			backupBeforeCopy(name)
 		}
 
-		h, err := zip.FileInfoHeader(info)
-		if err != nil {
-			return err
-		}
-
-		h.Name = name
-		h.Method = zip.Deflate
-
-		z.mu.Lock()
-		defer z.mu.Unlock()
-
-		if z.closed {
-			// note: fs.WalkDir perform direct comparison with the value
-			return fs.SkipAll
-		}
-
-		fw, err := z.w.CreateHeader(h)
-		if err != nil {
-			return err
-		}
-
-		f, err := fsys.Open(name)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-
-		_, err = io.Copy(fw, f)
-
-		return err
+		return z.add(fsys, name, d)
 	})
 }

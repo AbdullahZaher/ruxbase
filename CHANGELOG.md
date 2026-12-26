@@ -16,6 +16,11 @@
   `0.0.0.0`, and `ruxbase-doctor` explains why a check failed.
 - SQL RPC: the function list returns an error when the registry can't be read,
   instead of showing exposed functions as not exposed.
+- Backups: files deleted or replaced while a backup is running stay in the archive,
+  and such changes or a finishing upload no longer make the backup fail.
+- Backups: a failed backup leaves no partial archive or database dump in `pb_data`.
+- Restore: the old data files are deleted only after the new ones are in place. If the
+  file step fails, keep the app stopped and run the restore of the same backup again.
 
 ## Ruxbase v0.43.4
 

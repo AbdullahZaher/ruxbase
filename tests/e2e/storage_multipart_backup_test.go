@@ -2,7 +2,10 @@ package e2e_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"path"
+	"path/filepath"
 	"testing"
 
 	"ganigeorgiev.com/pocketbase/dbx"
@@ -165,38 +168,57 @@ func TestStorage_CoordinatedBackupRestoreIntegrity(t *testing.T) {
 		t.Fatalf("Failed to create bucket: %v", err)
 	}
 
-	doc1 := []byte("contract_agreement_v1_signed")
-	doc2 := []byte("receipt_statement_march_2026")
-
-	obj1, err := app.Storage().UploadObject(context.Background(), "documents", "contract.pdf", "alice", "application/pdf", doc1, nil)
-	if err != nil {
-		t.Fatalf("Failed to upload doc1: %v", err)
+	docs := map[string]string{
+		"contract.pdf": "contract_agreement_v1_signed",
+		"receipt.pdf":  "receipt_statement_march_2026",
 	}
-	obj2, err := app.Storage().UploadObject(context.Background(), "documents", "receipt.pdf", "bob", "application/pdf", doc2, nil)
-	if err != nil {
-		t.Fatalf("Failed to upload doc2: %v", err)
+	for name, content := range docs {
+		_, err := app.Storage().UploadObject(context.Background(), "documents", name, "alice", "application/pdf", []byte(content), nil)
+		if err != nil {
+			t.Fatalf("Failed to upload %s: %v", name, err)
+		}
 	}
 
-	// Verify metadata matches filesystem byte contents
-	fsys, err := app.NewFilesystem()
-	if err != nil {
-		t.Fatalf("Failed to get filesystem: %v", err)
+	if err := app.CreateBackup("coordinated.zip"); err != nil {
+		t.Fatalf("CreateBackup failed: %v", err)
 	}
-	defer fsys.Close()
+	zipPath := filepath.Join(app.DataDir(), core.LocalBackupsDirName, "coordinated.zip")
 
-	reader1, err := fsys.GetReader(path.Join("_storage", "bkt_backup_01", "contract.pdf"))
-	if err != nil {
-		t.Fatalf("Failed to read doc1 file: %v", err)
+	// changes after the backup must not be restored
+	if err := app.Storage().DeleteObject(context.Background(), "documents", "contract.pdf", "alice", false); err != nil {
+		t.Fatalf("DeleteObject failed: %v", err)
 	}
-	defer reader1.Close()
 
-	reader2, err := fsys.GetReader(path.Join("_storage", "bkt_backup_01", "receipt.pdf"))
+	// restore into an empty database and data dir
+	db, err := tests.NewTestDatabase()
 	if err != nil {
-		t.Fatalf("Failed to read doc2 file: %v", err)
+		t.Fatalf("Failed to create the restore database: %v", err)
 	}
-	defer reader2.Close()
+	defer tests.DropTestDatabase(db.Name)
 
-	if obj1.Size != int64(len(doc1)) || obj2.Size != int64(len(doc2)) {
-		t.Fatal("Database object size metadata does not match filesystem bytes")
+	dataDir := t.TempDir()
+	if err := core.RestoreBackupArchive(context.Background(), zipPath, db.URL, "", dataDir); err != nil {
+		t.Fatalf("RestoreBackupArchive failed: %v", err)
+	}
+
+	restored := core.NewBaseApp(core.BaseAppConfig{DataDir: dataDir, DatabaseURL: db.URL})
+	if err := restored.Bootstrap(); err != nil {
+		t.Fatalf("Failed to start the restored app: %v", err)
+	}
+	defer restored.ClearBootstrap()
+
+	// the restored metadata matches the restored file bytes
+	for name, content := range docs {
+		obj, data, err := restored.Storage().GetObject(context.Background(), "documents", name, "", false)
+		if err != nil {
+			t.Fatalf("Failed to read the restored %s: %v", name, err)
+		}
+		if string(data) != content {
+			t.Fatalf("%s: expected content %q, got %q", name, content, data)
+		}
+		sum := sha256.Sum256(data)
+		if obj.Size != int64(len(content)) || obj.Etag != hex.EncodeToString(sum[:]) {
+			t.Fatalf("%s: the restored metadata doesn't match the file (size %d, etag %s)", name, obj.Size, obj.Etag)
+		}
 	}
 }
