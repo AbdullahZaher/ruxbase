@@ -5,6 +5,7 @@ import { mkdtemp, readFile, readdir, stat, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import "./test-starter-live-list.mjs";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const cli=join(root,"scripts/create-ruxbase-app.mjs");
 const run=args=>spawnSync(process.execPath,[cli,...args],{encoding:"utf8",cwd:root});

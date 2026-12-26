@@ -1,8 +1,14 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import PocketBase, { BaseAuthStore } from "pocketbase";
+import { createLiveList, INITIAL_STATE } from "./liveList.js";
+
+const GUEST = "guest";
+const NO_FEED = { owner: null, ...INITIAL_STATE };
+const SESSION_EXPIRED = "Your session expired. Sign in again.";
 
 const errorText = (error) => {
+  if (error?.status === 401 || error?.status === 403) return "Access was denied. Sign in again or check the collection rules.";
   if (error?.status === 404) return "The posts collection is missing. Follow the example schema and rules guide.";
   if (error?.status === 400) return "The request was rejected. Check credentials, collection rules, and field values.";
   if (error?.status === 0) return "Cannot reach Ruxbase. Start the backend and check the /api proxy.";
@@ -13,8 +19,12 @@ export default function App() {
   // Per-mounted-app memory-only auth. No shared SSR user client or stored admin token.
   const pb = useMemo(() => new PocketBase("/", new BaseAuthStore()), []);
   const [online, setOnline] = useState(false);
-  const [posts, setPosts] = useState([]);
   const [user, setUser] = useState(null);
+  const [feed, setFeed] = useState(NO_FEED);
+  const liveList = useRef(null);
+  const owner = user?.id ?? GUEST;
+  // Records loaded for another identity are never rendered, not even for one frame.
+  const { items: posts, loading, error: feedError, live, expired } = feed.owner === owner ? feed : NO_FEED;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [title, setTitle] = useState("");
@@ -26,20 +36,33 @@ export default function App() {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
 
-  async function refresh(client = pb) {
-    const result = await client.collection("posts").getList(1, 20, { sort: "-created", requestKey: null });
-    setPosts(result.items);
-  }
-
   useEffect(() => {
     let active = true;
     pb.health.check().then(() => {
       if (!active) return;
       setOnline(true);
-      refresh().catch(e => { if (active) setError(errorText(e)); });
     }).catch(() => { if (active) setError("Cannot reach Ruxbase. Start Docker Compose and try again."); });
     return () => { active = false; };
   }, [pb]);
+
+  // One live list, with its own client and connection, per signed-in identity.
+  useEffect(() => {
+    const client = new PocketBase("/", new BaseAuthStore());
+    if (pb.authStore.token) client.authStore.save(pb.authStore.token, pb.authStore.record);
+    const list = createLiveList(client, {
+      collection: "posts", sort: "-created", onChange: (state) => setFeed({ owner, ...state }),
+    });
+    liveList.current = list;
+    return () => { list.close(); liveList.current = null; setFeed(NO_FEED); };
+  }, [pb, owner]);
+
+  function endExpiredSession() {
+    pb.authStore.clear(); setUser(null); setError(SESSION_EXPIRED);
+  }
+
+  useEffect(() => {
+    if (expired) endExpiredSession();
+  }, [expired]);
 
   async function signIn(event) {
     event.preventDefault(); setBusy(true); setError("");
@@ -47,7 +70,6 @@ export default function App() {
       const result = await pb.collection("users").authWithPassword(email, password);
       setUser(result.record);
       setPassword("");
-      await refresh();
     } catch (e) {
       pb.authStore.clear(); setUser(null); setError(errorText(e));
     } finally { setBusy(false); }
@@ -56,19 +78,18 @@ export default function App() {
   async function createDraft(event) {
     event.preventDefault(); setBusy(true); setError("");
     try {
-      if (!pb.authStore.isValid || !user) throw new Error("Sign in to create a draft");
+      if (!pb.authStore.isValid || !user) { endExpiredSession(); return; }
       await pb.collection("posts").create({
         title: title.trim(), published: false, author: user.id,
       });
       setTitle("");
-      await refresh();
+      liveList.current?.invalidate();
     } catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
   }
 
-  async function signOut() {
+  function signOut() {
     pb.authStore.clear(); setUser(null); setError("");
-    try { await refresh(); } catch (e) { setError(errorText(e)); }
   }
 
   return <main className="shell">
@@ -103,8 +124,11 @@ export default function App() {
         </form>}
       </section>
       <section className="panel">
-        <div className="panel-header"><h2>Posts</h2><button type="button" onClick={() => {setError(""); refresh().catch(e => setError(errorText(e)));}}>Refresh</button></div>
-        {posts.length === 0 && <p className="muted">No visible posts yet. Create the posts collection and sign in to write a draft.</p>}
+        <div className="panel-header"><h2>Posts</h2><button type="button" onClick={() => {setError(""); liveList.current?.refresh();}}>Refresh</button></div>
+        {loading && <p className="muted" role="status">Refreshing…</p>}
+        {feedError && <div role="alert" className="alert">{errorText(feedError)} <button type="button" onClick={() => liveList.current?.refresh()}>Retry</button></div>}
+        {live === false && <p className="muted" role="status">Live updates are off. Use Refresh to reconnect.</p>}
+        {posts.length === 0 && !loading && !feedError && <p className="muted">No visible posts yet. Create the posts collection and sign in to write a draft.</p>}
         <ul data-testid="posts">{posts.map(post => <li key={post.id}><strong>{post.title}</strong><span>{post.published ? "Published" : "Draft"}</span></li>)}</ul>
       </section>
     </div>
