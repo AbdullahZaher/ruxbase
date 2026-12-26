@@ -41,7 +41,7 @@ type RPCFunction struct {
 	SecurityDefiner bool       `db:"security_definer" json:"securityDefiner"`
 	Arguments       string     `db:"arguments" json:"arguments"`
 	Parameters      []RPCParam `db:"-" json:"parameters"`
-	IsExposed       bool       `db:"-" json:"isExposed"`
+	IsExposed       bool       `db:"is_exposed" json:"isExposed"`
 	AccessRule      *string    `db:"access_rule" json:"accessRule"` // nil for superuser only, "" for public
 	ParamsJSON      string     `db:"params_json" json:"-"`
 	ArgTypes        string     `db:"arg_types" json:"-"`
@@ -87,11 +87,12 @@ func (app *BaseApp) ListRPCFunctions(schema string) ([]*RPCFunction, error) {
 
 	// Listing only reads: the registry is created by the first exposure, and
 	// until then nothing is exposed.
-	exposureColumn := "NULL::text AS [[access_rule]]"
+	exposureColumn := "NULL::text AS [[access_rule]], false AS [[is_exposed]]"
 	exposureJoin := ""
 	hasRegistry := app.HasTable(DefaultRPCFunctionsTable)
 	if hasRegistry {
-		exposureColumn = "e.[[access_rule]]"
+		// read with the listing: a failed read must not look like "not exposed"
+		exposureColumn = "e.[[access_rule]], e.[[name]] IS NOT NULL AS [[is_exposed]]"
 		exposureJoin = "LEFT JOIN {{" + DefaultRPCFunctionsTable + "}} e ON e.[[name]] = p.[[proname]] AND e.[[schema]] = n.[[nspname]]"
 	}
 
@@ -142,16 +143,6 @@ func (app *BaseApp) ListRPCFunctions(schema string) ([]*RPCFunction, error) {
 
 	for _, fn := range functions {
 		parseRPCParameters(fn)
-		if !hasRegistry {
-			continue
-		}
-		// Function is exposed if record exists in _rpc_functions
-		var count int
-		_ = app.ConcurrentDB().Select("count(*)").
-			From(DefaultRPCFunctionsTable).
-			Where(dbx.HashExp{"name": fn.Name, "schema": fn.Schema}).
-			Row(&count)
-		fn.IsExposed = count > 0
 	}
 
 	return functions, nil

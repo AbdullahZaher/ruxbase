@@ -14,6 +14,8 @@
   dialog covers the `public` schema.
 - Getting started: the first-superuser link prints a local address instead of
   `0.0.0.0`, and `ruxbase-doctor` explains why a check failed.
+- SQL RPC: the function list returns an error when the registry can't be read,
+  instead of showing exposed functions as not exposed.
 
 ## Ruxbase v0.43.4
 

@@ -161,3 +161,38 @@ func mustExec(t *testing.T, app core.App, queries ...string) {
 		}
 	}
 }
+
+// A failed registry read must be an error, never "not exposed".
+func TestSQLRPC_ListingDoesNotHideRegistryReadFailures(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatalf("Failed to initialize test app: %v", err)
+	}
+	defer app.Cleanup()
+	// a registry that can be read only once, so a second read per function fails
+	mustExec(t, app,
+		`CREATE FUNCTION public.listed() RETURNS int LANGUAGE sql AS 'SELECT 1'`,
+		`CREATE SEQUENCE registry_reads`,
+		`CREATE FUNCTION public._registry() RETURNS TABLE(name text, schema text, access_rule text)
+		LANGUAGE plpgsql AS $$
+		BEGIN
+			IF nextval('registry_reads') > 1 THEN RAISE EXCEPTION 'registry unavailable'; END IF;
+			RETURN QUERY SELECT 'listed'::text, 'public'::text, NULL::text;
+		END $$`,
+		`CREATE VIEW _rpc_functions AS SELECT * FROM public._registry()`,
+	)
+
+	functions, err := app.ListRPCFunctions("public")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fn := range functions {
+		if fn.Name == "listed" && !fn.IsExposed {
+			t.Fatal("an exposed function was listed as not exposed")
+		}
+	}
+
+	if _, err := app.ListRPCFunctions("public"); err == nil {
+		t.Fatal("expected the registry read failure to be returned")
+	}
+}
