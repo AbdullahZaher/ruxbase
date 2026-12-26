@@ -5,6 +5,31 @@ description: Generate a runnable Ruxbase React or Next.js frontend with a safe l
 
 > Development documentation. These examples target a disposable local Ruxbase backend, not a certified production release.
 
+## From an empty backend to two synchronized windows
+
+1. Start the backend from the repository root: the [Docker Compose Quickstart](/ruxbase/getting-started/quickstart/), or [development mode](/ruxbase/getting-started/development/) with `go run ./examples/base serve --dev`.
+2. Open http://127.0.0.1:8090/_/, create the administrator, then create the `posts` collection with its rules and one ordinary user in `users` as described in [Example app](/ruxbase/integrations/example-app/).
+3. Check the setup with `node scripts/ruxbase-doctor.mjs --json`.
+4. [Generate a project](#generate-a-project), run `npm ci` and `npm run dev` in it.
+5. Open the app in two browser windows and sign in as the ordinary user in both. Each window keeps its own in-memory session, and drafts are visible only to their author.
+6. Create a draft in one window. It appears in the other without a refresh.
+
+What the checks cover:
+
+| Command | Checks | Does not check |
+| --- | --- | --- |
+| `node scripts/ruxbase-doctor.mjs` | A local server is ready and a guest can call the `posts` list endpoint | Rules, user accounts, realtime, production settings |
+| `ruxbase check` | Database connection, PostgreSQL version, extensions and migration status | The running HTTP server or your collections |
+| `ruxbase deploy` | Prints deployment guidance | It deploys nothing and verifies nothing |
+
+## How the post list stays current
+
+Both starters use the same `src/liveList.js`. It reloads the 20 newest posts that the signed-in user may read whenever a record event arrives, after every reconnect and on `PB_RESYNC_REQUIRED`, with one request at a time. Signing in or out clears the list before the next identity's records are loaded. If the realtime connection cannot be opened, the page still loads and **Refresh** reconnects. It does not keep a full local copy; for that see the [realtime migration guide](https://github.com/ruxbase/ruxbase/blob/main/docs/REALTIME-MIGRATION.md).
+
+## Where to look in the dashboard
+
+The dashboard at `/_/` already has a collections overview with an entity diagram, per-collection **API Preview** examples, **Backups** (including schedules), **Crons** and **Operations**. Scheduled backups are configured only in Backups; do not add a second job for them.
+
 ## Generate a project
 
 Start the [Ruxbase Docker Compose Quickstart](/ruxbase/getting-started/quickstart/) first (API on `127.0.0.1:8090`), and configure the `posts` collection and ordinary users in [Example app](/ruxbase/integrations/example-app/).
@@ -68,6 +93,8 @@ For safe CLI flags, machine-readable output, setup checks and the opt-in AI eval
 | Login rejected (400) | Use an ordinary `users` auth account; never an administrator token in browser JavaScript. |
 | Port already in use | Stop old dev servers or change host port mapping. |
 | App runs but drafts hidden | Recheck the `author` relation, published flag and owner rules. |
+| "Your session expired" | Sign in again. The token is kept in memory only, so reloading the page also signs you out. |
+| "Live updates are off" | Check that `/api/realtime` reaches the backend through your proxy, then use **Refresh**. |
 | Next.js rewrite fails | Set `RUXBASE_INTERNAL_URL` only to the trusted backend origin; do not use a request-controlled URL. |
 
 ## For AI development tools

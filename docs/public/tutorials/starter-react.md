@@ -12,7 +12,7 @@ The runnable source is `starters/react/` and the generator is `scripts/create-ru
 ```sh
 node scripts/create-ruxbase-app.mjs react my-react-app
 cd my-react-app
-npm install
+npm ci
 npm run dev
 ```
 

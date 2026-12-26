@@ -2,6 +2,10 @@
 
 This example uses **Next.js 16.4.6**, **React 19.3.1** and **pocketbase 0.28.1**. The App Router page uses a client component so each mounted browser app gets its own in-memory SDK auth store. The `next.config.mjs` rewrite proxies only `/api` to the trusted backend; it does not forward database URLs or a superuser token.
 
+## Live post list
+
+`src/liveList.js` keeps the 20 newest readable posts current over realtime and is identical in both starters. Sign in as the same user in two windows and create a draft in one to see it appear in the other. Details and troubleshooting: [Create an application](https://ruxbase.github.io/ruxbase/getting-started/create-app/).
+
 ## Run inside the Ruxbase source checkout with Docker Compose
 
 This section applies to the starter **inside the Ruxbase repository**. A generated standalone project does not include the root Compose stack; use the standalone npm instructions below after starting Ruxbase separately.
