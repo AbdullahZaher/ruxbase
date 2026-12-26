@@ -2129,7 +2129,7 @@ func (app *BaseApp) initLogger() error {
 			if !useFastBatch {
 				for _, model := range models {
 					if err := txApp.AuxSave(model); err != nil {
-						log.Println("Failed to write log", model, err)
+						log.Println("Failed to write log", err) // ruxbase: the entry can hold secrets
 					}
 				}
 				return nil
@@ -2182,6 +2182,7 @@ func (app *BaseApp) initLogger() error {
 		})
 		if err != nil {
 			log.Println("Failed to write logs batch", err)
+			printFailedLogs(logs) // ruxbase
 		}
 	}
 

@@ -816,8 +816,11 @@ func realtimeSentContentAccess(app core.App, record *core.Record, snapshot strin
 		// ruxbase: an older content that names a removed row would be judged as
 		// null; the event of that removal follows, so it is skipped
 		dangling, err := realtimeDanglingRelation(app, record.Collection(), snapshot, *rule)
-		if err != nil || !dangling {
-			return !dangling, err
+		if err != nil {
+			return false, err // never "allowed" with an error
+		}
+		if !dangling {
+			return true, nil
 		}
 		stored, exists, err := realtimeStoredSnapshot(app, record.Collection(), record.Id)
 		return exists && stored == snapshot, err
@@ -828,7 +831,11 @@ func realtimeSentContentAccess(app core.App, record *core.Record, snapshot strin
 	// ruxbase: see above, also for the captures that lost related data
 	// back relations do not resolve against a snapshot: an unchanged row was
 	// already authorized by the caller
-	if stored, storedErr := realtimeRecordSnapshot(app, record.Collection(), record.Id); storedErr == nil && stored == snapshot {
+	stored, storedErr := realtimeRecordSnapshot(app, record.Collection(), record.Id)
+	if storedErr != nil && !errors.Is(storedErr, sql.ErrNoRows) {
+		return false, errors.Join(err, storedErr) // a failed read is not a denial
+	}
+	if storedErr == nil && stored == snapshot {
 		return true, nil
 	}
 	return allowed, err

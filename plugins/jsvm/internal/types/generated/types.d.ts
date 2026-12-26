@@ -10771,6 +10771,13 @@ namespace core {
    */
   onComplete(fn: (txErr: Error) => void): void
  }
+ interface TxAppInfo {
+  /**
+   * BeforeComplete registers a function that is called after the
+   * transaction ended and before its OnComplete callbacks.
+   */
+  beforeComplete(fn: () => void): void
+ }
  /**
   * dependentView is a view that depends (directly or indirectly) on another relation.
   */
@@ -15017,6 +15024,8 @@ namespace core {
   idle: number
   waitCount: number
   waitDurationMs: number
+  recentWaitCount: number
+  recentWaitDurationMs: number
  }
  /**
   * OpsDatabaseMetrics captures PostgreSQL database footprint and active connections.
@@ -15080,6 +15089,9 @@ namespace core {
   auxPoolMax: number
   listenConns: number
   replicationConns: number
+  reservedReadConns: number
+  nodeCount: number
+  serverReservedConns: number
   totalPerNodeMax: number
   serverMaxConnections: number
   standard3NodeTotal: number

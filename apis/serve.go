@@ -292,7 +292,7 @@ func Serve(app core.App, config ServeConfig) error {
 	if config.HttpsAddr != "" {
 		if config.HttpAddr != "" {
 			// start an additional HTTP server for redirecting the traffic to the HTTPS version
-			go http.ListenAndServe(config.HttpAddr, certManager.HTTPHandler(nil))
+			go serveHTTPRedirect(app, config.HttpAddr, certManager.HTTPHandler(nil)) // ruxbase
 		}
 
 		// start HTTPS server
@@ -306,6 +306,16 @@ func Serve(app core.App, config ServeConfig) error {
 	}
 
 	return nil
+}
+
+// ruxbase: serveHTTPRedirect serves the redirects to HTTPS and the HTTP-01
+// certificate challenges, and reports when it can't.
+func serveHTTPRedirect(app core.App, addr string, handler http.Handler) {
+	if err := http.ListenAndServe(addr, handler); err != nil {
+		// printed too because the app logs are not on stderr outside of dev mode
+		log.Println("Failed to start the HTTP redirect listener:", err)
+		app.Logger().Error("Failed to start the HTTP redirect listener", "address", addr, "error", err)
+	}
 }
 
 func defaultStartBannerFunc(baseURL string) {

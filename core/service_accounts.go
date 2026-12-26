@@ -228,7 +228,7 @@ func (app *BaseApp) RevokeServiceAccount(id string) error {
 // and constructs an authorized ServicePrincipal.
 func (app *BaseApp) AuthenticateServiceAccount(rawKey, requestedTenantId string) (*ServicePrincipal, error) {
 	if err := app.EnsureServiceAccountsSystemTable(); err != nil {
-		return nil, err
+		return nil, authLookupError(err) // ruxbase
 	}
 
 	rawKey = strings.TrimSpace(rawKey)
@@ -256,7 +256,7 @@ func (app *BaseApp) AuthenticateServiceAccount(rawKey, requestedTenantId string)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrInvalidApiKey
 		}
-		return nil, err
+		return nil, authLookupError(err)
 	}
 
 	// Constant-time hash verification

@@ -42,6 +42,17 @@ type OpsDBPoolMetrics struct {
 	Idle               int   `json:"idle"`
 	WaitCount          int64 `json:"waitCount"`
 	WaitDurationMs     int64 `json:"waitDurationMs"`
+	// ruxbase: the waits since the previous collection (since start for the first one)
+	RecentWaitCount      int64 `json:"recentWaitCount"`
+	RecentWaitDurationMs int64 `json:"recentWaitDurationMs"`
+}
+
+// ruxbase: the store key of the pool wait counters of the previous collection
+const opsPoolSampleStoreKey = "@opsPoolSample"
+
+type opsPoolSample struct {
+	waitCount    int64
+	waitDuration time.Duration
 }
 
 // OpsDatabaseMetrics captures PostgreSQL database footprint and active connections.
@@ -97,6 +108,9 @@ type CapacityBudgetReport struct {
 	AuxPoolMax           int    `json:"auxPoolMax"`
 	ListenConns          int    `json:"listenConns"`
 	ReplicationConns     int    `json:"replicationConns"`
+	ReservedReadConns    int    `json:"reservedReadConns"`   // ruxbase
+	NodeCount            int    `json:"nodeCount"`           // ruxbase: running nodes
+	ServerReservedConns  int    `json:"serverReservedConns"` // ruxbase: slots the app role can't use
 	TotalPerNodeMax      int    `json:"totalPerNodeMax"`
 	ServerMaxConnections int    `json:"serverMaxConnections"`
 	Standard3NodeTotal   int    `json:"standard3NodeTotal"`
@@ -162,6 +176,15 @@ func CollectOpsMetrics(ctx context.Context, app App) (*OpsMetricsSnapshot, error
 			WaitCount:          stats.WaitCount,
 			WaitDurationMs:     stats.WaitDuration.Milliseconds(),
 		}
+
+		var previous opsPoolSample
+		app.Store().SetFunc(opsPoolSampleStoreKey, func(old any) any {
+			previous, _ = old.(opsPoolSample)
+			return opsPoolSample{stats.WaitCount, stats.WaitDuration}
+		})
+		// a reopened pool restarts its counters
+		snap.DBPool.RecentWaitCount = max(stats.WaitCount-previous.waitCount, 0)
+		snap.DBPool.RecentWaitDurationMs = max(stats.WaitDuration-previous.waitDuration, 0).Milliseconds()
 	}
 
 	missing := func(name string, err error) {
@@ -299,11 +322,11 @@ func EvaluateOpsAlerts(snap *OpsMetricsSnapshot) []OpsAlert {
 		})
 	}
 
-	if snap.DBPool.WaitCount > 0 && snap.DBPool.WaitDurationMs > 1000 {
+	if snap.DBPool.RecentWaitCount > 0 && snap.DBPool.RecentWaitDurationMs > 1000 {
 		alerts = append(alerts, OpsAlert{
 			Code:        "db_pool_wait",
 			Severity:    "warning",
-			Message:     fmt.Sprintf("Database pool experienced %d waits totaling %dms", snap.DBPool.WaitCount, snap.DBPool.WaitDurationMs),
+			Message:     fmt.Sprintf("Database pool experienced %d waits totaling %dms since the previous check", snap.DBPool.RecentWaitCount, snap.DBPool.RecentWaitDurationMs),
 			Remediation: "Review slow queries or increase RUXBASE_DB_MAX_CONNS if PostgreSQL server CPU allows.",
 		})
 	}
@@ -329,7 +352,8 @@ func EvaluateOpsAlerts(snap *OpsMetricsSnapshot) []OpsAlert {
 	return alerts
 }
 
-// EvaluateCapacityBudget computes node and 3-node cluster connection budgets against PostgreSQL limits.
+// EvaluateCapacityBudget computes the node and 3-node cluster connection budgets
+// and reports whether the running nodes fit within the PostgreSQL limits.
 func EvaluateCapacityBudget(ctx context.Context, app App) (*CapacityBudgetReport, error) {
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
@@ -354,17 +378,30 @@ func EvaluateCapacityBudget(ctx context.Context, app App) (*CapacityBudgetReport
 		replConns = 2
 	}
 
-	perNode := mainMax + auxMax + listenConns
+	// ruxbase: includes the pool of the delete access checks (opened on demand)
+	perNode := mainMax + auxMax + listenConns + reservedReadConns
 	standard3Node := (perNode * 3) + replConns
 
-	var maxConnsStr string
-	// an assumed limit could report a budget that doesn't fit as healthy
-	if err := app.DB().NewQuery("SHOW max_connections").WithContext(ctx).Row(&maxConnsStr); err != nil {
-		return nil, fmt.Errorf("failed to read max_connections: %w", err)
+	var limits struct {
+		Max      int `db:"max"`
+		Reserved int `db:"reserved"`
 	}
-	serverMax, err := strconv.Atoi(strings.TrimSpace(maxConnsStr))
+	// an assumed limit could report a budget that doesn't fit as healthy
+	err := app.DB().NewQuery(`SELECT current_setting('max_connections')::int AS [[max]],
+		current_setting('superuser_reserved_connections')::int +
+		COALESCE(current_setting('reserved_connections', true), '0')::int AS [[reserved]]`).WithContext(ctx).One(&limits)
 	if err != nil {
-		return nil, fmt.Errorf("unexpected max_connections %q: %w", maxConnsStr, err)
+		return nil, fmt.Errorf("failed to read the connection limits: %w", err)
+	}
+
+	nodes := 1
+	if app.Cluster().Enabled() {
+		var alive int
+		if err := app.DB().NewQuery("SELECT count(*) FROM {{_kv_ttl}} WHERE starts_with([[key]], {:prefix}) AND [[expires_at]] > now()").
+			Bind(dbx.Params{"prefix": cluster.NodeKeyPrefix}).WithContext(ctx).Row(&alive); err != nil {
+			return nil, fmt.Errorf("failed to count the cluster nodes: %w", err)
+		}
+		nodes = max(alive, 1)
 	}
 
 	profile := "Lite (Single Node)"
@@ -378,10 +415,13 @@ func EvaluateCapacityBudget(ctx context.Context, app App) (*CapacityBudgetReport
 		AuxPoolMax:           auxMax,
 		ListenConns:          listenConns,
 		ReplicationConns:     replConns,
+		ReservedReadConns:    reservedReadConns,
+		NodeCount:            nodes,
+		ServerReservedConns:  limits.Reserved,
 		TotalPerNodeMax:      perNode + replConns,
-		ServerMaxConnections: serverMax,
+		ServerMaxConnections: limits.Max,
 		Standard3NodeTotal:   standard3Node,
-		WithinServerBudget:   standard3Node <= serverMax,
+		WithinServerBudget:   perNode*nodes+replConns+limits.Reserved <= limits.Max,
 		MeasuredHeapBytes:    mem.HeapAlloc,
 	}, nil
 }

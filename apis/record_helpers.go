@@ -568,6 +568,21 @@ func checkForSuperuserOnlyRuleFields(requestInfo *core.RequestInfo) error {
 // (this is used usually to prevent unnecessary wraping and to allow bubling ApiError from nested hooks)
 //
 // If no ApiError is found, returns a default "Internal server" error.
+// ruxbase: writeError returns the ApiError of err, a 503 if the database
+// couldn't be reached and the fallback error otherwise.
+func writeError(err error, fallback *router.ApiError) *router.ApiError {
+	var apiErr *router.ApiError
+	if errors.As(err, &apiErr) {
+		return apiErr
+	}
+
+	if core.IsDBUnavailableError(err) {
+		return router.NewApiError(http.StatusServiceUnavailable, "The database is temporarily unavailable.", err)
+	}
+
+	return fallback
+}
+
 func firstApiError(errs ...error) *router.ApiError {
 	var apiErr *router.ApiError
 	var ok bool

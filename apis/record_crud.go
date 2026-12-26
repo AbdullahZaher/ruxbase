@@ -380,7 +380,7 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			// ruxbase: the skipped rule check also rejected a record that cannot be
 			// exported before the request hooks; keep that early error response.
 			if _, err := record.DBExport(e.App); err != nil {
-				return e.BadRequestError("Failed to create record", fmt.Errorf("dummy DBExport error: %w", err))
+				return writeError(err, e.BadRequestError("Failed to create record", fmt.Errorf("dummy DBExport error: %w", err)))
 			}
 		} else if !hasSuperuserAuth && collection.CreateRule != nil {
 			dummyRecord := record.Clone()
@@ -399,7 +399,7 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			// export the dummy record data into db params
 			dummyExport, err := dummyRecord.DBExport(e.App)
 			if err != nil {
-				return e.BadRequestError("Failed to create record", fmt.Errorf("dummy DBExport error: %w", err))
+				return writeError(err, e.BadRequestError("Failed to create record", fmt.Errorf("dummy DBExport error: %w", err)))
 			}
 
 			dummyParams := make(dbx.Params, len(dummyExport))
@@ -434,19 +434,19 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 
 				expr, err := search.FilterData(*dummyCollection.CreateRule).BuildExpr(resolver)
 				if err != nil {
-					return e.BadRequestError("Failed to create record", fmt.Errorf("create rule build expression failure: %w", err))
+					return writeError(err, e.BadRequestError("Failed to create record", fmt.Errorf("create rule build expression failure: %w", err)))
 				}
 				ruleQuery.AndWhere(expr)
 
 				err = resolver.UpdateQuery(ruleQuery)
 				if err != nil {
-					return e.BadRequestError("Failed to create record", fmt.Errorf("create rule update query failure: %w", err))
+					return writeError(err, e.BadRequestError("Failed to create record", fmt.Errorf("create rule update query failure: %w", err)))
 				}
 
 				var exists int
 				err = ruleQuery.Limit(1).Row(&exists)
 				if err != nil || exists == 0 {
-					return e.BadRequestError("Failed to create record", fmt.Errorf("create rule failure: %w", err))
+					return writeError(err, e.BadRequestError("Failed to create record", fmt.Errorf("create rule failure: %w", err)))
 				}
 			}
 
@@ -461,7 +461,7 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 
 		// ruxbase: tenant isolation of the relations
 		if err := checkTenantRelations(e.App, requestInfo, record); err != nil {
-			return e.BadRequestError("Failed to create record", err)
+			return writeError(err, e.BadRequestError("Failed to create record", err))
 		}
 
 		var isOptFinalizerCalled bool
@@ -479,7 +479,7 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 				return form.Submit()
 			})
 			if err != nil {
-				return firstApiError(err, e.BadRequestError("Failed to create record", err))
+				return writeError(err, e.BadRequestError("Failed to create record", err))
 			}
 
 			err = EnrichRecord(e.RequestEvent, e.Record)
@@ -581,7 +581,7 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 				return nil
 			})
 			if err != nil {
-				return firstApiError(err, e.NotFoundError("", err))
+				return writeError(err, e.NotFoundError("", err))
 			}
 
 			data, err = recordDataFromRequest(e, record)
@@ -631,7 +631,7 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		// refetch with access checks
 		record, err = e.App.FindRecordById(collection, recordId, ruleFunc)
 		if err != nil {
-			return firstApiError(err, e.NotFoundError("", err))
+			return writeError(err, e.NotFoundError("", err))
 		}
 
 		form := forms.NewRecordUpsert(e.App, record)
@@ -652,7 +652,7 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 
 		// ruxbase: tenant isolation of the relations
 		if err := checkTenantRelations(e.App, requestInfo, record); err != nil {
-			return e.BadRequestError("Failed to update record.", err)
+			return writeError(err, e.BadRequestError("Failed to update record.", err))
 		}
 
 		var isOptFinalizerCalled bool
@@ -670,7 +670,7 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 				return form.Submit()
 			})
 			if err != nil {
-				return firstApiError(err, e.BadRequestError("Failed to update record.", err))
+				return writeError(err, e.BadRequestError("Failed to update record.", err))
 			}
 
 			err = EnrichRecord(e.RequestEvent, e.Record)
@@ -769,7 +769,7 @@ func recordDelete(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 
 		record, err := e.App.FindRecordById(collection, recordId, ruleFunc)
 		if err != nil || record == nil {
-			return e.NotFoundError("", err)
+			return writeError(err, e.NotFoundError("", err))
 		}
 
 		var isOptFinalizerCalled bool
@@ -792,7 +792,7 @@ func recordDelete(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 				return app.Delete(e.Record)
 			})
 			if err != nil {
-				return firstApiError(err, e.BadRequestError("Failed to delete record. Make sure that the record is not part of a required relation reference.", err))
+				return writeError(err, e.BadRequestError("Failed to delete record. Make sure that the record is not part of a required relation reference.", err))
 			}
 
 			err = execAfterSuccessTx(responseWriteAfterTx, e.App, func() error {

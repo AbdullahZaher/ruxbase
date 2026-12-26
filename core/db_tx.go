@@ -133,6 +133,7 @@ func (app *BaseApp) runInTransactionWithContext(ctx context.Context, db dbx.Buil
 
 	case *dbx.DB:
 		var txApp *BaseApp
+		var fnSucceeded bool // ruxbase
 		txErr := txOrDB.TransactionalContext(ctx, nil, func(tx *dbx.Tx) error {
 			txApp = app.createTxApp(tx, isForAuxDB)
 			err := fn(txApp)
@@ -143,8 +144,14 @@ func (app *BaseApp) runInTransactionWithContext(ctx context.Context, db dbx.Buil
 			if failure := state.failure(); failure != nil {
 				return errors.Join(err, failure)
 			}
+			fnSucceeded = err == nil // ruxbase
 			return err
 		})
+
+		// ruxbase: a failed commit may still be applied (see isUnknownCommitError)
+		if txErr != nil && fnSucceeded {
+			txErr = &commitError{txErr}
+		}
 
 		// execute all after event calls on transaction complete
 		if txApp != nil && txApp.txInfo != nil {
@@ -228,6 +235,7 @@ type TxAppInfo struct {
 	completed   atomic.Bool // ruxbase: the after callbacks have started
 	reload      func()      // ruxbase: collections reload that runs before the after callbacks
 	afterFuncs  []func(txErr error) error
+	beforeAfter func() // ruxbase: see BeforeComplete
 	mu          sync.Mutex
 	isForAuxDB  bool
 	mainFailure *txFailureState
@@ -247,8 +255,28 @@ func (a *TxAppInfo) OnComplete(fn func(txErr error) error) {
 	a.afterFuncs = append(a.afterFuncs, fn)
 }
 
+// ruxbase: BeforeComplete registers a function that is called after the
+// transaction ended and before its OnComplete callbacks, eg. to wait for a
+// goroutine that still uses the transaction. It must be registered on the
+// app of a root transaction, before the callback that needs the wait.
+func (a *TxAppInfo) BeforeComplete(fn func()) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.beforeAfter = fn
+}
+
 // note: can be called only once because TxAppInfo is cleared
 func (a *TxAppInfo) runAfterFuncs(txErr error) error {
+	// ruxbase: not under the lock, the awaited goroutine may register callbacks
+	a.mu.Lock()
+	beforeAfter := a.beforeAfter
+	a.beforeAfter = nil
+	a.mu.Unlock()
+	if beforeAfter != nil {
+		beforeAfter()
+	}
+
 	a.completed.Store(true) // ruxbase
 
 	a.mu.Lock()

@@ -504,7 +504,7 @@ func (app *BaseApp) FindAuthRecordByToken(token string, validTypes ...string) (*
 
 		rec, err := app.FindRecordById(collectionId, id)
 		if err != nil {
-			return "", err
+			return "", authLookupError(err) // ruxbase
 		}
 
 		if !rec.Collection().IsAuth() {
