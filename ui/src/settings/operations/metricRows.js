@@ -38,7 +38,8 @@ export function metricRows(metrics) {
         { label: "Pool limit", value: pool?.maxOpenConnections === 0 ? "no limit" : count(pool?.maxOpenConnections) },
         { label: "Waits for a connection (since start)", value: count(pool?.waitCount) },
         { label: "Total wait for a connection", value: millis(pool?.waitDurationMs) },
-        { label: "Process memory (RSS)", value: bytes(runtime?.rssBytes) },
+        // 0 means the platform has no /proc to read it from
+        { label: "Process memory (RSS)", value: bytes(runtime?.rssBytes || undefined) },
         { label: "Heap in use", value: bytes(runtime?.heapAllocBytes) },
         { label: "Goroutines", value: count(runtime?.goroutines) },
         { label: "Cluster", value: clusterState(cluster) },

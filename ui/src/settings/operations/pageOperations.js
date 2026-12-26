@@ -216,7 +216,7 @@ export function pageOperations(route) {
                                 t.div(
                                     { className: "list-item" },
                                     t.div({ className: "content" }, t.span(null, row.label)),
-                                    t.span({ className: "txt-code" }, row.value),
+                                    t.span({ className: "txt-code txt-nowrap" }, row.value),
                                 )
                             ),
                         ),

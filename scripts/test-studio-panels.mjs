@@ -119,7 +119,7 @@ test("metric rows separate zero from unavailable and carry units", () => {
     const rows = Object.fromEntries(
         metricRows({
             dbPool: { maxOpenConnections: 120, inUse: 0, idle: 3, openConnections: 3, waitCount: 0, waitDurationMs: 0 },
-            runtime: { heapAllocBytes: 5 * 1024 * 1024, goroutines: 12 },
+            runtime: { heapAllocBytes: 5 * 1024 * 1024, goroutines: 12, rssBytes: 0 },
             cluster: { enabled: false, connected: false, realtimeSource: "hooks", retainedWALBytes: 0 },
             jobs: { outboxPending: 0, outboxFailed: 2 },
         }).map((row) => [row.label, row.value]),
