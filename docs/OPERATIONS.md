@@ -350,7 +350,7 @@ SELECT r.name, r.schema,
     WHEN f.here = 0 THEN 'wrong schema'
     WHEN f.here > 1 THEN 'overloaded'
     WHEN translate(r.schema, '"\{}[]', '') <> r.schema THEN 'unsupported schema name'
-    WHEN NOT f.plain THEN 'not a function'
+    WHEN NOT f.plain THEN 'procedure or window function'
     WHEN f.total > f.here THEN 'check: same name in another schema'
     ELSE 'ok'
   END AS status,
@@ -359,7 +359,7 @@ FROM _rpc_functions r
 CROSS JOIN LATERAL (
   SELECT count(*) AS total,
     count(*) FILTER (WHERE n.nspname = r.schema) AS here,
-    coalesce(bool_and(p.prokind = 'f') FILTER (WHERE n.nspname = r.schema), false) AS plain,
+    coalesce(bool_and(p.prokind IN ('f', 'a')) FILTER (WHERE n.nspname = r.schema), false) AS plain,
     string_agg(format('%I.%I(%s)', n.nspname, p.proname,
       pg_get_function_identity_arguments(p.oid)), '; ' ORDER BY n.nspname, p.oid) AS signatures
   FROM pg_proc p
@@ -379,10 +379,13 @@ Ruxbase changes nothing by itself. Test a fix on a copy of the database first.
 | `wrong schema` | It exists, but not in the registered schema | Expose it again with the right `schema` |
 | `overloaded` | Several functions in the registered schema | Give each one its own name |
 | `unsupported schema name` | The schema name has `"`, `\`, braces or brackets | Move or wrap the function in a plainly named schema, then expose it again |
-| `not a function` | A procedure, aggregate or window function, which cannot be called this way | Wrap it in a function, or unexpose it |
+| `procedure or window function` | It cannot be called this way | Wrap it in a function, or unexpose it |
 | `check: same name in another schema` | Calls now run the registered one. An earlier version may have run another | Confirm that the registered function is the one you want |
 
-For overloads, rename all but one, after checking what else calls them:
+For overloads, rename all but one, after checking what else calls them. The function that
+keeps the registered name becomes callable again under the **access rule already stored**,
+which may have been written for a different overload. Unexpose the name first, then expose
+the remaining function with a rule you have reviewed for it:
 
 ```sql
 ALTER FUNCTION public.report(integer) RENAME TO report_by_id;

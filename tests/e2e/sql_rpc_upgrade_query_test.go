@@ -36,12 +36,13 @@ func TestSQLRPC_DocumentedUpgradeDiagnostic(t *testing.T) {
 		`CREATE FUNCTION other.moved() RETURNS int LANGUAGE sql AS 'SELECT 1'`,
 		`CREATE FUNCTION "od""d".quoted() RETURNS int LANGUAGE sql AS 'SELECT 1'`,
 		`CREATE PROCEDURE public.proc() LANGUAGE sql AS 'SELECT 1'`,
+		`CREATE AGGREGATE public.total(int) (SFUNC = int4pl, STYPE = int)`,
 		`CREATE TABLE _rpc_functions (name text PRIMARY KEY, schema text NOT NULL,
 			access_rule text, created bigint NOT NULL, updated bigint NOT NULL)`,
 		`INSERT INTO _rpc_functions (name, schema, created, updated)
 			SELECT v.name, v.schema, 0, 0 FROM (VALUES ('fine', 'public'), ('twice', 'public'),
 				('shared', 'public'), ('moved', 'public'), ('gone', 'public'),
-				('quoted', 'od"d'), ('proc', 'public')) AS v(name, schema)`,
+				('quoted', 'od"d'), ('proc', 'public'), ('total', 'public')) AS v(name, schema)`,
 	)
 
 	var rows []struct {
@@ -54,7 +55,7 @@ func TestSQLRPC_DocumentedUpgradeDiagnostic(t *testing.T) {
 	expected := map[string]string{
 		"fine": "ok", "twice": "overloaded", "shared": "check: same name in another schema",
 		"moved": "wrong schema", "gone": "missing", "quoted": "unsupported schema name",
-		"proc": "not a function",
+		"proc": "procedure or window function", "total": "ok",
 	}
 	if len(rows) != len(expected) {
 		t.Fatalf("expected %d rows, got %+v", len(expected), rows)
@@ -67,7 +68,7 @@ func TestSQLRPC_DocumentedUpgradeDiagnostic(t *testing.T) {
 		fn, err := app.IntrospectRPCFunction(row.Name)
 		callable := err == nil && fn.IsExposed
 		blocked := row.Status != "ok" && row.Status != "check: same name in another schema" &&
-			row.Status != "not a function"
+			row.Status != "procedure or window function"
 		if callable == blocked {
 			t.Errorf("%s: status %q but callable=%v (%v)", row.Name, row.Status, callable, err)
 		}
