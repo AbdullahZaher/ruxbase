@@ -79,31 +79,29 @@ func recordAuthWithOTP(e *core.RequestEvent) error {
 		//
 		// note: don't wait for success auth response (it could fail because of MFA) and because we already validated the OTP above
 		if !e.Record.Verified() && otpSentTo != "" && e.Record.Email() == otpSentTo {
-			// ruxbase: don't verify an email that changed meanwhile
-			err := e.App.RunInTransaction(func(txApp core.App) error {
-				if err := lockProvenEmail(txApp, e.Record, otpSentTo); err != nil {
-					return err
-				}
+			// ruxbase: a copy, so that a failed save doesn't affect the response
+			verified := e.Record.Clone()
+			verified.SetVerified(true)
 
-				e.Record.SetVerified(true)
+			// this is technically not required but we enforce password
+			// reset on verified upgrades in case the OTP is used on its own
+			// since this makes it less error prone to pre-hijacking attacks
+			if !verified.Collection().MFA.Enabled {
+				verified.SetRandomPassword()
+			}
 
-				// this is technically not required but we enforce password
-				// reset on verified upgrades in case the OTP is used on its own
-				// since this makes it less error prone to pre-hijacking attacks
-				if !e.Record.Collection().MFA.Enabled {
-					e.Record.SetRandomPassword()
-				}
-
-				// ruxbase: don't overwrite the concurrent changes of the other fields
-				e.Record.IgnoreUnchangedFields(true)
-				return txApp.Save(e.Record)
-			})
-			if err != nil {
+			// ruxbase: don't overwrite the concurrent changes of the other fields
+			// and don't verify an email that changed meanwhile
+			verified.IgnoreUnchangedFields(true)
+			requireEmail(verified, otpSentTo)
+			if err := e.App.Save(verified); err != nil {
 				e.App.Logger().Error("Failed to update record verified state after successful OTP validation",
 					"error", err,
 					"otpId", otpId,
 					"recordId", e.Record.Id,
 				)
+			} else {
+				e.Record = verified
 			}
 		}
 

@@ -173,6 +173,49 @@ func (m *Record) replayFields() map[string]bool {
 // write
 // -------------------------------------------------------------------
 
+// RecordWriteGuard is a precondition of a record update. It runs with the
+// locked stored row in the transaction of the write, without any model hook in
+// it, and may change the record values to write. An error aborts the write.
+type RecordWriteGuard func(row *Record, record *Record) error
+
+// SetRecordWriteGuard sets the precondition of the next successful update of
+// the record (and of its clones).
+func SetRecordWriteGuard(record *Record, guard RecordWriteGuard) {
+	record.writeGuard = guard
+}
+
+// recordWritten are the column values that a record instance wrote. The values
+// are never modified in place because they are shared with the record clones.
+type recordWritten struct {
+	values     map[string]any
+	previous   *recordWritten // the state before a not yet committed write
+	rolledBack bool
+}
+
+// committed returns the state without the rolled back writes.
+func (s *recordWritten) committed() *recordWritten {
+	for s != nil && s.rolledBack {
+		s = s.previous
+	}
+
+	return s
+}
+
+// storedExport returns the column values that the instance knows to be stored:
+// the loaded ones updated with the ones that it wrote.
+func (m *Record) storedExport() (map[string]any, error) {
+	result, err := m.Original().dbExport()
+	if err != nil {
+		return nil, err
+	}
+
+	if written := m.written.committed(); written != nil {
+		maps.Copy(result, written.values)
+	}
+
+	return result, nil
+}
+
 // recordWrite describes the last database write of a record.
 type recordWrite struct {
 	columns map[string]bool // the written columns
@@ -262,7 +305,7 @@ func (app *BaseApp) insertRecord(writeApp App, model Model, record *Record, with
 		return err
 	}
 
-	record.rememberWrite(data, nil)
+	record.rememberWrite(writeApp, data, nil, nil)
 
 	return nil
 }
@@ -303,7 +346,7 @@ func (w *recordUpdateWrite) run(writeApp App) error {
 		return err
 	}
 
-	w.apply()
+	w.apply(writeApp)
 
 	return nil
 }
@@ -365,11 +408,11 @@ func (w *recordUpdateWrite) attempt(writeApp App) error {
 	}
 
 	// plain saves write the full row as they always did
-	if !w.record.ignoreUnchangedFields && len(w.replayed) == 0 {
+	if !w.record.ignoreUnchangedFields && len(w.replayed) == 0 && w.record.writeGuard == nil {
 		return w.writeFullRow(writeApp, related)
 	}
 
-	if len(w.replayed) == 0 && len(related) == 0 && !w.hasFileColumn(data) {
+	if len(w.replayed) == 0 && len(related) == 0 && !w.hasFileColumn(data) && w.record.writeGuard == nil {
 		w.returned, err = w.updateReturning(writeApp, data)
 		return err
 	}
@@ -433,7 +476,16 @@ func (w *recordUpdateWrite) writeLocked(txApp App, related relationIds) error {
 		}
 	}
 
-	pruned := w.dropRemovedFiles()
+	pruned, err := w.dropRemovedFiles()
+	if err != nil {
+		return err
+	}
+
+	if w.record.writeGuard != nil {
+		if err := w.record.writeGuard(w.row, w.record); err != nil {
+			return err
+		}
+	}
 
 	if err := w.checkWrite(txApp, changed, pruned); err != nil {
 		return err
@@ -535,8 +587,17 @@ func (w *recordUpdateWrite) replay(txApp App) (bool, error) {
 
 // dropRemovedFiles removes the submitted names of the files that were removed
 // after the record was loaded and returns the changed fields.
-func (w *recordUpdateWrite) dropRemovedFiles() []string {
+//
+// A partial save only edits the file fields that it writes, so that it doesn't
+// replace a list that was changed by someone else.
+func (w *recordUpdateWrite) dropRemovedFiles() ([]string, error) {
+	stored, err := w.record.storedExport()
+	if err != nil {
+		return nil, err
+	}
+
 	var pruned []string
+	patched := w.record.patchedFields()
 
 	for _, field := range w.record.collection.Fields {
 		f, ok := field.(*FileField)
@@ -544,7 +605,17 @@ func (w *recordUpdateWrite) dropRemovedFiles() []string {
 			continue
 		}
 
-		original := f.extractPlainStrings(f.toSliceValue(w.record.originalData[f.Name]))
+		if w.record.ignoreUnchangedFields && !slices.Contains(patched, f.Name) {
+			value, err := f.DriverValue(w.record)
+			if err != nil {
+				return nil, err
+			}
+			if areValuesEqual(value, stored[f.Name]) {
+				continue
+			}
+		}
+
+		original := f.extractPlainStrings(f.toSliceValue(stored[f.Name]))
 		current := f.extractPlainStrings(f.toSliceValue(w.row.GetRaw(f.Name)))
 		gone := list.SubtractSlice(original, current)
 		if len(gone) == 0 {
@@ -559,7 +630,7 @@ func (w *recordUpdateWrite) dropRemovedFiles() []string {
 		}
 	}
 
-	return pruned
+	return pruned, nil
 }
 
 func (w *recordUpdateWrite) columns(db dbx.Builder) []string {
@@ -634,8 +705,9 @@ func allRows(query *dbx.Query) ([]dbx.NullStringMap, error) {
 
 // apply loads the stored values of the columns that weren't written and
 // remembers the replaced values of the written ones.
-func (w *recordUpdateWrite) apply() {
+func (w *recordUpdateWrite) apply(writeApp App) {
 	old := map[string]any{}
+	var loaded []string // the columns that now have the stored value
 
 	if w.returned != nil {
 		original := maps.Clone(w.record.originalData)
@@ -652,6 +724,7 @@ func (w *recordUpdateWrite) apply() {
 				value := w.returned.originalData[name]
 				w.record.SetRaw(name, value)
 				original[name] = value
+				loaded = append(loaded, name)
 			} else if w.row != nil && (isFile || w.replayed[name]) {
 				original[name] = w.row.originalData[name]
 				if isFile {
@@ -663,39 +736,63 @@ func (w *recordUpdateWrite) apply() {
 		w.record.originalData = original
 	}
 
-	w.record.rememberWrite(w.data, old)
+	w.record.rememberWrite(writeApp, w.data, old, loaded)
 }
 
-func (m *Record) rememberWrite(data map[string]any, old map[string]any) {
-	columns := make(map[string]bool, len(data))
-	written := maps.Clone(m.writtenColumns)
-	if written == nil {
-		written = make(map[string]any, len(data))
+// rememberWrite updates the state of the record after data was written with
+// writeApp. The values of the loaded columns replace the written ones.
+func (m *Record) rememberWrite(writeApp App, data, old map[string]any, loaded []string) {
+	previous := m.written.committed()
+
+	next := &recordWritten{values: map[string]any{}}
+	if previous != nil {
+		maps.Copy(next.values, previous.values)
 	}
+	for _, name := range loaded {
+		delete(next.values, name)
+	}
+
+	columns := make(map[string]bool, len(data))
 	for name, value := range data {
 		if name != idColumn {
 			columns[name] = true
-			written[name] = value
+			next.values[name] = value
 		}
 	}
 
-	m.writtenColumns = written
+	// the values of a rolled back transaction are written again
+	if tx := writeApp.TxInfo(); tx != nil {
+		next.previous = previous
+		tx.OnComplete(func(txErr error) error {
+			if txErr != nil {
+				next.rolledBack = true
+			} else {
+				next.previous = nil
+			}
+			return nil
+		})
+	}
+
+	m.written = next
 	m.lastWrite = &recordWrite{columns: columns, old: old}
 	m.patch = nil // the modifiers are applied
+	m.writeGuard = nil
 }
 
 // rotateTokenKeyOfPartialSave regenerates the token key on every password or
 // email change.
 //
-// A partial save compares with what the instance last wrote, or with the loaded
-// values, and not with the stored ones, which may include concurrent changes
-// that it doesn't overwrite.
+// A partial save compares with what the instance last wrote (also in a rolled
+// back transaction), or with the loaded values, and not with the stored ones,
+// which may include concurrent changes that it doesn't overwrite.
 func (m *Record) rotateTokenKeyOfPartialSave() {
 	original := m.Original()
 
 	last := func(column, loaded string) string {
-		if value, ok := m.writtenColumns[column]; ok {
-			return cast.ToString(value)
+		if m.written != nil {
+			if value, ok := m.written.values[column]; ok {
+				return cast.ToString(value)
+			}
 		}
 		return loaded
 	}

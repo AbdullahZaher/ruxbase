@@ -1,7 +1,6 @@
 package apis
 
 import (
-	"errors"
 	"net/http"
 
 	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
@@ -40,25 +39,26 @@ func recordConfirmPasswordReset(e *core.RequestEvent) error {
 	return e.App.OnRecordConfirmPasswordResetRequest().Trigger(event, func(e *core.RecordConfirmPasswordResetRequestEvent) error {
 		authRecord.SetPassword(form.Password)
 
-		// ruxbase: check and save in one transaction, see lockProvenEmail
-		err = e.App.RunInTransaction(func(txApp core.App) error {
-			if !authRecord.Verified() {
-				payload, err := security.ParseUnverifiedJWT(form.Token)
-				if err == nil && authRecord.Email() == cast.ToString(payload[core.TokenClaimEmail]) {
-					// mark as verified if the email hasn't changed
-					err = lockProvenEmail(txApp, authRecord, authRecord.Email())
-					if err == nil {
-						authRecord.SetVerified(true)
-					} else if !errors.Is(err, errEmailChanged) {
-						return err
-					}
-				}
-			}
+		if !authRecord.Verified() {
+			payload, err := security.ParseUnverifiedJWT(form.Token)
+			if err == nil && authRecord.Email() == cast.ToString(payload[core.TokenClaimEmail]) {
+				// mark as verified if the email hasn't changed
+				authRecord.SetVerified(true)
 
-			// ruxbase: don't overwrite the concurrent changes of the other fields
-			authRecord.IgnoreUnchangedFields(true)
-			return txApp.Save(authRecord)
-		})
+				// ruxbase: also not meanwhile (the password is still saved)
+				provenEmail := authRecord.Email()
+				core.SetRecordWriteGuard(authRecord, func(row, record *core.Record) error {
+					if row.Email() != provenEmail {
+						record.SetVerified(false)
+					}
+					return nil
+				})
+			}
+		}
+
+		// ruxbase: don't overwrite the concurrent changes of the other fields
+		authRecord.IgnoreUnchangedFields(true)
+		err = e.App.Save(authRecord)
 		if err != nil {
 			return firstApiError(err, e.BadRequestError("Failed to set new password.", err))
 		}

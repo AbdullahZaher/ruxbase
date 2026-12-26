@@ -84,9 +84,12 @@ during the request answers `404` instead of `200`.
 
 - Two updates that set the same field to plain values: the last one wins.
 - `app.Save()` in Go and JS writes all columns, as in PocketBase.
-  `record.IgnoreUnchangedFields(true)` limits it to the changed ones.
+  `record.IgnoreUnchangedFields(true)` limits it to the columns that differ from
+  the values that the record instance loaded or last wrote.
 - After an API update or an auth confirmation, `e.Record` keeps that setting, so
-  a later `app.Save(e.Record)` in a hook writes only the changed columns too.
+  a later `app.Save(e.Record)` in a hook writes only what changed since that
+  write. Columns that someone else changed meanwhile keep their stored value.
+- An update writes a file field only if it changes it.
 - Values computed by hooks from other fields use the record as it was loaded by
   the request. `OnRecordValidate` handlers see that value too; only the built-in
   field validators run again after the modifiers are reapplied.

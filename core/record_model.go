@@ -51,9 +51,10 @@ type Record struct {
 	ignoreUnchangedFields bool
 
 	// ruxbase: concurrency safe writes (see record_write.go)
-	patch          *recordPatch
-	writtenColumns map[string]any // the last values written by this instance
-	lastWrite      *recordWrite
+	patch      *recordPatch
+	written    *recordWritten // the values written by this instance
+	lastWrite  *recordWrite
+	writeGuard RecordWriteGuard
 }
 
 const systemHookIdRecord = "__pbRecordSystemHook__"
@@ -650,7 +651,8 @@ func (m *Record) Original() *Record {
 // (aka. no expand, no unknown fields and with default visibility flags).
 func (m *Record) Fresh() *Record {
 	newRecord := m.Original()
-	newRecord.writtenColumns = m.writtenColumns // ruxbase: never modified in place
+	newRecord.written = m.written       // ruxbase
+	newRecord.writeGuard = m.writeGuard // ruxbase
 
 	// note: this will also load the Id field through m.GetRaw
 	var fieldName string
@@ -674,8 +676,9 @@ func (m *Record) Clone() *Record {
 	newRecord.exportCustomData = m.exportCustomData
 	newRecord.ignoreEmailVisibility = m.ignoreEmailVisibility
 	newRecord.ignoreUnchangedFields = m.ignoreUnchangedFields
-	newRecord.patch = m.patch                   // ruxbase
-	newRecord.writtenColumns = m.writtenColumns // ruxbase: never modified in place
+	newRecord.patch = m.patch           // ruxbase
+	newRecord.written = m.written       // ruxbase
+	newRecord.writeGuard = m.writeGuard // ruxbase
 	newRecord.customVisibility.Reset(m.customVisibility.GetAll())
 
 	data := m.data.GetAll()
@@ -1145,14 +1148,14 @@ func (m *Record) DBExport(app App) (map[string]any, error) {
 	// remove exported fields that haven't changed
 	// (with exception of the id column)
 	if !m.IsNew() && m.ignoreUnchangedFields {
-		oldResult, err := m.Original().dbExport()
+		// ruxbase: compare also with the values written earlier by this instance
+		oldResult, err := m.storedExport()
 		if err != nil {
 			return nil, err
 		}
 
 		for oldK, oldV := range oldResult {
-			// ruxbase: keep the columns written earlier, eg. to save a reverted value
-			if _, written := m.writtenColumns[oldK]; written || oldK == idColumn {
+			if oldK == idColumn {
 				continue
 			}
 			newV, ok := result[oldK]

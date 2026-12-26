@@ -44,26 +44,20 @@ func recordConfirmVerification(e *core.RequestEvent) error {
 
 	return e.App.OnRecordConfirmVerificationRequest().Trigger(event, func(e *core.RecordConfirmVerificationRequestEvent) error {
 		if !wasVerified {
-			// ruxbase: don't verify an email that changed meanwhile
-			err := e.App.RunInTransaction(func(txApp core.App) error {
-				if err := lockProvenEmail(txApp, e.Record, provenEmail); err != nil {
-					return err
-				}
+			e.Record.SetVerified(true)
 
-				e.Record.SetVerified(true)
+			// similar to the OTP auth, we enforce an extra password reset
+			// guard as this way is less prone to pre-hijacking attacks
+			// in case the password auth is eventually enabled later
+			if !e.Record.Collection().PasswordAuth.Enabled {
+				e.Record.SetRandomPassword()
+			}
 
-				// similar to the OTP auth, we enforce an extra password reset
-				// guard as this way is less prone to pre-hijacking attacks
-				// in case the password auth is eventually enabled later
-				if !e.Record.Collection().PasswordAuth.Enabled {
-					e.Record.SetRandomPassword()
-				}
-
-				// ruxbase: don't overwrite the concurrent changes of the other fields
-				e.Record.IgnoreUnchangedFields(true)
-				return txApp.Save(e.Record)
-			})
-			if err != nil {
+			// ruxbase: don't overwrite the concurrent changes of the other fields
+			// and don't verify an email that changed meanwhile
+			e.Record.IgnoreUnchangedFields(true)
+			requireEmail(e.Record, provenEmail)
+			if err := e.App.Save(e.Record); err != nil {
 				return firstApiError(err, e.BadRequestError("An error occurred while saving the verified state.", err))
 			}
 		}

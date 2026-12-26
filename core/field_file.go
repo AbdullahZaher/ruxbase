@@ -354,6 +354,8 @@ func (f *FileField) Intercept(
 			oldValue = f.getLatestOldValue(app, record)
 		}
 
+		uploads := f.extractUploadableFiles(f.toSliceValue(record.GetRaw(f.Name)))
+
 		err := f.processFilesToUpload(app.Context(), app, record)
 		if err != nil {
 			return err
@@ -381,6 +383,17 @@ func (f *FileField) Intercept(
 			}
 			if oldValue == nil && partial {
 				oldValue = record.Original().GetRaw(f.Name)
+			}
+			// the write may have dropped an upload, eg. a "+file" of a single file
+			if dropped := f.excludeFiles(list.ToInterfaceSlice(uploads), f.toSliceValue(record.GetRaw(f.Name))); len(dropped) > 0 {
+				replaced := f.toSliceValue(oldValue)
+				pending, _ := record.GetRaw(uploadedFilesPrefix + f.Name).([]*filesystem.File)
+				for _, file := range dropped {
+					replaced = append(replaced, f.getFileName(file))
+					pending = append(pending, file.(*filesystem.File))
+				}
+				oldValue = replaced
+				record.SetRaw(uploadedFilesPrefix+f.Name, pending) // also for a rollback
 			}
 			f.rememberFilesToDelete(app, record, oldValue)
 		}
