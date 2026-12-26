@@ -1,6 +1,7 @@
 // Disposable Chromium integration for a generated React or Next.js starter.
 // Uses real browser events, ordinary-user login and Ruxbase API via same-origin proxy.
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -52,6 +53,12 @@ try{
  }
  diagnostics=async()=>JSON.stringify({body:await evaluate('document.body?.innerText.slice(0,1200) || document.documentElement.outerHTML.slice(0,1200)'),exceptions:failures.slice(-6),failedRequests:failedRequests.slice(-8),consoleErrors:consoleErrors.slice(-8),apiStatuses:apiStatuses.slice(-10),scripts:await evaluate('performance.getEntriesByType("resource").filter(x=>x.name.includes("/_next/")).map(x=>x.name).slice(-12)')});
  await send("Page.enable");await send("Runtime.enable");await send("Network.enable");
+ // Keep a handle on the realtime connections, to be able to drop them and to
+ // hold back reconnection the way an outage does.
+ await send("Page.addScriptToEvaluateOnNewDocument",{source:`(()=>{
+  const Native=window.EventSource;window.__sse=[];
+  window.EventSource=class extends Native{constructor(url,init){super(window.__sseDown?"/api/unavailable":url,init);window.__sse.push(this);}};
+ })()`});
  await send("Page.navigate",{url:origin});
  await until(()=>evaluate('document.readyState === "complete" && !!document.querySelector("h1")'),"starter DOM");
  await until(()=>evaluate('document.body.textContent.includes("Backend connected")'),"backend proxy connectivity");
@@ -72,14 +79,23 @@ try{
  // A change made elsewhere must arrive over the proxied realtime stream,
  // without a click or a reload. Wait first so this window's own reloads are done.
  await sleep(3000);
- const api=async(path,body,token)=>{
-  const response=await fetch(origin+path,{method:"POST",headers:{"Content-Type":"application/json",...(token&&{Authorization:token})},body:JSON.stringify(body)});
+ const api=async(path,body,token,method="POST")=>{
+  const response=await fetch(origin+path,{method,headers:{"Content-Type":"application/json",...(token&&{Authorization:token})},body:JSON.stringify(body)});
   assert.ok(response.ok,path+" answered "+response.status);return response.json();
  };
  const session=await api("/api/collections/users/auth-with-password",{identity:email,password});
  const elsewhere=draftName+"-elsewhere";
  await api("/api/collections/posts/records",{title:elsewhere,published:false,author:session.record.id},session.token);
  await until(()=>evaluate(`Array.from(document.querySelectorAll("[data-testid=posts] li")).some(x=>x.textContent.includes(${JSON.stringify(elsewhere)}))`),"change made elsewhere",20000);
+ // A dropped connection replays nothing, so reconnecting must reload the list.
+ const listed=title=>evaluate(`Array.from(document.querySelectorAll("[data-testid=posts] li")).some(x=>x.textContent.includes(${JSON.stringify(title)}))`);
+ await evaluate('window.__sseDown=true;window.__sse.filter(x=>x.readyState!==2).forEach(x=>{x.close();x.onerror?.(new Event("error"));})');
+ const missed=draftName+"-missed";
+ await api("/api/collections/posts/records",{title:missed,published:false,author:session.record.id},session.token);
+ await sleep(1500);
+ assert.equal(await listed(missed),false,"Listed a change while the connection was down");
+ await evaluate('window.__sseDown=false');
+ await until(()=>listed(missed),"reload after reconnect",10000);
  await setInput("title","unsent "+draftName);
  await evaluate('Array.from(document.querySelectorAll("button")).find(x=>x.textContent.trim()==="Sign out").click()');
  await until(()=>evaluate('!document.querySelector("[data-testid=signed-in]")'),"user logout");
@@ -90,9 +106,35 @@ try{
  await evaluate('document.querySelector("form").requestSubmit()');
  await until(()=>evaluate('!!document.querySelector("[data-testid=signed-in]")'),"second sign-in");
  assert.equal(await evaluate('document.getElementById("title").value'),"","Unsent draft survived sign-out");
+ // Another identity in the same window sees nothing of the first one, and
+ // loses its own private state once its session is revoked.
+ const clickButton=label=>evaluate(`Array.from(document.querySelectorAll("button")).find(x=>x.textContent.trim()===${JSON.stringify(label)}).click()`);
+ await clickButton("Sign out");
+ await until(()=>evaluate('!document.querySelector("[data-testid=signed-in]")'),"logout before switching identity");
+ const other={email:"other-"+Date.now()+"@example.invalid",password:randomBytes(18).toString("hex")};
+ const created=await api("/api/collections/users/records",{...other,passwordConfirm:other.password});
+ await setInput("email",other.email);await setInput("password",other.password);
+ await evaluate('document.querySelector("form").requestSubmit()');
+ await until(()=>evaluate('!!document.querySelector("[data-testid=signed-in]")'),"second identity sign-in");
+ const otherSession=await api("/api/collections/users/auth-with-password",{identity:other.email,password:other.password});
+ const own=draftName+"-other";
+ await api("/api/collections/posts/records",{title:own,published:false,author:created.id},otherSession.token);
+ await until(()=>listed(own),"second identity's own draft",20000);
+ assert.equal(await listed(missed),false,"Second identity sees the first identity's draft");
+ await setInput("title","unsent "+own);
+ const next=randomBytes(18).toString("hex");
+ await api("/api/collections/users/records/"+created.id,{oldPassword:other.password,password:next,passwordConfirm:next},otherSession.token,"PATCH");
+ await clickButton("Refresh");
+ await until(()=>evaluate('!document.querySelector("[data-testid=signed-in]")'),"sign-out after revocation",20000);
+ await until(async()=>!(await listed(own)),"revoked session's draft cleared");
+ assert.ok(await evaluate('document.body.textContent.includes("Your session is no longer valid")'),"No session message");
+ await setInput("email",other.email);await setInput("password",next);
+ await evaluate('document.querySelector("form").requestSubmit()');
+ await until(()=>evaluate('!!document.querySelector("[data-testid=signed-in]")'),"sign-in after revocation");
+ assert.equal(await evaluate('document.getElementById("title").value'),"","Unsent draft survived revocation");
  assert.deepEqual(await evaluate('Object.keys(localStorage).filter(k=>/pocketbase|auth|token/i.test(k))'),[],"Unexpected persistent browser token");
  assert.deepEqual(failures,[],"Uncaught browser exceptions");
- console.log("Starter browser PASS:",origin,"health, black/white theme, ordinary user login, owner draft, live update from elsewhere, logout isolation.");
+ console.log("Starter browser PASS:",origin,"health, black/white theme, ordinary user login, owner draft, live update from elsewhere, reconnect, logout and identity isolation, revoked session.");
 }catch(error){
   let body="not available";
   try { body=await diagnostics(); }catch{}
