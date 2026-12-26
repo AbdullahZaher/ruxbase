@@ -708,6 +708,7 @@ func (app *BaseApp) Bootstrap() error {
 
 		// try to cleanup the pb_data temp directory (if any)
 		_ = os.RemoveAll(filepath.Join(app.DataDir(), LocalTempDirName))
+		removeStaleRestoreDirs(app.DataDir()) // ruxbase
 
 		return nil
 	})

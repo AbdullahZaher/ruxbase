@@ -5,11 +5,21 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
 )
+
+// AnnotationWaitOnInterrupt marks a command that has to clean up after an
+// interrupt signal: the app cancels the command context and waits for the
+// command to return before it terminates.
+const AnnotationWaitOnInterrupt = "ruxbase:waitOnInterrupt"
+
+const restoreInterruptedMessage = "restore interrupted: the database may or may not have been changed " +
+	"and the data files may not match it. Don't start the app, run the restore of the same backup again"
 
 // NewRestoreCommand creates and returns new command for restoring a ruxbase backup
 // (created with the dashboard, the backups API or app.CreateBackup).
@@ -26,6 +36,7 @@ func NewRestoreCommand(app core.App) *cobra.Command {
 			"The database objects of the backup are dropped and recreated with pg_restore and the\n" +
 			"backup files (eg. the storage files) replace the local ones. Stop all app instances first.",
 		SilenceUsage: true,
+		Annotations:  map[string]string{AnnotationWaitOnInterrupt: "true"},
 		RunE: func(command *cobra.Command, args []string) error {
 			urls, ok := app.(interface {
 				DatabaseURL() string
@@ -41,13 +52,20 @@ func NewRestoreCommand(app core.App) *cobra.Command {
 				return errors.New("restore not confirmed")
 			}
 
+			// ruxbase: stop pg_restore and clean up when interrupted
+			ctx, stop := signal.NotifyContext(command.Context(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+
 			zipPath, cleanup, err := resolveBackupArchive(app, args[0])
 			if err != nil {
 				return err
 			}
 			defer cleanup()
 
-			err = core.RestoreBackupArchive(command.Context(), zipPath, urls.DatabaseURL(), urls.LogsDatabaseURL(), app.DataDir())
+			err = core.RestoreBackupArchive(ctx, zipPath, urls.DatabaseURL(), urls.LogsDatabaseURL(), app.DataDir())
+			if err != nil && ctx.Err() != nil {
+				return fmt.Errorf("%s: %w", restoreInterruptedMessage, err)
+			}
 			if err != nil {
 				return fmt.Errorf("failed to restore the backup: %w", err)
 			}

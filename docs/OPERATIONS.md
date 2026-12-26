@@ -276,8 +276,28 @@ shapes other than the one above, and rolling rollbacks across several nodes.
   has a collection newer than the backup; restoring the step 2 backup then
   succeeds with the new or the previous binary, and the strict API works.
 
-  Not verified: other causes of a failed restore (an interrupted `pg_restore`,
-  a full disk) and restores of very large databases.
+  Not verified: a failed restore because of a full disk and restores of very
+  large databases.
+
+#### Interrupted restore
+
+On SIGINT (Ctrl-C) or SIGTERM `ruxbase restore` stops `pg_restore`, removes its
+temporary directory and exits with a non-zero status. The database may or may
+not have been changed, and the data files may not match it. **Don't start the
+app: run the restore of the same backup again.**
+
+After a SIGKILL or a host crash, additionally:
+
+1. Check that no `pg_restore` of the interrupted command is still running
+   (`pgrep -fl pg_restore`). It can commit the database after the command died.
+   Wait for it or stop it.
+2. Run the restore of the same backup again.
+
+A killed restore leaves a `.ruxbase_restore_*` directory in the data directory.
+It holds a database dump with the signing keys. The next restore or app start
+removes it; it is kept while a restore is running (`.restore.lock`). Directories
+named `.ruxbase_replaced_*` are never removed automatically: they can hold the
+only copy of the previous files.
 
 ### Backup verification prerequisites
 
