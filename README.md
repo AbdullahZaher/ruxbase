@@ -45,7 +45,7 @@ printf 'POSTGRES_USER=ruxbase_local\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -he
 docker compose --env-file .env.quickstart up -d --build --wait
 ```
 
-Open http://localhost:8090/_/ to initialize the administrator. The app binds to host loopback and PostgreSQL is private to the Compose network. See [Quickstart](https://ruxbase.github.io/ruxbase/getting-started/quickstart/) for persistence, cleanup, troubleshooting and the Go + embedded PostgreSQL alternative. This local development stack is not production-certified.
+Create the first superuser with the one-time `/_/#/pbinstall/...` link from `docker compose --env-file .env.quickstart logs ruxbase` (it points at `127.0.0.1:8090`). The app binds to host loopback and PostgreSQL is private to the Compose network. See [Quickstart](https://ruxbase.github.io/ruxbase/getting-started/quickstart/) for persistence, cleanup, troubleshooting and the Go + embedded PostgreSQL alternative. This local development stack is not production-certified.
 
 ## Read-only local developer diagnostic
 
@@ -184,7 +184,8 @@ docker run -d -p 8090:8090 \
   ruxbase
 ```
 
-Open `http://localhost:8090/_/` to create the first superuser. The image
+To create the first superuser, open the `/_/#/pbinstall/...` link printed in
+`docker logs` of the container (use the port you published). The image
 includes the Postgres client tools for the backups and the `ruxbase-import`
 command. The server runs as the non-root user `ruxbase` (uid 10001): a bind
 mounted data directory must be writable by it.

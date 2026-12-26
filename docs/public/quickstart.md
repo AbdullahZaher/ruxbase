@@ -35,10 +35,16 @@ The first build compiles the Go server from the checked-out source. The default 
 
 The two persistent named volumes `postgres_data` and `ruxbase_data` hold the database and server files separately. Startup waits for PostgreSQL health; the Ruxbase health check uses the database-aware `GET /api/health?ready` endpoint. The disposable database is initialized with an owner role for local development; this is **not a production least-privilege or secret-management configuration**. `sslmode=disable` applies only to the isolated container network.
 
-Visit the [local admin dashboard](http://localhost:8090/_/) and complete first-superuser setup. Check readiness:
+Create the first superuser. While none exists, each server start logs a one-time setup link that is valid for 30 minutes:
 
 ```sh
-curl --fail http://127.0.0.1:8090/api/health?ready
+docker compose --env-file .env.quickstart logs ruxbase
+```
+
+Open the `/_/#/pbinstall/...` link from that output (it points at `127.0.0.1:8090`); opening `/_/` without it only shows the sign-in form. The link grants superuser access, so keep it private. If it has expired, run `docker compose --env-file .env.quickstart restart ruxbase` and read the logs again. Afterwards sign in at the [local admin dashboard](http://localhost:8090/_/). Check readiness:
+
+```sh
+curl --fail 'http://127.0.0.1:8090/api/health?ready'
 ```
 
 Stop containers while retaining application and database data:
@@ -52,6 +58,10 @@ To restart without rebuilding, run `docker compose --env-file .env.quickstart up
 For diagnostics, use `docker compose --env-file .env.quickstart ps` and `docker compose --env-file .env.quickstart logs --tail=100 ruxbase postgres`; keep logs and connection credentials private.
 
 The older [docker-compose.dev.yml](https://github.com/ruxbase/ruxbase/blob/main/docker-compose.dev.yml) runs only a development PostgreSQL service. You do not need it for this Quickstart, and you should not start both stacks on the same database accidentally.
+
+### Upgrade the local stack
+
+Read the [changelog](https://github.com/ruxbase/ruxbase/blob/main/CHANGELOG.md) and [operations guide](/ruxbase/operations/overview/) for upgrade notes, take a backup (dashboard **Settings > Backups**), then update the checkout and rebuild with `docker compose --env-file .env.quickstart up -d --build --wait`. Pending database migrations run when the new server starts. There is no automatic downgrade: check the rollback notes in the operations guide and keep the backup.
 
 ## Option B: Go + embedded PostgreSQL
 
@@ -68,7 +78,7 @@ go build -o ruxbase ./examples/base
 ./ruxbase serve --dev
 ```
 
-When `DATABASE_URL` is not set, development mode starts embedded PostgreSQL. Open the [local admin dashboard](http://localhost:8090/_/) and complete first-superuser setup.
+When `DATABASE_URL` is not set, development mode starts embedded PostgreSQL. While no superuser exists, the server tries to open the setup page in your browser and also prints its `/_/#/pbinstall/...` link in the terminal; use that link to create the first superuser.
 
 The embedded database has `fsync=off` and **does not include pgvector**. It is for disposable development only, not production data. See [development mode](/ruxbase/getting-started/development/) for platform and durability limitations.
 

@@ -20,6 +20,17 @@ test("Doctor rejects remote origins and does not connect to external services",a
  }
  assert.equal((await run(["--unknown","--json"])).code,2);
 });
+test("Doctor separates a not-ready server from an unreachable one",async()=>{
+ const server=createServer((req,res)=>{res.writeHead(503,{"content-type":"application/json"});res.end("{}");});
+ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+ const origin="http://127.0.0.1:"+server.address().port;
+ try{
+   const notReady=await run(["--url",origin,"--json"]);
+   assert.match(JSON.parse(notReady.stdout).checks[0].detail,/not ready/);
+ }finally{await new Promise(resolve=>server.close(resolve));}
+ const gone=await run(["--url",origin,"--json"]);
+ assert.match(JSON.parse(gone.stdout).checks[0].detail,/No response/);
+});
 test("Doctor reports actual local readiness and missing posts without secrets",async()=>{
  let postsAvailable=false;
  const server=createServer((req,res)=>{
@@ -36,6 +47,7 @@ test("Doctor reports actual local readiness and missing posts without secrets",a
    const data=JSON.parse(failure.stdout);
    assert.equal(data.checks[0].pass,true);
    assert.equal(data.checks[1].pass,false);
+   assert.match(data.checks[1].detail,/No posts collection/);
    postsAvailable=true;
    const success=await run(["--url",origin,"--json"]);
    assert.equal(success.code,0);

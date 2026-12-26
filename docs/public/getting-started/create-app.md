@@ -8,7 +8,7 @@ description: Generate a runnable Ruxbase React or Next.js frontend with a safe l
 ## From an empty backend to two synchronized windows
 
 1. Start the backend from the repository root: the [Docker Compose Quickstart](/ruxbase/getting-started/quickstart/), or [development mode](/ruxbase/getting-started/development/) with `go run ./examples/base serve --dev`.
-2. Open http://127.0.0.1:8090/_/, create the administrator, then create the `posts` collection with its rules and one ordinary user in `users` as described in [Example app](/ruxbase/integrations/example-app/).
+2. Open http://127.0.0.1:8090/_/, create the administrator with the [setup link from the server log](/ruxbase/getting-started/quickstart/), then create the `posts` collection with its rules and one ordinary user in `users` as described in [Example app](/ruxbase/integrations/example-app/).
 3. Check the setup with `node scripts/ruxbase-doctor.mjs --json`.
 4. [Generate a project](#generate-a-project), run `npm ci` and `npm run dev` in it.
 5. Open the app in two browser windows and sign in as the ordinary user in both. Each window keeps its own in-memory session, and drafts are visible only to their author.
@@ -88,7 +88,7 @@ For safe CLI flags, machine-readable output, setup checks and the opt-in AI eval
 
 | Error | Check |
 | --- | --- |
-| Backend not connected or 502 | Verify `docker compose --env-file .env.quickstart ps` and `curl http://127.0.0.1:8090/api/health?ready`. |
+| Backend not connected or 502 | Verify `docker compose --env-file .env.quickstart ps` and `curl 'http://127.0.0.1:8090/api/health?ready'`. |
 | Posts collection missing (404) | Create `posts` and the documented list/view/create ownership rules before running the app. |
 | Login rejected (400) | Use an ordinary `users` auth account; never an administrator token in browser JavaScript. |
 | Port already in use | Stop old dev servers or change host port mapping. |

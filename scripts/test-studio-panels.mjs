@@ -2,7 +2,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createPanelLoader, createReplayer, jobsPath, panelState } from "../ui/src/settings/operations/panelLoader.js";
-import { canInspect, matching, signature, tableDetail } from "../ui/src/settings/sql/dbObjects.js";
+import {
+    canInspect,
+    emptyMessage,
+    functionScope,
+    identity,
+    matching,
+    overloadCounts,
+    exposureLabel,
+    page,
+    qualifiedName,
+    signature,
+    tableDetail,
+} from "../ui/src/settings/sql/dbObjects.js";
 import { metricRows, overviewCounts } from "../ui/src/settings/operations/metricRows.js";
 
 const failure = (status) => Object.assign(new Error("boom: SELECT secret"), { status });
@@ -194,4 +206,54 @@ test("overview counts that failed are unavailable, not zero", () => {
     };
     assert.deepEqual(overviewCounts(data), { migrations: "unavailable", collections: "3", buckets: "unavailable" });
     assert.equal(overviewCounts({ buckets: [], metrics: {} }).buckets, "0");
+});
+
+test("foreign key targets carry their schema", () => {
+    const summary = { schema: "public", name: "invoices" };
+    const fk = { Type: "FOREIGN KEY", Columns: ["account"], RefTable: "accounts", RefColumns: ["id"] };
+    const keys = (constraint) =>
+        tableDetail(summary, { table: { Schema: "public", Name: "invoices", Constraints: [constraint] } }).keys;
+    assert.deepEqual(keys({ ...fk, RefSchema: "billing" }), ["(account) references billing.accounts (id)"]);
+    assert.deepEqual(keys({ ...fk, RefSchema: "My Schema" }), ['(account) references "My Schema".accounts (id)']);
+    // an older server sends no schema
+    assert.deepEqual(keys(fk), ["(account) references accounts (id)"]);
+});
+
+test("copied names are quoted and overloads stay distinct", () => {
+    assert.equal(qualifiedName("public", "orders"), "public.orders");
+    assert.equal(qualifiedName("public", 'My "Orders"'), 'public."My ""Orders"""');
+    const fn = (dataType) => ({ schema: "public", name: "F", parameters: [{ dataType }], returnType: "void" });
+    assert.equal(identity(fn("text")), 'public."F"(text)');
+    assert.notEqual(identity(fn("text")), identity(fn("integer")));
+    const counts = overloadCounts([fn("text"), fn("integer"), { ...fn("text"), name: "g" }]);
+    assert.equal(counts.get('public."F"'), 2);
+    assert.equal(counts.get("public.g"), 1);
+});
+
+test("objects are searched by qualified name and signature, and by owner", () => {
+    const items = [
+        { schema: "public", name: "add", parameters: [{ dataType: "integer" }] },
+        { schema: "public", name: "show_trgm", parameters: [{ dataType: "text" }], extension: "pg_trgm" },
+    ];
+    const names = (found) => found.map((item) => item.name);
+    assert.deepEqual(names(matching(items, "public.add")), ["add"]);
+    assert.deepEqual(names(matching(items, "(text)")), ["show_trgm"]);
+    assert.deepEqual(names(matching(items, "pg_trgm")), ["show_trgm"]);
+    assert.deepEqual(names(functionScope(items, "user")), ["add"]);
+    assert.deepEqual(names(functionScope(items, "extension")), ["show_trgm"]);
+    assert.deepEqual(names(functionScope(items, "all")), ["add", "show_trgm"]);
+});
+
+test("large lists are cut and an empty result explains why", () => {
+    const items = Array.from({ length: 250 }, (_, i) => i);
+    assert.deepEqual(page(items, 100), { visible: items.slice(0, 100), remaining: 150 });
+    assert.deepEqual(page(items, 300), { visible: items, remaining: 0 });
+    assert.equal(emptyMessage("functions", 0), 'No functions in the "public" schema.');
+    assert.equal(emptyMessage("functions", 3), "No functions match the filter.");
+});
+
+test("an exposed name with overloads is not reported as callable", () => {
+    assert.equal(exposureLabel({ isExposed: true }, 1), "exposed");
+    assert.equal(exposureLabel({ isExposed: true }, 2), "exposed name, calls rejected while overloaded");
+    assert.equal(exposureLabel({ isExposed: false }, 2), "not exposed");
 });

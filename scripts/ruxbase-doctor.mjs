@@ -31,10 +31,25 @@ else {
      }catch{return {status:0,ok:false,body:null};}
    };
    const ready=await check("/api/health?ready");
-   const posts=ready.ok?await check("/api/collections/posts/records?perPage=1"):null;
+   const posts=ready.ok&&ready.body?.data?.ready?.database===true?await check("/api/collections/posts/records?perPage=1"):null;
+   const isReady=ready.ok&&ready.body?.data?.ready?.database===true;
+   const readinessDetail=()=>{
+     if(isReady)return "Backend HTTP "+ready.status;
+     if(ready.status===0)return "No response from "+base+"; start the backend or pass --url with its local origin.";
+     if(ready.status===503)return "Server is running but not ready (HTTP 503); check the database and server logs.";
+     return "HTTP "+ready.status+" without Ruxbase readiness data; check that --url points to Ruxbase.";
+   };
+   const postsDetail=()=>{
+     if(!posts)return "Skipped until backend is ready";
+     if(posts.ok)return "Example posts endpoint responds";
+     if(posts.status===404)return "No posts collection (HTTP 404); create it with the documented rules.";
+     if(posts.status===403)return "The posts list rule is locked to superusers (HTTP 403); set the documented list/view rules.";
+     if(posts.status===0)return "No response from the posts endpoint; check the server logs.";
+     return "Posts list failed (HTTP "+posts.status+"); check the server logs and the collection rules.";
+   };
    const checks=[
-     {id:"ruxbase-readiness",pass:ready.ok&&ready.body?.data?.ready?.database===true,detail:ready.ok?"Backend HTTP "+ready.status:"Backend not reachable or not ready; start Docker Compose."},
-     {id:"example-posts",pass:posts?.ok===true,detail:!posts?"Skipped until backend is ready":posts.ok?"Example posts endpoint responds":"Create the posts collection and documented list/view rules; HTTP "+posts.status}
+     {id:"ruxbase-readiness",pass:isReady,detail:readinessDetail()},
+     {id:"example-posts",pass:posts?.ok===true,detail:postsDetail()}
    ];
    const result={ok:checks.every(c=>c.pass),origin:base,checks,
      advice:"Start root Docker Compose, configure a disposable posts collection, use ordinary users; never paste passwords into commands or issue reports."};

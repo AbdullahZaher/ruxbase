@@ -173,6 +173,21 @@ for (const framework of frameworks) {
     }
   });
 
+  test(framework + ": a temporary outage recovers without a new event", async () => {
+    const fake = fakeClient({ respond: (n) => {
+      if (n === 2 || n === 3) throw Object.assign(new Error("offline"), { status: 0 });
+      return [{ id: "p" + n }];
+    } });
+    const { live, last } = start(framework, fake);
+    await settle();
+    fake.emit("posts/*");
+    await sleep(250);
+    assert.deepEqual(last().items, [{ id: "p4" }]);
+    assert.equal(last().error, null);
+    assert.equal(fake.calls.list, 4, "retries stop once a request succeeds");
+    live.close();
+  });
+
   test(framework + ": without realtime the page still loads and can be refreshed", async () => {
     const fake = fakeClient({ failSubscribe: true });
     const { live, last } = start(framework, fake);

@@ -52,7 +52,11 @@ test("Both starters scaffold deterministically with portable lock and no secrets
       await stat(join(target,framework==="react"?"src/main.jsx":"app/page.jsx"));
       for(const f of ["public/ruxbase-horizontal-white.svg","public/ruxbase-horizontal-black.svg",
         ".env.example","RUXBASE_AI_CONTEXT.md","README.md"])await stat(join(target,f));
-      assert.match(await readFile(join(target,"RUXBASE_AI_CONTEXT.md"),"utf8"),/npm ci/);
+      const context=await readFile(join(target,"RUXBASE_AI_CONTEXT.md"),"utf8");
+      assert.match(context,/npm ci/);
+      assert.equal(context.includes("RUXBASE_APP_ORIGIN"),framework==="nextjs");
+      const env=await readFile(join(target,".env.example"),"utf8");
+      assert.match(env,framework==="nextjs"?/^RUXBASE_INTERNAL_URL=/m:/in the shell/);
       const readme=await readFile(join(target,"README.md"),"utf8");
       assert.doesNotMatch(readme,/\.\.\/\.\.\/docs\//,"Generated standalone README must not contain broken in-repository links");
       assert.match(readme,/https:\/\/ruxbase\.github\.io\/ruxbase\/getting-started\/quickstart\//);

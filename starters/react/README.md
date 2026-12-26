@@ -31,7 +31,7 @@ npm ci
 npm run dev
 ```
 
-The local Vite proxy targets 127.0.0.1:8090 by default. Copying this starter outside the repository also works for npm development; the repository's `compose.yaml` overlay is designed for use **inside** this monorepo.
+The local Vite proxy targets 127.0.0.1:8090 by default. To use another trusted backend, set `RUXBASE_INTERNAL_URL` in the shell (`RUXBASE_INTERNAL_URL=http://127.0.0.1:8091 npm run dev`); `vite.config.js` does not read it from a `.env` file. Copying this starter outside the repository also works for npm development; the repository's `compose.yaml` overlay is designed for use **inside** this monorepo.
 
 ## Prerequisites for example data
 

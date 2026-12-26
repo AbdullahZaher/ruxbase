@@ -41,7 +41,7 @@ node scripts/ruxbase-doctor.mjs --url http://127.0.0.1:8090
 node scripts/ruxbase-doctor.mjs --json
 ```
 
-The result distinguishes an unavailable backend from a missing/denied example `posts` collection and reports actionable next steps. A private collection can deny unauthenticated reads even when it exists, so a negative posts check is not proof the schema is absent. Unit tests use a disposable local HTTP stub, and the starter integration suite separately exercises the actual backend.
+The result distinguishes an unreachable backend, a server that answers but is not ready, a missing `posts` collection (404) and a locked list rule (403), and reports actionable next steps. A private collection can deny unauthenticated reads even when it exists, so a negative posts check is not proof the schema is absent. Unit tests use a disposable local HTTP stub, and the starter integration suite separately exercises the actual backend.
 
 ## Backend and common setup errors
 
@@ -52,7 +52,7 @@ First start Ruxbase using [Docker Compose Quickstart](/ruxbase/getting-started/q
 | `FRAMEWORK` / `NAME` CLI error | Use `react` or `nextjs`, lowercase npm-safe name 2–50 chars |
 | `EXISTS` CLI error | Choose a new directory; the generator deliberately never overwrites |
 | `npm ci` reports manifest mismatch | Restore the committed lockfile and matching `package.json`; never bypass with a relaxed install |
-| Backend not connected / 502 | Check `curl --fail http://127.0.0.1:8090/api/health?ready` and Compose health |
+| Backend not connected / 502 | Check `curl --fail 'http://127.0.0.1:8090/api/health?ready'` and Compose health |
 | Posts collection missing / 404 | Create the exact schema and list/view rules |
 | Login rejected / 400 | Use an ordinary application user with configured password authentication |
 | Next.js server mutation returns 403 | Set trusted `RUXBASE_APP_ORIGIN` and send same-origin JSON requests with the expected Origin header |

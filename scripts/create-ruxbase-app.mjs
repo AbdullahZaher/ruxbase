@@ -25,6 +25,12 @@ Command never installs dependencies or writes secrets. After generation:
 Start Ruxbase first using the Docker Compose Quickstart.
 `;
 
+// Next.js loads .env files before its config; Vite's config only sees the shell.
+const envExample = {
+  nextjs: "# Copy to .env.local. Backend URL is server-only and must be trusted.\nRUXBASE_INTERNAL_URL=http://127.0.0.1:8090\n",
+  react: "# Vite does not load this file into vite.config.js. Set the variable in the shell:\n#   RUXBASE_INTERNAL_URL=http://127.0.0.1:8090 npm run dev\n",
+};
+
 const input = process.argv.slice(2);
 let opts = { framework: "", name: "", output: process.cwd(), json: input.includes("--json"), dryRun: false, help: false, list: false };
 let positional = [];
@@ -98,14 +104,14 @@ async function main() {
     lock.name = name;
     lock.packages[""].name = name;
     await writeFile(lockPath,JSON.stringify(lock,null,2)+"\n");
-    await writeFile(join(target,".env.example"),"# Backend URL is server-only and must be trusted.\nRUXBASE_INTERNAL_URL=http://127.0.0.1:8090\n");
+    await writeFile(join(target,".env.example"),envExample[framework]);
     await writeFile(join(target,"RUXBASE_AI_CONTEXT.md"),
       "# Ruxbase generated application\n\nFramework: "+framework+"\n"+
       "Use npm ci (locked, no npm install) then npm run build and npm run dev.\n"+
       "Ruxbase backend: http://127.0.0.1:8090; run the root Docker Compose Quickstart.\n"+
       "Create the example posts collection and ordinary test users. Never put admin or database credentials into browser code.\n"+
       "See https://ruxbase.github.io/ruxbase/llms-integrations.txt and https://ruxbase.github.io/ruxbase/integrations/server-side/\n"+
-      "Next.js protected session API requires a trusted RUXBASE_APP_ORIGIN, strict Origin validation and HTTPS in production.\n");
+      (framework==="nextjs"?"Next.js protected session API requires a trusted RUXBASE_APP_ORIGIN, strict Origin validation and HTTPS in production.\n":""));
     out({ok:true,framework,name,target,install:"npm ci",launch:"npm run dev"},
         "Created "+framework+" starter at "+target+"\nNext: cd "+target+" && npm ci && npm run dev");
   } catch (e) {

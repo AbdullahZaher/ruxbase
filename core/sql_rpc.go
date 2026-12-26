@@ -46,6 +46,8 @@ type RPCFunction struct {
 	ParamsJSON      string     `db:"params_json" json:"-"`
 	ArgTypes        string     `db:"arg_types" json:"-"`
 	ArgNamesStr     string     `db:"arg_names" json:"-"`
+	// Extension owning the function; set only by ListRPCFunctions.
+	Extension string `db:"extension" json:"extension,omitempty"`
 }
 
 // ExposeFunctionOptions defines configuration for exposing an RPC function.
@@ -114,6 +116,15 @@ func (app *BaseApp) ListRPCFunctions(schema string) ([]*RPCFunction, error) {
 				FROM unnest(p.[[proargtypes]]) WITH ORDINALITY AS u([[oid]], [[ord]])
 				JOIN {{pg_type}} t ON t.[[oid]] = u.[[oid]]
 			)::text, '[]') AS [[arg_types]],
+			COALESCE((
+				SELECT x.[[extname]]
+				FROM {{pg_depend}} d
+				JOIN {{pg_extension}} x ON x.[[oid]] = d.[[refobjid]]
+				WHERE d.[[classid]] = 'pg_catalog.pg_proc'::regclass
+					AND d.[[objid]] = p.[[oid]]
+					AND d.[[refclassid]] = 'pg_catalog.pg_extension'::regclass
+					AND d.[[deptype]] = 'e'
+			), '') AS [[extension]],
 			` + exposureColumn + `
 		FROM {{pg_proc}} p
 		JOIN {{pg_namespace}} n ON n.[[oid]] = p.[[pronamespace]]
@@ -122,7 +133,7 @@ func (app *BaseApp) ListRPCFunctions(schema string) ([]*RPCFunction, error) {
 			AND p.[[prokind]] IN ('f', 'p')
 			AND NOT starts_with(p.[[proname]], 'pg_')
 			AND NOT starts_with(p.[[proname]], '_')
-		ORDER BY p.[[proname]]
+		ORDER BY p.[[proname]], pg_get_function_identity_arguments(p.[[oid]])
 	`).Bind(dbx.Params{"schema": schema}).All(&functions)
 
 	if err != nil {

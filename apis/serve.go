@@ -333,6 +333,13 @@ func serverAddrToHost(addr string) string {
 	if addr == "" || strings.HasSuffix(addr, ":http") || strings.HasSuffix(addr, ":https") {
 		return "127.0.0.1"
 	}
+
+	// a wildcard bind address can't be opened in a browser
+	host, port, err := net.SplitHostPort(addr)
+	if err == nil && (host == "" || net.ParseIP(host).IsUnspecified()) {
+		return net.JoinHostPort("127.0.0.1", port)
+	}
+
 	return addr
 }
 

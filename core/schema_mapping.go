@@ -48,6 +48,7 @@ type NativeConstraint struct {
 	TableSchema string   `db:"table_schema"`
 	TableName   string   `db:"table_name"`
 	Columns     []string `db:"-"`
+	RefSchema   string   `db:"ref_schema"` // schema of RefTable
 	RefTable    string   `db:"ref_table"`
 	RefColumns  []string `db:"-"`
 	OnDelete    string   `db:"on_delete"`
@@ -406,6 +407,7 @@ func (app *BaseApp) IntrospectTableConstraints(tableName string) ([]*NativeConst
 				FROM UNNEST(c.[[conkey]]) WITH ORDINALITY AS u([[attnum]], [[ord]])
 				JOIN {{pg_attribute}} att ON att.[[attrelid]] = c.[[conrelid]] AND att.[[attnum]] = u.[[attnum]]
 			)::text, '[]') AS [[columns_json]],
+			COALESCE(ref_n.[[nspname]], '') AS [[ref_schema]],
 			COALESCE(ref_cl.[[relname]], '') AS [[ref_table]],
 			COALESCE((
 				SELECT json_agg(ref_att.[[attname]] ORDER BY ref_u.[[ord]])
@@ -433,6 +435,7 @@ func (app *BaseApp) IntrospectTableConstraints(tableName string) ([]*NativeConst
 		JOIN {{pg_namespace}} n ON n.[[oid]] = c.[[connamespace]]
 		JOIN {{pg_class}} cl ON cl.[[oid]] = c.[[conrelid]]
 		LEFT JOIN {{pg_class}} ref_cl ON ref_cl.[[oid]] = c.[[confrelid]]
+		LEFT JOIN {{pg_namespace}} ref_n ON ref_n.[[oid]] = ref_cl.[[relnamespace]]
 		WHERE c.[[conrelid]] = to_regclass(quote_ident({:tableName}))
 		ORDER BY c.[[conname]]
 	`).
