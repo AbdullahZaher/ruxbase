@@ -47,6 +47,8 @@ func recordConfirmPasswordReset(e *core.RequestEvent) error {
 			}
 		}
 
+		// ruxbase: don't overwrite the concurrent changes of the other fields
+		authRecord.IgnoreUnchangedFields(true)
 		err = e.App.Save(authRecord)
 		if err != nil {
 			return firstApiError(err, e.BadRequestError("Failed to set new password.", err))

@@ -137,6 +137,8 @@ func (app *BaseApp) RevokeUserSession(record *Record) error {
 	}
 
 	record.SetTokenKey(security.RandomString(30))
+	// ruxbase: don't overwrite the concurrent changes of the other fields
+	record.IgnoreUnchangedFields(true)
 	return app.Save(record)
 }
 

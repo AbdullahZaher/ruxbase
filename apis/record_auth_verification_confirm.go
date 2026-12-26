@@ -52,6 +52,8 @@ func recordConfirmVerification(e *core.RequestEvent) error {
 				e.Record.SetRandomPassword()
 			}
 
+			// ruxbase: don't overwrite the concurrent changes of the other fields
+			e.Record.IgnoreUnchangedFields(true)
 			if err := e.App.Save(e.Record); err != nil {
 				return firstApiError(err, e.BadRequestError("An error occurred while saving the verified state.", err))
 			}

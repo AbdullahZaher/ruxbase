@@ -253,6 +253,10 @@ func (f *FileField) ValidateValue(app App, record *Record) error {
 	// (new files must be *filesystem.File)
 	// ---
 	oldExistingStrings := f.toSliceValue(f.getLatestOldValue(app, record))
+	// ruxbase: a patch may name files that were removed meanwhile (the write drops them)
+	if record.patch != nil {
+		oldExistingStrings = append(oldExistingStrings, f.toSliceValue(record.Original().GetRaw(f.Name))...)
+	}
 	existingStrings := list.ToInterfaceSlice(f.extractPlainStrings(files))
 	addedStrings := f.excludeFiles(existingStrings, oldExistingStrings)
 
@@ -343,18 +347,24 @@ func (f *FileField) Intercept(
 ) error {
 	switch actionName {
 	case InterceptorActionCreateExecute, InterceptorActionUpdateExecute:
-		oldValue := f.getLatestOldValue(app, record)
+		// ruxbase: a partial update reports the values that it replaced
+		partial := !record.IsNew() && (record.ignoreUnchangedFields || record.patch != nil)
+		var oldValue any
+		if !partial {
+			oldValue = f.getLatestOldValue(app, record)
+		}
 
 		err := f.processFilesToUpload(app.Context(), app, record)
 		if err != nil {
 			return err
 		}
 
+		record.lastWrite = nil // ruxbase
 		err = actionFunc()
 		if err != nil {
 			// ruxbase: without a transaction the statement commits by itself,
 			// so after a lost connection the row may exist
-			if !app.IsTransactional() && isOutcomeUnknownError(err) {
+			if !app.IsTransactional() && (isOutcomeUnknownError(err) || isUnknownCommitError(err)) {
 				f.warnKeptFiles(app, record, f.extractUploadableFiles(f.toSliceValue(record.GetRaw(f.Name))), err)
 				return err
 			}
@@ -362,7 +372,18 @@ func (f *FileField) Intercept(
 			return errors.Join(err, f.afterRecordExecuteFailure(context.Background(), app, record))
 		}
 
-		f.rememberFilesToDelete(app, record, oldValue)
+		// ruxbase: a column that wasn't written doesn't replace any file
+		if write := record.lastWrite; write == nil || write.columns[f.Name] {
+			if write != nil {
+				if old, ok := write.old[f.Name]; ok {
+					oldValue = old
+				}
+			}
+			if oldValue == nil && partial {
+				oldValue = record.Original().GetRaw(f.Name)
+			}
+			f.rememberFilesToDelete(app, record, oldValue)
+		}
 
 		f.afterRecordExecuteSuccess(context.Background(), app, record)
 

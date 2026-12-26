@@ -244,6 +244,17 @@ func (app *BaseApp) create(model Model, withValidations bool, isForAuxDB bool) e
 				db = e.App.NonconcurrentDB()
 			}
 
+			// ruxbase: records are written by writeRecord
+			if record, ok := writableRecord(e.Model); ok && !isForAuxDB {
+				if err := app.writeRecord(e.App, e.Model, record, withValidations); err != nil {
+					return err
+				}
+
+				e.Model.MarkAsNotNew()
+
+				return nil
+			}
+
 			dbErr := baseLockRetry(func(attempt int) error {
 				if m, ok := e.Model.(DBExporter); ok {
 					data, err := m.DBExport(e.App)
@@ -336,6 +347,11 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 				db = e.App.AuxNonconcurrentDB()
 			} else {
 				db = e.App.NonconcurrentDB()
+			}
+
+			// ruxbase: records are written by writeRecord
+			if record, ok := writableRecord(e.Model); ok && !isForAuxDB {
+				return app.writeRecord(e.App, e.Model, record, withValidations)
 			}
 
 			return baseLockRetry(func(attempt int) error {

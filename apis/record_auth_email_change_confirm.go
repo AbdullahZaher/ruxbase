@@ -41,6 +41,8 @@ func recordConfirmEmailChange(e *core.RequestEvent) error {
 		e.Record.SetEmail(e.NewEmail)
 		e.Record.SetVerified(true)
 
+		// ruxbase: don't overwrite the concurrent changes of the other fields
+		e.Record.IgnoreUnchangedFields(true)
 		if err := e.App.Save(e.Record); err != nil {
 			return firstApiError(err, e.BadRequestError("Failed to confirm email change.", err))
 		}

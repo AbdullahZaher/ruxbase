@@ -74,6 +74,41 @@ instead of the SQLite one, for example
 `ERROR: syntax error at or near "CREATE" (SQLSTATE 42601)` instead of
 `SQL logic error: near "CREATE": syntax error (1)`.
 
+## Concurrent writes
+
+An API record update (also in batch and upsert requests) writes only the columns
+that the request or its hooks changed, and applies the `+` and `-` modifiers on
+the value stored at the time of the write. The response may therefore include
+changes of concurrent requests, and an update of a record that was deleted
+during the request answers `404` instead of `200`.
+
+- Two updates that set the same field to plain values: the last one wins.
+- `app.Save()` in Go and JS writes all columns, as in PocketBase.
+  `record.IgnoreUnchangedFields(true)` limits it to the changed ones.
+- Values computed by hooks from other fields use the record as it was loaded by
+  the request. API rules and `OnRecordValidate` handlers see that value too; only
+  the built-in field validators run again after the modifiers are reapplied.
+- A hook that replaces `e.Record` loses the modifiers of the request.
+- A relation field can't be saved with a record that is being deleted. References
+  in other field types, `SaveNoValidate()` and direct SQL can still create orphans.
+- A child record saved through the global app from inside its parent's delete
+  hooks waits for that delete and can't finish. Use the event's `e.App`.
+
+Orphans that already exist are not repaired. This query lists them for a single
+relation field `rel` of the `posts` collection that points to `authors`:
+
+```sql
+SELECT p.id, p.rel FROM posts p
+WHERE p.rel <> '' AND NOT EXISTS (SELECT 1 FROM authors a WHERE a.id = p.rel);
+```
+
+For a multiple relation field:
+
+```sql
+SELECT p.id, r.value FROM posts p, jsonb_array_elements_text(p.rel) AS r(value)
+WHERE NOT EXISTS (SELECT 1 FROM authors a WHERE a.id = r.value);
+```
+
 ## Filters and sorting
 
 The filter syntax is the same. The differences come from the stricter Postgres

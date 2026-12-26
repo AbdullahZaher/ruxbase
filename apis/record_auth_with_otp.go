@@ -88,6 +88,8 @@ func recordAuthWithOTP(e *core.RequestEvent) error {
 				e.Record.SetRandomPassword()
 			}
 
+			// ruxbase: don't overwrite the concurrent changes of the other fields
+			e.Record.IgnoreUnchangedFields(true)
 			if err := e.App.Save(e.Record); err != nil {
 				e.App.Logger().Error("Failed to update record verified state after successful OTP validation",
 					"error", err,

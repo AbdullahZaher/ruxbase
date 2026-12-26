@@ -1,11 +1,14 @@
 package apis
 
 import (
+	"cmp"
 	cryptoRand "crypto/rand"
 	"errors"
 	"fmt"
+	"maps"
 	"math/big"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -310,7 +313,7 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 
 		record := core.NewRecord(collection)
 
-		data, err := recordDataFromRequest(e, record)
+		data, _, err := recordDataFromRequest(e, record)
 		if err != nil {
 			return firstApiError(err, e.BadRequestError("Failed to read the submitted data.", err))
 		}
@@ -561,11 +564,15 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		// record; modifiers and autodate fields still need it.
 		var record *core.Record
 		var data map[string]any
+		var patch []struct {
+			Key   string
+			Value any
+		} // ruxbase
 		needsStoredRecord := strings.HasPrefix(e.Request.Header.Get("content-type"), "multipart/form-data") ||
 			updateDataNeedsStoredRecord(collection, requestInfo.Body)
 
 		if !needsStoredRecord {
-			data, err = recordDataFromRequest(e, core.NewRecord(collection))
+			data, patch, err = recordDataFromRequest(e, core.NewRecord(collection))
 			if err != nil {
 				return firstApiError(err, e.BadRequestError("Failed to read the submitted data.", err))
 			}
@@ -584,7 +591,7 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 				return writeError(err, e.NotFoundError("", err))
 			}
 
-			data, err = recordDataFromRequest(e, record)
+			data, patch, err = recordDataFromRequest(e, record)
 			if err != nil {
 				return firstApiError(err, e.BadRequestError("Failed to read the submitted data.", err))
 			}
@@ -640,6 +647,11 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		}
 		form.Load(data)
 
+		// ruxbase: write only the changed columns and apply the modifiers on
+		// the stored values, so that concurrent updates are not lost
+		record.IgnoreUnchangedFields(true)
+		core.BindRecordPatch(record, patch)
+
 		// ruxbase: build manageRuleQuery only for auth collections with an active ManageRule.
 		if !form.HasManageAccess() && canCheckAuthManageAccess(requestInfo, collection) {
 			manageRuleQuery := e.App.ConcurrentDB().Select("(1)").From(collection.Name).AndWhere(dbx.HashExp{
@@ -669,6 +681,9 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 				form.SetRecord(e.Record)
 				return form.Submit()
 			})
+			if errors.Is(err, core.ErrRecordGone) {
+				return e.NotFoundError("", err) // ruxbase: deleted meanwhile
+			}
 			if err != nil {
 				return writeError(err, e.BadRequestError("Failed to update record.", err))
 			}
@@ -864,10 +879,26 @@ func updateFieldSetIndependently(field core.Field) bool {
 	}
 }
 
-func recordDataFromRequest(e *core.RequestEvent, record *core.Record) (map[string]any, error) {
+// ruxbase: it also returns the submitted keys in the order in which their
+// modifiers are applied (see core.BindRecordPatch).
+func recordDataFromRequest(e *core.RequestEvent, record *core.Record) (map[string]any, []struct {
+	Key   string
+	Value any
+}, error) {
 	info, err := e.RequestInfo()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+
+	var patch []struct {
+		Key   string
+		Value any
+	}
+	for _, k := range modifierKeys(info.Body) {
+		patch = append(patch, struct {
+			Key   string
+			Value any
+		}{k, info.Body[k]})
 	}
 
 	// resolve regular fields
@@ -876,7 +907,7 @@ func recordDataFromRequest(e *core.RequestEvent, record *core.Record) (map[strin
 	// resolve uploaded files
 	uploadedFiles, err := extractUploadedFiles(e, record.Collection(), "")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(uploadedFiles) > 0 {
 		for k, files := range uploadedFiles {
@@ -902,6 +933,18 @@ func recordDataFromRequest(e *core.RequestEvent, record *core.Record) (map[strin
 		}
 
 		result = record.ReplaceModifiers(result)
+
+		// ruxbase
+		for _, k := range modifierKeys(uploadedFiles) {
+			files := make([]any, len(uploadedFiles[k]))
+			for i, file := range uploadedFiles[k] {
+				files[i] = file
+			}
+			patch = append(patch, struct {
+				Key   string
+				Value any
+			}{k, files})
+		}
 	}
 
 	isAuth := record.Collection().IsAuth()
@@ -916,11 +959,26 @@ func recordDataFromRequest(e *core.RequestEvent, record *core.Record) (map[strin
 				}
 
 				delete(result, f.GetName())
+
+				// ruxbase
+				patch = slices.DeleteFunc(patch, func(p struct {
+					Key   string
+					Value any
+				}) bool {
+					return strings.Trim(p.Key, "+-") == f.GetName()
+				})
 			}
 		}
 	}
 
-	return result, nil
+	return result, patch, nil
+}
+
+// ruxbase: modifierKeys sorts the keys as core.Record.ReplaceModifiers applies them.
+func modifierKeys[T any](data map[string]T) []string {
+	return slices.SortedFunc(maps.Keys(data), func(a, b string) int {
+		return cmp.Or(cmp.Compare(len(a), len(b)), cmp.Compare(a, b))
+	})
 }
 
 func extractUploadedFiles(re *core.RequestEvent, collection *core.Collection, prefix string) (map[string][]*filesystem.File, error) {

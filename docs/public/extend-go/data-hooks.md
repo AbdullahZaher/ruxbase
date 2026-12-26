@@ -21,6 +21,9 @@ func renamePost(app core.App, id string, title string) error {
 ```
 This is an illustrative server-only function after authorization, not a publicly exposed handler. Use the callback's txApp for all database operations so they share the transaction. App.DB uses PostgreSQL; use bound dbx values and validated identifiers, never concatenate user input.
 
+## Concurrent writes
+API record updates write only the changed columns and reapply field modifiers (`n+`, `tags-`) on the stored value right before the write. App.Save writes all columns, so reload a record inside the transaction before changing it, or call record.IgnoreUnchangedFields(true). Values a hook computes from other fields, API rules and record validation hooks use the record as the request loaded it; replacing e.Record drops the request's modifiers. Inside delete hooks save related records with e.App: a save through the global app waits for the delete and can't finish. See [concurrent writes](/ruxbase/migration/compatibility/#concurrent-writes).
+
 ## Hooks, jobs, migrations
 Use model hooks for model saves and request hooks for HTTP-specific context. Avoid irreversible side effects before commit. Jobs in clustered deployments have coordination constraints; see [cluster behavior](/ruxbase/operations/clustering/). Keep migrations reviewed and reversible where feasible; inspect data loss risk and rehearse on a disposable clone. Do not edit migrations already applied to a deployed database.
 
