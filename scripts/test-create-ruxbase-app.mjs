@@ -38,6 +38,12 @@ test("Both starters scaffold deterministically with portable lock and no secrets
       const pkg=JSON.parse(await readFile(join(target,"package.json"),"utf8"));
       const lock=JSON.parse(await readFile(join(target,"package-lock.json"),"utf8"));
       assert.equal(pkg.name,name);
+      // Both settings are needed for realtime through the Next.js proxy.
+      if(framework==="nextjs"){
+        const config=await readFile(join(target,"next.config.mjs"),"utf8");
+        assert.match(config,/compress: false/);
+        assert.match(config,/proxyTimeout/);
+      }
       assert.equal(lock.name,name);
       assert.equal(lock.packages[""].name,name);
       assert.equal(lock.lockfileVersion,3);
