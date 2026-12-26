@@ -208,6 +208,35 @@ for (const framework of frameworks) {
     assert.equal(open, 0);
   });
 
+  test(framework + ": a rejected token ends the session and clears records", async () => {
+    const fake = fakeClient({ token: "t", respond: (n) => {
+      if (n === 1) return [{ id: "private" }];
+      throw Object.assign(new Error("revoked"), { status: 401 });
+    } });
+    const { live, last } = start(framework, fake);
+    await settle();
+    fake.emit("posts/*");
+    await settle();
+    assert.equal(last().expired, true);
+    assert.deepEqual(last().items, []);
+    live.close();
+  });
+
+  test(framework + ": a signed-in list checks its session without events, a guest list does not", async () => {
+    for (const [token, grows] of [["t", true], ["", false]]) {
+      const fake = fakeClient({ token });
+      const live = modules[framework].createLiveList(fake.client, {
+        collection: "posts", sort: "-created", onChange: () => {}, timing: { ...TIMING, sessionCheckMs: 40 },
+      });
+      await sleep(200);
+      assert.equal(fake.calls.list > 1, grows, "token " + token);
+      live.close();
+      const after = fake.calls.list;
+      await sleep(100);
+      assert.equal(fake.calls.list, after, "no request after close");
+    }
+  });
+
   test(framework + ": an expired session clears records without a guest request", async () => {
     const fake = fakeClient({ token: "t" });
     const { live, last } = start(framework, fake);

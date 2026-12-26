@@ -5,7 +5,7 @@ import { createLiveList, INITIAL_STATE } from "./liveList.js";
 
 const GUEST = "guest";
 const NO_FEED = { owner: null, ...INITIAL_STATE };
-const SESSION_EXPIRED = "Your session expired. Sign in again.";
+const SESSION_EXPIRED = "Your session is no longer valid. Sign in again.";
 
 const errorText = (error) => {
   if (error?.status === 401 || error?.status === 403) return "Access was denied. Sign in again or check the collection rules.";
@@ -84,7 +84,10 @@ export default function App() {
       });
       setTitle("");
       liveList.current?.invalidate();
-    } catch (e) { setError(errorText(e)); }
+    } catch (e) {
+      if (e?.status === 401) endExpiredSession();
+      else setError(errorText(e));
+    }
     finally { setBusy(false); }
   }
 

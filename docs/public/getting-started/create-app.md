@@ -24,7 +24,7 @@ What the checks cover:
 
 ## How the post list stays current
 
-Both starters use the same `src/liveList.js`. It reloads the 20 newest posts that the signed-in user may read whenever a record event arrives, after every reconnect and on `PB_RESYNC_REQUIRED`, with one request at a time. Signing in or out clears the list before the next identity's records are loaded. If the realtime connection fails or does not open within 1.5 seconds, the page still loads, and after a failure **Refresh** reconnects. The server sends no event to a user who has just lost access to a record, for example when its author unpublishes it, so such a post can stay on screen until the next event, reconnect or **Refresh**. It does not keep a full local copy; for that see the [realtime migration guide](https://github.com/ruxbase/ruxbase/blob/main/docs/REALTIME-MIGRATION.md).
+Both starters use the same `src/liveList.js`. It reloads the 20 newest posts that the signed-in user may read whenever a record event arrives, after every reconnect and on `PB_RESYNC_REQUIRED`, with one request at a time. Signing in or out clears the list before the next identity's records are loaded. If the realtime connection fails or does not open within 1.5 seconds, the page still loads, and after a failure **Refresh** reconnects. The server sends no event to a user who has just lost access to a record, for example when its author unpublishes it, so such a post can stay on screen until the next event, reconnect or **Refresh**. A password change or other revocation ends the session at the next request: the list is cleared and the page returns to the signed-out state. While signed in, the page also reloads the list once a minute, so an idle window notices within about that time (longer if the browser throttles a background tab). It does not keep a full local copy; for that see the [realtime migration guide](https://github.com/ruxbase/ruxbase/blob/main/docs/REALTIME-MIGRATION.md).
 
 ## Where to look in the dashboard
 
@@ -93,7 +93,7 @@ For safe CLI flags, machine-readable output, setup checks and the opt-in AI eval
 | Login rejected (400) | Use an ordinary `users` auth account; never an administrator token in browser JavaScript. |
 | Port already in use | Stop old dev servers or change host port mapping. |
 | App runs but drafts hidden | Recheck the `author` relation, published flag and owner rules. |
-| "Your session expired" | Sign in again. The token is kept in memory only, so reloading the page also signs you out. |
+| "Your session is no longer valid" | The token expired or was revoked. Sign in again. The token is kept in memory only, so reloading the page also signs you out. |
 | "Live updates are off" | Check that `/api/realtime` reaches the backend through your proxy, then use **Refresh**. |
 | Next.js rewrite fails | Set `RUXBASE_INTERNAL_URL` only to the trusted backend origin; do not use a request-controlled URL. |
 
