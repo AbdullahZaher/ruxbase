@@ -1,8 +1,11 @@
 import { createPanelLoader, panelState } from "../operations/panelLoader";
-import { canInspect, matching, signature, tableDetail, tableKind } from "./dbObjects";
+import { detailTable, functionRow, tableRow } from "./dbObjectRows";
+import { emptyMessage, functionScope, matching, overloadCounts, page, tableDetail } from "./dbObjects";
 
 // The default schema of the endpoints.
 const SCHEMA = "public";
+// Rows rendered per step, so that a large schema doesn't stall the dialog.
+const PAGE_SIZE = 100;
 
 export function openDatabaseObjectsModal() {
     const modal = databaseObjectsModal();
@@ -25,7 +28,12 @@ function databaseObjectsModal() {
     const tables = store(panelState());
     const functions = store(panelState());
     const detail = store(panelState());
-    const view = store({ term: "", selected: "" });
+    const view = store({
+        term: "",
+        selected: "",
+        scope: "all",
+        limits: { tables: PAGE_SIZE, functions: PAGE_SIZE },
+    });
 
     function loseAccess() {
         loaders.forEach((loader) => loader.clear());
@@ -72,9 +80,16 @@ function databaseObjectsModal() {
         detailLoader.load();
     }
 
+    function resetLimits() {
+        view.limits.tables = PAGE_SIZE;
+        view.limits.functions = PAGE_SIZE;
+    }
+
     function notice(panel, retry) {
         return () => {
-            if (panel.isLoading) return t.div({ className: "skeleton-loader" });
+            if (panel.isLoading) {
+                return t.div({ className: "skeleton-loader", role: "status", ariaLabel: "Loading" });
+            }
             if (!panel.error) return null;
             return t.div(
                 { className: "alert danger", role: "alert" },
@@ -88,95 +103,77 @@ function databaseObjectsModal() {
         return t.div(
             { className: "content block" },
             notice(detail, () => detailLoader.load()),
-            () => {
-                const model = detail.data;
-                if (!model) return null;
-                return t.div(
-                    null,
-                    t.table(
-                        { className: "table" },
-                        t.thead(null, t.tr(null, t.th(null, "Column"), t.th(null, "Type"), t.th(null, "Nullable"))),
-                        t.tbody(
-                            null,
-                            model.columns.map((column) =>
-                                t.tr(
-                                    null,
-                                    t.td(null, column.isPrimaryKey ? `${column.name} (key)` : column.name),
-                                    t.td({ className: "txt-code" }, column.type),
-                                    t.td(null, column.isNullable ? "yes" : "no"),
-                                )
-                            ),
-                        ),
-                    ),
-                    model.keys.map((key) => t.div({ className: "txt-code txt-hint" }, key)),
-                );
-            },
+            () => (detail.data ? detailTable(detail.data) : null),
         );
     }
 
-    function tableRow(table) {
-        const label = [
-            tableKind(table.kind),
-            table.isExposed ? "exposed" : "not exposed",
-            table.rowSecurity ? "row security" : "",
-        ].filter(Boolean).join(", ");
-
+    // key: "tables" or "functions"
+    function list(key, items, total, row) {
+        const { visible, remaining } = page(items, view.limits[key]);
         return t.div(
-            null,
+            { className: "list" },
             t.div(
-                { className: "list-item" },
-                t.div(
-                    { className: "content" },
-                    canInspect(table.name)
-                        ? t.button(
-                            {
-                                type: "button",
-                                className: "link-hint",
-                                ariaExpanded: () => String(view.selected === table.name),
-                                onclick: () => select(table),
-                            },
-                            `${table.schema}.${table.name}`,
-                        )
-                        : t.span(null, `${table.schema}.${table.name}`),
-                ),
-                t.small({ className: "txt-hint" }, label),
+                { className: "list-content" },
+                visible.length
+                    ? visible.map(row)
+                    : t.div({ className: "list-item txt-hint" }, emptyMessage(key, total)),
             ),
-            () => (view.selected === table.name ? detailBlock() : null),
+            remaining
+                ? t.button(
+                    { type: "button", className: "btn sm outline", onclick: () => (view.limits[key] += PAGE_SIZE) },
+                    `Show more (${remaining} hidden)`,
+                )
+                : null,
         );
     }
 
-    function functionRow(fn) {
-        const label = [
-            fn.volatility?.toLowerCase(),
-            fn.securityDefiner ? "security definer" : "",
-            fn.isExposed ? "exposed" : "not exposed",
-        ].filter(Boolean).join(", ");
-
+    function section(title, panel, retry, content) {
         return t.div(
-            { className: "list-item" },
-            t.div({ className: "content" }, t.span({ className: "txt-code" }, signature(fn))),
-            t.small({ className: "txt-hint" }, label),
-        );
-    }
-
-    function section(title, panel, retry, row) {
-        return t.div(
-            { className: "m-t-base", hidden: () => !!panel.data?.isMissing },
+            { className: "m-t-base" },
             t.p({ className: "txt-bold" }, title),
             notice(panel, retry),
             () => {
                 if (!panel.data) return null;
-                const items = matching(panel.data.items, view.term);
-                return t.div(
-                    { className: "list" },
-                    t.div(
-                        { className: "list-content" },
-                        items.length
-                            ? items.map(row)
-                            : t.div({ className: "list-item txt-hint" }, "Nothing found."),
-                    ),
-                );
+                if (panel.data.isMissing) {
+                    return t.p({ className: "txt-hint" }, "Not available on this server.");
+                }
+                return content(panel.data.items);
             },
+        );
+    }
+
+    function tableList(items) {
+        const rows = {
+            onSelect: select,
+            detailBlock,
+        };
+        return list("tables", matching(items, view.term), items.length, (table) =>
+            tableRow(table, { ...rows, isSelected: () => view.selected === table.name }));
+    }
+
+    function functionList(items) {
+        const overloads = overloadCounts(items);
+        const found = matching(functionScope(items, view.scope), view.term);
+        return list("functions", found, items.length, (fn) => functionRow(fn, overloads));
+    }
+
+    function scopeField() {
+        const option = (value, label) => t.option({ value, selected: () => view.scope === value }, label);
+        return t.div(
+            { className: "field" },
+            t.label({ htmlFor: uniqueId + "scope" }, "Functions"),
+            t.select(
+                {
+                    id: uniqueId + "scope",
+                    onchange: (e) => {
+                        view.scope = e.target.value;
+                        resetLimits();
+                    },
+                },
+                option("all", "All"),
+                option("user", "User-defined"),
+                option("extension", "Extension-owned"),
+            ),
         );
     }
 
@@ -201,16 +198,20 @@ function databaseObjectsModal() {
             ),
             t.div(
                 { className: "field" },
-                t.label({ htmlFor: uniqueId + "term" }, "Filter by name"),
+                t.label({ htmlFor: uniqueId + "term" }, "Filter by name, signature or extension"),
                 t.input({
                     id: uniqueId + "term",
                     type: "search",
                     value: () => view.term,
-                    oninput: (e) => (view.term = e.target.value),
+                    oninput: (e) => {
+                        view.term = e.target.value;
+                        resetLimits();
+                    },
                 }),
             ),
-            section("Tables and views", tables, () => tablesLoader.load(), tableRow),
-            section("Functions", functions, () => functionsLoader.load(), functionRow),
+            scopeField(),
+            section("Tables and views", tables, () => tablesLoader.load(), tableList),
+            section("Functions", functions, () => functionsLoader.load(), functionList),
         ),
         t.footer(
             { className: "modal-footer" },
