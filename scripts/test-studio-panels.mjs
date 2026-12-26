@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createPanelLoader, createReplayer, jobsPath, panelState } from "../ui/src/settings/operations/panelLoader.js";
+import { canInspect, matching, signature, tableDetail } from "../ui/src/settings/sql/dbObjects.js";
 import { metricRows } from "../ui/src/settings/operations/metricRows.js";
 
 const failure = (status) => Object.assign(new Error("boom: SELECT secret"), { status });
@@ -133,4 +134,41 @@ test("metric rows separate zero from unavailable and carry units", () => {
 
     const empty = metricRows(undefined);
     assert.ok(empty.every((row) => row.value === "unavailable"));
+});
+
+test("table details keep names, types and keys, and reject another object of the same name", () => {
+    const summary = { schema: "public", name: "orders" };
+    const response = {
+        table: {
+            Schema: "public",
+            Name: "orders",
+            Columns: [{ Name: "id", DataType: "text", IsNullable: "NO", IsPrimaryKey: true, DefaultValue: "'secret'" }],
+            Constraints: [
+                { Type: "PRIMARY KEY", Columns: ["id"] },
+                { Type: "FOREIGN KEY", Columns: ["owner"], RefTable: "users", RefColumns: ["id"] },
+                { Type: "CHECK", CheckClause: "CHECK (secret)" },
+            ],
+        },
+    };
+    const model = tableDetail(summary, response);
+    assert.deepEqual(model.columns, [{ name: "id", type: "text", isNullable: false, isPrimaryKey: true }]);
+    assert.deepEqual(model.keys, ["primary key (id)", "(owner) references users (id)"]);
+    assert.doesNotMatch(JSON.stringify(model), /secret/);
+    assert.equal(tableDetail({ schema: "other", name: "orders" }, response), null);
+    assert.equal(tableDetail(summary, {}), null);
+});
+
+test("function signatures use types only, and unusable names are not inspectable", () => {
+    const fn = {
+        schema: "public",
+        name: "f",
+        arguments: "a text DEFAULT 'secret'",
+        parameters: [{ name: "a", dataType: "text" }],
+        returnType: "integer",
+        returnsSet: true,
+    };
+    assert.equal(signature(fn), "public.f(a text) returns setof integer");
+    assert.equal(canInspect("orders_2"), true);
+    for (const name of ["_secret", "pg_x", "a b", "a-b", "a.b"]) assert.equal(canInspect(name), false, name);
+    assert.deepEqual(matching([{ name: "Orders" }, { name: "users" }], " ord "), [{ name: "Orders" }]);
 });

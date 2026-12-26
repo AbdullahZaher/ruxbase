@@ -1,4 +1,5 @@
 import { settingsSidebar } from "../settingsSidebar";
+import { openDatabaseObjectsModal } from "./dbObjectsModal";
 
 const SQL_HISTORY_STORAGE_KEY = "pbSQLConsoleHistory";
 
@@ -237,6 +238,15 @@ export function pageSQLConsole(route) {
                             "html-popovertarget": "sql-console-history-dropdown",
                         },
                         t.i({ className: "ri-history-line", ariaHidden: true }),
+                    ),
+                    t.button(
+                        {
+                            type: "button",
+                            className: "btn circle transparent secondary",
+                            ariaLabel: app.attrs.tooltip("Database objects", "right"),
+                            onclick: openDatabaseObjectsModal,
+                        },
+                        t.i({ className: "ri-database-2-line", ariaHidden: true }),
                     ),
                     t.div(
                         {
