@@ -56,12 +56,14 @@ export default function App() {
     return () => { list.close(); liveList.current = null; setFeed(NO_FEED); };
   }, [pb, owner]);
 
-  function endExpiredSession() {
-    pb.authStore.clear(); setUser(null); setError(SESSION_EXPIRED);
+  // What one user typed must not be left in the forms for the next one.
+  function endSession(message) {
+    pb.authStore.clear(); setUser(null); setError(message);
+    setEmail(""); setPassword(""); setTitle("");
   }
 
   useEffect(() => {
-    if (expired) endExpiredSession();
+    if (expired) endSession(SESSION_EXPIRED);
   }, [expired]);
 
   async function signIn(event) {
@@ -78,21 +80,17 @@ export default function App() {
   async function createDraft(event) {
     event.preventDefault(); setBusy(true); setError("");
     try {
-      if (!pb.authStore.isValid || !user) { endExpiredSession(); return; }
+      if (!pb.authStore.isValid || !user) { endSession(SESSION_EXPIRED); return; }
       await pb.collection("posts").create({
         title: title.trim(), published: false, author: user.id,
       });
       setTitle("");
       liveList.current?.invalidate();
     } catch (e) {
-      if (e?.status === 401) endExpiredSession();
+      if (e?.status === 401) endSession(SESSION_EXPIRED);
       else setError(errorText(e));
     }
     finally { setBusy(false); }
-  }
-
-  function signOut() {
-    pb.authStore.clear(); setUser(null); setError("");
   }
 
   return <main className="shell">
@@ -112,7 +110,7 @@ export default function App() {
         <h2>{user ? "Your account" : "Sign in"}</h2>
         {user ? <>
           <p data-testid="signed-in">Signed in as {user.email}</p>
-          <button type="button" onClick={signOut}>Sign out</button>
+          <button type="button" onClick={() => endSession("")}>Sign out</button>
           <form onSubmit={createDraft}>
             <label htmlFor="title">New draft</label>
             <input id="title" name="title" required minLength={2} maxLength={180} value={title} onChange={e => setTitle(e.target.value)} placeholder="Post title" />
