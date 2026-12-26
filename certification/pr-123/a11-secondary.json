@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 123,
+  "role": "secondary",
+  "candidate": {
+    "commit": "09b09f3f8ccf861161bb9ea1ce6aa86a722354ce",
+    "tree": "7f42cfd0a894285602f13bf5a512418cdd3e701c",
+    "base": "21b31ca5dcf01adc25dce9e8b06f4550f07872f5"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "89afc381-577b-42e8-8d57-d40fa287d2d1",
+    "invoked_at": "2026-12-26T10:07:01Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "873bc86a-b3fc-437e-ac1f-43e1b3b24930"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "summary": "CI workflow, scripts, dependency lock and authorization-related RPC code. ui/dist was verified by an identical rebuild, not line by line."
+  },
+  "inspected_files": [
+    ".github/workflows/docs-starters.yml",
+    "README.md",
+    "apis/sql_rpc.go",
+    "core/control_plane.go",
+    "core/ops.go",
+    "core/ops_unavailable_test.go",
+    "core/sql_rpc.go",
+    "docs/COMPATIBILITY.md",
+    "docs/OPERATIONS.md",
+    "docs/contracts/reference.json",
+    "docs/public/getting-started/create-app.md",
+    "docs/public/tutorials/starter-nextjs.md",
+    "docs/public/tutorials/starter-react.md",
+    "scripts/check-starter-browser.mjs",
+    "scripts/test-create-ruxbase-app.mjs",
+    "scripts/test-starter-live-list.mjs",
+    "scripts/test-studio-panels.mjs",
+    "starters/nextjs/README.md",
+    "starters/nextjs/next.config.mjs",
+    "starters/nextjs/src/App.jsx",
+    "starters/nextjs/src/liveList.js",
+    "starters/react/README.md",
+    "starters/react/package-lock.json",
+    "starters/react/src/App.jsx",
+    "starters/react/src/liveList.js",
+    "tests/e2e/sql_rpc_listing_test.go",
+    "ui/dist/assets/index-4iyGxFJJ.js",
+    "ui/dist/assets/index-CDaTPlU1.js",
+    "ui/dist/assets/pageConfirmEmailChange-Cog-2NMn.js",
+    "ui/dist/assets/pageConfirmEmailChange-DH-z6n8z.js",
+    "ui/dist/assets/pageConfirmPasswordReset-Bd6QCjmv.js",
+    "ui/dist/assets/pageConfirmPasswordReset-DZ0qigIJ.js",
+    "ui/dist/assets/pageConfirmVerification-B7VsnGCr.js",
+    "ui/dist/assets/pageConfirmVerification-uTfFNf4c.js",
+    "ui/dist/assets/pageInstaller-Cpx4egxN.js",
+    "ui/dist/assets/pageInstaller-DzxBF-Gw.js",
+    "ui/dist/index.html",
+    "ui/src/settings/operations/metricRows.js",
+    "ui/src/settings/operations/pageOperations.js",
+    "ui/src/settings/operations/panelLoader.js",
+    "ui/src/settings/sql/dbObjects.js",
+    "ui/src/settings/sql/dbObjectsModal.js",
+    "ui/src/settings/sql/pageSQLConsole.js"
+  ],
+  "evidence": [
+    {
+      "ref": "git show 09b09f3f8ccf861161bb9ea1ce6aa86a722354ce:core/sql_rpc.go",
+      "sha256": "59f2981af429b4f8ab7edbb301c959497648880827562678a638c8b71f33d4c2"
+    },
+    {
+      "ref": "git show 09b09f3f8ccf861161bb9ea1ce6aa86a722354ce:apis/sql_rpc.go",
+      "sha256": "a3a24769e2f9aa8614ad5d950c149b3dcc536c732138ca6125e0b70e528da066"
+    },
+    {
+      "ref": "git show 09b09f3f8ccf861161bb9ea1ce6aa86a722354ce:core/ops.go",
+      "sha256": "1e0de2b2d2b7a83833b1c2ff291d8cd1f3ba2b53b8658cca88ce7005d121b6ab"
+    },
+    {
+      "ref": "git show 09b09f3f8ccf861161bb9ea1ce6aa86a722354ce:core/control_plane.go",
+      "sha256": "bf43d83d158bb8b551b613901a0ed2f690e56d278da4a932df567fbb86640744"
+    },
+    {
+      "ref": "git show 09b09f3f8ccf861161bb9ea1ce6aa86a722354ce:starters/react/src/App.jsx",
+      "sha256": "7f9314d87ca16b00cd9ac0967be3cd74a9e6f064b65e341f9669abfe63e936a4"
+    },
+    {
+      "ref": "git show 09b09f3f8ccf861161bb9ea1ce6aa86a722354ce:starters/react/src/liveList.js",
+      "sha256": "c8e3ffcd76ef8a1f697228b409f2440fe880fb1e28a363ab3d8bfd13476c0ed8"
+    },
+    {
+      "ref": "git show 09b09f3f8ccf861161bb9ea1ce6aa86a722354ce:starters/nextjs/src/App.jsx",
+      "sha256": "7f9314d87ca16b00cd9ac0967be3cd74a9e6f064b65e341f9669abfe63e936a4"
+    },
+    {
+      "ref": "git show 09b09f3f8ccf861161bb9ea1ce6aa86a722354ce:starters/nextjs/src/liveList.js",
+      "sha256": "c8e3ffcd76ef8a1f697228b409f2440fe880fb1e28a363ab3d8bfd13476c0ed8"
+    },
+    {
+      "ref": "git show 09b09f3f8ccf861161bb9ea1ce6aa86a722354ce:scripts/check-starter-browser.mjs",
+      "sha256": "bd28b82d7e9ba158931e3aa981a4c1fbebc360b98944344fbeabc9516ece150d"
+    },
+    {
+      "ref": "git show 09b09f3f8ccf861161bb9ea1ce6aa86a722354ce:.github/workflows/docs-starters.yml",
+      "sha256": "9bba094f5ad78bcf3f955fc1f312b71e4aadfbbceb335d304f113e392c302632"
+    },
+    {
+      "ref": "git show 09b09f3f8ccf861161bb9ea1ce6aa86a722354ce:starters/react/package-lock.json",
+      "sha256": "a5872a813fc3b956a52134fc67198e11efa8a78f95ad17890f2fde0b86f2c871"
+    },
+    {
+      "ref": "certification/pr-123/a11-secondary.md",
+      "sha256": "bea1d89e5735dab60da05a38ae1c43acd4a5fc0222c1776aac9c586b2907eb47"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go vet ./core ./apis ./tests/e2e",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./tests/e2e -run 'RPC|Rpc|Ops|Security|Release|Authorization|Studio|Table' -count=1 (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./core -run 'Ops|Studio|Unavailable|Capacity|ControlPlane|Release|RPC' -count=1 (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./apis -run 'Ops|Studio|RPC|Table|ControlPlane|Realtime' -count=1 (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own Go probe through go test -overlay: catalog fingerprint, HTTP authorization matrix, schema identity, SECURITY DEFINER, unreadable registry, missing jobs table, revoked token (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own Go probe through go test -overlay: cluster-mode metrics with failed queries, hooks and replication sources (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "node --test scripts/test-create-ruxbase-app.mjs scripts/test-ruxbase-doctor.mjs scripts/test-studio-panels.mjs (43 of 43)",
+      "outcome": "pass"
+    },
+    {
+      "command": "node scripts/check-starter-locks.mjs; node scripts/check-documentation-status.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "docs/contracts/reference.json hashes compared with the candidate blobs",
+      "outcome": "pass"
+    },
+    {
+      "command": "npm ci and npm run build of ui from the candidate archive, diff -r against committed ui/dist (identical)",
+      "outcome": "pass"
+    },
+    {
+      "command": "npm ci and npm run build of the generated React and Next.js starters",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own headless Chrome scenario, React and Next.js: newest 20, live update, held list and create responses across identity change, idle revocation, revocation on create, form clearing, guest list",
+      "outcome": "pass"
+    },
+    {
+      "command": "node scripts/check-starter-browser.mjs against the generated React and Next.js starters",
+      "outcome": "pass"
+    },
+    {
+      "command": "npm view of the two added lockfile packages, integrity compared",
+      "outcome": "pass"
+    },
+    {
+      "command": "Full PostgreSQL 17 and 18 suites, race detection, SDK suite",
+      "outcome": "not_run",
+      "reason": "left to mandatory GitHub CI, as the owner directed"
+    },
+    {
+      "command": "python3 scripts/test-starters-e2e.py",
+      "outcome": "not_run",
+      "reason": "runs only on a GitHub Actions runner; the browser part was run directly"
+    },
+    {
+      "command": "Healthy replication slot on a live cluster",
+      "outcome": "not_run",
+      "reason": "no replication slot was set up; only the unavailable case was tested"
+    }
+  ],
+  "findings": [
+    {
+      "id": "S-1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "A name present in several schemas now runs the registered schema's function instead of the search path's, and exposed overloaded functions are refused. Intended and documented; operators should check registry rows when upgrading."
+    },
+    {
+      "id": "S-2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The generated JSVM types do not contain the new unavailable snapshot field."
+    },
+    {
+      "id": "S-3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Source review only: a schema name with a non-printable character passes the name check but the call would fail with a database error."
+    }
+  ],
+  "limitations": [
+    "Full Go suites, race detection, SDK suite and upgrade rehearsal were not run locally.",
+    "The dashboard was not driven in a browser; Node tests, source review and the rebuild were used.",
+    "ui/dist was verified by an identical rebuild, not read line by line.",
+    "Browser runs used headless Chrome on macOS; background-tab throttling was not measured.",
+    "A healthy replication slot was not measured."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-123/a11-secondary.md",
+    "sha256": "bea1d89e5735dab60da05a38ae1c43acd4a5fc0222c1776aac9c586b2907eb47"
+  }
+}
