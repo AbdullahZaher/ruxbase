@@ -57,7 +57,13 @@ func setAttrs(path string, xa xattrs, mode os.FileMode) error { // ruxbase: mode
 		return err
 	}
 
-	return f.Close()
+	// ruxbase: sync
+	if err := syncClose(f); err != nil {
+		os.Remove(f.Name())
+		return err
+	}
+
+	return nil
 }
 
 // getAttrs looks at the "path.attrs" file to retrieve the attributes and

@@ -94,6 +94,10 @@ func RequireAuth(optCollectionNames ...string) *hook.Handler[*core.RequestEvent]
 func requireAuth(optCollectionNames ...string) func(*core.RequestEvent) error {
 	return func(e *core.RequestEvent) error {
 		if e.Auth == nil {
+			// ruxbase
+			if err := authLookupFailure(e); err != nil {
+				return err
+			}
 			return e.UnauthorizedError("The request requires valid record authorization token.", nil)
 		}
 
@@ -126,6 +130,10 @@ func RequireSuperuserOrOwnerAuth(ownerIdPathParam string) *hook.Handler[*core.Re
 		Id: DefaultRequireSuperuserOrOwnerAuthMiddlewareId,
 		Func: func(e *core.RequestEvent) error {
 			if e.Auth == nil {
+				// ruxbase
+				if err := authLookupFailure(e); err != nil {
+					return err
+				}
 				return e.UnauthorizedError("The request requires superuser or record authorization token.", nil)
 			}
 
@@ -157,6 +165,10 @@ func RequireSameCollectionContextAuth(collectionPathParam string) *hook.Handler[
 		Id: DefaultRequireSameCollectionContextAuthMiddlewareId,
 		Func: func(e *core.RequestEvent) error {
 			if e.Auth == nil {
+				// ruxbase
+				if err := authLookupFailure(e); err != nil {
+					return err
+				}
 				return e.UnauthorizedError("The request requires valid record authorization token.", nil)
 			}
 
@@ -222,6 +234,7 @@ func loadAuthToken() *hook.Handler[*core.RequestEvent] {
 					e.Set("principal", sp)
 				} else {
 					e.App.Logger().Debug("service account auth failure", "error", err)
+					rememberAuthLookupFailure(e, err) // ruxbase
 				}
 				return e.Next()
 			}
@@ -229,6 +242,7 @@ func loadAuthToken() *hook.Handler[*core.RequestEvent] {
 			record, err := e.App.FindAuthRecordByToken(token, core.TokenTypeAuth)
 			if err != nil {
 				e.App.Logger().Debug("loadAuthToken failure", "error", err)
+				rememberAuthLookupFailure(e, err) // ruxbase
 			} else if record != nil {
 				e.Auth = record
 			}
@@ -236,6 +250,26 @@ func loadAuthToken() *hook.Handler[*core.RequestEvent] {
 			return e.Next()
 		},
 	}
+}
+
+// ruxbase: a token that couldn't be checked is not known to be invalid
+const requestEventKeyAuthLookupError = "__pbAuthLookupError"
+
+func rememberAuthLookupFailure(e *core.RequestEvent, err error) {
+	if errors.Is(err, core.ErrAuthLookupFailed) {
+		e.Set(requestEventKeyAuthLookupError, err)
+	}
+}
+
+// ruxbase: authLookupFailure returns the 503 to answer instead of a denial when
+// the request token couldn't be checked, or nil.
+func authLookupFailure(e *core.RequestEvent) error {
+	err, ok := e.Get(requestEventKeyAuthLookupError).(error)
+	if !ok {
+		return nil
+	}
+
+	return e.Error(http.StatusServiceUnavailable, "Unable to verify the authorization token.", err)
 }
 
 func rejectUnknownToken() *hook.Handler[*core.RequestEvent] {
@@ -249,6 +283,11 @@ func rejectUnknownToken() *hook.Handler[*core.RequestEvent] {
 			// meaning that most likely the token is unknown, invalid or expired
 			// (e.g. the user changed their password)
 			if e.Auth == nil && e.Get("principal") == nil && getAuthTokenFromRequest(e) != "" {
+				// ruxbase: don't report an unavailable database as an invalid login
+				if err := authLookupFailure(e); err != nil {
+					return err
+				}
+
 				return e.UnauthorizedError("", errors.New("unknown authorization token"))
 			}
 

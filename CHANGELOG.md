@@ -1,5 +1,20 @@
 ## Unreleased
 
+- **Status code change:** a login token or service account key that can't be checked
+  because the database lookup failed is answered with `503` instead of `401`.
+- **Status code change:** record create, update, delete and batch requests that fail
+  with a database connection, pool or timeout error answer `503` instead of `400` or
+  `404`. The write may still have been stored if the connection was lost at commit.
+- Files: after a commit with an unknown outcome the new files are kept and logged,
+  instead of being deleted from a record that may have been stored.
+- Logs: when a log batch can't be stored, its errors are printed to stderr (bounded,
+  message and error only, with common credential formats and query strings removed).
+- Operations: the `db_pool_wait` alert follows the waits since the previous check, and
+  `withinServerBudget` counts the running nodes, the reserved delete-check pool and the
+  reserved server connections.
+- Fixes: the HTTPS redirect listener error is logged; a database failure in a realtime
+  back-relation check is no longer treated as a denial; a timed out batch waits for its
+  running request before the rollback hooks run.
 - **Action required:** SQL RPC functions are resolved by schema and name. An exposed
   function with overloads stops being callable, and a name in several schemas runs the
   registered one instead of the one found by `search_path`. Run the read-only
@@ -16,6 +31,13 @@
   `0.0.0.0`, and `ruxbase-doctor` explains why a check failed.
 - SQL RPC: the function list returns an error when the registry can't be read,
   instead of showing exposed functions as not exposed.
+- Backups: files deleted or replaced while a backup is running stay in the archive,
+  and such changes or a finishing upload no longer make the backup fail.
+- Backups: a failed backup leaves no partial archive or database dump in `pb_data`.
+- Restore: the old data files are deleted only after the new ones are in place. If the
+  file step fails, keep the app stopped and run the restore of the same backup again.
+- Local storage: uploaded files and local backups are synced to disk before they are
+  reported as stored, which adds some time to every write.
 
 ## Ruxbase v0.43.4
 

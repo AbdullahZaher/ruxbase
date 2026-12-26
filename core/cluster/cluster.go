@@ -61,12 +61,15 @@ const (
 	warnInterval = 10 * time.Second
 
 	// the key-value store prefix of the nodes heartbeats (see [Cluster.NodeAlive])
-	nodeKeyPrefix = "@node_"
+	nodeKeyPrefix = NodeKeyPrefix
 
 	// the node ids alphabet and length ("n" + 11 random characters)
 	nodeIdAlphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
 	nodeIdLength   = 12
 )
+
+// ruxbase: NodeKeyPrefix is the key prefix of the heartbeats of the running nodes.
+const NodeKeyPrefix = "@node_"
 
 // Message is a cluster message received from a node (including the current one).
 type Message struct {

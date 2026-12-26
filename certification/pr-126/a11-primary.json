@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 126,
+  "role": "primary",
+  "candidate": {
+    "commit": "e43869d3779beb72ad8e13705152235ca032470c",
+    "tree": "8571bf150f3f79761a6727ce31a22a4882b05d94",
+    "base": "5af21e8c12bc06af7c3f006833daa3dc8cb63fab"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "696A4433-88CC-42DE-A2A5-F79B52373CF6",
+    "invoked_at": "2026-12-26T16:50:46Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "873bc86a-b3fc-437e-ac1f-43e1b3b24930"
+    ]
+  },
+  "scope": {
+    "critical": false,
+    "description": "Backup and restore integrity, local file sync, database outage status codes, unknown commit handling, log fallback, capacity metrics, realtime read error and batch timeout."
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/batch.go",
+    "apis/batch_test.go",
+    "apis/batch_timeout_test.go",
+    "apis/db_unavailable_test.go",
+    "apis/middlewares.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_sent_content_failure_test.go",
+    "apis/record_crud.go",
+    "apis/record_helpers.go",
+    "apis/serve.go",
+    "apis/serve_redirect_test.go",
+    "core/backup_create.go",
+    "core/backup_export_test.go",
+    "core/backup_integrity_test.go",
+    "core/backup_pg.go",
+    "core/backup_restore_files_test.go",
+    "core/base.go",
+    "core/cluster/cluster.go",
+    "core/db_errors.go",
+    "core/db_errors_test.go",
+    "core/db_outcome_test.go",
+    "core/db_tx.go",
+    "core/field_file.go",
+    "core/field_file_outcome_test.go",
+    "core/log_fallback.go",
+    "core/log_fallback_test.go",
+    "core/ops.go",
+    "core/ops_accuracy_test.go",
+    "core/record_model.go",
+    "core/record_query.go",
+    "core/service_accounts.go",
+    "docs/COMPATIBILITY.md",
+    "docs/contracts/reference.json",
+    "internal/dbproxy/proxy.go",
+    "plugins/jsvm/internal/types/generated/types.d.ts",
+    "tests/e2e/storage_multipart_backup_test.go",
+    "tools/filesystem/filesystem.go",
+    "tools/filesystem/internal/fileblob/attrs.go",
+    "tools/filesystem/internal/fileblob/fileblob.go",
+    "tools/filesystem/internal/fileblob/sync.go",
+    "tools/filesystem/internal/fileblob/sync_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-126/a11-primary.md",
+      "sha256": "e9f9030320318e506b94b63b2574a2bf6f09e794f92734e868442c1f1eecccd2"
+    },
+    {
+      "ref": "local log (not committed), run on e43869d3: core17.log",
+      "sha256": "8d8f834a870be3b6deecfb27198614521b5bc7e95a4b6ae4d7cc9e6ff7e23fd0"
+    },
+    {
+      "ref": "local log (not committed), run on e43869d3: core18.log",
+      "sha256": "0241f1f93dc88f8faf93d54c4de13c866f332ce2d38c5a49a238e0a38620e11e"
+    },
+    {
+      "ref": "local log (not committed), run on e43869d3: apis17.log",
+      "sha256": "8166a2a92786ad2c266b2f8c0f7a9baf17cac295d2bad67904f4bb567d64c04c"
+    },
+    {
+      "ref": "local log (not committed), run on e43869d3: apis18.log",
+      "sha256": "6db702bef09ded79e4eab92d9d9b07c30212de58a1b76278921b1afa872eb1e5"
+    },
+    {
+      "ref": "local log (not committed), run on e43869d3: fs.log",
+      "sha256": "ccec424908d063684a54a66fc400498e76cb9b591fd45be0c591bdc79c7e6b80"
+    },
+    {
+      "ref": "local log (not committed), run on e43869d3: e2e18.log",
+      "sha256": "20e0c6625907f9805a73f0eeaf58d1a04c2a526db04447f2fb499b83c21eb282"
+    },
+    {
+      "ref": "local log (not committed), run on e43869d3: ref.log",
+      "sha256": "f81fc06278ecd069f78b383fd6aec688392b62c05cf93f9b5b4105d71d0e2aa9"
+    },
+    {
+      "ref": "local log (not committed), run on e43869d3: vet.log",
+      "sha256": "841cd2ea8866ea8e3d0e87ec610c83f8be9eff541cbdb2de0236c231e5241edf"
+    },
+    {
+      "ref": "local log (not committed), run on e43869d3: ci-160707878315.log",
+      "sha256": "1790723292229d37fdfd7710459c3c8aa28c2c708e86dec354f2b2fbed91db06"
+    },
+    {
+      "ref": "local log (not committed), run on e43869d3: ci-160707878688.log",
+      "sha256": "35e2bd9558237327c5b4b8920e5e42e8e27ccaea0fb5fe90a4fd10b811134c9e"
+    },
+    {
+      "ref": "local log (not committed), run on 65c7a1c2: e2e17.log",
+      "sha256": "77397e513b859c39642f53ee162362725a7848591778279c105e0c02c5033691"
+    },
+    {
+      "ref": "local log (not committed), run on 65c7a1c2: churn.log",
+      "sha256": "91d010ce7186ff7681192209ae6c6ea6e05daee9368cd03d3efff3fcdd264d88"
+    },
+    {
+      "ref": "local log (not committed), run on 65c7a1c2: mut-batch.log",
+      "sha256": "99ea9d0d87b18c9e5ff8b2c2577410f7db606b1acd96c6ab74eebfadab958543"
+    },
+    {
+      "ref": "local log (not committed), run on 65c7a1c2: mut-commit.log",
+      "sha256": "f5688307a59b0c9d8f04e322c0adda99cf22c527c11bed40d32999f26ecf3571"
+    },
+    {
+      "ref": "local log (not committed), run on 65c7a1c2: mut-preserve.log",
+      "sha256": "9120b679c3e67a61c4a9f950fd75968ab0e2d51da11bbf6599e24dfc3fd0e244"
+    },
+    {
+      "ref": "local log (not committed), run on 65c7a1c2: mut-auth.log",
+      "sha256": "1d937bf31b836b6740fe906aa47b1258aa9046f15b92f051153342b1a78c75ec"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go test -race -count=1 -v ./core -run 'Backup|Restore|FileField|FailedLogBatch|IsDBUnavailable|ClosedConnection|Ops|ServiceAccount|FindAuthRecordByToken|Transaction' (PostgreSQL 17, 73 top-level tests)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 -v ./core -run 'Backup|Restore|FileField|FailedLogBatch|Ops|ServiceAccount' (PostgreSQL 18, 42 top-level tests)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race -count=1 -v ./apis -run 'Batch|AuthLookup|RecordWriteOutage|ServeHTTPRedirect|RealtimeSentContent|RequireAuth|RequireSuperuser|RejectUnknown|LoadAuth|RecordCrud(Create|Update|Delete)' (PostgreSQL 17, 18 top-level tests)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 -v ./apis -run 'Batch|AuthLookup|RecordWriteOutage|RealtimeSentContent' (PostgreSQL 18, 8 top-level tests)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race -count=1 ./tools/filesystem/...",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 -v ./tests/e2e -run 'Backup|Restore' (PostgreSQL 18, 4 passed; TestAudit10ScopeABackupRestore skipped itself)",
+      "outcome": "pass"
+    },
+    {
+      "command": "verifyReferenceInputs of website/scripts/export-references.mjs in an exported copy (57 hashes and the reference checks)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false on ./core ./apis ./tools/filesystem/... ./internal/dbproxy ./cmd/...; gofmt -l; scripts/check-sql-patterns.sh",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 -v ./tests/e2e -run 'Backup|Restore' (PostgreSQL 17) (run on 65c7a1c2; the Go code it exercises is identical in this candidate)",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own churn test, race detector, PostgreSQL 17: 4 writers delete, replace and create file records during 6 backups; every file named by the archived dump was in the archive (run on 65c7a1c2; the Go code it exercises is identical in this candidate)",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: restore file swap repeated after a simulated kill between the two renames; new files in place, old files kept (run on 65c7a1c2; the Go code it exercises is identical in this candidate)",
+      "outcome": "pass"
+    },
+    {
+      "command": "Four mutations (batch wait, unknown commit, backup file preservation, token lookup marking); pass means each new test failed as expected (run on 65c7a1c2; the Go code it exercises is identical in this candidate)",
+      "outcome": "pass"
+    },
+    {
+      "command": "Full PostgreSQL suites, SDK, lint and platform jobs",
+      "outcome": "not_run",
+      "reason": "Left to CI; test (17), test (18) and some other jobs were pending when last read"
+    },
+    {
+      "command": "S3 storage, a separate logs database, power loss, Linux and Windows file sync",
+      "outcome": "not_run",
+      "reason": "No such environment in this review"
+    }
+  ],
+  "findings": [
+    {
+      "id": "P-1",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "The previous candidate 65c7a1c2 left six stale source hashes in docs/contracts/reference.json, which broke the documentation build. All 57 hashes now match, the public pages on status codes and retries do not contradict the new behavior, and the CI documentation jobs build and lighthouse pass on this candidate."
+    },
+    {
+      "id": "P-2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "After a batch timeout or a client disconnect the response waits for the running request, so Batch.Timeout no longer bounds the response time when a hook blocks for long. When the batch owns the transaction it is rolled back first, so its locks and connection are not held. The changelog mentions the wait but not this effect."
+    },
+    {
+      "id": "P-3",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "While a backup compresses the database dump or a large file, a delete or overwrite of an existing local file waits for the archive lock. No deadlock: the holder only does file I/O and needs no database connection. On a large database such requests can stall for the whole compression."
+    },
+    {
+      "id": "P-4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "If a restore is killed during the file swap, the next restore succeeds and the old files stay in a .ruxbase_replaced_ folder that nothing reports or removes later."
+    },
+    {
+      "id": "P-5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The recent pool wait counters are shared by all callers of the metrics collection, so a second consumer can take the sample that would have raised the alert for the first."
+    },
+    {
+      "id": "P-6",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The doc comment of firstApiError in apis/record_helpers.go is now attached to writeError, which was inserted between the comment and its function."
+    }
+  ],
+  "limitations": [
+    "Full suites were not run locally; CI jobs test (17), test (18), release-snapshot, compose, containment, starter-integration and one build job were pending when last read and must pass before merge.",
+    "The churn test, the swap test, the mutations and the PostgreSQL 17 e2e run were done on 65c7a1c2. Since then only core/log_fallback.go, its test, the changelog and the reference hashes changed.",
+    "S3 storage, a separate logs database and multi-node shared storage were reviewed by reading only.",
+    "Durability after a real power loss was not tested; only the sync calls were checked.",
+    "The restore was tested with a simulated interruption of the file swap, not by killing the real process.",
+    "The full documentation build was checked from the CI logs, not run locally.",
+    "The gate path patterns classify no changed file as critical, so scope.critical is false, although the change affects data integrity. A second assessment is still advisable under the policy text.",
+    "Security-sensitive observations, if any, are reported privately and are not listed here."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-126/a11-primary.md",
+    "sha256": "e9f9030320318e506b94b63b2574a2bf6f09e794f92734e868442c1f1eecccd2"
+  }
+}

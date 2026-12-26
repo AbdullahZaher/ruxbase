@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"log/slog"
 	"net/url"
 	"os"
 	"os/exec"
@@ -29,6 +31,16 @@ const (
 	PgDumpEnv    = "RUXBASE_PG_DUMP"
 	PgRestoreEnv = "RUXBASE_PG_RESTORE"
 )
+
+// ruxbase: prefixes of the dirs that a restore creates in the data dir
+const (
+	restoreExtractDirPrefix  = ".ruxbase_restore_"
+	restoreReplacedDirPrefix = ".ruxbase_replaced_"
+)
+
+func isRestoreWorkDir(name string) bool {
+	return strings.HasPrefix(name, restoreExtractDirPrefix) || strings.HasPrefix(name, restoreReplacedDirPrefix)
+}
 
 // ErrPgToolsMissing is returned when the pg_dump or pg_restore binary couldn't be found.
 var ErrPgToolsMissing = errors.New("the backups require the pg_dump and pg_restore binaries " +
@@ -337,7 +349,8 @@ func ensureExtensions(ctx context.Context, dsn string, extensions []string) erro
 // (eg. by the "ruxbase restore" command).
 //
 // The database objects of the dumps are dropped and recreated, and the
-// local files of the archive (eg. the storage files) replace the ones in dataDir.
+// local files of the archive (eg. the storage files) replace the ones in dataDir
+// (the old ones are deleted only after all new ones are in place).
 func RestoreBackupArchive(ctx context.Context, zipPath string, databaseURL string, logsDatabaseURL string, dataDir string) error {
 	if databaseURL == "" {
 		return errors.New("missing database connection string")
@@ -348,7 +361,7 @@ func RestoreBackupArchive(ctx context.Context, zipPath string, databaseURL strin
 	}
 
 	// extract inside the data dir so that the final renames are on the same volume
-	tempDir, err := os.MkdirTemp(dataDir, ".ruxbase_restore_")
+	tempDir, err := os.MkdirTemp(dataDir, restoreExtractDirPrefix)
 	if err != nil {
 		return err
 	}
@@ -388,19 +401,76 @@ func RestoreBackupArchive(ctx context.Context, zipPath string, databaseURL strin
 	}
 
 	// replace the local files (only the ones that are part of the backup)
-	entries, err := os.ReadDir(tempDir)
+	if err := replaceRestoredFiles(tempDir, dataDir); err != nil {
+		return fmt.Errorf("the database was restored but the data files were not, "+
+			"don't start the app and run the restore of the same backup again: %w", err)
+	}
+
+	return nil
+}
+
+// ruxbase: replaceRestoredFiles moves the entries of srcDir into dataDir.
+//
+// The replaced entries are first moved aside and are deleted only after all
+// new ones are in place. On failure they are moved back, and whatever can't
+// be moved back is kept in the "restoreReplacedDirPrefix" dir of dataDir.
+func replaceRestoredFiles(srcDir string, dataDir string) error {
+	entries, err := os.ReadDir(srcDir)
 	if err != nil {
 		return err
 	}
 
+	oldDir, err := os.MkdirTemp(dataDir, restoreReplacedDirPrefix)
+	if err != nil {
+		return err
+	}
+
+	var moved []string    // names moved into dataDir
+	var replaced []string // names moved into oldDir
+
+	swap := func(name string) error {
+		target := filepath.Join(dataDir, name)
+
+		err := os.Rename(target, filepath.Join(oldDir, name))
+		if err == nil {
+			replaced = append(replaced, name)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+
+		if err := os.Rename(filepath.Join(srcDir, name), target); err != nil {
+			return err
+		}
+		moved = append(moved, name)
+
+		return nil
+	}
+
 	for _, entry := range entries {
-		target := filepath.Join(dataDir, entry.Name())
-		if err := os.RemoveAll(target); err != nil {
-			return err
+		swapErr := swap(entry.Name())
+		if swapErr == nil {
+			continue
 		}
-		if err := os.Rename(filepath.Join(tempDir, entry.Name()), target); err != nil {
-			return err
+
+		var rollbackErrs []error
+		for _, name := range moved {
+			rollbackErrs = append(rollbackErrs, os.Rename(filepath.Join(dataDir, name), filepath.Join(srcDir, name)))
 		}
+		for _, name := range replaced {
+			rollbackErrs = append(rollbackErrs, os.Rename(filepath.Join(oldDir, name), filepath.Join(dataDir, name)))
+		}
+		if rollbackErr := errors.Join(rollbackErrs...); rollbackErr != nil {
+			return fmt.Errorf("%w (the previous files are kept in %s: %w)", swapErr, oldDir, rollbackErr)
+		}
+
+		return errors.Join(swapErr, os.Remove(oldDir))
+	}
+
+	if err := os.RemoveAll(oldDir); err != nil {
+		slog.Warn("Failed to delete the files replaced by the restore",
+			slog.String("dir", oldDir),
+			slog.Any("error", err),
+		)
 	}
 
 	return nil

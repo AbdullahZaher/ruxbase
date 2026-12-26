@@ -309,6 +309,8 @@ available and adds the `ready` object to the data (see
 
 - Ruxbase adopts PocketBase v0.42.0+ `rejectUnknownToken` middleware: requests supplying a non-empty `Authorization` token that fails verification fail closed with `401` (`Missing or invalid authentication.`) rather than silently continuing as an anonymous guest.
 - Valid Ruxbase Service Account API keys (`Authorization: Bearer rx_svc_...`), stored as an authenticated `core.Principal` on the request context (`e.Get("principal")`), are explicitly preserved by `rejectUnknownToken`; unknown, expired, or revoked `rx_svc_` keys still fail closed with `401`.
+- A token or service account key that can't be checked because the lookup itself failed (eg. the database is unreachable) is answered with `503` instead of `401`, so that clients don't discard a valid login. Access is not granted.
+- Record create, update, delete and batch requests that fail because of a database connection, pool or timeout error are answered with `503` instead of `400` or `404`, so that clients can retry. A `503` of a write doesn't prove that nothing was stored: the connection can be lost after the commit. Validation errors stay `400`.
 
 ## Removed features
 

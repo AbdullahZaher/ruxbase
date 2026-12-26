@@ -523,6 +523,7 @@ func (drv *driver) NewTypedWriter(ctx context.Context, key, contentType string, 
 			ctx:  ctx,
 			File: f,
 			path: path,
+			root: drv.dir, // ruxbase: the last synced directory
 		}
 		return w, nil
 	}
@@ -536,6 +537,7 @@ func (drv *driver) NewTypedWriter(ctx context.Context, key, contentType string, 
 		ctx:        ctx,
 		f:          f,
 		path:       path,
+		root:       drv.dir, // ruxbase: the last synced directory
 		mode:       drv.opts.FileMode,
 		contentMD5: opts.ContentMD5,
 		md5hash:    md5.New(),
@@ -649,6 +651,7 @@ type writerWithSidecar struct {
 	md5hash    hash.Hash
 	f          *os.File
 	path       string
+	root       string // ruxbase: the bucket dir
 	attrs      xattrs
 	contentMD5 []byte
 	mode       os.FileMode // ruxbase: the mode of the .attrs sidecar
@@ -670,8 +673,9 @@ func (w *writerWithSidecar) Write(p []byte) (n int, err error) {
 }
 
 func (w *writerWithSidecar) Close() error {
-	err := w.f.Close()
+	err := syncClose(w.f) // ruxbase: sync
 	if err != nil {
+		_ = os.Remove(w.f.Name())
 		return err
 	}
 
@@ -700,7 +704,7 @@ func (w *writerWithSidecar) Close() error {
 		return err
 	}
 
-	return nil
+	return syncParents(w.path, w.root) // ruxbase: sync
 }
 
 // writer is a file with a temporary name until closed.
@@ -711,11 +715,13 @@ type writer struct {
 	*os.File
 	ctx  context.Context
 	path string
+	root string // ruxbase: the bucket dir
 }
 
 func (w *writer) Close() error {
-	err := w.File.Close()
+	err := syncClose(w.File) // ruxbase: sync
 	if err != nil {
+		_ = os.Remove(w.Name())
 		return err
 	}
 
@@ -730,7 +736,11 @@ func (w *writer) Close() error {
 	}
 
 	// Rename the temp file to path.
-	return os.Rename(tempname, w.path)
+	if err := os.Rename(tempname, w.path); err != nil {
+		return err
+	}
+
+	return syncParents(w.path, w.root) // ruxbase: sync
 }
 
 // -------------------------------------------------------------------

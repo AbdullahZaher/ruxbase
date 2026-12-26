@@ -1280,31 +1280,30 @@ func (app *BaseApp) NewFilesystem() (fsys *filesystem.System, err error) {
 
 	fsys.SetContext(app.Context())
 
-	// attach delete hook
-	if app.hooks._onFilesystemDelete.Length() > 0 {
-		fsys.OnDelete().BindFunc(func(originalEvent *filesystem.DeleteEvent) error {
-			appEvent := new(FilesystemDeleteEvent)
-			appEvent.DeleteEvent = originalEvent
-			appEvent.App = app
+	// ruxbase: the hooks are always attached because a backup may start
+	// while the filesystem is already in use
 
-			return app.hooks._onFilesystemDelete.Trigger(appEvent, func(fde *FilesystemDeleteEvent) error {
-				return originalEvent.Next()
-			})
+	// attach delete hook
+	fsys.OnDelete().BindFunc(func(originalEvent *filesystem.DeleteEvent) error {
+		appEvent := new(FilesystemDeleteEvent)
+		appEvent.DeleteEvent = originalEvent
+		appEvent.App = app
+
+		return app.hooks._onFilesystemDelete.Trigger(appEvent, func(fde *FilesystemDeleteEvent) error {
+			return originalEvent.Next()
 		})
-	}
+	})
 
 	// attach write hook
-	if app.hooks._onFilesystemNewWriter.Length() > 0 {
-		fsys.OnNewWriter().BindFunc(func(originalEvent *filesystem.NewWriterEvent) error {
-			appEvent := new(FilesystemNewWriterEvent)
-			appEvent.NewWriterEvent = originalEvent
-			appEvent.App = app
+	fsys.OnNewWriter().BindFunc(func(originalEvent *filesystem.NewWriterEvent) error {
+		appEvent := new(FilesystemNewWriterEvent)
+		appEvent.NewWriterEvent = originalEvent
+		appEvent.App = app
 
-			return app.hooks._onFilesystemNewWriter.Trigger(appEvent, func(fwe *FilesystemNewWriterEvent) error {
-				return originalEvent.Next()
-			})
+		return app.hooks._onFilesystemNewWriter.Trigger(appEvent, func(fwe *FilesystemNewWriterEvent) error {
+			return originalEvent.Next()
 		})
-	}
+	})
 
 	return fsys, nil
 }
@@ -2130,7 +2129,7 @@ func (app *BaseApp) initLogger() error {
 			if !useFastBatch {
 				for _, model := range models {
 					if err := txApp.AuxSave(model); err != nil {
-						log.Println("Failed to write log", model, err)
+						log.Println("Failed to write log", err) // ruxbase: the entry can hold secrets
 					}
 				}
 				return nil
@@ -2183,6 +2182,7 @@ func (app *BaseApp) initLogger() error {
 		})
 		if err != nil {
 			log.Println("Failed to write logs batch", err)
+			printFailedLogs(logs) // ruxbase
 		}
 	}
 

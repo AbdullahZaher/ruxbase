@@ -32,6 +32,7 @@ var looseFilenameRegex = regexp.MustCompile(`^[^\./\\][^/\\]+$`)
 const (
 	deletedFilesPrefix  = internalCustomFieldKeyPrefix + "_deletedFilesPrefix_"
 	uploadedFilesPrefix = internalCustomFieldKeyPrefix + "_uploadedFilesPrefix_"
+	unknownCommitKey    = internalCustomFieldKeyPrefix + "_unknownCommit" // ruxbase: the commit error
 )
 
 var (
@@ -351,6 +352,13 @@ func (f *FileField) Intercept(
 
 		err = actionFunc()
 		if err != nil {
+			// ruxbase: without a transaction the statement commits by itself,
+			// so after a lost connection the row may exist
+			if !app.IsTransactional() && isOutcomeUnknownError(err) {
+				f.warnKeptFiles(app, record, f.extractUploadableFiles(f.toSliceValue(record.GetRaw(f.Name))), err)
+				return err
+			}
+
 			return errors.Join(err, f.afterRecordExecuteFailure(context.Background(), app, record))
 		}
 
@@ -362,6 +370,15 @@ func (f *FileField) Intercept(
 	case InterceptorActionAfterCreateError, InterceptorActionAfterUpdateError:
 		// when in transaction we assume that the error was handled by afterRecordExecuteFailure
 		if app.IsTransactional() {
+			return actionFunc()
+		}
+
+		// ruxbase: keep the files of a commit with unknown outcome
+		if commitErr, _ := record.GetRaw(unknownCommitKey).(error); commitErr != nil {
+			uploaded, _ := record.GetRaw(uploadedFilesPrefix + f.Name).([]*filesystem.File)
+			f.warnKeptFiles(app, record, uploaded, commitErr)
+			record.SetRaw(uploadedFilesPrefix+f.Name, nil)
+			record.SetRaw(deletedFilesPrefix+f.Name, nil)
 			return actionFunc()
 		}
 
@@ -401,6 +418,28 @@ func (f *FileField) Intercept(
 	default:
 		return actionFunc()
 	}
+}
+
+// ruxbase: warnKeptFiles logs the files that are not removed because the
+// record that references them may have been committed. A re-read can't prove
+// the opposite while the server may still be completing the write.
+func (f *FileField) warnKeptFiles(app App, record *Record, files []*filesystem.File, cause error) {
+	if len(files) == 0 {
+		return
+	}
+
+	names := make([]string, len(files))
+	for i, file := range files {
+		names[i] = file.Name
+	}
+
+	app.Logger().Warn(
+		"Kept the new record files because the outcome of the database write is unknown",
+		"collection", record.Collection().Name,
+		"recordId", record.Id,
+		"files", names,
+		"error", cause,
+	)
 }
 
 func (f *FileField) getLatestOldValue(app App, record *Record) any {

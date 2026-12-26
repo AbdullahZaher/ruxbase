@@ -351,6 +351,12 @@ func (app *BaseApp) registerRecordHooks() {
 	app.OnRecordAfterCreateError().Bind(&hook.Handler[*RecordErrorEvent]{
 		Id: systemHookIdRecord,
 		Func: func(e *RecordErrorEvent) error {
+			// ruxbase: the fields must not treat an unknown commit outcome as a failure
+			if isUnknownCommitError(e.Error) {
+				e.Record.SetRaw(unknownCommitKey, e.Error)
+				defer e.Record.SetRaw(unknownCommitKey, nil)
+			}
+
 			return e.Record.callFieldInterceptors(
 				e.App,
 				InterceptorActionAfterCreateError,
@@ -401,6 +407,12 @@ func (app *BaseApp) registerRecordHooks() {
 	app.OnRecordAfterUpdateError().Bind(&hook.Handler[*RecordErrorEvent]{
 		Id: systemHookIdRecord,
 		Func: func(e *RecordErrorEvent) error {
+			// ruxbase: the fields must not treat an unknown commit outcome as a failure
+			if isUnknownCommitError(e.Error) {
+				e.Record.SetRaw(unknownCommitKey, e.Error)
+				defer e.Record.SetRaw(unknownCommitKey, nil)
+			}
+
 			return e.Record.callFieldInterceptors(
 				e.App,
 				InterceptorActionAfterUpdateError,

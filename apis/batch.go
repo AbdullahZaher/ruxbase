@@ -160,6 +160,11 @@ func batchTransaction(e *core.RequestEvent) error {
 		}
 
 		if err := bp.Process(e.Batch, txTimeout); err != nil {
+			// ruxbase: the database failures are not reported as invalid requests
+			if bp.unavailable || core.IsDBUnavailableError(err) {
+				return e.Error(http.StatusServiceUnavailable, "Batch transaction failed.", err)
+			}
+
 			return firstApiError(err, e.BadRequestError("Batch transaction failed.", err))
 		}
 
@@ -173,6 +178,7 @@ type batchProcessor struct {
 	infoContext string
 	results     []*BatchRequestResult
 	failedIndex int
+	unavailable bool // ruxbase: a request failed with 503
 	errCh       chan error
 	stopCh      chan struct{}
 }
@@ -191,21 +197,36 @@ func (p *batchProcessor) Process(batch []*core.InternalRequest, timeout time.Dur
 	p.errCh = make(chan error, 1)
 
 	return p.app.RunInTransaction(func(txApp core.App) error {
+		// ruxbase: the worker must stop before the rollback callbacks reset
+		// the records that it may still be using
+		done := make(chan struct{})
+		if p.app.IsTransactional() {
+			// the outer transaction continues, so wait before returning to it
+			defer func() { <-done }()
+		} else {
+			// wait after the rollback has released the locks
+			txApp.TxInfo().BeforeComplete(func() { <-done })
+		}
+
 		// used to interupts the recursive processing calls in case of a timeout or connection close
 		defer func() {
 			p.stopCh <- struct{}{}
 		}()
 
 		routine.FireAndForget(func() {
+			defer close(done) // ruxbase
+
 			err := p.process(txApp, batch, 0)
 
 			if err != nil {
+				apiErr := router.ToApiError(err)
+				p.unavailable = apiErr.Status == http.StatusServiceUnavailable // ruxbase
 				err = validation.Errors{
 					"requests": validation.Errors{
 						strconv.Itoa(p.failedIndex): &BatchResponseError{
 							code:    "batch_request_failed",
 							message: "Batch request failed.",
-							err:     router.ToApiError(err),
+							err:     apiErr,
 						},
 					},
 				}
