@@ -323,8 +323,87 @@ grants. Nothing exploitable was found, but start the app promptly after a restor
 
 ## SQL RPC function names
 
-A function is exposed and called by its schema and name. A name is rejected when it has
-several overloads in one schema, or exists in several schemas and no `schema` was given
-when it was exposed. An exposed function stops being callable if a later change makes its
-name ambiguous or if the registry names a schema that does not have it. To restore it,
-remove or rename the other function, or expose it again with the right `schema`.
+A function is exposed and called by its schema and name:
+
+- The name must match exactly one function. Overloads are rejected.
+- A name that exists in several schemas needs `"schema"` in the expose request.
+- Calls run `schema.name` from the registry. `search_path` no longer chooses the function.
+- A later change that makes the name ambiguous, or removes the function from the
+  registered schema, stops the calls.
+
+| Request | Response for an affected name |
+| --- | --- |
+| `POST /api/ruxbase/rpc/{name}` | `404`, not found or not exposed |
+| `GET /api/ruxbase/rpc/functions/{name}` | `400` when ambiguous, `404` when missing |
+| `POST /api/ruxbase/rpc/expose` | `400` |
+
+### Check exposures before and after upgrading
+
+This query only reads. Run it in the Ruxbase database with the application role. An error
+that `_rpc_functions` does not exist means nothing was ever exposed.
+
+<!-- rpc-upgrade-diagnostic -->
+```sql
+SELECT r.name, r.schema,
+  CASE
+    WHEN f.total = 0 THEN 'missing'
+    WHEN f.here = 0 THEN 'wrong schema'
+    WHEN f.here > 1 THEN 'overloaded'
+    WHEN translate(r.schema, '"\{}[]', '') <> r.schema THEN 'unsupported schema name'
+    WHEN NOT f.plain THEN 'not a function'
+    WHEN f.total > f.here THEN 'check: same name in another schema'
+    ELSE 'ok'
+  END AS status,
+  f.signatures
+FROM _rpc_functions r
+CROSS JOIN LATERAL (
+  SELECT count(*) AS total,
+    count(*) FILTER (WHERE n.nspname = r.schema) AS here,
+    coalesce(bool_and(p.prokind = 'f') FILTER (WHERE n.nspname = r.schema), false) AS plain,
+    string_agg(format('%I.%I(%s)', n.nspname, p.proname,
+      pg_get_function_identity_arguments(p.oid)), '; ' ORDER BY n.nspname, p.oid) AS signatures
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE p.proname = r.name AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+) f
+ORDER BY r.name;
+```
+
+### Fix an affected exposure
+
+Ruxbase changes nothing by itself. Test a fix on a copy of the database first.
+
+| Status | Meaning | Fix |
+| --- | --- | --- |
+| `missing` | No function has this name | Recreate it, or unexpose the name |
+| `wrong schema` | It exists, but not in the registered schema | Expose it again with the right `schema` |
+| `overloaded` | Several functions in the registered schema | Give each one its own name |
+| `unsupported schema name` | The schema name has `"`, `\`, braces or brackets | Move or wrap the function in a plainly named schema, then expose it again |
+| `not a function` | A procedure, aggregate or window function, which cannot be called this way | Wrap it in a function, or unexpose it |
+| `check: same name in another schema` | Calls now run the registered one. An earlier version may have run another | Confirm that the registered function is the one you want |
+
+For overloads, rename all but one, after checking what else calls them:
+
+```sql
+ALTER FUNCTION public.report(integer) RENAME TO report_by_id;
+```
+
+Exposing again replaces the access rule, so send the rule you want to keep. Without
+`accessRule` only superusers can call the function.
+
+```bash
+curl -X POST "$RUXBASE_URL/api/ruxbase/rpc/expose" \
+  -H "Authorization: $SUPERUSER_TOKEN" -H "Content-Type: application/json" \
+  -d '{"functionName":"report","schema":"reporting","accessRule":"@request.auth.id != \"\""}'
+
+curl -X POST "$RUXBASE_URL/api/ruxbase/rpc/unexpose" \
+  -H "Authorization: $SUPERUSER_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"old_report"}'
+```
+
+## Unread metrics
+
+A value that cannot be read is not reported as zero. It is listed in `metrics.unavailable`,
+raises the `metrics_unavailable` warning in `GET /api/ops/alerts` and the studio overview,
+and its Prometheus series is left out. Alert on an absent series as well as on its value.
+`GET /api/ops/capacity` fails when `max_connections` cannot be read.

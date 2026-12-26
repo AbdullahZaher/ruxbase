@@ -1,3 +1,20 @@
+## Unreleased
+
+- **Action required:** SQL RPC functions are resolved by schema and name. An exposed
+  function with overloads stops being callable, and a name in several schemas runs the
+  registered one instead of the one found by `search_path`. Run the read-only
+  [upgrade check](docs/OPERATIONS.md#check-exposures-before-and-after-upgrading) first.
+- Operations: unread values raise `metrics_unavailable` and their Prometheus series are
+  omitted instead of showing zero. `GET /api/ops/capacity` fails instead of assuming a
+  connection limit.
+- Starters: the list stays in sync across windows, a revoked session signs out, and typed
+  form values are cleared when the identity ends.
+- SQL Console: read-only browser of table and function metadata, with search,
+  extension ownership, schema-qualified foreign keys and copyable names. The
+  dialog covers the `public` schema.
+- Getting started: the first-superuser link prints a local address instead of
+  `0.0.0.0`, and `ruxbase-doctor` explains why a check failed.
+
 ## Ruxbase v0.43.4
 
 - Security: realtime delete events and delta sync fail closed: a deleted record whose access
