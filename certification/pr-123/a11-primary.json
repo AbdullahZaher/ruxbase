@@ -1,0 +1,250 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 123,
+  "role": "primary",
+  "candidate": {
+    "commit": "09b09f3f8ccf861161bb9ea1ce6aa86a722354ce",
+    "tree": "7f42cfd0a894285602f13bf5a512418cdd3e701c",
+    "base": "21b31ca5dcf01adc25dce9e8b06f4550f07872f5"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "26227B8E-AA04-452A-B6EB-24B946F85258",
+    "invoked_at": "2026-12-26T10:06:30Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "873bc86a-b3fc-437e-ac1f-43e1b3b24930"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "Starters, operational metrics, RPC metadata, dashboard, CI and docs. ui/dist verified by an identical rebuild, not read line by line."
+  },
+  "inspected_files": [
+    ".github/workflows/docs-starters.yml",
+    "README.md",
+    "apis/sql_rpc.go",
+    "core/control_plane.go",
+    "core/ops.go",
+    "core/ops_unavailable_test.go",
+    "core/sql_rpc.go",
+    "docs/COMPATIBILITY.md",
+    "docs/OPERATIONS.md",
+    "docs/contracts/reference.json",
+    "docs/public/getting-started/create-app.md",
+    "docs/public/tutorials/starter-nextjs.md",
+    "docs/public/tutorials/starter-react.md",
+    "scripts/check-starter-browser.mjs",
+    "scripts/test-create-ruxbase-app.mjs",
+    "scripts/test-starter-live-list.mjs",
+    "scripts/test-studio-panels.mjs",
+    "starters/nextjs/README.md",
+    "starters/nextjs/next.config.mjs",
+    "starters/nextjs/src/App.jsx",
+    "starters/nextjs/src/liveList.js",
+    "starters/react/README.md",
+    "starters/react/package-lock.json",
+    "starters/react/src/App.jsx",
+    "starters/react/src/liveList.js",
+    "tests/e2e/sql_rpc_listing_test.go",
+    "ui/dist/assets/index-4iyGxFJJ.js",
+    "ui/dist/assets/index-CDaTPlU1.js",
+    "ui/dist/assets/pageConfirmEmailChange-Cog-2NMn.js",
+    "ui/dist/assets/pageConfirmEmailChange-DH-z6n8z.js",
+    "ui/dist/assets/pageConfirmPasswordReset-Bd6QCjmv.js",
+    "ui/dist/assets/pageConfirmPasswordReset-DZ0qigIJ.js",
+    "ui/dist/assets/pageConfirmVerification-B7VsnGCr.js",
+    "ui/dist/assets/pageConfirmVerification-uTfFNf4c.js",
+    "ui/dist/assets/pageInstaller-Cpx4egxN.js",
+    "ui/dist/assets/pageInstaller-DzxBF-Gw.js",
+    "ui/dist/index.html",
+    "ui/src/settings/operations/metricRows.js",
+    "ui/src/settings/operations/pageOperations.js",
+    "ui/src/settings/operations/panelLoader.js",
+    "ui/src/settings/sql/dbObjects.js",
+    "ui/src/settings/sql/dbObjectsModal.js",
+    "ui/src/settings/sql/pageSQLConsole.js"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-123/a11-primary.md",
+      "sha256": "282d51bb8c650d469da3714be187eb1bc3bb70b5a5cbf03c409785f50b6e8b8c"
+    },
+    {
+      "ref": "local log (not committed): core17.txt",
+      "sha256": "dfa56366a1b05c67e618611fe466f4d38a2f183dc0f4f77a4fecf4c685b69717"
+    },
+    {
+      "ref": "local log (not committed): core18.txt",
+      "sha256": "9f5b59596599c31dcbff170f44b54b631a18fad0ea3310fbb722dc4896bd3f53"
+    },
+    {
+      "ref": "local log (not committed): e2e17.txt",
+      "sha256": "2b12d942e46ac2a0173319c8347d52592946634b2d00bf0eef703e5e0c62dac7"
+    },
+    {
+      "ref": "local log (not committed): e2e18.txt",
+      "sha256": "cae6330f9516500cb59a62a4fd3e9940219906b53382411f750f67176ef9faed"
+    },
+    {
+      "ref": "local log (not committed): apis17.txt",
+      "sha256": "7a61bc8cfc0d671fa4c332d83ed428674c10577f35eeb7c813ccdd31390361d6"
+    },
+    {
+      "ref": "local log (not committed): apis18.txt",
+      "sha256": "f94b444d97c54417034d5f818021ff834042ff9689c7231f1cd438dfe2d0dd1b"
+    },
+    {
+      "ref": "local log (not committed): probe_test.go",
+      "sha256": "c31b9b096bff4d50520a9e60e8fb98bfb00559505c130432f7d05afe00195132"
+    },
+    {
+      "ref": "local log (not committed): probe.mjs",
+      "sha256": "0cded764e8825f6804259a9d7b2252383fbf2188c48b2ff4dc55533068cfa19c"
+    },
+    {
+      "ref": "local log (not committed): run-react.log",
+      "sha256": "bf32ed881f10e915a93de15444db0aa5f0a841ed5dca8156dd95bd60cbdd1b6d"
+    },
+    {
+      "ref": "local log (not committed): run-next-probe.log",
+      "sha256": "52bbf8342c887fdeb2791c691e385632410c5755c0ba776f78724b8ce52dc592"
+    },
+    {
+      "ref": "local log (not committed): run-next-repo.log",
+      "sha256": "1fac4f8834a8cccc80242706db8b726a2e448e433d898fbb7f3948768057182c"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go vet ./core ./apis ./tests/e2e; gofmt -l; scripts/check-sql-patterns.sh",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./core -run 'Ops|Studio|Unavailable|Capacity|Overview|Control' (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./tests/e2e -run 'RPC|Ops|Table|Security|Release|Authorization|Studio|ControlPlane' (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./apis -run 'Ops|Studio|RPC|Table|Realtime|ControlPlane|SQL' (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own Go probe through go test -overlay (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "node --test scripts/test-create-ruxbase-app.mjs scripts/test-ruxbase-doctor.mjs scripts/test-studio-panels.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "node scripts/check-starter-locks.mjs; node scripts/check-documentation-status.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "npm ci and build of ui from the candidate export, diff -r against committed ui/dist",
+      "outcome": "pass"
+    },
+    {
+      "command": "node scripts/check-starter-browser.mjs against generated React and Next.js starters",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own headless Chrome probe of both starters: isolation, late responses, revocation, form state, guest access",
+      "outcome": "pass"
+    },
+    {
+      "command": "Full Go suites, race detector and SDK suite",
+      "outcome": "not_run",
+      "reason": "Left to mandatory GitHub CI as the owner directed"
+    },
+    {
+      "command": "Live replication cluster with a failing slot query",
+      "outcome": "not_run",
+      "reason": "Reviewed in source and by unit test"
+    },
+    {
+      "command": "Load tests and benchmarks",
+      "outcome": "not_run",
+      "reason": "Excluded by the task"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Starter form values survived a session end"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Capacity budget assumed 100 connections"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Failed slot query with the hooks source was not named as unavailable"
+    },
+    {
+      "id": "S-2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Refusal of ambiguous exposed functions was not documented"
+    },
+    {
+      "id": "S-4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Schema names that cannot be quoted could be exposed"
+    },
+    {
+      "id": "F4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Generated JS hook types not regenerated for the new field and error value"
+    },
+    {
+      "id": "F5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "ListRPCFunctions ignores an error of the exposure count (predates the change)"
+    },
+    {
+      "id": "F6",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Operations guide does not mention metrics_unavailable or absent Prometheus series"
+    }
+  ],
+  "limitations": [
+    "Full suites, race detector, SDK suite, load tests and benchmarks were not run locally; CI jobs test (17) and test (18) were pending when last read.",
+    "Slot query failure was not exercised on a live cluster.",
+    "The dashboard was not driven in a browser in this round.",
+    "Generated ui/dist assets were verified by an identical rebuild, not by reading.",
+    "Browser checks used headless Chrome on macOS only."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-123/a11-primary.md",
+    "sha256": "282d51bb8c650d469da3714be187eb1bc3bb70b5a5cbf03c409785f50b6e8b8c"
+  }
+}

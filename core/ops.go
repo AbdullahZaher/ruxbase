@@ -10,6 +10,7 @@ import (
 	"path"
 	"runtime"
 	"runtime/metrics"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -77,6 +78,8 @@ type OpsMetricsSnapshot struct {
 	Database  OpsDatabaseMetrics `json:"database"`
 	Jobs      OpsJobsMetrics     `json:"jobs"`
 	Cluster   OpsClusterMetrics  `json:"cluster"`
+	// Unavailable names the values whose query failed; their zero means unknown.
+	Unavailable []string `json:"unavailable,omitempty"`
 }
 
 // OpsAlert represents an actionable operational condition.
@@ -161,14 +164,21 @@ func CollectOpsMetrics(ctx context.Context, app App) (*OpsMetricsSnapshot, error
 		}
 	}
 
-	_ = app.DB().NewQuery("SELECT pg_database_size(current_database())").WithContext(ctx).Row(&snap.Database.SizeBytes)
-	_ = app.DB().NewQuery("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()").WithContext(ctx).Row(&snap.Database.ActiveBackends)
+	missing := func(name string, err error) {
+		if err != nil {
+			snap.Unavailable = append(snap.Unavailable, name)
+		}
+	}
+	missing("databaseSize", app.DB().NewQuery("SELECT pg_database_size(current_database())").WithContext(ctx).Row(&snap.Database.SizeBytes))
+	missing("activeBackends", app.DB().NewQuery("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()").WithContext(ctx).Row(&snap.Database.ActiveBackends))
 
 	var jobRows []struct {
 		Status string `db:"status"`
 		Count  int    `db:"cnt"`
 	}
-	if err := app.DB().NewQuery("SELECT [[status]], count(*) AS [[cnt]] FROM {{_jobs}} GROUP BY [[status]]").WithContext(ctx).All(&jobRows); err == nil {
+	err := app.DB().NewQuery("SELECT [[status]], count(*) AS [[cnt]] FROM {{_jobs}} GROUP BY [[status]]").WithContext(ctx).All(&jobRows)
+	missing("jobs", err)
+	if err == nil {
 		for _, r := range jobRows {
 			switch r.Status {
 			case JobStatusPending:
@@ -187,7 +197,9 @@ func CollectOpsMetrics(ctx context.Context, app App) (*OpsMetricsSnapshot, error
 		Status string `db:"status"`
 		Count  int    `db:"cnt"`
 	}
-	if err := app.DB().NewQuery("SELECT [[status]], count(*) AS [[cnt]] FROM {{_outbox_events}} GROUP BY [[status]]").WithContext(ctx).All(&outboxRows); err == nil {
+	err = app.DB().NewQuery("SELECT [[status]], count(*) AS [[cnt]] FROM {{_outbox_events}} GROUP BY [[status]]").WithContext(ctx).All(&outboxRows)
+	missing("outbox", err)
+	if err == nil {
 		for _, r := range outboxRows {
 			switch r.Status {
 			case OutboxStatusPending:
@@ -198,7 +210,14 @@ func CollectOpsMetrics(ctx context.Context, app App) (*OpsMetricsSnapshot, error
 		}
 	}
 
-	if slotMetrics, err := app.Cluster().SlotMetrics(ctx); err == nil && slotMetrics != nil {
+	slotMetrics, err := app.Cluster().SlotMetrics(ctx)
+	// The replication source must have a slot to measure. Other cluster nodes
+	// may see none, but a failed query is still unknown. A single node has no pool.
+	replication := snap.Cluster.RealtimeSource == "replication"
+	if (err != nil && (replication || snap.Cluster.Enabled)) || (replication && slotMetrics == nil) {
+		snap.Unavailable = append(snap.Unavailable, "retainedWAL")
+	}
+	if err == nil && slotMetrics != nil {
 		snap.Cluster.RetainedWALBytes = slotMetrics.RetainedBytes
 	}
 
@@ -212,6 +231,12 @@ func FormatPrometheusMetrics(snap *OpsMetricsSnapshot) string {
 	writeGauge := func(name, help string, val any) {
 		fmt.Fprintf(&b, "# HELP %s %s\n# TYPE %s gauge\n%s %v\n", name, help, name, name, val)
 	}
+	// an unknown value is left out, because 0 would read as healthy
+	writeQueried := func(source, name, help string, val any) {
+		if !slices.Contains(snap.Unavailable, source) {
+			writeGauge(name, help, val)
+		}
+	}
 
 	writeGauge("ruxbase_runtime_goroutines", "Current number of goroutines.", snap.Runtime.Goroutines)
 	writeGauge("ruxbase_runtime_heap_alloc_bytes", "Bytes of allocated heap objects.", snap.Runtime.HeapAllocBytes)
@@ -220,20 +245,25 @@ func FormatPrometheusMetrics(snap *OpsMetricsSnapshot) string {
 	writeGauge("ruxbase_runtime_heap_sys_bytes", "Bytes of heap memory obtained from the OS.", snap.Runtime.HeapSysBytes)
 	writeGauge("ruxbase_runtime_num_gc", "Total number of completed GC cycles.", snap.Runtime.NumGC)
 	writeGauge("ruxbase_runtime_gc_pause_total_ns", "Cumulative GC stop-the-world pause nanoseconds.", snap.Runtime.PauseTotalNs)
-	writeGauge("ruxbase_runtime_rss_bytes", "Process resident set size in bytes (when available).", snap.Runtime.RSSBytes)
-	writeGauge("ruxbase_runtime_open_fds", "Current open file descriptors (when available).", snap.Runtime.OpenFDs)
+	// 0 means the platform has no /proc to read these from
+	if snap.Runtime.RSSBytes > 0 {
+		writeGauge("ruxbase_runtime_rss_bytes", "Process resident set size in bytes (when available).", snap.Runtime.RSSBytes)
+	}
+	if snap.Runtime.OpenFDs > 0 {
+		writeGauge("ruxbase_runtime_open_fds", "Current open file descriptors (when available).", snap.Runtime.OpenFDs)
+	}
 	writeGauge("ruxbase_db_pool_max_open", "Configured maximum open DB connections.", snap.DBPool.MaxOpenConnections)
 	writeGauge("ruxbase_db_pool_in_use", "DB connections currently in use.", snap.DBPool.InUse)
 	writeGauge("ruxbase_db_pool_idle", "Idle DB connections in pool.", snap.DBPool.Idle)
 	writeGauge("ruxbase_db_pool_wait_count", "Total number of connections waited for.", snap.DBPool.WaitCount)
-	writeGauge("ruxbase_db_size_bytes", "Current PostgreSQL database size in bytes.", snap.Database.SizeBytes)
-	writeGauge("ruxbase_db_active_backends", "Active backends connected to this database.", snap.Database.ActiveBackends)
-	writeGauge("ruxbase_jobs_pending", "Pending durable jobs.", snap.Jobs.Pending)
-	writeGauge("ruxbase_jobs_failed", "Failed jobs awaiting backoff retry.", snap.Jobs.Failed)
-	writeGauge("ruxbase_jobs_dead", "Dead-letter queue jobs requiring operator review.", snap.Jobs.Dead)
-	writeGauge("ruxbase_outbox_pending", "Pending transactional outbox events.", snap.Jobs.OutboxPending)
-	writeGauge("ruxbase_outbox_failed", "Failed transactional outbox events.", snap.Jobs.OutboxFailed)
-	writeGauge("ruxbase_cluster_retained_wal_bytes", "PostgreSQL replication slot retained WAL bytes.", snap.Cluster.RetainedWALBytes)
+	writeQueried("databaseSize", "ruxbase_db_size_bytes", "Current PostgreSQL database size in bytes.", snap.Database.SizeBytes)
+	writeQueried("activeBackends", "ruxbase_db_active_backends", "Active backends connected to this database.", snap.Database.ActiveBackends)
+	writeQueried("jobs", "ruxbase_jobs_pending", "Pending durable jobs.", snap.Jobs.Pending)
+	writeQueried("jobs", "ruxbase_jobs_failed", "Failed jobs awaiting backoff retry.", snap.Jobs.Failed)
+	writeQueried("jobs", "ruxbase_jobs_dead", "Dead-letter queue jobs requiring operator review.", snap.Jobs.Dead)
+	writeQueried("outbox", "ruxbase_outbox_pending", "Pending transactional outbox events.", snap.Jobs.OutboxPending)
+	writeQueried("outbox", "ruxbase_outbox_failed", "Failed transactional outbox events.", snap.Jobs.OutboxFailed)
+	writeQueried("retainedWAL", "ruxbase_cluster_retained_wal_bytes", "PostgreSQL replication slot retained WAL bytes.", snap.Cluster.RetainedWALBytes)
 
 	return b.String()
 }
@@ -241,6 +271,15 @@ func FormatPrometheusMetrics(snap *OpsMetricsSnapshot) string {
 // EvaluateOpsAlerts evaluates actionable operational alerts from the current metrics snapshot.
 func EvaluateOpsAlerts(snap *OpsMetricsSnapshot) []OpsAlert {
 	alerts := []OpsAlert{}
+
+	if len(snap.Unavailable) > 0 {
+		alerts = append(alerts, OpsAlert{
+			Code:        "metrics_unavailable",
+			Severity:    "warning",
+			Message:     "Some values could not be read, so their alerts are not evaluated: " + strings.Join(snap.Unavailable, ", "),
+			Remediation: "Check PostgreSQL connectivity and the server logs, then reload.",
+		})
+	}
 
 	if snap.Jobs.Dead > 0 {
 		alerts = append(alerts, OpsAlert{
@@ -318,12 +357,14 @@ func EvaluateCapacityBudget(ctx context.Context, app App) (*CapacityBudgetReport
 	perNode := mainMax + auxMax + listenConns
 	standard3Node := (perNode * 3) + replConns
 
-	serverMax := 100
 	var maxConnsStr string
-	if err := app.DB().NewQuery("SHOW max_connections").WithContext(ctx).Row(&maxConnsStr); err == nil {
-		if parsed, convErr := strconv.Atoi(strings.TrimSpace(maxConnsStr)); convErr == nil && parsed > 0 {
-			serverMax = parsed
-		}
+	// an assumed limit could report a budget that doesn't fit as healthy
+	if err := app.DB().NewQuery("SHOW max_connections").WithContext(ctx).Row(&maxConnsStr); err != nil {
+		return nil, fmt.Errorf("failed to read max_connections: %w", err)
+	}
+	serverMax, err := strconv.Atoi(strings.TrimSpace(maxConnsStr))
+	if err != nil {
+		return nil, fmt.Errorf("unexpected max_connections %q: %w", maxConnsStr, err)
 	}
 
 	profile := "Lite (Single Node)"
@@ -428,7 +469,14 @@ func CheckReleaseBlockers(ctx context.Context, app App) (*ReleaseBlockerReport, 
 		Name     string `db:"name"`
 		Etag     string `db:"etag"`
 	}
-	if err := app.DB().NewQuery("SELECT [[bucket_id]], [[name]], [[etag]] FROM {{_storage_objects}}").WithContext(ctx).All(&objects); err == nil && len(objects) > 0 {
+	if err := app.DB().NewQuery("SELECT [[bucket_id]], [[name]], [[etag]] FROM {{_storage_objects}}").WithContext(ctx).All(&objects); err != nil {
+		report.Passed = false
+		report.Findings = append(report.Findings, ReleaseBlockerFinding{
+			Code:    "storage_metadata_unreadable",
+			Detail:  fmt.Sprintf("failed reading _storage_objects: %v", err),
+			Blocked: true,
+		})
+	} else if len(objects) > 0 {
 		fsys, fsErr := app.NewFilesystem()
 		if fsErr != nil {
 			report.Passed = false

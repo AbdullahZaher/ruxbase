@@ -154,17 +154,26 @@ func GetStudioOverview(ctx context.Context, app App) (*StudioOverview, error) {
 		return nil, err
 	}
 
-	alerts := EvaluateOpsAlerts(snap)
-	blockers, _ := CheckReleaseBlockers(ctx, app)
+	blockers, err := CheckReleaseBlockers(ctx, app)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check release blockers: %w", err)
+	}
+
+	// a failed count is named in the snapshot, so it isn't read as zero
+	missing := func(name string, err error) {
+		if err != nil {
+			snap.Unavailable = append(snap.Unavailable, name)
+		}
+	}
 
 	var migrationsCount int
-	_ = app.DB().NewQuery("SELECT count(*) FROM {{_migrations}}").WithContext(ctx).Row(&migrationsCount)
+	missing("migrations", app.DB().NewQuery("SELECT count(*) FROM {{_migrations}}").WithContext(ctx).Row(&migrationsCount))
 
 	var collectionsCount int
-	_ = app.DB().NewQuery("SELECT count(*) FROM {{_collections}}").WithContext(ctx).Row(&collectionsCount)
+	missing("collections", app.DB().NewQuery("SELECT count(*) FROM {{_collections}}").WithContext(ctx).Row(&collectionsCount))
 
 	var buckets []StudioBucketSummary
-	_ = app.DB().NewQuery(`
+	missing("buckets", app.DB().NewQuery(`
 		SELECT b.[[id]], b.[[name]], b.[[public]],
 		       count(o.[[id]]) AS [[objects]],
 		       COALESCE(sum(o.[[size]]), 0) AS [[total_bytes]]
@@ -172,7 +181,7 @@ func GetStudioOverview(ctx context.Context, app App) (*StudioOverview, error) {
 		LEFT JOIN {{_storage_objects}} o ON o.[[bucket_id]] = b.[[id]]
 		GROUP BY b.[[id]], b.[[name]], b.[[public]]
 		ORDER BY b.[[name]] ASC
-	`).WithContext(ctx).All(&buckets)
+	`).WithContext(ctx).All(&buckets))
 
 	if buckets == nil {
 		buckets = []StudioBucketSummary{}
@@ -182,7 +191,7 @@ func GetStudioOverview(ctx context.Context, app App) (*StudioOverview, error) {
 		MigrationsApplied: migrationsCount,
 		CollectionsCount:  collectionsCount,
 		Metrics:           snap,
-		Alerts:            alerts,
+		Alerts:            EvaluateOpsAlerts(snap),
 		ReleaseBlockers:   blockers,
 		Buckets:           buckets,
 	}, nil

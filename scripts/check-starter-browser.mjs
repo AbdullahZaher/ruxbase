@@ -69,12 +69,30 @@ try{
  await setInput("title",draftName);
  await evaluate('document.querySelector("form").requestSubmit()');
  await until(()=>evaluate(`Array.from(document.querySelectorAll("[data-testid=posts] li")).some(x=>x.textContent.includes(${JSON.stringify(draftName)}))`),"new private draft");
+ // A change made elsewhere must arrive over the proxied realtime stream,
+ // without a click or a reload. Wait first so this window's own reloads are done.
+ await sleep(3000);
+ const api=async(path,body,token)=>{
+  const response=await fetch(origin+path,{method:"POST",headers:{"Content-Type":"application/json",...(token&&{Authorization:token})},body:JSON.stringify(body)});
+  assert.ok(response.ok,path+" answered "+response.status);return response.json();
+ };
+ const session=await api("/api/collections/users/auth-with-password",{identity:email,password});
+ const elsewhere=draftName+"-elsewhere";
+ await api("/api/collections/posts/records",{title:elsewhere,published:false,author:session.record.id},session.token);
+ await until(()=>evaluate(`Array.from(document.querySelectorAll("[data-testid=posts] li")).some(x=>x.textContent.includes(${JSON.stringify(elsewhere)}))`),"change made elsewhere",20000);
+ await setInput("title","unsent "+draftName);
  await evaluate('Array.from(document.querySelectorAll("button")).find(x=>x.textContent.trim()==="Sign out").click()');
  await until(()=>evaluate('!document.querySelector("[data-testid=signed-in]")'),"user logout");
+ // Nothing the previous user typed may be left for the next one.
+ assert.deepEqual(await evaluate('["email","password"].map(id=>document.getElementById(id).value)'),["",""],"Sign-in form kept the previous user");
  await until(()=>evaluate(`!Array.from(document.querySelectorAll("[data-testid=posts] li")).some(x=>x.textContent.includes(${JSON.stringify(draftName)}))`),"draft not exposed after sign-out");
+ await setInput("email",email);await setInput("password",password);
+ await evaluate('document.querySelector("form").requestSubmit()');
+ await until(()=>evaluate('!!document.querySelector("[data-testid=signed-in]")'),"second sign-in");
+ assert.equal(await evaluate('document.getElementById("title").value'),"","Unsent draft survived sign-out");
  assert.deepEqual(await evaluate('Object.keys(localStorage).filter(k=>/pocketbase|auth|token/i.test(k))'),[],"Unexpected persistent browser token");
  assert.deepEqual(failures,[],"Uncaught browser exceptions");
- console.log("Starter browser PASS:",origin,"health, black/white theme, ordinary user login, owner draft, logout isolation.");
+ console.log("Starter browser PASS:",origin,"health, black/white theme, ordinary user login, owner draft, live update from elsewhere, logout isolation.");
 }catch(error){
   let body="not available";
   try { body=await diagnostics(); }catch{}

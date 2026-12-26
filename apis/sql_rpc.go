@@ -50,6 +50,9 @@ func rpcFunctionDetail(e *core.RequestEvent) error {
 
 	name := e.Request.PathValue("name")
 	fn, err := e.App.IntrospectRPCFunction(name)
+	if errors.Is(err, core.ErrRPCAmbiguous) {
+		return e.BadRequestError("The function name matches more than one function.", err)
+	}
 	if err != nil {
 		return e.NotFoundError(fmt.Sprintf("Function %q not found or not accessible.", name), err)
 	}

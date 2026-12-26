@@ -53,7 +53,7 @@ Open http://localhost:8090/_/ to initialize the administrator. The app binds to 
 node scripts/ruxbase-doctor.mjs --json
 ```
 
-Checks local Ruxbase readiness and `posts` accessibility without starting containers, requiring credentials, changing application state or contacting external URLs. See the [developer tooling guide](https://ruxbase.github.io/ruxbase/getting-started/developer-tooling/).
+Checks local Ruxbase readiness and `posts` accessibility (not rules, accounts or realtime; `ruxbase check` covers the database, and `ruxbase deploy` only prints guidance) without starting containers, requiring credentials, changing application state or contacting external URLs. See the [developer tooling guide](https://ruxbase.github.io/ruxbase/getting-started/developer-tooling/).
 
 ## Create a React or Next.js project
 
@@ -64,7 +64,7 @@ node scripts/create-ruxbase-app.mjs react my-react-app
 node scripts/create-ruxbase-app.mjs nextjs my-next-app
 ```
 
-Start Ruxbase first using the above Docker Compose Quickstart, then run `npm ci && npm run dev` in the generated project. The starter source is in `starters/react/` and `starters/nextjs/` with Compose overlays for in-repository development. Both use the SDK as an ordinary user and the approved monochrome Ruxbase identity. The templates and generator are development examples, not certified production applications.
+For one path from an empty backend to two synchronized browser windows, follow [Create an application](https://ruxbase.github.io/ruxbase/getting-started/create-app/) ([source](docs/public/getting-started/create-app.md)). Start Ruxbase first using the above Docker Compose Quickstart, then run `npm ci && npm run dev` in the generated project. The starter source is in `starters/react/` and `starters/nextjs/` with Compose overlays for in-repository development. Both use the SDK as an ordinary user and the approved monochrome Ruxbase identity. The templates and generator are development examples, not certified production applications.
 
 Developer tooling delivery and exact-commit verification are documented in the [Developer Experience status report](docs/architecture/developer-experience-status.md). This completed documentation/tooling scope does not certify the broader Wave 04 milestone or a production release.
 

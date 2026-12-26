@@ -16,6 +16,14 @@ How the compatibility is checked:
   a ruxbase server in the CI (`tests/sdk/js`): auth, records CRUD with the API
   rules, files, filters, expand and realtime.
 
+## Client libraries
+
+| Client | Tested at runtime in this repository | Code examples | Expected, not tested |
+| --- | --- | --- | --- |
+| JavaScript (`pocketbase`) | 0.29.x: compatibility suite in CI (`tests/sdk/js`). 0.28.1: the React and Next.js starters. | Dashboard API Preview, integration guides, starters | Other 0.x versions |
+| Dart (`pocketbase`) | None. There is no Dart test in this repository. | Dashboard API Preview | Upstream Dart SDK against the documented REST API |
+| Go | Ruxbase is used as a Go library; there is no official Go client SDK. | [Go extension guide](https://ruxbase.github.io/ruxbase/extend-go/overview/) | Any HTTP client against the REST API |
+
 ## Versioning
 
 Ruxbase follows **upstream-aligned versioning** tied 1:1 to the qualified PocketBase release (`v0.43.3` for this baseline). Ruxbase-only patch releases take the next unused patch number (`v0.43.4`) and keep the recorded PocketBase baseline; the number alone does not mean that PocketBase release is integrated (see `docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md` and `docs/releases/RELEASE-PROCESS.md` in the repository). The compatibility target is the PocketBase v0.43.3 REST API and the JS SDK 0.29.x; Go library consumers should pin the exact tag of a published release. Historical pre-policy Git tags (`v1.0.0`, `v1.1.0`) remain immutable archive releases anchored on PocketBase `v0.40.6`.
