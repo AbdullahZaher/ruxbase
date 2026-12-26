@@ -615,18 +615,45 @@ func (w *recordUpdateWrite) apply() {
 
 func (m *Record) rememberWrite(data map[string]any, old map[string]any) {
 	columns := make(map[string]bool, len(data))
-	for name := range data {
+	written := maps.Clone(m.writtenColumns)
+	if written == nil {
+		written = make(map[string]any, len(data))
+	}
+	for name, value := range data {
 		if name != idColumn {
 			columns[name] = true
+			written[name] = value
 		}
 	}
-
-	written := maps.Clone(columns)
-	maps.Copy(written, m.writtenColumns)
 
 	m.writtenColumns = written
 	m.lastWrite = &recordWrite{columns: columns, old: old}
 	m.patch = nil // the modifiers are applied
+}
+
+// rotateTokenKeyOfPartialSave regenerates the token key on every password or
+// email change.
+//
+// A partial save compares with what the instance last wrote, or with the loaded
+// values, and not with the stored ones, which may include concurrent changes
+// that it doesn't overwrite.
+func (m *Record) rotateTokenKeyOfPartialSave() {
+	original := m.Original()
+
+	last := func(column, loaded string) string {
+		if value, ok := m.writtenColumns[column]; ok {
+			return cast.ToString(value)
+		}
+		return loaded
+	}
+
+	const hashKey = FieldNamePassword + ":hash"
+
+	if m.TokenKey() == last(FieldNameTokenKey, original.TokenKey()) &&
+		(m.GetString(hashKey) != last(FieldNamePassword, original.GetString(hashKey)) ||
+			m.Email() != last(FieldNameEmail, original.Email())) {
+		m.RefreshTokenKey()
+	}
 }
 
 // -------------------------------------------------------------------

@@ -85,6 +85,8 @@ during the request answers `404` instead of `200`.
 - Two updates that set the same field to plain values: the last one wins.
 - `app.Save()` in Go and JS writes all columns, as in PocketBase.
   `record.IgnoreUnchangedFields(true)` limits it to the changed ones.
+- After an API update or an auth confirmation, `e.Record` keeps that setting, so
+  a later `app.Save(e.Record)` in a hook writes only the changed columns too.
 - Values computed by hooks from other fields use the record as it was loaded by
   the request. API rules and `OnRecordValidate` handlers see that value too; only
   the built-in field validators run again after the modifiers are reapplied.
@@ -93,6 +95,10 @@ during the request answers `404` instead of `200`.
   in other field types, `SaveNoValidate()` and direct SQL can still create orphans.
 - A child record saved through the global app from inside its parent's delete
   hooks waits for that delete and can't finish. Use the event's `e.App`.
+- With cascade delete, a child that removes its reference while the parent is
+  being deleted can still be deleted.
+- Concurrent deletes of records that reference each other can deadlock. The
+  database then fails one of them, which is not retried and leaves no orphan.
 
 Orphans that already exist are not repaired. This query lists them for a single
 relation field `rel` of the `posts` collection that points to `authors`:

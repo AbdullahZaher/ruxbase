@@ -52,7 +52,7 @@ type Record struct {
 
 	// ruxbase: concurrency safe writes (see record_write.go)
 	patch          *recordPatch
-	writtenColumns map[string]bool // the columns written by this instance
+	writtenColumns map[string]any // the last values written by this instance
 	lastWrite      *recordWrite
 }
 
@@ -673,7 +673,8 @@ func (m *Record) Clone() *Record {
 	newRecord.exportCustomData = m.exportCustomData
 	newRecord.ignoreEmailVisibility = m.ignoreEmailVisibility
 	newRecord.ignoreUnchangedFields = m.ignoreUnchangedFields
-	newRecord.patch = m.patch // ruxbase
+	newRecord.patch = m.patch                   // ruxbase
+	newRecord.writtenColumns = m.writtenColumns // ruxbase: never modified in place
 	newRecord.customVisibility.Reset(m.customVisibility.GetAll())
 
 	data := m.data.GetAll()
@@ -1150,7 +1151,7 @@ func (m *Record) DBExport(app App) (map[string]any, error) {
 
 		for oldK, oldV := range oldResult {
 			// ruxbase: keep the columns written earlier, eg. to save a reverted value
-			if oldK == idColumn || m.writtenColumns[oldK] {
+			if _, written := m.writtenColumns[oldK]; written || oldK == idColumn {
 				continue
 			}
 			newV, ok := result[oldK]
@@ -1509,22 +1510,21 @@ func onRecordValidate(e *RecordEvent) error {
 func onRecordSaveExecute(e *RecordEvent) error {
 	if e.Record.Collection().IsAuth() {
 		if !e.Record.IsNew() {
-			// ruxbase: a partial update compares with the loaded values, the
-			// stored ones may include changes that it doesn't overwrite
-			lastSavedRecord := e.Record.Original()
-			if !e.Record.ignoreUnchangedFields {
-				var err error
-				lastSavedRecord, err = e.App.FindRecordById(e.Record.Collection(), e.Record.Id)
+			// ruxbase: see rotateTokenKeyOfPartialSave
+			if e.Record.ignoreUnchangedFields {
+				e.Record.rotateTokenKeyOfPartialSave()
+			} else {
+				lastSavedRecord, err := e.App.FindRecordById(e.Record.Collection(), e.Record.Id)
 				if err != nil {
 					return err
 				}
-			}
 
-			// ensure that the token key is regenerated on password change or email change
-			if lastSavedRecord.TokenKey() == e.Record.TokenKey() &&
-				(lastSavedRecord.Get(FieldNamePassword) != e.Record.Get(FieldNamePassword) ||
-					lastSavedRecord.Email() != e.Record.Email()) {
-				e.Record.RefreshTokenKey()
+				// ensure that the token key is regenerated on password change or email change
+				if lastSavedRecord.TokenKey() == e.Record.TokenKey() &&
+					(lastSavedRecord.Get(FieldNamePassword) != e.Record.Get(FieldNamePassword) ||
+						lastSavedRecord.Email() != e.Record.Email()) {
+					e.Record.RefreshTokenKey()
+				}
 			}
 		}
 
