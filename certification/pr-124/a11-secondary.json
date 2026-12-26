@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 124,
+  "role": "secondary",
+  "candidate": {
+    "commit": "9d5691b0de60d975b3d4e8ae1f30a5e703c6c7b1",
+    "tree": "9eecdc0aee26a4f07eba8d8d883a4a16a902d658",
+    "base": "a149da1f550b5a61cdbd60fde5887721bb4fa40b"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "d866a471-bbe0-4d16-b517-f759fa320dca",
+    "invoked_at": "2026-12-26T11:52:32Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "873bc86a-b3fc-437e-ac1f-43e1b3b24930"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "summary": "Full PR scope. Files unchanged since 5e06e1ef988e47f2e0c6edbb559ddcebcb31b832 were inspected there; the three-file delta was inspected and tested on this candidate. ui/dist was verified by an identical rebuild, not line by line."
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "README.md",
+    "apis/serve.go",
+    "apis/serve_host_test.go",
+    "core/schema_mapping.go",
+    "core/sql_rpc.go",
+    "docs/OPERATIONS.md",
+    "docs/contracts/reference.json",
+    "docs/public/getting-started/create-app.md",
+    "docs/public/getting-started/developer-tooling.md",
+    "docs/public/quickstart.md",
+    "scripts/check-starter-browser.mjs",
+    "scripts/create-ruxbase-app.mjs",
+    "scripts/ruxbase-doctor.mjs",
+    "scripts/test-create-ruxbase-app.mjs",
+    "scripts/test-ruxbase-doctor.mjs",
+    "scripts/test-starter-live-list.mjs",
+    "scripts/test-studio-panels.mjs",
+    "starters/react/README.md",
+    "tests/e2e/metadata_browser_test.go",
+    "tests/e2e/sql_rpc_upgrade_query_test.go",
+    "ui/dist/assets/index-4iyGxFJJ.js",
+    "ui/dist/assets/index-ZLKSIWii.js",
+    "ui/dist/assets/pageConfirmEmailChange-D1AGUVBL.js",
+    "ui/dist/assets/pageConfirmEmailChange-DH-z6n8z.js",
+    "ui/dist/assets/pageConfirmPasswordReset-Bd6QCjmv.js",
+    "ui/dist/assets/pageConfirmPasswordReset-CDTEbYh7.js",
+    "ui/dist/assets/pageConfirmVerification-B7VsnGCr.js",
+    "ui/dist/assets/pageConfirmVerification-BkXr12nC.js",
+    "ui/dist/assets/pageInstaller-CKYQoffN.js",
+    "ui/dist/assets/pageInstaller-DzxBF-Gw.js",
+    "ui/dist/index.html",
+    "ui/src/settings/sql/dbObjectRows.js",
+    "ui/src/settings/sql/dbObjects.js",
+    "ui/src/settings/sql/dbObjectsModal.js"
+  ],
+  "evidence": [
+    {
+      "ref": "docs/OPERATIONS.md",
+      "sha256": "00314892c04e1028581ccbdeccb5816d23105afacff5b638c222b6d37cebb6c6"
+    },
+    {
+      "ref": "docs/contracts/reference.json",
+      "sha256": "d92140956ea0f7bc6720bf61d2f1a1222dada73ec8e0640683e6378a4e43acbf"
+    },
+    {
+      "ref": "tests/e2e/sql_rpc_upgrade_query_test.go",
+      "sha256": "31dd85941fd908b1a0e4e4ef5ad9de778d2cd0b41f5158a3bb9375e0a1b3d722"
+    },
+    {
+      "ref": "core/sql_rpc.go",
+      "sha256": "df0b9ce3a4b4bab85d2df3f1546e06789784c0468a0f3086e047e6ce3f70fa5a"
+    },
+    {
+      "ref": "scripts/check-starter-browser.mjs",
+      "sha256": "f16d886bd11ee20b50b311c20a9925bd94957100b15a323e7fbff76d54ce0489"
+    },
+    {
+      "ref": "ui/dist/index.html",
+      "sha256": "767315f7fee8fcc53dabe225d02c316ed58888e4623abf3d73382746581b8eca"
+    },
+    {
+      "ref": "ui/dist/assets/index-ZLKSIWii.js",
+      "sha256": "ae6658d866dc16df03f19d9faede1f1e7f16dbbb36a51944ddb4603ff9a3a1d2"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go vet ./tests/e2e",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 -run 'SQLRPC|RPC|MetadataBrowser' ./apis ./tests/e2e on PostgreSQL 17 (no apis test matched)",
+      "outcome": "pass"
+    },
+    {
+      "command": "same focused go test on PostgreSQL 18 (no apis test matched)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own Go probe outside the repository, PostgreSQL 17 and 18: documented query and ExecuteRPC for an aggregate, ordered-set aggregate, window function, procedure and overloads, then the documented unexpose, rename and expose sequence",
+      "outcome": "pass"
+    },
+    {
+      "command": "node scripts/check-documentation-status.mjs",
+      "outcome": "pass"
+    },
+    {
+      "command": "full Go suites and race detector",
+      "outcome": "not_run",
+      "reason": "Left to CI; its jobs for this commit had not all finished when this record was written"
+    },
+    {
+      "command": "browser, Node and ui build checks on this exact commit",
+      "outcome": "not_run",
+      "reason": "Their inputs are unchanged since 5e06e1ef988e47f2e0c6edbb559ddcebcb31b832; the earlier results are carried, not repeated"
+    },
+    {
+      "command": "Docker Compose walkthrough of the getting-started text",
+      "outcome": "not_run",
+      "reason": "Not run locally"
+    }
+  ],
+  "findings": [
+    {
+      "id": "S-1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "description": "The upgrade guide called aggregates uncallable. The query now accepts them and the text names only procedures and window functions. Confirmed with an ordinary aggregate, a procedure and a window function on both PostgreSQL versions."
+    },
+    {
+      "id": "S-2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "description": "The overload fix did not mention that the function keeping the name reuses the stored access rule. The guide now says so and tells the operator to unexpose first and expose with a reviewed rule. The sequence was executed and kept the name closed to guests throughout."
+    },
+    {
+      "id": "S-3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "description": "A wildcard bind address is printed as 127.0.0.1, so the start banner no longer hints that the server listens on all interfaces. The listener is unchanged."
+    },
+    {
+      "id": "S-4",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "description": "The reconnect browser check assumes no unrelated list reload in a 1.5 second window. The only such source is the 60 second session check. No flake was seen in six runs."
+    },
+    {
+      "id": "S-5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "description": "An ordered-set aggregate is reported as ok although a call fails because it needs WITHIN GROUP. This kind was never callable through RPC, so it is not an upgrade effect, and the call fails closed."
+    }
+  ],
+  "limitations": [
+    "Carried evidence was produced by this reviewer in this same review conversation on 5e06e1ef988e47f2e0c6edbb559ddcebcb31b832, whose tree differs from this candidate only in docs/OPERATIONS.md, docs/contracts/reference.json and tests/e2e/sql_rpc_upgrade_query_test.go.",
+    "agent.session_id was generated with uuidgen for this record, as instructed by the coordinating session. It is not a platform-issued session identifier.",
+    "The delta answers findings this reviewer raised. The reviewer suggested the direction of the wording but did not write the change.",
+    "ui/dist was verified by an identical rebuild, not read line by line.",
+    "The diagnostic was probed with synthetic registries, not with a database upgraded from a published version.",
+    "This is an agent assessment, not a human review."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-124/a11-secondary.md",
+    "sha256": "757a3d8dbb255c7eb91c06bb141bf3609e202258f4bfaa90c5af9044d8b6ac3e"
+  }
+}
