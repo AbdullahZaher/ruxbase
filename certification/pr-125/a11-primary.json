@@ -1,0 +1,191 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 125,
+  "role": "primary",
+  "candidate": {
+    "commit": "f2eb10cb1b356b1fb425f854da2a9b82f70cf507",
+    "tree": "9fb99ce975a0ac9bcb7327781c3a7545370d286f",
+    "base": "0c07d3389c20a7e827f4407b1541710fb8cced54"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "C163EA3B-9EC0-4363-81FA-A607C4EE10B5",
+    "invoked_at": "2026-12-26T13:20:44Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "873bc86a-b3fc-437e-ac1f-43e1b3b24930"
+    ]
+  },
+  "scope": {
+    "critical": true,
+    "description": "OAuth2 test isolation, SSE recovery test fixture, DateTime tests, RPC listing error handling and JS hook types."
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/record_auth_with_oauth2_test.go",
+    "bench/soak/internal/verifier/pool_evidence_runtime_test.go",
+    "core/sql_rpc.go",
+    "plugins/jsvm/internal/types/generated/types.d.ts",
+    "tests/e2e/sql_rpc_listing_test.go",
+    "tools/types/datetime_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-125/a11-primary.md",
+      "sha256": "81f879597f1b00d87a8af936e59b7699e6b5e2f3688f8d2c5c31670e24631608"
+    },
+    {
+      "ref": "local log (not committed): oauth17.log",
+      "sha256": "752b5586abd281ba12c741a7de37930cf62b22efc565cf5590c05db3b241a9c3"
+    },
+    {
+      "ref": "local log (not committed): sse17race.log",
+      "sha256": "7d58596dcec893e554c0c2ac45c906d5c70664c1e2aa901895bb6f3c558e5ae6"
+    },
+    {
+      "ref": "local log (not committed): sse18.log",
+      "sha256": "0791a054d6fac674c195834409f2b98fef36968b07f9521a8d68c214f2330b6c"
+    },
+    {
+      "ref": "local log (not committed): rpc17.log",
+      "sha256": "04062001e40a986da7325147798d433a24f58a799ac75108ed12284915c1dced"
+    },
+    {
+      "ref": "local log (not committed): rpc18.log",
+      "sha256": "69dd3dd025391f8c226e15c32fe3ab509dbceaa873f232404f4f594f58903a54"
+    },
+    {
+      "ref": "local log (not committed): dt.log",
+      "sha256": "fd1ff486f7f79c90dd320ea3f05e0582e4831fe3665b72082301d740fc83e436"
+    },
+    {
+      "ref": "local log (not committed): m1.log",
+      "sha256": "83abf08ddae52507d662dca87caa6d2841eaddf764d5a90dac343827c0641b29"
+    },
+    {
+      "ref": "local log (not committed): m2.log",
+      "sha256": "dffb5e78b73ed05f1270842d5f0be535ed7d472a4ebf97caa4e2244ad951e3d4"
+    },
+    {
+      "ref": "local log (not committed): m3.log",
+      "sha256": "59406247bd7df445c4cd0050e5bbd64c85d6ee3001fef5cedded4dd02f3e3418"
+    },
+    {
+      "ref": "local log (not committed): types.diff",
+      "sha256": "2c4ff466e02b0a1000322bf5c0edfc446aecb50f7423d704667c6b689db88e8e"
+    },
+    {
+      "ref": "local log (not committed): lint2.log",
+      "sha256": "e92606b0bf483111dff0a120c315ea165821348f31365020e2468a0059095c47"
+    },
+    {
+      "ref": "local log (not committed): ci-160607891161.log",
+      "sha256": "f9739a528592073f5ba845d2671089e81679d5a2bc801eff23f859ad3b778b2e"
+    },
+    {
+      "ref": "local log (not committed): ci-160607891159.log",
+      "sha256": "d52877fbb10c4ab90933807be6a800da3624a7f91b8553dcef0ba04431b66fb2"
+    },
+    {
+      "ref": "local log (not committed): dev-ubuntu.log",
+      "sha256": "daf99ddcaca79043f21969f6188eafa2debfaa2bfc6d8e0ad822e387bc27582a"
+    },
+    {
+      "ref": "local copy of CI artifact test-output-pg18 (not committed): strict-test-output.jsonl",
+      "sha256": "9f27b23d3357187de5fcbda3f024a8c04c909d909fe20cc6333335d5006d029f"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go test -race -count=1 ./apis -run 'OAuth2|AuthMethods|Collection.*Scaffold|OAuth2Providers' (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race -count=1 -v ./bench/soak/internal/verifier -run 'TestPostgreSQL_SSEPool(FormalRecovery|RecoveryStays)' (PostgreSQL 17, 5 subtests)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 -v ./bench/soak/internal/verifier -run 'TestPostgreSQL_SSEPool(FormalRecovery|RecoveryStays)' (PostgreSQL 18, 5 subtests)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 -v ./tests/e2e -run 'SQLRPC|RPC' (PostgreSQL 17 and 18, 10 top-level tests each)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=2000 ./tools/types -run 'TestDateTime(Value|Scan)$'",
+      "outcome": "pass"
+    },
+    {
+      "command": "Mutation in an exported copy: base core/sql_rpc.go with the new listing test; the test rejected it (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "Mutation in an exported copy: journal removal after the first planned reconnect, as before, in the new quiet-start case; it failed with the same message as CI (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "Mutation in an exported copy: server stays silent when replay is unavailable; all three recovery cases rejected it (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "make jstypes command in an exported copy, then normalized comparison of the core and apis namespaces with the candidate",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false, gofmt -l and golangci-lint -c golangci.yml on the affected packages; scripts/check-sql-patterns.sh",
+      "outcome": "pass"
+    },
+    {
+      "command": "Full Go suites on PostgreSQL 17 and 18",
+      "outcome": "not_run",
+      "reason": "Left to mandatory CI, still pending at review time"
+    },
+    {
+      "command": "Local reproduction of the OAuth2 map race",
+      "outcome": "not_run",
+      "reason": "Timing dependent; assessed from the CI crash stack and by reading all access to the map"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11P-1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "ListRPCFunctions still learns whether the registry exists from HasTable, which turns a query error into false. If only that catalog query fails and the listing succeeds, exposed functions are listed as not exposed. Found by reading, not reproduced. It predates this PR, affects the superuser listing and not call authorization, and makes the changelog line slightly broader than the fix. The count error named in the requirement is gone."
+    },
+    {
+      "id": "A11P-2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The CI job dev (ubuntu-latest) failed on this candidate because Maven Central answered 429 to the embedded PostgreSQL download. No changed file is involved. The job must pass before merge if it is a required check."
+    },
+    {
+      "id": "A11P-3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "types.d.ts is not raw generator output: a run here gives a 7316-line diff, mostly toolchain, ordering and unexported-type noise. In the core and apis namespaces nothing in the candidate is absent from the generator output, and the committed additions are the intended fields and comments."
+    }
+  ],
+  "limitations": [
+    "Full suites, SDK, platform and release checks were left to CI; test (17) and test (18) were pending when last read.",
+    "The OAuth2 race was not reproduced locally.",
+    "Why no write reached the journal during the first connections of the failed CI run was not established; a slow runner is likely.",
+    "Mutations and the race run used PostgreSQL 17 only.",
+    "The PR's getting-started walkthrough claim was not verified.",
+    "The crash stack came from a CI artifact copy already on this machine; its origin was not checked against GitHub."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-125/a11-primary.md",
+    "sha256": "81f879597f1b00d87a8af936e59b7699e6b5e2f3688f8d2c5c31670e24631608"
+  }
+}

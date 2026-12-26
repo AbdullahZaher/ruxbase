@@ -7,7 +7,10 @@ import (
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,6 +23,50 @@ import (
 )
 
 var _ auth.Provider = (*oauth2MockProvider)(nil)
+
+// Parallel tests read [auth.Providers] while they run, so the mocks are
+// registered once, before any test, and the map is never written afterwards.
+// Each test looks up its behaviour by the client id of its own collection.
+var (
+	oauth2Mocks     sync.Map // client id -> func() *oauth2MockProvider
+	oauth2MockCount atomic.Int64
+)
+
+func init() {
+	auth.Providers["test"] = func() auth.Provider { return &oauth2Dispatcher{Provider: &oauth2MockProvider{}} }
+
+	apple := auth.Providers[auth.NameApple]
+	auth.Providers[auth.NameApple] = func() auth.Provider { return &oauth2Dispatcher{Provider: apple()} }
+}
+
+// registerOAuth2Mock returns the client id that selects the mock until the test ends.
+func registerOAuth2Mock(t testing.TB, mock func() *oauth2MockProvider) string {
+	clientID := "mock-" + strconv.FormatInt(oauth2MockCount.Add(1), 10)
+	oauth2Mocks.Store(clientID, mock)
+	t.Cleanup(func() { oauth2Mocks.Delete(clientID) })
+	return clientID
+}
+
+// oauth2Dispatcher behaves as the wrapped provider unless a mock is registered
+// for its client id.
+type oauth2Dispatcher struct {
+	auth.Provider
+}
+
+func (p *oauth2Dispatcher) mock() auth.Provider {
+	if mock, ok := oauth2Mocks.Load(p.ClientId()); ok {
+		return mock.(func() *oauth2MockProvider)()
+	}
+	return p.Provider
+}
+
+func (p *oauth2Dispatcher) FetchToken(code string, opts ...oauth2.AuthCodeOption) (*oauth2.Token, error) {
+	return p.mock().FetchToken(code, opts...)
+}
+
+func (p *oauth2Dispatcher) FetchAuthUser(token *oauth2.Token) (*auth.AuthUser, error) {
+	return p.mock().FetchAuthUser(token)
+}
 
 type oauth2MockProvider struct {
 	auth.BaseProvider
@@ -153,20 +200,19 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatalf("Expected password %q to be valid", "1234567890")
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{Id: "test_id"},
 						Token:    &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				user.Collection().MFA.Enabled = false
 				user.Collection().OAuth2.Enabled = true
 				user.Collection().OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(user.Collection()); err != nil {
@@ -318,20 +364,19 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatalf("Expected password %q to be valid", "1234567890")
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{Id: "test_id"},
 						Token:    &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				user.Collection().MFA.Enabled = false
 				user.Collection().OAuth2.Enabled = true
 				user.Collection().OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(user.Collection()); err != nil {
@@ -434,20 +479,19 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal("Expected at least one non-test external auth linked")
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{Id: "test_id", Email: "test@example.com"},
 						Token:    &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				user.Collection().MFA.Enabled = false
 				user.Collection().OAuth2.Enabled = true
 				user.Collection().OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(user.Collection()); err != nil {
@@ -558,13 +602,12 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatalf("Expected password %q to be valid", "1234567890")
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{Id: "test_id", Email: "test3@example.com"},
 						Token:    &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// ensure that there is at least one other external auth different than test
 				// so that later we can verify that they are not deleted
@@ -585,7 +628,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 				user.Collection().OAuth2.Enabled = true
 				user.Collection().OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(user.Collection()); err != nil {
@@ -683,8 +726,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatalf("Expected password %q to be valid", "1234567890")
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{
 							Id:    "test_id",
@@ -692,14 +734,14 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 						},
 						Token: &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				user.Collection().MFA.Enabled = false
 				user.Collection().OAuth2.Enabled = true
 				user.Collection().OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(user.Collection()); err != nil {
@@ -804,8 +846,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatalf("Failed to restore original user tokenKey: %v", err)
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{
 							Id:    "test_id",
@@ -813,14 +854,14 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 						},
 						Token: &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				user.Collection().MFA.Enabled = false
 				user.Collection().OAuth2.Enabled = true
 				user.Collection().OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(user.Collection()); err != nil {
@@ -917,8 +958,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatalf("Expected password %q to be valid", "1234567890")
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{
 							Id:    "test_id",
@@ -926,14 +966,14 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 						},
 						Token: &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				user.Collection().MFA.Enabled = false
 				user.Collection().OAuth2.Enabled = true
 				user.Collection().OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(user.Collection()); err != nil {
@@ -1017,20 +1057,19 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{Id: "test_id"},
 						Token:    &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				usersCol.MFA.Enabled = false
 				usersCol.OAuth2.Enabled = true
 				usersCol.OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(usersCol); err != nil {
@@ -1098,20 +1137,19 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{Id: "test_id"},
 						Token:    &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				usersCol.MFA.Enabled = false
 				usersCol.OAuth2.Enabled = true
 				usersCol.OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(usersCol); err != nil {
@@ -1154,20 +1192,19 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{Id: "test_id"},
 						Token:    &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				usersCol.MFA.Enabled = false
 				usersCol.OAuth2.Enabled = true
 				usersCol.OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(usersCol); err != nil {
@@ -1217,20 +1254,19 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{Id: "test_id"},
 						Token:    &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				usersCol.MFA.Enabled = false
 				usersCol.OAuth2.Enabled = true
 				usersCol.OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(usersCol); err != nil {
@@ -1311,8 +1347,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{
 							Id:    "test_id",
@@ -1320,14 +1355,14 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 						},
 						Token: &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				usersCol.MFA.Enabled = false
 				usersCol.OAuth2.Enabled = true
 				usersCol.OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(usersCol); err != nil {
@@ -1403,8 +1438,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{
 							Id:        "oauth2_id",
@@ -1414,14 +1448,14 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 						},
 						Token: &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				usersCol.MFA.Enabled = false
 				usersCol.OAuth2.Enabled = true
 				usersCol.OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				usersCol.OAuth2.MappedFields = core.OAuth2KnownFields{
@@ -1494,8 +1528,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{
 							Id:        "oauth2_id",
@@ -1505,14 +1538,14 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 						},
 						Token: &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				usersCol.MFA.Enabled = false
 				usersCol.OAuth2.Enabled = true
 				usersCol.OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				usersCol.OAuth2.MappedFields = core.OAuth2KnownFields{
@@ -1580,8 +1613,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{
 							Id:        "oauth2_id",
@@ -1590,14 +1622,14 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 						},
 						Token: &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				usersCol.MFA.Enabled = false
 				usersCol.OAuth2.Enabled = true
 				usersCol.OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				usersCol.OAuth2.MappedFields = core.OAuth2KnownFields{
@@ -1660,8 +1692,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{
 							Id:        "oauth2_id",
@@ -1672,14 +1703,14 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 						},
 						Token: &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				usersCol.MFA.Enabled = false
 				usersCol.OAuth2.Enabled = true
 				usersCol.OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				usersCol.OAuth2.MappedFields = core.OAuth2KnownFields{
@@ -1745,8 +1776,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{
 							Id:       "oauth2_id",
@@ -1756,7 +1786,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 						},
 						Token: &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// make the username index case-insensitive to ensure that case-insensitive match is used
 				index, ok := dbutils.FindSingleColumnUniqueIndex(usersCol.Indexes, "username")
@@ -1771,7 +1801,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 				usersCol.OAuth2.Enabled = true
 				usersCol.OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				usersCol.OAuth2.MappedFields = core.OAuth2KnownFields{
@@ -1835,8 +1865,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{
 							Id:       "oauth2_id",
@@ -1846,14 +1875,14 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 						},
 						Token: &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				usersCol.MFA.Enabled = false
 				usersCol.OAuth2.Enabled = true
 				usersCol.OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				usersCol.OAuth2.MappedFields = core.OAuth2KnownFields{
@@ -1917,20 +1946,19 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{Id: "test_id"},
 						Token:    &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				// add the test provider in the collection
 				user.Collection().MFA.Enabled = false
 				user.Collection().OAuth2.Enabled = true
 				user.Collection().OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(user.Collection()); err != nil {
@@ -1983,13 +2011,12 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// register the test provider
-				auth.Providers[auth.NameApple] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{Id: "test_id"},
 						Token:    &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				if err := app.Cluster().KV().Set("@redirect_name_test_code", "test_store_name", time.Minute); err != nil {
 					t.Fatal(err)
@@ -2000,7 +2027,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 				users.OAuth2.Enabled = true
 				users.OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         auth.NameApple,
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(users); err != nil {
@@ -2033,13 +2060,12 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// register the test provider
-				auth.Providers["test"] = func() auth.Provider {
+				clientID := registerOAuth2Mock(t, func() *oauth2MockProvider {
 					return &oauth2MockProvider{
 						AuthUser: &auth.AuthUser{Id: "test_id"},
 						Token:    &oauth2.Token{AccessToken: "abc"},
 					}
-				}
+				})
 
 				if err := app.Cluster().KV().Set("@redirect_name_test_code", "test_store_name", time.Minute); err != nil {
 					t.Fatal(err)
@@ -2050,7 +2076,7 @@ func TestRecordAuthWithOAuth2(t *testing.T) {
 				users.OAuth2.Enabled = true
 				users.OAuth2.Providers = []core.OAuth2ProviderConfig{{
 					Name:         "test",
-					ClientId:     "123",
+					ClientId:     clientID,
 					ClientSecret: "456",
 				}}
 				if err := app.Save(users); err != nil {

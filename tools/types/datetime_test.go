@@ -356,6 +356,9 @@ func TestDateTimeUnmarshalJSON(t *testing.T) {
 }
 
 func TestDateTimeValue(t *testing.T) {
+	// one reading of the clock, two can straddle a millisecond
+	now := types.NowDateTime()
+
 	scenarios := []struct {
 		value    any
 		expected any
@@ -365,7 +368,7 @@ func TestDateTimeValue(t *testing.T) {
 		{"invalid", nil},
 		{1641024040, "2022-01-01 08:00:40.000Z"},
 		{"2022-01-01 11:23:45.678", "2022-01-01 11:23:45.678Z"},
-		{types.NowDateTime(), types.NowDateTime().String()},
+		{now, now.String()},
 	}
 
 	for i, s := range scenarios {
@@ -385,7 +388,13 @@ func TestDateTimeValue(t *testing.T) {
 }
 
 func TestDateTimeScan(t *testing.T) {
-	now := time.Now().UTC().Format("2006-01-02 15:04:05") // without ms part for test consistency
+	// one reading of the clock, several can straddle a second
+	current := time.Now()
+	currentDateTime, err := types.ParseDateTime(current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := current.UTC().Format("2006-01-02 15:04:05") // without ms part for test consistency
 
 	scenarios := []struct {
 		value    any
@@ -394,8 +403,8 @@ func TestDateTimeScan(t *testing.T) {
 		{nil, ""},
 		{"", ""},
 		{"invalid", ""},
-		{types.NowDateTime(), now},
-		{time.Now(), now},
+		{currentDateTime, now},
+		{current, now},
 		{1.0, ""},
 		{1641024040, "2022-01-01 08:00:40.000Z"},
 		{"2022-01-01 11:23:45.678", "2022-01-01 11:23:45.678Z"},

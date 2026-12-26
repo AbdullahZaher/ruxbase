@@ -15057,6 +15057,10 @@ namespace core {
   database: OpsDatabaseMetrics
   jobs: OpsJobsMetrics
   cluster: OpsClusterMetrics
+  /**
+   * Unavailable names the values whose query failed; their zero means unknown.
+   */
+  unavailable: Array<string>
  }
  /**
   * OpsAlert represents an actionable operational condition.
@@ -16834,6 +16838,7 @@ namespace core {
   tableSchema: string
   tableName: string
   columns: Array<string>
+  refSchema: string // schema of RefTable
   refTable: string
   refColumns: Array<string>
   onDelete: string
@@ -17489,6 +17494,10 @@ namespace core {
   paramsJSON: string
   argTypes: string
   argNamesStr: string
+  /**
+   * Extension owning the function; set only by ListRPCFunctions.
+   */
+  extension: string
  }
  /**
   * ExposeFunctionOptions defines configuration for exposing an RPC function.
@@ -17507,7 +17516,10 @@ namespace core {
  }
  interface BaseApp {
   /**
-   * IntrospectRPCFunction inspects a single named stored procedure.
+   * IntrospectRPCFunction inspects a single named stored procedure. It only reads.
+   * 
+   * A name that was exposed refers to the function in the registered schema,
+   * otherwise it must match exactly one function.
    */
   introspectRPCFunction(name: string): (RPCFunction)
  }
