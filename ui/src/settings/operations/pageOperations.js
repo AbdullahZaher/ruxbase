@@ -1,4 +1,6 @@
 import { settingsSidebar } from "../settingsSidebar";
+import { metricRows } from "./metricRows";
+import { createPanelLoader, createReplayer, jobsPath, panelState } from "./panelLoader";
 
 function statusLabelClass(status) {
     switch (String(status || "").toLowerCase()) {
@@ -22,83 +24,282 @@ function statusLabelClass(status) {
     }
 }
 
-function listSkeleton(isLoading, hasItems) {
+const JOB_STATUSES = ["pending", "running", "completed", "failed", "dead"];
+const JOB_LIMITS = [25, 50, 100, 200];
+const AUDIT_LIMIT = 20;
+
+function listRow(panel, icon, title, hint, ...extra) {
     return t.div(
-        {
-            hidden: () => !isLoading() || hasItems(),
-            className: "list-item",
-        },
-        t.div({ className: "skeleton-loader" }),
+        { className: () => `list-item ${panel.isLoading ? "faded" : ""}` },
+        t.i({ className: icon, ariaHidden: true }),
+        t.div(
+            { className: "content" },
+            t.span({ className: "txt-ellipsis" }, title),
+            hint ? t.small({ className: "txt-hint" }, hint) : null,
+        ),
+        ...extra,
     );
 }
 
-function listEmpty(isLoading, hasItems, emptyText) {
+// Heading, failure notice with retry, and the list of one independent panel.
+function panelSection({ title, panel, retry, items, emptyText, render, toolbar }) {
     return t.div(
-        {
-            hidden: () => isLoading() || hasItems(),
-            className: "list-item",
+        { className: "col-lg-12" },
+        t.div({ className: "flex gap-10 m-b-sm" }, t.div({ className: "txt-lg" }, title)),
+        toolbar || null,
+        () => {
+            if (!panel.error) return null;
+            return t.div(
+                { className: "alert danger m-b-sm", role: "alert" },
+                t.span(
+                    null,
+                    panel.data
+                        ? `${panel.error} Showing data loaded at ${panel.loadedAt}.`
+                        : panel.error,
+                ),
+                t.button({ type: "button", className: "btn sm outline m-l-sm", onclick: retry }, "Retry"),
+            );
         },
-        t.div({ className: "content block txt-hint" }, emptyText),
+        t.div(
+            { className: "list" },
+            t.div(
+                { className: "list-content" },
+                t.div(
+                    { hidden: () => !panel.isLoading || !!panel.data, className: "list-item" },
+                    t.div({ className: "skeleton-loader" }),
+                ),
+                t.div(
+                    {
+                        hidden: () => panel.isLoading || !panel.data || items().length > 0,
+                        className: "list-item",
+                    },
+                    t.div({ className: "content block txt-hint" }, emptyText),
+                ),
+                () => (panel.data ? items().map(render) : null),
+            ),
+        ),
     );
 }
 
 export function pageOperations(route) {
     app.store.title = "Operations & Studio";
 
-    const data = store({
-        isLoading: false,
-        replayingId: "",
-        overview: null,
-        jobs: [],
-        audits: [],
-        projects: [],
-        error: "",
-    });
+    const overview = store(panelState());
+    const jobs = store(panelState());
+    const audits = store(panelState());
+    const projects = store(panelState());
+    const filters = store({ queue: "", status: "", limit: JOB_LIMITS[0] });
+    const replayState = store({ id: "" });
 
-    async function loadAll() {
-        data.isLoading = true;
-        data.error = "";
+    const get = (path, key) => app.pb.send(path, { method: "GET", requestKey: key });
 
-        try {
-            const [overviewRes, jobsRes, auditsRes, projectsRes] = await Promise.all([
-                app.pb.send("/api/studio/overview", { method: "GET" }),
-                app.pb.send("/api/studio/jobs?limit=25", { method: "GET" }),
-                app.pb.send("/api/studio/audit?limit=20", { method: "GET" }),
-                app.pb.send("/api/control-plane/projects", { method: "GET" }),
-            ]);
-            data.overview = overviewRes || null;
-            data.jobs = jobsRes?.items || [];
-            data.audits = auditsRes?.items || [];
-            data.projects = projectsRes?.items || [];
-        } catch (err) {
-            data.error = err?.message || "Failed to load Studio operations data.";
-        } finally {
-            data.isLoading = false;
-        }
+    function loseAccess() {
+        loaders.forEach((loader) => loader.clear());
+        app.pb.cancelAllRequests();
+        app.pb.authStore.clear();
     }
 
+    const panel = (state, fetcher, message) =>
+        createPanelLoader({ state, fetcher, message, onAccessLost: loseAccess });
+
+    const overviewLoader = panel(
+        overview,
+        () => get("/api/studio/overview", "operations.overview"),
+        "Could not load the operational overview.",
+    );
+    const jobsLoader = panel(
+        jobs,
+        async () => (await get(jobsPath(filters), "operations.jobs"))?.items || [],
+        "Could not load durable jobs.",
+    );
+    const auditsLoader = panel(
+        audits,
+        async () => (await get(`/api/studio/audit?limit=${AUDIT_LIMIT}`, "operations.audit"))?.items || [],
+        "Could not load the audit trail.",
+    );
+    const projectsLoader = panel(
+        projects,
+        async () => (await get("/api/control-plane/projects", "operations.projects"))?.items || [],
+        "Could not load control plane projects.",
+    );
+    const loaders = [overviewLoader, jobsLoader, auditsLoader, projectsLoader];
+    const loadAll = () => loaders.forEach((loader) => loader.load());
+
+    // Results of the previous filter must not be read as results of the new one.
+    function applyFilter(changes) {
+        Object.assign(filters, changes);
+        jobsLoader.clear();
+        jobsLoader.load();
+    }
+
+    const replay = createReplayer((jobId) =>
+        app.pb.send(`/api/studio/jobs/${encodeURIComponent(jobId)}/replay`, { method: "POST", requestKey: null })
+    );
+
     async function replayJob(jobId) {
-        if (data.replayingId) {
-            return;
+        replayState.id = jobId;
+        const result = await replay(jobId);
+        if (!result) return;
+        replayState.id = "";
+
+        if (result.ok) {
+            app.toasts.success(`Requeued dead job ${jobId}.`);
+        } else if (result.uncertain) {
+            app.toasts.error(`The result of replaying ${jobId} is unknown. Check its status before trying again.`);
+        } else {
+            app.toasts.error(`Job ${jobId} was not replayed. It may no longer be dead.`);
         }
-        data.replayingId = jobId;
-        try {
-            await app.pb.send(`/api/studio/jobs/${encodeURIComponent(jobId)}/replay`, {
-                method: "POST",
-            });
-            app.toasts?.success?.(`Requeued dead job ${jobId}.`);
-            await loadAll();
-        } catch (err) {
-            app.toasts?.error?.(err?.message || "Failed to replay job.");
-        } finally {
-            data.replayingId = "";
-        }
+        jobsLoader.load();
+        overviewLoader.load();
+        auditsLoader.load();
+    }
+
+    function confirmReplay(job) {
+        app.modals.confirm(`Requeue dead job ${job.id} (${job.task})? It will run again.`, () => replayJob(job.id));
+    }
+
+    function overviewRows() {
+        const data = overview.data;
+        if (!data) return [];
+
+        const blockers = data.releaseBlockers;
+        const counts = data.metrics?.jobs;
+        const dead = counts?.dead ?? 0;
+
+        return [
+            listRow(
+                overview,
+                "ri-shield-check-line",
+                "Local release-blocker check",
+                `${data.migrationsApplied ?? 0} migrations, ${data.collectionsCount ?? 0} collections. `
+                    + "Not a production authorization.",
+                t.span(
+                    { className: statusLabelClass(blockers ? (blockers.passed ? "pass" : "blocked") : "") },
+                    blockers ? (blockers.passed ? "PASS" : "BLOCKED") : "UNAVAILABLE",
+                ),
+            ),
+            listRow(
+                overview,
+                "ri-database-2-line",
+                "PostgreSQL connections",
+                `${data.metrics?.database?.activeBackends || "unavailable"} active backends`,
+                t.span({ className: "label" }, `${data.buckets?.length ?? 0} buckets`),
+            ),
+            listRow(
+                overview,
+                "ri-stack-line",
+                "Durable job queue summary",
+                `pending: ${counts?.pending ?? 0}, failed: ${counts?.failed ?? 0}, dead: ${dead}`,
+                t.span({ className: statusLabelClass(dead > 0 ? "dead" : "") }, `${dead} dead`),
+            ),
+        ];
+    }
+
+    function metricDetails() {
+        return t.details(
+            { className: "accordion m-t-sm", hidden: () => !overview.data },
+            t.summary(null, t.i({ className: "ri-pulse-line", ariaHidden: true }), t.span({ className: "txt" }, "Runtime details")),
+            () => {
+                const metrics = overview.data?.metrics;
+                return t.div(
+                    null,
+                    t.p(
+                        { className: "txt-hint" },
+                        `Snapshot ${metrics?.timestamp || "unavailable"}, node ${metrics?.nodeId || "unavailable"}. `,
+                        t.a({ href: "#/settings" }, "Realtime settings"),
+                    ),
+                    t.div(
+                        { className: "list" },
+                        t.div(
+                            { className: "list-content" },
+                            metricRows(metrics).map((row) =>
+                                t.div(
+                                    { className: "list-item" },
+                                    t.div({ className: "content" }, t.span(null, row.label)),
+                                    t.span({ className: "txt-code" }, row.value),
+                                )
+                            ),
+                        ),
+                    ),
+                );
+            },
+        );
+    }
+
+    function jobFilters() {
+        return t.div(
+            { className: "flex gap-10 m-b-sm" },
+            t.div(
+                { className: "field" },
+                t.label({ htmlFor: "operations.queue" }, "Queue (exact name)"),
+                t.input({
+                    id: "operations.queue",
+                    type: "search",
+                    value: () => filters.queue,
+                    onchange: (e) => applyFilter({ queue: e.target.value.trim() }),
+                }),
+            ),
+            t.div(
+                { className: "field" },
+                t.label({ htmlFor: "operations.status" }, "Status"),
+                t.select(
+                    { id: "operations.status", onchange: (e) => applyFilter({ status: e.target.value }) },
+                    t.option({ value: "" }, "All"),
+                    JOB_STATUSES.map((status) => t.option({ value: status }, status)),
+                ),
+            ),
+            t.div(
+                { className: "field" },
+                t.label({ htmlFor: "operations.limit" }, "Rows"),
+                t.select(
+                    { id: "operations.limit", onchange: (e) => applyFilter({ limit: Number(e.target.value) }) },
+                    JOB_LIMITS.map((limit) => t.option({ value: limit }, String(limit))),
+                ),
+            ),
+        );
+    }
+
+    function jobRow(job) {
+        const action = job.status !== "dead" ? null : t.nav(
+            { className: "actions" },
+            t.button(
+                {
+                    type: "button",
+                    ariaLabel: app.attrs.tooltip("Replay dead job"),
+                    className: () => `btn sm circle secondary transparent ${replayState.id === job.id ? "loading" : ""}`,
+                    disabled: () => !!replayState.id,
+                    onclick: () => confirmReplay(job),
+                },
+                t.i({ className: "ri-restart-line", ariaHidden: true }),
+            ),
+        );
+
+        return listRow(
+            jobs,
+            "ri-cpu-line",
+            `${job.task} (${job.id})`,
+            `queue: ${job.queue}, attempts: ${job.attempts}/${job.maxRetries}`,
+            t.span({ className: statusLabelClass(job.status) }, job.status),
+            action,
+        );
+    }
+
+    function jobsTitle() {
+        const total = jobs.data?.length;
+        if (total === undefined) return "Durable jobs";
+        return total >= filters.limit
+            ? `Durable jobs (newest ${total}, more may match)`
+            : `Durable jobs (${total})`;
     }
 
     loadAll();
 
     return t.div(
-        { pbEvent: "pageOperations", className: "page page-operations-settings" },
+        {
+            pbEvent: "pageOperations",
+            className: "page page-operations-settings",
+            onunmount: () => loaders.forEach((loader) => loader.clear()),
+        },
         settingsSidebar(),
         t.div(
             { className: "page-content full-height" },
@@ -115,267 +316,78 @@ export function pageOperations(route) {
                 t.div(
                     { className: "grid" },
                     t.div(
-                        { className: "col-lg-12" },
-                        t.div(
-                            { className: "flex gap-10 m-b-sm" },
-                            t.div({ className: "txt-lg" }, "Platform operations, diagnostics and audit"),
-                            app.components.refreshButton({
-                                className: "btn sm transparent secondary circle tooltip-bottom",
-                                onclick: loadAll,
-                            }),
-                        ),
-                        () => {
-                            if (data.error) {
-                                return t.div({ className: "alert danger m-b-sm" }, data.error);
-                            }
-                            return null;
-                        },
-                        t.div(
-                            { className: "list" },
-                            t.div(
-                                { className: "list-content" },
-                                listSkeleton(() => data.isLoading, () => !!data.overview),
-                                listEmpty(
-                                    () => data.isLoading,
-                                    () => !!data.overview,
-                                    "No operational overview loaded.",
+                        { className: "col-lg-12 flex gap-10" },
+                        t.div({ className: "txt-lg" }, "Platform operations, diagnostics and audit"),
+                        app.components.refreshButton({
+                            className: "btn sm transparent secondary circle tooltip-bottom",
+                            onclick: loadAll,
+                        }),
+                    ),
+                    panelSection({
+                        title: "Overview",
+                        panel: overview,
+                        retry: () => overviewLoader.load(),
+                        items: overviewRows,
+                        emptyText: "No operational overview loaded.",
+                        render: (row) => row,
+                    }),
+                    t.div({ className: "col-lg-12" }, metricDetails()),
+                    panelSection({
+                        title: () => `Active alerts${overview.data ? ` (${overview.data.alerts?.length || 0})` : ""}`,
+                        panel: overview,
+                        retry: () => overviewLoader.load(),
+                        items: () => overview.data?.alerts || [],
+                        emptyText: "No active operational alerts.",
+                        render: (alert) =>
+                            listRow(
+                                overview,
+                                "ri-alarm-warning-line",
+                                alert.code,
+                                alert.message,
+                                t.span(
+                                    { className: statusLabelClass(alert.severity) },
+                                    String(alert.severity || "info").toUpperCase(),
                                 ),
-                                () => {
-                                    const ov = data.overview;
-                                    if (!ov) {
-                                        return null;
-                                    }
-
-                                    const releasePassed = !!ov.releaseBlockers?.passed;
-                                    const pendingJobs = ov.metrics?.jobs?.pending ?? 0;
-                                    const failedJobs = ov.metrics?.jobs?.failed ?? 0;
-                                    const deadJobs = ov.metrics?.jobs?.dead ?? 0;
-
-                                    return [
-                                        t.div(
-                                            { className: () => `list-item ${data.isLoading ? "faded" : ""}` },
-                                            t.i({ className: "ri-shield-check-line", ariaHidden: true }),
-                                            t.div(
-                                                { className: "content" },
-                                                t.span({ className: "txt-ellipsis" }, "Release readiness gate"),
-                                                t.small(
-                                                    { className: "txt-hint txt-nowrap" },
-                                                    `(${ov.migrationsApplied ?? 0} migrations, ${
-                                                        ov.collectionsCount ?? 0
-                                                    } collections)`,
-                                                ),
-                                            ),
-                                            t.span(
-                                                { className: statusLabelClass(releasePassed ? "pass" : "blocked") },
-                                                releasePassed ? "PASS" : "BLOCKED",
-                                            ),
-                                        ),
-                                        t.div(
-                                            { className: () => `list-item ${data.isLoading ? "faded" : ""}` },
-                                            t.i({ className: "ri-database-2-line", ariaHidden: true }),
-                                            t.div(
-                                                { className: "content" },
-                                                t.span({ className: "txt-ellipsis" }, "PostgreSQL connections"),
-                                                t.small(
-                                                    { className: "txt-hint txt-nowrap" },
-                                                    `(${ov.metrics?.database?.activeBackends ?? 0} active backends)`,
-                                                ),
-                                            ),
-                                            t.span({ className: "label" }, `${ov.buckets?.length ?? 0} buckets`),
-                                        ),
-                                        t.div(
-                                            { className: () => `list-item ${data.isLoading ? "faded" : ""}` },
-                                            t.i({ className: "ri-stack-line", ariaHidden: true }),
-                                            t.div(
-                                                { className: "content" },
-                                                t.span({ className: "txt-ellipsis" }, "Durable job queue summary"),
-                                                t.small(
-                                                    { className: "txt-hint txt-nowrap" },
-                                                    `(pending: ${pendingJobs}, failed: ${failedJobs}, dead: ${deadJobs})`,
-                                                ),
-                                            ),
-                                            t.span(
-                                                { className: statusLabelClass(deadJobs > 0 ? "dead" : "active") },
-                                                deadJobs > 0 ? `${deadJobs} dead` : "healthy",
-                                            ),
-                                        ),
-                                    ];
-                                },
                             ),
-                        ),
-                    ),
-                    t.div(
-                        { className: "col-lg-12" },
-                        t.div(
-                            { className: "flex gap-10 m-b-sm" },
-                            t.div(
-                                { className: "txt-lg" },
-                                () => `Active alerts (${data.overview?.alerts?.length || 0})`,
+                    }),
+                    panelSection({
+                        title: jobsTitle,
+                        panel: jobs,
+                        retry: () => jobsLoader.load(),
+                        items: () => jobs.data || [],
+                        emptyText: "No jobs match.",
+                        render: jobRow,
+                        toolbar: jobFilters(),
+                    }),
+                    panelSection({
+                        title: () => `Admin audit trail (latest ${AUDIT_LIMIT})`,
+                        panel: audits,
+                        retry: () => auditsLoader.load(),
+                        items: () => audits.data || [],
+                        emptyText: "No administrative audit entries recorded.",
+                        render: (log) =>
+                            listRow(
+                                audits,
+                                "ri-history-line",
+                                `${log.action} ${log.resource}${log.targetId ? ` (${log.targetId})` : ""}`,
+                                `${log.actorEmail || log.actorId || "system"} · ${log.created}`,
                             ),
-                        ),
-                        t.div(
-                            { className: "list" },
-                            t.div(
-                                { className: "list-content" },
-                                listSkeleton(() => data.isLoading, () => (data.overview?.alerts?.length || 0) > 0),
-                                listEmpty(
-                                    () => data.isLoading,
-                                    () => (data.overview?.alerts?.length || 0) > 0,
-                                    "No active operational alerts.",
-                                ),
-                                () => {
-                                    const alerts = data.overview?.alerts || [];
-                                    return alerts.map((a) =>
-                                        t.div(
-                                            { className: () => `list-item ${data.isLoading ? "faded" : ""}` },
-                                            t.i({ className: "ri-alarm-warning-line", ariaHidden: true }),
-                                            t.div(
-                                                { className: "content" },
-                                                t.span({ className: "txt-ellipsis" }, a.code),
-                                                t.small({ className: "txt-hint" }, a.message),
-                                            ),
-                                            t.span(
-                                                { className: statusLabelClass(a.severity) },
-                                                String(a.severity || "info").toUpperCase(),
-                                            ),
-                                        )
-                                    );
-                                },
+                    }),
+                    panelSection({
+                        title: () => `Control plane projects${projects.data ? ` (${projects.data.length})` : ""}`,
+                        panel: projects,
+                        retry: () => projectsLoader.load(),
+                        items: () => projects.data || [],
+                        emptyText: "Single-project mode active (no optional control plane projects registered).",
+                        render: (project) =>
+                            listRow(
+                                projects,
+                                "ri-server-line",
+                                `${project.slug} (${project.environment})`,
+                                `DB=${project.dbName}, Role=${project.dbRole}`,
+                                t.span({ className: statusLabelClass(project.status) }, project.status),
                             ),
-                        ),
-                    ),
-                    t.div(
-                        { className: "col-lg-12" },
-                        t.div(
-                            { className: "flex gap-10 m-b-sm" },
-                            t.div({ className: "txt-lg" }, () => `Durable jobs (${data.jobs.length})`),
-                        ),
-                        t.div(
-                            { className: "list" },
-                            t.div(
-                                { className: "list-content" },
-                                listSkeleton(() => data.isLoading, () => data.jobs.length > 0),
-                                listEmpty(() => data.isLoading, () => data.jobs.length > 0, "Queue is empty."),
-                                () => {
-                                    return data.jobs.map((j) =>
-                                        t.div(
-                                            { className: () => `list-item ${data.isLoading ? "faded" : ""}` },
-                                            t.i({ className: "ri-cpu-line", ariaHidden: true }),
-                                            t.div(
-                                                { className: "content" },
-                                                t.span(
-                                                    { className: "txt-ellipsis", title: j.id },
-                                                    `${j.task} (${j.id})`,
-                                                ),
-                                                t.small(
-                                                    { className: "txt-hint txt-nowrap" },
-                                                    `(attempts: ${j.attempts}/${j.maxRetries})`,
-                                                ),
-                                            ),
-                                            t.span({ className: statusLabelClass(j.status) }, j.status),
-                                            () => {
-                                                if (j.status !== "dead") {
-                                                    return null;
-                                                }
-                                                return t.nav(
-                                                    { className: "actions" },
-                                                    t.button(
-                                                        {
-                                                            type: "button",
-                                                            ariaLabel: app.attrs.tooltip("Replay dead job"),
-                                                            className: () =>
-                                                                `btn sm circle secondary transparent ${
-                                                                    data.replayingId === j.id ? "loading" : ""
-                                                                }`,
-                                                            disabled: () => !!data.replayingId,
-                                                            onclick: () => replayJob(j.id),
-                                                        },
-                                                        t.i({ className: "ri-restart-line", ariaHidden: true }),
-                                                    ),
-                                                );
-                                            },
-                                        )
-                                    );
-                                },
-                            ),
-                        ),
-                    ),
-                    t.div(
-                        { className: "col-lg-12" },
-                        t.div(
-                            { className: "flex gap-10 m-b-sm" },
-                            t.div({ className: "txt-lg" }, () => `Admin audit trail (${data.audits.length})`),
-                        ),
-                        t.div(
-                            { className: "list" },
-                            t.div(
-                                { className: "list-content" },
-                                listSkeleton(() => data.isLoading, () => data.audits.length > 0),
-                                listEmpty(
-                                    () => data.isLoading,
-                                    () => data.audits.length > 0,
-                                    "No administrative audit entries recorded.",
-                                ),
-                                () => {
-                                    return data.audits.map((log) =>
-                                        t.div(
-                                            { className: () => `list-item ${data.isLoading ? "faded" : ""}` },
-                                            t.i({ className: "ri-history-line", ariaHidden: true }),
-                                            t.div(
-                                                { className: "content" },
-                                                t.span(
-                                                    { className: "txt-ellipsis" },
-                                                    `${log.action} ${log.resource}${
-                                                        log.targetId ? ` (${log.targetId})` : ""
-                                                    }`,
-                                                ),
-                                                t.small(
-                                                    { className: "txt-hint txt-nowrap" },
-                                                    `${log.actorEmail || log.actorId || "system"} · ${log.created}`,
-                                                ),
-                                            ),
-                                        )
-                                    );
-                                },
-                            ),
-                        ),
-                    ),
-                    t.div(
-                        { className: "col-lg-12" },
-                        t.div(
-                            { className: "flex gap-10 m-b-sm" },
-                            t.div({ className: "txt-lg" }, () => `Control plane projects (${data.projects.length})`),
-                        ),
-                        t.div(
-                            { className: "list" },
-                            t.div(
-                                { className: "list-content" },
-                                listSkeleton(() => data.isLoading, () => data.projects.length > 0),
-                                listEmpty(
-                                    () => data.isLoading,
-                                    () => data.projects.length > 0,
-                                    "Single-project mode active (no optional control plane projects registered).",
-                                ),
-                                () => {
-                                    return data.projects.map((p) =>
-                                        t.div(
-                                            { className: () => `list-item ${data.isLoading ? "faded" : ""}` },
-                                            t.i({ className: "ri-server-line", ariaHidden: true }),
-                                            t.div(
-                                                { className: "content" },
-                                                t.span({ className: "txt-ellipsis" }, `${p.slug} (${p.environment})`),
-                                                t.small(
-                                                    { className: "txt-hint txt-nowrap" },
-                                                    `DB=${p.dbName}, Role=${p.dbRole}`,
-                                                ),
-                                            ),
-                                            t.span({ className: statusLabelClass(p.status) }, p.status),
-                                        )
-                                    );
-                                },
-                            ),
-                        ),
-                    ),
+                    }),
                 ),
             ),
             t.footer({ className: "page-footer" }, app.components.credits()),
