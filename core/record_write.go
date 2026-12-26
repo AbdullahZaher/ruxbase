@@ -29,6 +29,13 @@ type recordPatchOp struct {
 	value any
 }
 
+// RecordWriteCheck approves the values of fields that an update is about to
+// write when they or the stored record differ from the ones seen at request time.
+//
+// row is the locked stored record and record holds the values to be written.
+// An error aborts the write.
+type RecordWriteCheck func(txApp App, row *Record, record *Record, fields []string) error
+
 // recordPatch remembers the field modifiers of an update so that they can be
 // applied again on the stored value right before the write.
 //
@@ -37,17 +44,20 @@ type recordPatch struct {
 	ops      []recordPatchOp // only relative modifiers (eg. "+f", "f+", "f-")
 	resolved map[string]any  // field value expected on the record for a replay
 	absolute map[string]bool // fields that received a plain value
+	check    RecordWriteCheck
 }
 
 // BindRecordPatch attaches the submitted keys of a record update to the
 // record, whose data must already contain the resolved values.
 //
 // Saving the record applies its relative modifiers on the latest stored value.
+// The optional check must approve the result if it isn't the one of the inputs
+// applied on the loaded record.
 func BindRecordPatch(record *Record, inputs []struct {
 	Key   string
 	Value any
-}) {
-	patch := &recordPatch{resolved: map[string]any{}, absolute: map[string]bool{}}
+}, check RecordWriteCheck) {
+	patch := &recordPatch{resolved: map[string]any{}, absolute: map[string]bool{}, check: check}
 
 	for _, input := range inputs {
 		if field, relative := findPatchField(record.collection, input.Key); field != nil && !relative {
@@ -97,6 +107,7 @@ func (p *recordPatch) with(record *Record, field Field, key string, value, befor
 		ops:      slices.Clip(p.ops),
 		resolved: maps.Clone(p.resolved),
 		absolute: maps.Clone(p.absolute),
+		check:    p.check,
 	}
 
 	expected, ok := p.resolved[name]
@@ -415,13 +426,18 @@ func (w *recordUpdateWrite) writeLocked(txApp App, related relationIds) error {
 		return err
 	}
 
+	var changed bool
 	if len(w.replayed) > 0 {
-		if err := w.replay(txApp); err != nil {
+		if changed, err = w.replay(txApp); err != nil {
 			return err
 		}
 	}
 
-	w.dropRemovedFiles()
+	pruned := w.dropRemovedFiles()
+
+	if err := w.checkWrite(txApp, changed, pruned); err != nil {
+		return err
+	}
 
 	w.data, err = w.export(txApp)
 	if err != nil {
@@ -439,8 +455,37 @@ func (w *recordUpdateWrite) writeLocked(txApp App, related relationIds) error {
 	return err
 }
 
-// replay applies the modifiers on the locked values and revalidates the changed fields.
-func (w *recordUpdateWrite) replay(txApp App) error {
+// checkWrite runs the check of the patch for the updates whose values depend on
+// the stored record (modifiers and removed files), if the record changed after
+// it was loaded or if a value isn't the one of the loaded record anymore.
+func (w *recordUpdateWrite) checkWrite(txApp App, changed bool, pruned []string) error {
+	patch := w.record.patch
+	if patch == nil || patch.check == nil || len(w.replayed)+len(pruned) == 0 {
+		return nil
+	}
+
+	changed = changed || len(pruned) > 0
+
+	for _, field := range w.record.collection.Fields {
+		if changed {
+			break
+		}
+		name := field.GetName()
+		changed = !sameFieldValue(field, w.row.originalData[name], w.record.originalData[name])
+	}
+
+	if !changed {
+		return nil
+	}
+
+	fields := slices.Sorted(maps.Keys(w.replayed))
+
+	return patch.check(txApp, w.row, w.record, append(fields, pruned...))
+}
+
+// replay applies the modifiers on the locked values and revalidates the changed
+// fields. It reports whether a value differs from the one of the loaded record.
+func (w *recordUpdateWrite) replay(txApp App) (bool, error) {
 	target := w.row.Clone()
 
 	for _, op := range w.record.patch.ops {
@@ -475,19 +520,24 @@ func (w *recordUpdateWrite) replay(txApp App) error {
 	}
 
 	if len(errs) > 0 {
-		return errs
+		return false, errs
 	}
 
+	var changed bool
 	for name := range w.replayed {
-		w.record.SetRaw(name, target.GetRaw(name))
+		value := target.GetRaw(name)
+		changed = changed || !sameFieldValue(w.record.collection.Fields.GetByName(name), w.record.GetRaw(name), value)
+		w.record.SetRaw(name, value)
 	}
 
-	return nil
+	return changed, nil
 }
 
 // dropRemovedFiles removes the submitted names of the files that were removed
-// after the record was loaded.
-func (w *recordUpdateWrite) dropRemovedFiles() {
+// after the record was loaded and returns the changed fields.
+func (w *recordUpdateWrite) dropRemovedFiles() []string {
+	var pruned []string
+
 	for _, field := range w.record.collection.Fields {
 		f, ok := field.(*FileField)
 		if !ok || w.replayed[f.Name] {
@@ -505,8 +555,11 @@ func (w *recordUpdateWrite) dropRemovedFiles() {
 		kept := f.excludeFiles(value, list.ToInterfaceSlice(gone))
 		if len(kept) != len(value) {
 			f.setValue(w.record, kept)
+			pruned = append(pruned, f.Name)
 		}
 	}
+
+	return pruned
 }
 
 func (w *recordUpdateWrite) columns(db dbx.Builder) []string {

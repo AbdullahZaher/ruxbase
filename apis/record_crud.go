@@ -614,29 +614,8 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		// available when accessing requestInfo.Body
 		requestInfo.Body = data
 
-		ruleFunc := func(q *dbx.SelectQuery) error {
-			whereTenant(e.App, requestInfo, collection, q) // ruxbase: tenant isolation
-
-			if !hasSuperuserAuth && collection.UpdateRule != nil && *collection.UpdateRule != "" {
-				resolver := core.NewRecordFieldResolver(e.App, collection, requestInfo, true)
-
-				expr, err := search.FilterData(*collection.UpdateRule).BuildExpr(resolver)
-				if err != nil {
-					return err
-				}
-
-				q.AndWhere(expr)
-
-				err = resolver.UpdateQuery(q)
-				if err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-
 		// refetch with access checks
-		record, err = e.App.FindRecordById(collection, recordId, ruleFunc)
+		record, err = e.App.FindRecordById(collection, recordId, updateRuleFunc(e.App, requestInfo, collection))
 		if err != nil {
 			return writeError(err, e.NotFoundError("", err))
 		}
@@ -650,7 +629,6 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		// ruxbase: write only the changed columns and apply the modifiers on
 		// the stored values, so that concurrent updates are not lost
 		record.IgnoreUnchangedFields(true)
-		core.BindRecordPatch(record, patch)
 
 		// ruxbase: build manageRuleQuery only for auth collections with an active ManageRule.
 		if !form.HasManageAccess() && canCheckAuthManageAccess(requestInfo, collection) {
@@ -661,6 +639,13 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 				form.GrantManagerAccess()
 			}
 		}
+
+		// ruxbase: authorize again the values that concurrent updates change
+		var writeCheck core.RecordWriteCheck
+		if !hasSuperuserAuth {
+			writeCheck = recordUpdateWriteCheck(requestInfo, data, record.Original(), form.HasManageAccess())
+		}
+		core.BindRecordPatch(record, patch, writeCheck)
 
 		// ruxbase: tenant isolation of the relations
 		if err := checkTenantRelations(e.App, requestInfo, record); err != nil {
