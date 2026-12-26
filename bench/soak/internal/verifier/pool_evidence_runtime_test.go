@@ -45,6 +45,8 @@ type poolRuntime struct {
 	// updatesOnly keeps the record set stable (only updates), so a multi-page baseline cannot be
 	// shifted by creates or deletes; otherwise records are created, updated and deleted.
 	updatesOnly bool
+	// onRealtimeConnect, when set, runs before the server handles a realtime stream request.
+	onRealtimeConnect atomic.Pointer[func(*http.Request)]
 }
 
 func newPoolRuntime(t *testing.T) *poolRuntime {
@@ -72,8 +74,17 @@ func newPoolRuntime(t *testing.T) *poolRuntime {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(mux)
+	rt := &poolRuntime{t: t, app: app, userRec: map[string]*core.Record{}, ids: map[string][]string{}}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == "/api/realtime" {
+			if hook := rt.onRealtimeConnect.Load(); hook != nil {
+				(*hook)(r)
+			}
+		}
+		mux.ServeHTTP(w, r)
+	}))
 	t.Cleanup(server.Close)
+	rt.server = server
 
 	// A cursor carries the database clock and is checked against the application clock, so a skewed
 	// test host would turn every reconnect into a cursor_expired resynchronization.
@@ -84,7 +95,6 @@ func newPoolRuntime(t *testing.T) *poolRuntime {
 	if skew := float64(time.Now().UnixNano())/1e9 - dbNow; skew > 20 || skew < -20 {
 		t.Skipf("the database clock differs from the host clock by %.0f s; replay cursors would expire", skew)
 	}
-	rt := &poolRuntime{t: t, app: app, server: server, userRec: map[string]*core.Record{}, ids: map[string][]string{}}
 	rule := "tenant_id = @request.auth.tenant_id"
 	col := core.NewBaseCollection(journeys.SoakItemsCollection)
 	col.ListRule, col.ViewRule = &rule, &rule
@@ -441,12 +451,44 @@ func (s *tamperingSource) Journal(ctx context.Context, tenantID string, from, to
 
 // runCampaign runs the pool with churn for the whole duration.
 func (rt *poolRuntime) runCampaign(source journeys.SSEEvidenceSource, seconds time.Duration) {
-	rt.runCampaignQuiet(source, seconds, seconds)
+	rt.t.Helper()
+	defer rt.startCampaign(source)()
+	quit := make(chan struct{})
+	wg := rt.churn(quit, 80*time.Millisecond)
+	time.Sleep(seconds)
+	close(quit)
+	wg.Wait()
+	time.Sleep(campaignDrain)
 }
 
-// runCampaignQuiet stops the churn after churnFor and lets the pool run on until total has passed,
-// so the connections that end late close with nothing in flight.
-func (rt *poolRuntime) runCampaignQuiet(source journeys.SSEEvidenceSource, total, churnFor time.Duration) {
+// runCampaignUntilInvalidated churns until churnTail after invalidated is closed, then lets the pool
+// run on for quiet, so the connections that end late close with nothing in flight. beforeChurn, when
+// set, runs once the subscribers are bound and before the first write.
+func (rt *poolRuntime) runCampaignUntilInvalidated(source journeys.SSEEvidenceSource, invalidated <-chan struct{}, limit, churnTail, quiet time.Duration, beforeChurn func()) {
+	rt.t.Helper()
+	defer rt.startCampaign(source)()
+	if beforeChurn != nil {
+		beforeChurn()
+	}
+	quit := make(chan struct{})
+	wg := rt.churn(quit, 80*time.Millisecond)
+	stopChurn := sync.OnceFunc(func() { close(quit); wg.Wait() })
+	defer stopChurn()
+	select {
+	case <-invalidated:
+	case <-time.After(limit):
+		rt.t.Fatal("no subscriber resumed with a cursor")
+	}
+	time.Sleep(churnTail)
+	stopChurn()
+	time.Sleep(quiet + campaignDrain)
+}
+
+// campaignDrain is the pause between the end of a campaign and the cancellation of its pool.
+const campaignDrain = 1500 * time.Millisecond
+
+// startCampaign configures and runs the pool and returns once both subscribers are bound.
+func (rt *poolRuntime) startCampaign(source journeys.SSEEvidenceSource) (stop func()) {
 	rt.t.Helper()
 	if err := rt.pool.ConfigureSSERecoveryEvidence(rt.ledger.identity, "process-1", func(e state.SSERecoveryEvidenceEvent) error {
 		return rt.ledger.store.AppendSSERecoveryEvidence(e, rt.ledger.priv)
@@ -461,15 +503,9 @@ func (rt *poolRuntime) runCampaignQuiet(source journeys.SSEEvidenceSource, total
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { defer close(done); rt.pool.Run(ctx) }()
+	stop = func() { cancel(); <-done }
 	rt.waitBound(2)
-	quit := make(chan struct{})
-	wg := rt.churn(quit, 80*time.Millisecond)
-	time.Sleep(churnFor)
-	close(quit)
-	wg.Wait()
-	time.Sleep(total - churnFor + 1500*time.Millisecond)
-	cancel()
-	<-done
+	return stop
 }
 
 func TestPostgreSQL_SSEPoolEvidenceIsWithheldOrFailsForEveryUncertainInput(t *testing.T) {
@@ -650,31 +686,55 @@ func (rt *poolRuntime) seed(n int) {
 	}
 }
 
-// resyncAfterFirstPlannedReconnect removes the retained journal once, during the pause before a
-// planned reconnect, so the reconnect's cursor anchors are gone and the server must require a resync.
-// One write per tenant follows inside the same pause: without it, a delete that lands after the
-// churn has stopped leaves no retained row for the verifier to bind to, and the test depends on timing.
-func (rt *poolRuntime) resyncAfterFirstPlannedReconnect() func() {
-	done := make(chan struct{})
-	finished := make(chan struct{})
-	go func() {
-		defer close(finished)
-		for {
-			select {
-			case <-done:
-				return
-			case <-time.After(5 * time.Millisecond):
-			}
-			if rt.pool.PlannedReconnects.Load() >= 1 {
-				_, _ = rt.app.DB().NewQuery("DELETE FROM public._realtime_events").Execute()
-				for i, u := range rt.users {
-					rt.mutate(u.TenantID, len(rt.users)+i, 0)
-				}
-				return
-			}
+// invalidateFirstResumedCursor removes the retained journal once, before the server handles the
+// first stream request that carries a resume cursor, so that cursor's anchor row is always gone when
+// the server evaluates it and the server must require a resync. A subscriber whose earlier
+// connections delivered nothing holds no cursor, and the server rightly requires nothing of it.
+// One write per user follows the removal: without it, a removal shortly before the churn stops leaves
+// no retained row for the verifier to bind to. The returned channel is closed after those writes.
+func (rt *poolRuntime) invalidateFirstResumedCursor() <-chan struct{} {
+	invalidated := make(chan struct{})
+	var once sync.Once
+	hook := func(r *http.Request) {
+		cursor := r.Header.Get("Last-Event-ID")
+		if cursor == "" {
+			return
 		}
-	}()
-	return func() { close(done); <-finished }
+		once.Do(func() {
+			defer close(invalidated)
+			_, suffix, _ := strings.Cut(cursor, "_")
+			anchor, ok := strings.CutPrefix(suffix, "j.")
+			var retained int
+			if err := rt.app.DB().NewQuery("SELECT count(*) FROM public._realtime_events WHERE id = {:id}").
+				Bind(map[string]any{"id": anchor}).Row(&retained); err != nil || !ok || retained != 1 {
+				rt.t.Errorf("the resume cursor %q does not name a retained journal row (rows=%d): %v", cursor, retained, err)
+			}
+			if _, err := rt.app.DB().NewQuery("DELETE FROM public._realtime_events").Execute(); err != nil {
+				rt.t.Errorf("remove the retained journal: %v", err)
+			}
+			for i, u := range rt.users {
+				rt.mutate(u.TenantID, len(rt.users)+i, 0)
+			}
+		})
+	}
+	rt.onRealtimeConnect.Store(&hook)
+	return invalidated
+}
+
+// withholdFirstDeliveries waits, before any write, until both first connections have ended by plan,
+// so the subscribers reconnect without a cursor.
+func (rt *poolRuntime) withholdFirstDeliveries() {
+	rt.t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); rt.pool.PlannedReconnects.Load() < 2; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			rt.t.Fatal("the first connections did not end by plan")
+		}
+	}
+	for _, c := range rt.pool.CursorSnapshot() {
+		if c.LastEventID != "" {
+			rt.t.Fatalf("a subscriber holds a cursor before the first write: %q", c.LastEventID)
+		}
+	}
 }
 
 func (rt *poolRuntime) unresolvedOrVerified(report *SSERecoveryEvidenceReport) (verified, unresolved int) {
@@ -686,9 +746,12 @@ func TestPostgreSQL_SSEPoolFormalRecoveryAfterResyncThroughTheCampaignRuntime(t 
 		name        string
 		seed        int
 		updatesOnly bool
+		// quietStart delays the first write until both subscribers have reconnected once
+		quietStart bool
 	}{
-		{"single page with creates, updates and deletes during recovery", 20, false},
-		{"multi-page baseline with concurrent updates", 250, true},
+		{"single page with creates, updates and deletes during recovery", 20, false, false},
+		{"multi-page baseline with concurrent updates", 250, true, false},
+		{"first connections deliver nothing", 20, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rt := newPoolRuntime(t)
@@ -699,10 +762,14 @@ func TestPostgreSQL_SSEPoolFormalRecoveryAfterResyncThroughTheCampaignRuntime(t 
 					t.Fatal(err)
 				}
 			}
-			cancelDrop := rt.resyncAfterFirstPlannedReconnect()
-			// churn (including during the baseline) until the recovery connection is about to end
-			rt.runCampaignQuiet(rt.source, 15*time.Second, 3800*time.Millisecond)
-			cancelDrop()
+			invalidated := rt.invalidateFirstResumedCursor()
+			var beforeChurn func()
+			if tc.quietStart {
+				beforeChurn = rt.withholdFirstDeliveries
+			}
+			// churn (including during the baseline) until the recovery connection is about to end:
+			// nominally the cursor is resumed 2.8 s into a 15 s campaign and the churn ends 1 s later
+			rt.runCampaignUntilInvalidated(rt.source, invalidated, 15*time.Second, time.Second, 11200*time.Millisecond, beforeChurn)
 			resyncs := rt.pool.ResyncRequests.Load()
 			if resyncs == 0 {
 				t.Fatal("the journal removal did not make the server require a resynchronization")
@@ -736,10 +803,18 @@ func recoveryWithAuthorizationChange(t *testing.T, mode string) {
 			t.Fatal(err)
 		}
 	}
-	cancelDrop := rt.resyncAfterFirstPlannedReconnect()
+	rt.invalidateFirstResumedCursor()
+	quit, finished := make(chan struct{}), make(chan struct{})
+	stopChanges := sync.OnceFunc(func() { close(quit); <-finished })
+	defer stopChanges()
 	go func() {
+		defer close(finished)
 		for rt.pool.ResyncRequests.Load() == 0 {
-			time.Sleep(5 * time.Millisecond)
+			select {
+			case <-quit:
+				return
+			case <-time.After(5 * time.Millisecond):
+			}
 		}
 		for _, u := range rt.users {
 			if mode == "membership revocation" {
@@ -752,7 +827,7 @@ func recoveryWithAuthorizationChange(t *testing.T, mode string) {
 		}
 	}()
 	rt.runCampaign(rt.source, 12*time.Second)
-	cancelDrop()
+	stopChanges()
 	report, err := rt.reconcile(rt.pool.ResyncRequests.Load())
 	if err != nil {
 		t.Fatalf("evidence rejected: %v", err)
