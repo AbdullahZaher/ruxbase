@@ -79,8 +79,14 @@ func (app *BaseApp) ListRPCFunctions(schema string) ([]*RPCFunction, error) {
 		schema = "public"
 	}
 
-	if err := app.initRPCFunctionsTable(); err != nil {
-		return nil, err
+	// Listing only reads: the registry is created by the first exposure, and
+	// until then nothing is exposed.
+	exposureColumn := "NULL::text AS [[access_rule]]"
+	exposureJoin := ""
+	hasRegistry := app.HasTable(DefaultRPCFunctionsTable)
+	if hasRegistry {
+		exposureColumn = "e.[[access_rule]]"
+		exposureJoin = "LEFT JOIN {{" + DefaultRPCFunctionsTable + "}} e ON e.[[name]] = p.[[proname]] AND e.[[schema]] = n.[[nspname]]"
 	}
 
 	functions := []*RPCFunction{}
@@ -104,10 +110,10 @@ func (app *BaseApp) ListRPCFunctions(schema string) ([]*RPCFunction, error) {
 				FROM unnest(p.[[proargtypes]]) WITH ORDINALITY AS u([[oid]], [[ord]])
 				JOIN {{pg_type}} t ON t.[[oid]] = u.[[oid]]
 			)::text, '[]') AS [[arg_types]],
-			e.[[access_rule]]
+			` + exposureColumn + `
 		FROM {{pg_proc}} p
 		JOIN {{pg_namespace}} n ON n.[[oid]] = p.[[pronamespace]]
-		LEFT JOIN {{` + DefaultRPCFunctionsTable + `}} e ON e.[[name]] = p.[[proname]] AND e.[[schema]] = n.[[nspname]]
+		` + exposureJoin + `
 		WHERE n.[[nspname]] = {:schema}
 			AND p.[[prokind]] IN ('f', 'p')
 			AND NOT starts_with(p.[[proname]], 'pg_')
@@ -121,6 +127,9 @@ func (app *BaseApp) ListRPCFunctions(schema string) ([]*RPCFunction, error) {
 
 	for _, fn := range functions {
 		parseRPCParameters(fn)
+		if !hasRegistry {
+			continue
+		}
 		// Function is exposed if record exists in _rpc_functions
 		var count int
 		_ = app.ConcurrentDB().Select("count(*)").
