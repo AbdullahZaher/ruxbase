@@ -18,7 +18,7 @@ func TestRecordPartialSaveAlwaysRotatesTokenKey(t *testing.T) {
 	abort := errors.New("abort")
 
 	for name, change := range changes {
-		for _, scenario := range []string{"two saves", "one transaction", "rolled back and retried", "rolled back and changed again", "clone"} {
+		for _, scenario := range []string{"two saves", "one transaction", "rolled back and retried", "rolled back and changed again", "clone", "fresh"} {
 			t.Run(name+"/"+scenario, func(t *testing.T) {
 				app, err := tests.NewTestApp()
 				if err != nil {
@@ -99,13 +99,18 @@ func TestRecordPartialSaveAlwaysRotatesTokenKey(t *testing.T) {
 					clone := record.Clone()
 					change(clone, "2")
 					save(app, clone)
+				case "fresh":
+					fresh := record.Fresh()
+					fresh.IgnoreUnchangedFields(true)
+					change(fresh, "2")
+					save(app, fresh)
 				}
 
 				rejected("from between the saves", between)
 
 				// a save without a new change keeps the token
 				last := token(app)
-				if scenario != "clone" {
+				if scenario != "clone" && scenario != "fresh" {
 					save(app, record)
 					if _, err := app.FindAuthRecordByToken(last, core.TokenTypeAuth); err != nil {
 						t.Fatalf("expected the token to stay valid: %v", err)

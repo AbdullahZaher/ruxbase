@@ -88,8 +88,16 @@ during the request answers `404` instead of `200`.
 - After an API update or an auth confirmation, `e.Record` keeps that setting, so
   a later `app.Save(e.Record)` in a hook writes only the changed columns too.
 - Values computed by hooks from other fields use the record as it was loaded by
-  the request. API rules and `OnRecordValidate` handlers see that value too; only
-  the built-in field validators run again after the modifiers are reapplied.
+  the request. `OnRecordValidate` handlers see that value too; only the built-in
+  field validators run again after the modifiers are reapplied.
+- If an update with modifiers would write another value than the checked one, or
+  the record changed after it was loaded (also when a submitted file was removed
+  meanwhile), the update rule, the manage rule (when the request needs it) and the
+  tenant relation check of a non-superuser run again on the locked record with the
+  values to be written. A rejection stores nothing and answers `404` for a rule or
+  `400` for a relation.
+- Auth confirmations, OTP and OAuth2 logins don't mark as verified an email that
+  changed during the request. Confirm-verification and OAuth2 then fail with `400`.
 - A hook that replaces `e.Record` loses the modifiers of the request.
 - A relation field can't be saved with a record that is being deleted. References
   in other field types, `SaveNoValidate()` and direct SQL can still create orphans.

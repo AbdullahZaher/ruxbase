@@ -3,6 +3,8 @@
 - Fixes: concurrent record updates no longer overwrite each other. An API update
   writes only the changed columns and applies `+`/`-` modifiers on the stored
   value; auth confirmations and session revocation no longer save the whole record.
+  The API rules and the tenant relation check also apply to the values that the
+  modifiers produce at write time, and only a proven email is marked as verified.
 - Fixes: a record can't be saved with a reference to a record that is being
   deleted, and cascade deletes no longer overwrite concurrent changes of the
   related records.

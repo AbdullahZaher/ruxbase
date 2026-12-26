@@ -383,6 +383,11 @@ func oauth2Submit(e *core.RecordAuthWithOAuth2RequestEvent, optExternalAuth *cor
 			}
 
 			if needUpdate {
+				// ruxbase: don't verify an email that changed meanwhile
+				if err := lockProvenEmail(txApp, e.Record, e.Record.Original().Email(), e.Record.Email()); err != nil {
+					return err
+				}
+
 				// ruxbase: don't overwrite the concurrent changes of the other fields
 				e.Record.IgnoreUnchangedFields(true)
 				if err := txApp.Save(e.Record); err != nil {

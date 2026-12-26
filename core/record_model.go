@@ -650,6 +650,7 @@ func (m *Record) Original() *Record {
 // (aka. no expand, no unknown fields and with default visibility flags).
 func (m *Record) Fresh() *Record {
 	newRecord := m.Original()
+	newRecord.writtenColumns = m.writtenColumns // ruxbase: never modified in place
 
 	// note: this will also load the Id field through m.GetRaw
 	var fieldName string
