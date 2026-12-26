@@ -34,9 +34,10 @@ export function tableDetail(summary, response) {
     };
 }
 
-// Built from the parameter types only, as argument defaults can hold values.
+// Input types only: argument defaults can hold values, and the server cannot
+// pair names with types when a function has OUT parameters.
 export function signature(fn) {
-    const args = (fn.parameters || []).map((p) => `${p.name} ${p.dataType}`.trim()).join(", ");
+    const args = (fn.parameters || []).map((p) => p.dataType).join(", ");
     const returns = fn.returnsSet ? `setof ${fn.returnType}` : fn.returnType;
     return `${fn.schema}.${fn.name}(${args}) returns ${returns}`;
 }

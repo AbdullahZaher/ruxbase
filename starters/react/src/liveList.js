@@ -4,7 +4,7 @@
 // server's job. Use one SDK client per signed-in identity and close() the list
 // when the identity changes.
 export const PAGE_SIZE = 20;
-const DEFAULT_TIMING = { coalesceMs: 100, jitterMs: 1000, retryMs: 1000 };
+const DEFAULT_TIMING = { coalesceMs: 100, jitterMs: 1000, retryMs: 1000, fallbackMs: 1500 };
 const MAX_RETRIES = 3;
 const NO_ITEMS = Object.freeze([]);
 export const INITIAL_STATE = Object.freeze({ items: NO_ITEMS, loading: true, error: null, live: null, expired: false });
@@ -13,7 +13,7 @@ const isTransient = (error) => error?.status === 0 || error?.status === 429 || e
 const isDenied = (error) => error?.status === 401 || error?.status === 403;
 
 export function createLiveList(client, { collection, sort, onChange, timing, random = Math.random }) {
-  const { coalesceMs, jitterMs, retryMs } = { ...DEFAULT_TIMING, ...timing };
+  const { coalesceMs, jitterMs, retryMs, fallbackMs } = { ...DEFAULT_TIMING, ...timing };
   const wasSignedIn = Boolean(client.authStore.token);
   let state = INITIAL_STATE;
   let timer = null;
@@ -23,6 +23,7 @@ export function createLiveList(client, { collection, sort, onChange, timing, ran
   let connected = false;
   let requested = false;
   let failures = 0;
+  let fallback = null;
 
   function emit(patch) {
     if (closed) return;
@@ -78,6 +79,8 @@ export function createLiveList(client, { collection, sort, onChange, timing, ran
   }
 
   async function connect() {
+    // The SDK waits 15 s for a connection that neither opens nor fails.
+    fallback = setTimeout(() => { if (!requested) schedule(0); }, fallbackMs);
     const results = await Promise.allSettled([
       client.realtime.subscribe("PB_CONNECT", onConnect),
       client.realtime.subscribe("PB_RESYNC_REQUIRED", onResync),
@@ -107,10 +110,13 @@ export function createLiveList(client, { collection, sort, onChange, timing, ran
   function close() {
     closed = true;
     clearTimeout(timer);
+    clearTimeout(fallback);
     timer = null;
     client.realtime.unsubscribe().catch(() => {});
-    // unsubscribe() leaves a connection that is still opening; stop that too.
+    // unsubscribe() leaves a connection that is still opening. The SDK opens it
+    // in a microtask, so stop it now and once more after that.
     client.realtime.disconnect?.();
+    queueMicrotask(() => client.realtime.disconnect?.());
   }
 
   connect();

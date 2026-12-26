@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const frameworks = ["react", "nextjs"];
-const TIMING = { coalesceMs: 5, jitterMs: 5, retryMs: 5 };
+const TIMING = { coalesceMs: 5, jitterMs: 5, retryMs: 5, fallbackMs: 30 };
 let dir;
 const modules = {};
 
@@ -31,7 +31,7 @@ const settle = () => sleep(80);
 
 // Mirrors the SDK: the listener is registered at once, and the first connection
 // announces itself to PB_CONNECT listeners before subscribe() resolves.
-function fakeClient({ token = "", failSubscribe = false, respond } = {}) {
+function fakeClient({ token = "", failSubscribe = false, hang = false, respond } = {}) {
   const listeners = new Map();
   const calls = { list: 0 };
   let connected = false;
@@ -40,6 +40,7 @@ function fakeClient({ token = "", failSubscribe = false, respond } = {}) {
   async function subscribe(topic, fn) {
     if (!listeners.has(topic)) listeners.set(topic, new Set());
     listeners.get(topic).add(fn);
+    if (hang) return new Promise(() => {});
     await sleep(2);
     if (options.failSubscribe) throw new Error("no realtime");
     if (!connected) { connected = true; emit("PB_CONNECT"); }
@@ -185,6 +186,26 @@ for (const framework of frameworks) {
     assert.equal(fake.count(), 3, "no duplicate listeners");
     assert.ok(fake.calls.list >= 2 && fake.calls.list <= 3);
     live.close();
+  });
+
+  test(framework + ": a realtime connection that hangs does not hold back the first load", async () => {
+    const fake = fakeClient({ hang: true });
+    const { live, last } = start(framework, fake);
+    await settle();
+    assert.equal(fake.calls.list, 1);
+    assert.deepEqual(last().items, [{ id: "p1" }]);
+    live.close();
+  });
+
+  test(framework + ": close stops a connection that opens one tick later", async () => {
+    const fake = fakeClient();
+    let open = 0;
+    fake.client.realtime.disconnect = () => { open = 0; };
+    const { live } = start(framework, fake);
+    queueMicrotask(() => { open = 1; }); // the SDK opens its EventSource this way
+    live.close();
+    await settle();
+    assert.equal(open, 0);
   });
 
   test(framework + ": an expired session clears records without a guest request", async () => {

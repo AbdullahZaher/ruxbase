@@ -24,7 +24,7 @@ What the checks cover:
 
 ## How the post list stays current
 
-Both starters use the same `src/liveList.js`. It reloads the 20 newest posts that the signed-in user may read whenever a record event arrives, after every reconnect and on `PB_RESYNC_REQUIRED`, with one request at a time. Signing in or out clears the list before the next identity's records are loaded. If the realtime connection cannot be opened, the page still loads and **Refresh** reconnects. It does not keep a full local copy; for that see the [realtime migration guide](https://github.com/ruxbase/ruxbase/blob/main/docs/REALTIME-MIGRATION.md).
+Both starters use the same `src/liveList.js`. It reloads the 20 newest posts that the signed-in user may read whenever a record event arrives, after every reconnect and on `PB_RESYNC_REQUIRED`, with one request at a time. Signing in or out clears the list before the next identity's records are loaded. If the realtime connection fails or does not open within 1.5 seconds, the page still loads, and after a failure **Refresh** reconnects. The server sends no event to a user who has just lost access to a record, for example when its author unpublishes it, so such a post can stay on screen until the next event, reconnect or **Refresh**. It does not keep a full local copy; for that see the [realtime migration guide](https://github.com/ruxbase/ruxbase/blob/main/docs/REALTIME-MIGRATION.md).
 
 ## Where to look in the dashboard
 

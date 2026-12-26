@@ -91,7 +91,10 @@ export function pageOperations(route) {
     const filters = store({ queue: "", status: "", limit: JOB_LIMITS[0] });
     const replayState = store({ id: "" });
 
-    const get = (path, key) => app.pb.send(path, { method: "GET", requestKey: key });
+    // Own request keys, so a page that was left can't cancel its successor's requests.
+    const pageId = app.utils.randomString();
+    const get = (path, key) => app.pb.send(path, { method: "GET", requestKey: key + pageId });
+    let isLeft = false;
 
     function loseAccess() {
         loaders.forEach((loader) => loader.clear());
@@ -149,6 +152,7 @@ export function pageOperations(route) {
         } else {
             app.toasts.error(`Job ${jobId} was not replayed. It may no longer be dead.`);
         }
+        if (isLeft) return;
         jobsLoader.load();
         overviewLoader.load();
         auditsLoader.load();
@@ -163,7 +167,7 @@ export function pageOperations(route) {
         if (!data) return [];
 
         const blockers = data.releaseBlockers;
-        const counts = data.metrics?.jobs;
+        const counts = data.metrics?.unavailable?.includes("jobs") ? null : data.metrics?.jobs;
         const dead = counts?.dead ?? 0;
 
         return [
@@ -189,8 +193,13 @@ export function pageOperations(route) {
                 overview,
                 "ri-stack-line",
                 "Durable job queue summary",
-                `pending: ${counts?.pending ?? 0}, failed: ${counts?.failed ?? 0}, dead: ${dead}`,
-                t.span({ className: statusLabelClass(dead > 0 ? "dead" : "") }, `${dead} dead`),
+                counts
+                    ? `pending: ${counts.pending ?? 0}, failed: ${counts.failed ?? 0}, dead: ${dead}`
+                    : "Job counts are unavailable.",
+                t.span(
+                    { className: statusLabelClass(dead > 0 ? "dead" : "") },
+                    counts ? `${dead} dead` : "unavailable",
+                ),
             ),
         ];
     }
@@ -298,7 +307,10 @@ export function pageOperations(route) {
         {
             pbEvent: "pageOperations",
             className: "page page-operations-settings",
-            onunmount: () => loaders.forEach((loader) => loader.clear()),
+            onunmount: () => {
+                isLeft = true;
+                loaders.forEach((loader) => loader.clear());
+            },
         },
         settingsSidebar(),
         t.div(

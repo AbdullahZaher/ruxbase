@@ -10,7 +10,7 @@ The source is in `starters/nextjs/`. To create your own runnable project, start 
 ```sh
 node scripts/create-ruxbase-app.mjs nextjs my-next-app
 cd my-next-app
-npm install
+npm ci
 npm run dev
 ```
 

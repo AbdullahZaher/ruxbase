@@ -167,8 +167,20 @@ test("function signatures use types only, and unusable names are not inspectable
         returnType: "integer",
         returnsSet: true,
     };
-    assert.equal(signature(fn), "public.f(a text) returns setof integer");
+    assert.equal(signature(fn), "public.f(text) returns setof integer");
     assert.equal(canInspect("orders_2"), true);
     for (const name of ["_secret", "pg_x", "a b", "a-b", "a.b"]) assert.equal(canInspect(name), false, name);
     assert.deepEqual(matching([{ name: "Orders" }, { name: "users" }], " ord "), [{ name: "Orders" }]);
+});
+
+test("values whose query failed are shown as unavailable, not as zero", () => {
+    const rows = Object.fromEntries(
+        metricRows({
+            jobs: { outboxPending: 0, outboxFailed: 0 },
+            cluster: { realtimeSource: "replication", retainedWALBytes: 0 },
+            unavailable: ["outbox", "retainedWAL"],
+        }).map((row) => [row.label, row.value]),
+    );
+    assert.equal(rows["Outbox pending"], "unavailable");
+    assert.equal(rows["Retained WAL"], "unavailable");
 });

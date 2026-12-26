@@ -28,7 +28,9 @@ export function metricRows(metrics) {
     const pool = metrics?.dbPool;
     const runtime = metrics?.runtime;
     const cluster = metrics?.cluster;
-    const jobs = metrics?.jobs;
+    // The server names the values whose query failed.
+    const isMissing = (name) => !!metrics?.unavailable?.includes(name);
+    const jobs = isMissing("outbox") ? undefined : metrics?.jobs;
 
     return [
         { label: "Connections in use", value: count(pool?.inUse) },
@@ -44,7 +46,7 @@ export function metricRows(metrics) {
         { label: "Goroutines", value: count(runtime?.goroutines) },
         { label: "Cluster", value: clusterState(cluster) },
         { label: "Realtime source", value: cluster?.realtimeSource || UNAVAILABLE },
-        { label: "Retained WAL", value: retainedWAL(cluster) },
+        { label: "Retained WAL", value: isMissing("retainedWAL") ? UNAVAILABLE : retainedWAL(cluster) },
         { label: "Outbox pending", value: count(jobs?.outboxPending) },
         { label: "Outbox failed", value: count(jobs?.outboxFailed) },
     ];
