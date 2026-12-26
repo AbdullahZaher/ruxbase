@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/archive"
@@ -32,6 +33,9 @@ const (
 	PgRestoreEnv = "RUXBASE_PG_RESTORE"
 )
 
+// pgToolStopTimeout is how long a canceled pg_dump or pg_restore may take to stop.
+const pgToolStopTimeout = 10 * time.Second
+
 // ruxbase: prefixes of the dirs that a restore creates in the data dir
 const (
 	restoreExtractDirPrefix  = ".ruxbase_restore_"
@@ -39,7 +43,7 @@ const (
 )
 
 func isRestoreWorkDir(name string) bool {
-	return strings.HasPrefix(name, restoreExtractDirPrefix) || strings.HasPrefix(name, restoreReplacedDirPrefix)
+	return name == restoreLockFilename || strings.HasPrefix(name, restoreExtractDirPrefix) || strings.HasPrefix(name, restoreReplacedDirPrefix)
 }
 
 // ErrPgToolsMissing is returned when the pg_dump or pg_restore binary couldn't be found.
@@ -121,6 +125,15 @@ func runPgTool(ctx context.Context, name string, env string, dsn string, args ..
 	}
 
 	cmd := exec.CommandContext(ctx, bin, args...)
+	// ruxbase: on cancel interrupt the tool, so that it cancels its running
+	// statement on the server, and kill it if it doesn't stop
+	cmd.Cancel = func() error {
+		if err := cmd.Process.Signal(os.Interrupt); err != nil {
+			return cmd.Process.Kill()
+		}
+		return nil
+	}
+	cmd.WaitDelay = pgToolStopTimeout
 	cmd.Env = os.Environ()
 	if password != "" {
 		cmd.Env = append(cmd.Env, "PGPASSWORD="+password)
@@ -360,6 +373,13 @@ func RestoreBackupArchive(ctx context.Context, zipPath string, databaseURL strin
 		return err
 	}
 
+	// ruxbase: one restore at a time, and remove the leftovers of interrupted ones
+	unlock, err := lockRestore(dataDir)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
 	// extract inside the data dir so that the final renames are on the same volume
 	tempDir, err := os.MkdirTemp(dataDir, restoreExtractDirPrefix)
 	if err != nil {
@@ -367,7 +387,7 @@ func RestoreBackupArchive(ctx context.Context, zipPath string, databaseURL strin
 	}
 	defer os.RemoveAll(tempDir)
 
-	if err := archive.Extract(zipPath, tempDir); err != nil {
+	if err := archive.ExtractContext(ctx, zipPath, tempDir); err != nil {
 		return fmt.Errorf("failed to extract the backup: %w", err)
 	}
 

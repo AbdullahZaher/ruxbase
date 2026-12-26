@@ -1,6 +1,7 @@
 package ruxbase
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -222,15 +223,30 @@ func (pb *PocketBase) Execute() error {
 	// listen for interrupt signal to gracefully shutdown the application
 	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
 
+	// ruxbase: the context is canceled on interrupt, for the commands that clean up
+	parent := pb.RootCmd.Context()
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+	waitOnInterrupt := pb.waitsOnInterrupt()
+
 	// execute the root command
 	go func() {
-		execCh <- routine.SafeWrap(pb.RootCmd.Execute)()
+		execCh <- routine.SafeWrap(func() error {
+			return pb.RootCmd.ExecuteContext(ctx)
+		})()
 	}()
 
 	// wait for either an OS signal or the command to complete
 	var execErr error
 	select {
 	case <-sigCh:
+		if waitOnInterrupt { // ruxbase
+			cancel()
+			execErr = <-execCh
+		}
 	case execErr = <-execCh:
 	}
 
@@ -244,6 +260,12 @@ func (pb *PocketBase) Execute() error {
 	return pb.OnTerminate().Trigger(event, func(e *core.TerminateEvent) error {
 		return errors.Join(e.App.ClearBootstrap(), pb.stopDevPostgres(), execErr)
 	})
+}
+
+// ruxbase: waitsOnInterrupt reports whether the invoked command has to finish after an interrupt.
+func (pb *PocketBase) waitsOnInterrupt() bool {
+	command, _, err := pb.RootCmd.Find(os.Args[1:])
+	return err == nil && command.Annotations[cmd.AnnotationWaitOnInterrupt] != ""
 }
 
 func (pb *PocketBase) startDevPostgres() error {

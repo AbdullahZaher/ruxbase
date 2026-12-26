@@ -56,6 +56,24 @@ The events of the changes made through the API also come from the replication,
 so they are sent after the transaction commit is decoded (usually a few
 milliseconds later instead of right after the request).
 
+## Database outages
+
+The connection stays open while the database is unavailable, and record requests
+fail with their usual errors.
+
+- **Hooks source:** the release loop retries with a delay of up to 1 second until
+  the reads work again, then delivers the retained journal rows from where it
+  stopped. History that was pruned meanwhile ends in `PB_RESYNC_REQUIRED`
+  (`replay_unavailable`). While the release keeps failing, writes do not wait for
+  it. A warning is logged when it starts failing and a message when it recovers.
+  If the loop can't start with the server, it retries and then disconnects the
+  clients that connected meanwhile.
+- **Replication source:** events reach an instance only through notifications. An
+  instance disconnects its clients after its notification connection is
+  re-established, and when an event still can't be broadcast after the retries.
+  Clients reconnect and reload (see
+  [Reconnect](#reconnect-cursor-replay--authorization)).
+
 ## Monitoring
 
 A replication slot retains the WAL until it is consumed. The superusers health
