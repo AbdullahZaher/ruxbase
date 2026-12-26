@@ -19,6 +19,10 @@ import (
 // doesn't allow the call.
 var ErrRPCAccessDenied = errors.New("unauthorized: the function access rule doesn't allow the call")
 
+// ErrRPCAmbiguous is returned when a function name matches more than one
+// function, because an access rule must apply to exactly one of them.
+var ErrRPCAmbiguous = errors.New("ambiguous function name")
+
 const DefaultRPCFunctionsTable = "_rpc_functions"
 
 // RPCParam defines an individual argument for a PostgreSQL stored procedure.
@@ -142,18 +146,31 @@ func (app *BaseApp) ListRPCFunctions(schema string) ([]*RPCFunction, error) {
 	return functions, nil
 }
 
-// IntrospectRPCFunction inspects a single named stored procedure.
+// IntrospectRPCFunction inspects a single named stored procedure. It only reads.
+//
+// A name that was exposed refers to the function in the registered schema,
+// otherwise it must match exactly one function.
 func (app *BaseApp) IntrospectRPCFunction(name string) (*RPCFunction, error) {
+	return app.introspectRPCFunction(name, "")
+}
+
+// introspectRPCFunction is [BaseApp.IntrospectRPCFunction] limited to a schema
+// (empty means the registered one, or any).
+func (app *BaseApp) introspectRPCFunction(name string, schema string) (*RPCFunction, error) {
 	if !identifierRegex.MatchString(name) {
 		return nil, fmt.Errorf("invalid function name: %q", name)
 	}
 
-	if err := app.initRPCFunctionsTable(); err != nil {
+	exposure, err := app.findRPCExposure(name)
+	if err != nil {
 		return nil, err
 	}
+	if schema == "" && exposure != nil {
+		schema = exposure.Schema
+	}
 
-	fn := &RPCFunction{}
-	err := app.ConcurrentDB().NewQuery(`
+	functions := []*RPCFunction{}
+	err = app.ConcurrentDB().NewQuery(`
 		SELECT
 			p.[[proname]] AS [[name]],
 			n.[[nspname]] AS [[schema]],
@@ -171,30 +188,59 @@ func (app *BaseApp) IntrospectRPCFunction(name string) (*RPCFunction, error) {
 				SELECT json_agg(format_type(t.[[oid]], null) ORDER BY u.[[ord]])
 				FROM unnest(p.[[proargtypes]]) WITH ORDINALITY AS u([[oid]], [[ord]])
 				JOIN {{pg_type}} t ON t.[[oid]] = u.[[oid]]
-			)::text, '[]') AS [[arg_types]],
-			e.[[access_rule]]
+			)::text, '[]') AS [[arg_types]]
 		FROM {{pg_proc}} p
 		JOIN {{pg_namespace}} n ON n.[[oid]] = p.[[pronamespace]]
-		LEFT JOIN {{` + DefaultRPCFunctionsTable + `}} e ON e.[[name]] = p.[[proname]]
 		WHERE p.[[proname]] = {:name}
 			AND n.[[nspname]] NOT IN ('pg_catalog', 'information_schema')
-		LIMIT 1
-	`).Bind(dbx.Params{"name": name}).One(fn)
-
+			AND ({:schema} = '' OR n.[[nspname]] = {:schema})
+		LIMIT 2
+	`).Bind(dbx.Params{"name": name, "schema": schema}).All(&functions)
 	if err != nil {
-		return nil, fmt.Errorf("function %q not found or not accessible: %w", name, err)
+		return nil, fmt.Errorf("failed to inspect function %q: %w", name, err)
+	}
+	if len(functions) == 0 {
+		return nil, fmt.Errorf("function %q not found or not accessible: %w", name, sql.ErrNoRows)
+	}
+	if len(functions) > 1 {
+		return nil, fmt.Errorf("%w: %q has several overloads or exists in several schemas", ErrRPCAmbiguous, name)
 	}
 
+	fn := functions[0]
 	parseRPCParameters(fn)
 
-	var count int
-	_ = app.ConcurrentDB().Select("count(*)").
-		From(DefaultRPCFunctionsTable).
-		Where(dbx.HashExp{"name": fn.Name}).
-		Row(&count)
-	fn.IsExposed = count > 0
+	if exposure != nil && exposure.Schema == fn.Schema {
+		fn.IsExposed = true
+		fn.AccessRule = exposure.AccessRule
+	}
 
 	return fn, nil
+}
+
+type rpcExposure struct {
+	Schema     string  `db:"schema"`
+	AccessRule *string `db:"access_rule"`
+}
+
+// findRPCExposure returns the registry entry of a function name, or nil.
+func (app *BaseApp) findRPCExposure(name string) (*rpcExposure, error) {
+	if !app.HasTable(DefaultRPCFunctionsTable) {
+		return nil, nil
+	}
+
+	exposure := &rpcExposure{}
+	err := app.ConcurrentDB().Select("schema", "access_rule").
+		From(DefaultRPCFunctionsTable).
+		Where(dbx.HashExp{"name": name}).
+		One(exposure)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the exposure of %q: %w", name, err)
+	}
+
+	return exposure, nil
 }
 
 func parseRPCParameters(fn *RPCFunction) {
@@ -287,7 +333,7 @@ func (app *BaseApp) ExposeRPCFunction(opts ExposeFunctionOptions) (*RPCFunction,
 		return nil, fmt.Errorf("security violation: function %q is a blacklisted administrative function and cannot be exposed", opts.FunctionName)
 	}
 
-	fn, err := app.IntrospectRPCFunction(opts.FunctionName)
+	fn, err := app.introspectRPCFunction(opts.FunctionName, opts.Schema)
 	if err != nil {
 		return nil, err
 	}
@@ -302,9 +348,8 @@ func (app *BaseApp) ExposeRPCFunction(opts ExposeFunctionOptions) (*RPCFunction,
 		}
 	}
 
-	schema := opts.Schema
-	if schema == "" {
-		schema = fn.Schema
+	if err := app.initRPCFunctionsTable(); err != nil {
+		return nil, err
 	}
 
 	now := time.Now().UnixMicro()
@@ -319,7 +364,7 @@ func (app *BaseApp) ExposeRPCFunction(opts ExposeFunctionOptions) (*RPCFunction,
 
 		if exists > 0 {
 			_, err := txApp.DB().Update(DefaultRPCFunctionsTable, dbx.Params{
-				"schema":      schema,
+				"schema":      fn.Schema,
 				"access_rule": opts.AccessRule,
 				"updated":     now,
 			}, dbx.HashExp{"name": fn.Name}).Execute()
@@ -328,7 +373,7 @@ func (app *BaseApp) ExposeRPCFunction(opts ExposeFunctionOptions) (*RPCFunction,
 
 		_, err := txApp.DB().Insert(DefaultRPCFunctionsTable, dbx.Params{
 			"name":        fn.Name,
-			"schema":      schema,
+			"schema":      fn.Schema,
 			"access_rule": opts.AccessRule,
 			"created":     now,
 			"updated":     now,
@@ -409,7 +454,7 @@ func (app *BaseApp) ExecuteRPC(name string, args map[string]any, authRecord *Rec
 
 	var querySQL string
 	if fn.ReturnsSet {
-		querySQL = fmt.Sprintf("SELECT * FROM %q(%s)", fn.Name, strings.Join(callArgs, ", "))
+		querySQL = fmt.Sprintf("SELECT * FROM %q.%q(%s)", fn.Schema, fn.Name, strings.Join(callArgs, ", "))
 		var rawRows []dbx.NullStringMap
 		err = app.DB().NewQuery(querySQL).Bind(params).All(&rawRows)
 		if err != nil {
@@ -431,7 +476,7 @@ func (app *BaseApp) ExecuteRPC(name string, args map[string]any, authRecord *Rec
 	}
 
 	// Scalar or composite single row
-	querySQL = fmt.Sprintf("SELECT %q(%s) AS result", fn.Name, strings.Join(callArgs, ", "))
+	querySQL = fmt.Sprintf("SELECT %q.%q(%s) AS result", fn.Schema, fn.Name, strings.Join(callArgs, ", "))
 	var result any
 	err = app.DB().NewQuery(querySQL).Bind(params).Row(&result)
 	if err != nil {
