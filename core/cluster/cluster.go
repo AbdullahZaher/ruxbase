@@ -123,6 +123,9 @@ type Cluster struct {
 	resyncHandlers map[string]func()
 	resyncPending  atomic.Bool
 
+	reconnectHandlers map[string]func()
+	listened          atomic.Bool // the LISTEN connection succeeded at least once since Start
+
 	warnMu    sync.Mutex
 	lastWarns map[string]time.Time
 
@@ -192,8 +195,10 @@ func New(config Config) *Cluster {
 		kv:             newKV(config.DB),
 		handlers:       map[string]map[string]subscription{},
 		resyncHandlers: map[string]func(){},
-		lastWarns:      map[string]time.Time{},
-		ready:          make(chan struct{}),
+
+		reconnectHandlers: map[string]func(){},
+		lastWarns:         map[string]time.Time{},
+		ready:             make(chan struct{}),
 	}
 }
 
@@ -317,6 +322,39 @@ func (c *Cluster) OnResync(fn func()) (unsubscribe func()) {
 	}
 }
 
+// OnReconnect registers a function that is called each time the LISTEN connection
+// is established again (the messages published meanwhile were not received)
+// and returns a function that removes it.
+//
+// It is called from the LISTEN goroutine before the new messages are dispatched,
+// so it must not block.
+func (c *Cluster) OnReconnect(fn func()) (unsubscribe func()) {
+	id := security.PseudorandomString(10)
+
+	c.mu.Lock()
+	c.reconnectHandlers[id] = fn
+	c.mu.Unlock()
+
+	return func() {
+		c.mu.Lock()
+		delete(c.reconnectHandlers, id)
+		c.mu.Unlock()
+	}
+}
+
+func (c *Cluster) notifyReconnect() {
+	c.mu.RLock()
+	handlers := make([]func(), 0, len(c.reconnectHandlers))
+	for _, fn := range c.reconnectHandlers {
+		handlers = append(handlers, fn)
+	}
+	c.mu.RUnlock()
+
+	for _, fn := range handlers {
+		c.safeCall(fn)
+	}
+}
+
 // Channel returns the name of the Postgres LISTEN/NOTIFY channel of the cluster messages.
 func (c *Cluster) Channel() (string, error) {
 	key, err := c.loadKey()
@@ -393,6 +431,7 @@ func (c *Cluster) Start() {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	c.running = true
+	c.listened.Store(false)
 	c.cancel = cancel
 	c.done = make(chan struct{})
 	c.queue = make(chan func(), dispatchQueueSize)
@@ -546,6 +585,10 @@ func (c *Cluster) listen(
 	}
 
 	onConnected()
+
+	if c.listened.Swap(true) {
+		c.notifyReconnect()
+	}
 
 	c.connected.Store(true)
 	defer c.connected.Store(false)

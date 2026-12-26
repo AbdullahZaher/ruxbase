@@ -109,6 +109,15 @@ func bindRealtimeClusterEvents(app core.App) {
 
 	bindRealtimeEphemeralCluster(app)
 
+	// ruxbase: the replication events reach a node only through notifications (the
+	// hooks source reads them back from the journal), so the ones published while
+	// the LISTEN connection was down are lost for the connected clients.
+	app.Cluster().OnReconnect(func() {
+		if realtimeFromReplication(app) {
+			realtimeDiscardClients(app)
+		}
+	})
+
 	// the replication events (published by the replication leader, eg. the current node)
 	dedup := cluster.NewEventsDeduplicator(10000)
 	app.Cluster().SubscribeData(cluster.TopicRealtimeEvents, func(msg cluster.Message) {
@@ -143,6 +152,7 @@ func bindRealtimeClusterEvents(app core.App) {
 			for range ids {
 				app.Cluster().AddRealtimeFailure()
 			}
+			realtimeDiscardClients(app) // ruxbase: never continue a stream past a lost event
 
 			app.Logger().Warn(
 				"Failed to broadcast the realtime replication events",
@@ -234,6 +244,14 @@ func bindRealtimeClusterEvents(app core.App) {
 	app.OnModelAfterCreateSuccess().Bind(wakeCaptured("create"))
 	app.OnModelAfterUpdateSuccess().Bind(wakeCaptured("update"))
 	app.OnModelAfterDeleteSuccess().Bind(wakeCaptured("delete"))
+}
+
+// realtimeDiscardClients disconnects the clients of this node because they may
+// have missed events. They reconnect and reload (see docs/REALTIME.md).
+func realtimeDiscardClients(app core.App) {
+	for _, client := range app.SubscriptionsBroker().Clients() {
+		client.Discard()
+	}
 }
 
 // realtimeNotifyAuthCollectionChange notifies the other nodes (after the

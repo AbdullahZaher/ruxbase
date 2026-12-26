@@ -52,8 +52,12 @@ const (
 	realtimeFrontierWriteWait = 2 * time.Second
 	realtimeFrontierStalled   = 500 * time.Millisecond
 	realtimeFrontierStallWarn = 5 * time.Second
-	realtimeFrontierMaxErrors = 20
-	realtimeGateMaxHold       = 10 * time.Second
+	// After this many consecutive errors the release is reported as failing and
+	// writers stop waiting for it. The loop itself never gives up.
+	realtimeFrontierFailingErrors = 20
+	realtimeFrontierErrorStep     = 50 * time.Millisecond
+	realtimeFrontierMaxBackoff    = time.Second
+	realtimeGateMaxHold           = 10 * time.Second
 	// A journal insert holds the release of later rows until it ends; bound it.
 	realtimeJournalInsertTimeout = 15 * time.Second
 
@@ -270,7 +274,8 @@ func bindRealtimeFrontier(app core.App) *realtimeFrontier {
 	realtimeFrontiers.Store(app.SubscriptionsBroker(), f)
 	// Start before any client or writer so the released position precedes every row it must deliver.
 	if err := f.ensure(); err != nil {
-		app.Logger().Debug("Realtime frontier not started at bind", slog.String("error", err.Error()))
+		app.Logger().Warn("Realtime release not started, retrying", slog.String("error", err.Error()))
+		f.startWhenReady()
 	}
 	app.OnTerminate().BindFunc(func(e *core.TerminateEvent) error {
 		f.stop()
@@ -278,6 +283,31 @@ func bindRealtimeFrontier(app core.App) *realtimeFrontier {
 		return e.Next()
 	})
 	return f
+}
+
+// startWhenReady retries a failed start until it succeeds or the frontier stops.
+// Rows released before the start are never delivered live, so the clients
+// connected by then are disconnected to make them reload.
+func (f *realtimeFrontier) startWhenReady() {
+	f.stalled.Store(true) // writers don't wait for a release that isn't running
+	f.loop.Add(1)
+	go func() {
+		defer f.loop.Done()
+		for attempt := 1; ; attempt++ {
+			f.backoff(min(time.Duration(attempt)*realtimeFrontierErrorStep, realtimeFrontierMaxBackoff))
+			select {
+			case <-f.done:
+				return
+			default:
+			}
+			if err := f.ensure(); err != nil {
+				f.app.Logger().Debug("Realtime release start postponed", slog.String("error", err.Error()))
+				continue
+			}
+			realtimeDiscardClients(f.app)
+			return
+		}
+	}()
 }
 
 // stop ends the release loop and waits (bounded) for it, so that it never
@@ -431,6 +461,7 @@ func (f *realtimeFrontier) run() {
 	var lastCaptureObservation time.Time
 	captureMore := false
 	errCount := 0
+	var failingSince time.Time
 	for {
 		if time.Since(lastSweep) > realtimeFrontierCloneTTL/2 {
 			lastSweep = time.Now()
@@ -478,23 +509,32 @@ func (f *realtimeFrontier) run() {
 			continue
 		}
 		released, more, blocked, err := f.step()
-		switch {
-		case err != nil:
+		if err != nil {
+			// The position is kept: the rows are delivered once reads work again,
+			// and history pruned meanwhile ends in PB_RESYNC_REQUIRED.
 			errCount++
+			if failingSince.IsZero() {
+				failingSince = time.Now()
+			}
 			f.stats.errors.Add(1)
 			f.stats.lastError.Store(err.Error())
-			if errCount >= realtimeFrontierMaxErrors {
-				f.app.Logger().Warn("Realtime frontier stopped after repeated errors", slog.String("error", err.Error()))
-				return
+			if errCount == realtimeFrontierFailingErrors {
+				f.stalled.Store(true)
+				f.app.Logger().Warn("Realtime release is failing, retrying", slog.String("error", err.Error()))
 			}
-			wait = min(time.Duration(errCount)*50*time.Millisecond, time.Second)
-		case released && more:
-			errCount = 0
+			// local writes and notifications must not shorten the backoff
+			f.backoff(min(time.Duration(errCount)*realtimeFrontierErrorStep, realtimeFrontierMaxBackoff))
+			continue
+		}
+		if errCount >= realtimeFrontierFailingErrors {
+			f.app.Logger().Info("Realtime release recovered", slog.Int64("failedMs", time.Since(failingSince).Milliseconds()))
+		}
+		errCount = 0
+		failingSince = time.Time{}
+		if released && more {
 			blockedSince = time.Time{}
 			f.stalled.Store(false)
 			continue
-		default:
-			errCount = 0
 		}
 		if released {
 			blockedSince = time.Time{}
@@ -535,6 +575,16 @@ func (f *realtimeFrontier) sleep(d time.Duration) {
 	defer timer.Stop()
 	select {
 	case <-f.wakeCh:
+	case <-timer.C:
+	case <-f.done:
+	}
+}
+
+// backoff waits after an error, ignoring wake-ups.
+func (f *realtimeFrontier) backoff(d time.Duration) {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
 	case <-timer.C:
 	case <-f.done:
 	}
@@ -693,9 +743,7 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 		// Never let an existing connection advance past a batch we could not
 		// read. Close it so it resumes from its last parsed cursor. We cannot
 		// safely narrow the affected subscriptions using a failed database read.
-		for _, client := range f.app.SubscriptionsBroker().Clients() {
-			client.Discard()
-		}
+		realtimeDiscardClients(f.app)
 	}
 	if err := realtimeFanOut(f.app, deliveries, true); err != nil {
 		f.app.Logger().Debug("Realtime fan-out failed", slog.String("error", err.Error()))
