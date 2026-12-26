@@ -24,6 +24,17 @@ function retainedWAL(cluster) {
     return bytes(cluster.retainedWALBytes);
 }
 
+// A count whose query failed arrives as 0 or empty and is named in "unavailable".
+export function overviewCounts(data) {
+    const known = (name, value) =>
+        typeof value !== "number" || data.metrics?.unavailable?.includes(name) ? UNAVAILABLE : String(value);
+    return {
+        migrations: known("migrations", data.migrationsApplied),
+        collections: known("collections", data.collectionsCount),
+        buckets: known("buckets", data.buckets?.length),
+    };
+}
+
 export function metricRows(metrics) {
     const pool = metrics?.dbPool;
     const runtime = metrics?.runtime;

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createPanelLoader, createReplayer, jobsPath, panelState } from "../ui/src/settings/operations/panelLoader.js";
 import { canInspect, matching, signature, tableDetail } from "../ui/src/settings/sql/dbObjects.js";
-import { metricRows } from "../ui/src/settings/operations/metricRows.js";
+import { metricRows, overviewCounts } from "../ui/src/settings/operations/metricRows.js";
 
 const failure = (status) => Object.assign(new Error("boom: SELECT secret"), { status });
 const deferred = () => {
@@ -183,4 +183,15 @@ test("values whose query failed are shown as unavailable, not as zero", () => {
     );
     assert.equal(rows["Outbox pending"], "unavailable");
     assert.equal(rows["Retained WAL"], "unavailable");
+});
+
+test("overview counts that failed are unavailable, not zero", () => {
+    const data = {
+        migrationsApplied: 0,
+        collectionsCount: 3,
+        buckets: [],
+        metrics: { unavailable: ["migrations", "buckets"] },
+    };
+    assert.deepEqual(overviewCounts(data), { migrations: "unavailable", collections: "3", buckets: "unavailable" });
+    assert.equal(overviewCounts({ buckets: [], metrics: {} }).buckets, "0");
 });

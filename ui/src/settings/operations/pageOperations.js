@@ -1,5 +1,5 @@
 import { settingsSidebar } from "../settingsSidebar";
-import { metricRows } from "./metricRows";
+import { metricRows, overviewCounts } from "./metricRows";
 import { createPanelLoader, createReplayer, jobsPath, panelState } from "./panelLoader";
 
 function statusLabelClass(status) {
@@ -169,13 +169,14 @@ export function pageOperations(route) {
         const blockers = data.releaseBlockers;
         const counts = data.metrics?.unavailable?.includes("jobs") ? null : data.metrics?.jobs;
         const dead = counts?.dead ?? 0;
+        const totals = overviewCounts(data);
 
         return [
             listRow(
                 overview,
                 "ri-shield-check-line",
                 "Local release-blocker check",
-                `${data.migrationsApplied ?? 0} migrations, ${data.collectionsCount ?? 0} collections. `
+                `Migrations: ${totals.migrations}, collections: ${totals.collections}. `
                     + "Not a production authorization.",
                 t.span(
                     { className: statusLabelClass(blockers ? (blockers.passed ? "pass" : "blocked") : "") },
@@ -187,7 +188,7 @@ export function pageOperations(route) {
                 "ri-database-2-line",
                 "PostgreSQL connections",
                 `${data.metrics?.database?.activeBackends || "unavailable"} active backends`,
-                t.span({ className: "label" }, `${data.buckets?.length ?? 0} buckets`),
+                t.span({ className: "label" }, `Buckets: ${totals.buckets}`),
             ),
             listRow(
                 overview,
